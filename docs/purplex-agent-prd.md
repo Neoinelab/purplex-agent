@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 문서 버전 | 0.4 (초안: 구성 단순화, 규칙 전달을 공유 메모리로 통일, 규칙 해석 DLL 분리) |
+| 문서 버전 | 0.5 (초안: 규칙 포맷을 JSON으로 통일, 구성 단순화, 규칙 전달을 공유 메모리로, 규칙 해석 DLL 분리) |
 | 작성일 | 2026-11-02 |
 | 상태 | Draft — 검토 전 |
 | 작성 방식 | 기존 제품(저장소 이름과 자료 목록은 15장)의 문서·소스·통신 규격·설치 스크립트를 거꾸로 분석해서 "이 제품은 무엇을 해야 하는가"를 정리 |
@@ -11,21 +11,21 @@
 > **이 문서를 읽는 방법**
 >
 > - 0장 "읽기 전에"를 먼저 보세요. 이 제품을 이해하는 데 꼭 필요한 개념 8가지를 쉬운 말로 설명합니다.
-> - 규칙을 작성하는 사람은 **부록 A(YAML 작성 가이드)**와 **부록 B(예시 모음)**를 보세요.
+> - 규칙을 작성하는 사람은 **부록 A(JSON 작성 가이드)**와 **부록 B(예시 모음)**를 보세요.
 > - 처음 보는 용어는 **13장 용어집**에 있습니다. 본문에서도 용어가 처음 나올 때 괄호로 짧게 풀어 썼습니다.
 > - 새 제품에서 **다시 정해야 하는 것**은 **[결정 필요]**, 기존 제품에서도 **아직 답을 못 낸 것**은 **[미결]**로 표시했습니다.
 
 > **이번 개정(0.3)의 원칙**
 >
 > 1. **용어**: 이 제품의 용어와 이름에는 "방화벽(firewall)"과 그 약어 "fw"를 쓰지 않습니다. 기능은 **LDAP 보호 / RPC 보호**로 부르고, 구성 요소 이름은 14장의 새 이름을 씁니다. 기존 제품과 원본 오픈소스의 고유 이름은 **14장 대응표, 15장 출처 표기, 부록 A.9(옛 형식에서 옮기기)에서만** 나옵니다.
-> 2. **규칙 형식**: LDAP 규칙과 RPC 규칙을 **같은 YAML 문서 구조**로 정의합니다. 기존 제품은 LDAP은 JSON 파일, RPC는 한 줄짜리 텍스트 형식으로 서로 달랐습니다. 규칙은 포털부터 에이전트, 네이티브 DLL까지 **처음부터 끝까지 YAML로만** 오가며, 네이티브도 YAML을 직접 읽습니다. 규칙을 담는 데 JSON은 쓰지 않습니다.
+> 2. **규칙 형식**: LDAP 규칙과 RPC 규칙을 **같은 JSON 문서 구조**로 정의합니다. 기존 제품은 LDAP은 JSON 파일, RPC는 한 줄짜리 텍스트 형식으로 서로 달랐습니다. 이 제품은 둘 다 **JSON으로 통일**합니다. 규칙은 포털부터 에이전트, 네이티브 DLL까지 **처음부터 끝까지 JSON으로** 오가며, 네이티브도 JSON을 직접 읽습니다. (0.4 초안에서 잠시 YAML로 통일했으나, 0.5에서 JSON으로 되돌립니다.)
 > 3. **판정 범위는 그대로**: 바뀌는 것은 **규칙을 적는 형식**뿐입니다. 쓸 수 있는 조건의 종류, 값의 형식, 판정 원칙(허용 우선 등)은 기존 제품과 같습니다. 무엇이 같고 무엇이 달라지는지는 5.3.7절에 정리했습니다.
 >
-> **0.4 개정의 원칙**
+> **0.4~0.5 개정의 원칙**
 >
 > 4. **구성 단순화**: 별도 RPC 매니저 서비스를 두지 않습니다. 에이전트 서비스 하나가 DLL 넣기, 규칙 전달, Windows 내장 RPC 필터, 포털·Collector 통신, WAL 관리를 모두 맡습니다. 설치되는 실행 파일은 **5개**입니다: `purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`(4.1절).
 > 5. **규칙 전달 통일**: LDAP·RPC 모두 규칙을 **공유 메모리**로 전달하고, 바뀌면 **변경 알림 이벤트**로 즉시 알립니다. 규칙 파이프는 없앱니다. 파이프는 이벤트용 2개만 남습니다(0.5절).
-> 6. **규칙 해석 DLL 분리**: YAML 해석·검증 코드는 `purplex-rules.dll` 하나에 둡니다. 에이전트는 이것으로 **정책 검증**을 하고 정규화된 YAML을 공유 메모리에 올립니다. 후킹 DLL은 같은 DLL로 **안전하게 읽고 다시 확인**한 뒤 적용하고, 결과를 에이전트에 보고합니다(5.3.8절).
+> 6. **규칙 해석 DLL 분리**: JSON 해석·검증 코드는 `purplex-rules.dll` 하나에 둡니다. 에이전트는 이것으로 **정책 검증**을 하고 정규화된 JSON을 공유 메모리에 올립니다. 후킹 DLL은 같은 DLL로 **안전하게 읽고 다시 확인**한 뒤 적용하고, 결과를 에이전트에 보고합니다(5.3.8절).
 > 7. **구현 언어 확정**: 에이전트(`purplex-agent`)는 **C#(.NET)**, 나머지 네이티브(`purplex-ldap`, `purplex-rpc`, `purplex-rules`)는 **C++**로 개발합니다. 에이전트는 `purplex-rules.dll`을 P/Invoke로 부릅니다(D-20). 소스는 `purplex-agent`, `purplex-ldap`, `purplex-rpc`, `purplex-rules`, `install` 모듈로 나눕니다(4.2절).
 
 ---
@@ -51,7 +51,7 @@
 ### 0.3 규칙(rule)과 판정(verdict)
 
 - **규칙**: "누가, 어디서, 무엇을 하면, 허용(allow)할지 차단(block)할지"를 적은 항목입니다. 예: "`unicodePwd` 속성을 검색하는 요청은 차단한다."
-- **규칙 파일**: 규칙들은 **YAML 파일**(사람이 읽고 쓰기 쉬운 들여쓰기 기반 설정 형식)에 적습니다. LDAP 규칙과 RPC 규칙이 같은 구조를 씁니다. 에이전트와 네이티브 DLL 모두 같은 규칙 해석 DLL(`purplex-rules.dll`)로 이 YAML을 읽습니다. 작성법은 부록 A에 있습니다.
+- **규칙 파일**: 규칙들은 **JSON 파일**(`{ }`와 `[ ]`로 구조를 적는 데이터 형식)에 적습니다. LDAP 규칙과 RPC 규칙이 같은 구조를 씁니다. 에이전트와 네이티브 DLL 모두 같은 규칙 해석 DLL(`purplex-rules.dll`)로 이 JSON을 읽습니다. 작성법은 부록 A에 있습니다.
 - **판정**: 요청 하나가 들어왔을 때 규칙들을 보고 allow/block을 정하는 일입니다. **이 제품에서 판정은 보호 대상 프로세스 안의 DLL이 직접 합니다.** 에이전트는 규칙을 검증해 전달하고 결과만 받습니다.
 - **감사(audit)**: 판정 결과를 기록으로 남기는 일입니다. 차단이든 허용이든 "무슨 일이 있었는지"를 이벤트로 남겨 수집 서버로 보냅니다.
 
@@ -144,7 +144,7 @@ LSASS 안의 DLL과 에이전트 서비스는 서로 다른 프로세스입니�
 
 ### 1.1 제품 한 줄 정의
 
-Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안의 LDAP 요청과 여러 프로세스의 RPC 호출을 가로채고, 중앙 포털에서 YAML로 배포한 규칙으로 그 자리에서 허용/차단을 정하며, 그 결과를 감사 이벤트로 Collector 서버에 보내는 보안 에이전트**입니다.
+Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안의 LDAP 요청과 여러 프로세스의 RPC 호출을 가로채고, 중앙 포털에서 JSON으로 배포한 규칙으로 그 자리에서 허용/차단을 정하며, 그 결과를 감사 이벤트로 Collector 서버에 보내는 보안 에이전트**입니다.
 
 ### 1.2 배경
 
@@ -162,7 +162,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | --- | --- |
 | DC 안에서 LDAP·RPC 공격을 **실시간으로 차단**한다 | 차단 규칙에 맞는 요청이 처리되기 전에 거부된다. LDAP은 "결과 0건" 또는 "권한 부족(오류 코드 50)", RPC는 "접근 거부(ACCESS_DENIED)"로 끝난다 |
 | 판정을 **빠짐없이 기록**한다 | 어떤 규칙에도 맞지 않는 요청도 기록된다. Collector가 꺼져 있어도 디스크 용량 한도 안에서는 이벤트를 잃지 않는다 |
-| 규칙을 **한 가지 형식으로, 포털에서 한 번에 배포**한다 | LDAP·RPC 규칙을 같은 YAML 구조로 쓰고, 포털에서 배포하면 둘 다 10초 안에 DLL에 반영된다 |
+| 규칙을 **한 가지 형식으로, 포털에서 한 번에 배포**한다 | LDAP·RPC 규칙을 같은 JSON 구조로 쓰고, 포털에서 배포하면 둘 다 10초 안에 DLL에 반영된다 |
 | DC를 **절대 멈추지 않는다** | 후킹 안의 예외는 허용으로 넘기고(fail-open), 함수 주소가 불확실하면 주입하지 않는다(fail-closed). LSASS 크래시나 반복 재부팅이 0건이다 |
 | 규칙이 많아져도 **느려지지 않는다** | 규칙 8,192개에서도 LDAP 요청 하나의 판정이 10µs(백만분의 10초) 이하, RPC는 1µs 이하다 (개발 PC 기준) |
 | 운영자가 **혼자서 설치·점검·장애 대응**을 할 수 있다 | 운영 가이드의 체크리스트만으로 인수 점검, 장애 대응, 진단 자료 수집을 할 수 있다 |
@@ -173,7 +173,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 | 역할 | 하는 일 | 주로 신경 쓰는 것 |
 | --- | --- | --- |
-| 보안 관리자 | 포털에서 규칙(YAML)을 만들고 배포하고 이벤트를 분석 | 규칙이 의도대로 적용됐는지(이벤트에 적힌 규칙 이름), 보호가 빠진 프로세스가 있는지 |
+| 보안 관리자 | 포털에서 규칙(JSON)을 만들고 배포하고 이벤트를 분석 | 규칙이 의도대로 적용됐는지(이벤트에 적힌 규칙 이름), 보호가 빠진 프로세스가 있는지 |
 | AD/DC 운영자 | DC에 에이전트를 설치·업그레이드·제거하고 서비스를 돌봄 | 화면 없이 설치하기, 재부팅 피하기, 큐·디스크·인증서 관리, 장애 대응 절차 |
 | SOC 분석가 | Collector/포털 화면에서 이벤트를 검색하고 알림을 설정 | 이벤트 필드가 정확한지, 이벤트 종류·심각도 분류 |
 | 에이전트 개발자(C#) | `purplex-agent` 모듈 개발: 서비스·통신·큐·설정·규칙 검증·DLL 넣기·Windows 내장 필터. `purplex-rules.dll`을 P/Invoke로 호출 | 코드 경계가 깔끔한지, 테스트하기 쉬운지 |
@@ -188,7 +188,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 1. **LDAP 보호**: LSASS에 DLL 주입, LDAP 처리 함수 후킹, 규칙 판정, 감사 이벤트 생성
 2. **RPC 보호**: RPC를 쓰는 프로세스들에 DLL 넣기(에이전트가 담당), 규칙 판정, Windows 내장 RPC 필터, 주입이 빠진 프로세스 찾기
-3. **규칙 정의 파일(YAML)**: LDAP·RPC 공통 문서 구조, 검증, 정규화, 공유 메모리 전달, 네이티브의 YAML 직접 해석(규칙 해석 DLL `purplex-rules.dll`)
+3. **규칙 정의 파일(JSON)**: LDAP·RPC 공통 문서 구조, 검증, 정규화, 공유 메모리 전달, 네이티브의 JSON 직접 해석(규칙 해석 DLL `purplex-rules.dll`)
 4. **규칙 판정 원칙**(LDAP·RPC 공통)
 5. **포털과의 통신**: 등록, 생존 신호(하트비트), 상태 보고, 규칙 받기/보내기, 로그 제어
 6. **Collector로 이벤트 전송**: gRPC 스트리밍, Collector 서버 목록 자동 발견, 여러 대에 나눠 보내기, 암호화 통신
@@ -200,8 +200,8 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 ### 3.2 이 제품이 하지 않는 일 (제외)
 
-- 포털과 Collector 서버 자체(별도 제품). 이 문서는 에이전트가 **지켜야 할 약속(계약)**만 정합니다. 단, 규칙 형식이 YAML로 바뀌므로 포털이 YAML 문서를 만들고 보내야 합니다(7장).
-- 규칙의 **판정 범위 확장**. 이번 개정은 형식만 YAML로 바꾸며, 새 조건 종류나 새 판정 방식은 추가하지 않습니다.
+- 포털과 Collector 서버 자체(별도 제품). 이 문서는 에이전트가 **지켜야 할 약속(계약)**만 정합니다. 단, RPC 규칙 형식이 JSON으로 바뀌므로 포털이 LDAP·RPC 모두 JSON 문서를 만들고 보내야 합니다(7장).
+- 규칙의 **판정 범위 확장**. 이번 개정은 형식(통합 JSON)만 바꾸며, 새 조건 종류나 새 판정 방식은 추가하지 않습니다.
 - RPC DLL 주입이 빠진 프로세스에 **다시 주입 시도**하기. 기존 제품은 "빠진 프로세스를 찾아 알리기"까지만 하고, 재시도는 나중에 결정하기로 했습니다. **[미결]**
 - LSA 보호(RunAsPPL, LSASS를 보호 프로세스로 띄우는 Windows 설정)가 켜진 서버의 LSASS 주입. 일반 코드 서명으로는 불가능합니다.
 - Linux 등 Windows가 아닌 플랫폼
@@ -216,22 +216,22 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 │  lsass.exe (SYSTEM 권한)                     RPC를 쓰는 프로세스들 (spoolsv, svchost, lsass …)       │
 │  ├─ ntdsai.dll         ← AD 데이터베이스 엔진 ├─ rpcrt4.dll         ← Windows RPC 런타임            │
 │  ├─ purplex-ldap.dll   ← 후킹·판정·집행·이벤트 ├─ purplex-rpc.dll    ← 후킹·판정·집행·이벤트        │
-│  └─ purplex-rules.dll  ← 규칙 YAML 읽기·확인  └─ purplex-rules.dll  ← 규칙 YAML 읽기·확인           │
+│  └─ purplex-rules.dll  ← 규칙 JSON 읽기·확인  └─ purplex-rules.dll  ← 규칙 JSON 읽기·확인           │
 │     ▲ 공유 메모리 PurplexLdapRules  │ 파이프      ▲ 공유 메모리 PurplexRpcRules  │ 파이프            │
 │     │ + 변경 알림 이벤트            │ Ldap       │ + 변경 알림 이벤트           │ Rpc               │
 │     │ (에이전트 → DLL)              ▼ Events     │ (에이전트 → DLL)             ▼ Events            │
 │  ┌──────────────────── 에이전트 Windows 서비스 purplex-agent.exe (LocalSystem 권한) ──────────┐   │
 │  │ LDAP·RPC DLL 넣기 · 주입 상태 조사 · 함수 주소 확보 · Windows 내장 RPC 필터 관리           │   │
-│  │ purplex-rules.dll로 규칙 YAML 검증·정규화 → 저장 → 공유 메모리에 쓰기 → 적용 결과 확인     │   │
+│  │ purplex-rules.dll로 규칙 JSON 검증·정규화 → 저장 → 공유 메모리에 쓰기 → 적용 결과 확인     │   │
 │  │ 이벤트 처리 · 메모리 큐 + WAL · 상태 판정 · 로그 · Prometheus 지표                          │   │
 │  └───────────────────────────────────────────────────────────┬────────────────────────┬───────┘   │
 │                                                              │                        │           │
-│  규칙 파일:  ldap-rules.yaml · rpc-rules.yaml · rpc-platform-filters.yaml  (ProgramData\…\rules)     │
+│  규칙 파일:  ldap-rules.json · rpc-rules.json · rpc-platform-filters.json  (ProgramData\…\rules)     │
 └──────────────────────────────────────────────────────────────┼────────────────────────┼───────────┘
                                                                │ WebSocket + REST (토큰 인증)
                                                                ▼                        │ gRPC 스트리밍 (인증서 암호화 선택)
                                                        관리 포털                        ▼
-                                                       (규칙 YAML 배포 · 명령 · 상태)   Collector 서버들 (여러 대에 돌아가며 전송)
+                                                       (규칙 JSON 배포 · 명령 · 상태)   Collector 서버들 (여러 대에 돌아가며 전송)
 ```
 
 ### 4.1 설치되는 실행 파일 (5개)
@@ -241,7 +241,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | `purplex-agent.exe` | 에이전트 서비스(LocalSystem) | 서비스 본체. DLL 넣기와 주입 상태 조사, 함수 주소 확보, 규칙 검증·정규화·저장·공유 메모리 쓰기, Windows 내장 RPC 필터, 포털·Collector 통신, 큐·WAL, 상태·로그. 운영자용 명령(`validate`, `injection`, `filters` 등, 5.10절)도 같은 exe의 하위 명령으로 둔다 |
 | `purplex-ldap.dll` | LSASS 안 | LDAP 후킹·판정·집행, 이벤트 큐와 전송 스레드(기존의 LDAP 후킹 DLL과 이벤트 DLL을 합침) |
 | `purplex-rpc.dll` | RPC를 쓰는 각 프로세스 안 | RPC 후킹·판정·집행, 이벤트 큐와 전송 스레드(기존의 RPC 후킹 DLL과 이벤트 DLL을 합침) |
-| `purplex-rules.dll` | 에이전트, LSASS, RPC 프로세스 모두 | 규칙 YAML 해석·검증·정규화. 에이전트와 두 후킹 DLL이 **같은 파일**을 불러 쓴다(5.3.8절) |
+| `purplex-rules.dll` | 에이전트, LSASS, RPC 프로세스 모두 | 규칙 JSON 해석·검증·정규화. 에이전트와 두 후킹 DLL이 **같은 파일**을 불러 쓴다(5.3.8절) |
 | `symsrv.dll` | 에이전트 | Microsoft 심볼 서버 연동. 포털에서 함수 주소를 받지 못할 때만 쓰는 대체 경로(FR-LDAP-01) |
 
 - 기존 제품은 실행 파일이 9개였습니다(서비스 exe, LDAP 후킹·이벤트 DLL, RPC 후킹·이벤트 DLL, RPC 매니저 exe, 심볼 연동 DLL, 진단 스크립트 등). 매니저를 없애고 이벤트 DLL을 후킹 DLL에 합쳐 5개로 줄입니다.
@@ -251,7 +251,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 **핵심 네 가지**
 
 1. 프로세스는 셋입니다: **에이전트 서비스**, 에이전트가 DLL을 넣는 **LSASS**, 그리고 에이전트가 DLL을 넣는 **RPC를 쓰는 프로세스들**. 별도 RPC 매니저 서비스는 없습니다.
-2. **규칙은 처음부터 끝까지 YAML입니다.** 포털과 운영자가 쓴 YAML을 에이전트가 검증해 **정규화된 YAML**로 저장하고 공유 메모리에 올리면, 네이티브 DLL이 **같은 YAML을 직접 읽습니다.** 중간에 다른 형식으로 바꾸는 단계가 없습니다. YAML을 읽고 검사하는 코드는 `purplex-rules.dll` 하나에 있고, 에이전트와 DLL이 함께 씁니다(D-11).
+2. **규칙은 처음부터 끝까지 JSON입니다.** 포털과 운영자가 쓴 JSON을 에이전트가 검증해 **정규화된 JSON**으로 저장하고 공유 메모리에 올리면, 네이티브 DLL이 **같은 JSON을 직접 읽습니다.** 중간에 다른 형식으로 바꾸는 단계가 없습니다. JSON을 읽고 검사하는 코드는 `purplex-rules.dll` 하나에 있고, 에이전트와 DLL이 함께 씁니다(D-11).
 3. **판정은 DLL이 합니다.** 에이전트는 규칙을 전달하고, 이벤트를 받아 나르고, 상태를 보고할 뿐 규칙을 다시 계산하지 않습니다.
 4. 에이전트가 죽어도 DLL은 보호 대상 프로세스 안에 남아 **마지막 규칙으로 계속 보호**합니다.
 
@@ -264,7 +264,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | `purplex-agent` | C# (.NET 8) | `purplex-agent.exe` | 에이전트 서비스. DLL 넣기·주입 조사, 함수 주소 확보, 규칙 검증·정규화·저장·공유 메모리 쓰기, Windows 내장 RPC 필터, 포털·Collector 통신, 큐·WAL, 상태·로그, 운영자 하위 명령(FR-INSTALL-13). `purplex-rules.dll`을 P/Invoke로 호출 |
 | `purplex-ldap` | C++ | `purplex-ldap.dll` | LSASS 안의 LDAP 후킹·판정·집행과 이벤트 큐·전송. `purplex-rules`를 링크 |
 | `purplex-rpc` | C++ | `purplex-rpc.dll` | RPC 프로세스 안의 RPC 후킹·판정·집행과 이벤트 큐·전송. `purplex-rules`를 링크 |
-| `purplex-rules` | C++ | `purplex-rules.dll` | 규칙 YAML 해석·검증·정규화(5.3.8절). 세 곳(에이전트 P/Invoke, 두 후킹 DLL 링크)이 공유. C 호환 내보내기(extern "C")로 함수를 공개 |
+| `purplex-rules` | C++ | `purplex-rules.dll` | 규칙 JSON 해석·검증·정규화(5.3.8절). 세 곳(에이전트 P/Invoke, 두 후킹 DLL 링크)이 공유. C 호환 내보내기(extern "C")로 함수를 공개 |
 | `install` | WiX + 스크립트 | `PurplexAgent.msi` | MSI 설치 프로젝트와 처음부터 끝까지 빌드하는 스크립트(FR-INSTALL-10), 코드 서명 |
 
 - **공용 자원**: `contracts`(에이전트↔네이티브 공용 예시 파일·proto, NFR-08), `docs`(이 문서 등)는 모듈 바깥 최상위에 둡니다.
@@ -306,9 +306,9 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-LDAP-07 | 규칙과 함수 주소는 공유 메모리 `Global\PurplexLdapRules`로 전달한다(0.5절). 에이전트가 쓰고, DLL은 읽기만 한다. 내용은 **후킹 설정 YAML 문서**(`kind: LdapHookConfig`: 함수 주소, 로그 경로, 그리고 검증·정규화를 통과한 LDAP 규칙 문서. 형식은 부록 A.10)다. 에이전트는 새 문서를 이중 버퍼의 빈 칸에 다 쓰고 머리말(일련번호·칸 번호·해시)을 바꾼 뒤 변경 알림 이벤트 `Global\PurplexLdapRulesChanged`를 켠다. 문서가 1MB를 넘으면 쓰지 않고 경고한다. 공유 메모리·이벤트는 SYSTEM만 쓸 수 있게 권한(ACL)을 걸고, NULL DACL을 쓰지 않는다. | M |
+| FR-LDAP-07 | 규칙과 함수 주소는 공유 메모리 `Global\PurplexLdapRules`로 전달한다(0.5절). 에이전트가 쓰고, DLL은 읽기만 한다. 내용은 **후킹 설정 JSON 문서**(`kind: LdapHookConfig`: 함수 주소, 로그 경로, 그리고 검증·정규화를 통과한 LDAP 규칙 문서. 형식은 부록 A.10)다. 에이전트는 새 문서를 이중 버퍼의 빈 칸에 다 쓰고 머리말(일련번호·칸 번호·해시)을 바꾼 뒤 변경 알림 이벤트 `Global\PurplexLdapRulesChanged`를 켠다. 문서가 1MB를 넘으면 쓰지 않고 경고한다. 공유 메모리·이벤트는 SYSTEM만 쓸 수 있게 권한(ACL)을 걸고, NULL DACL을 쓰지 않는다. | M |
 | FR-LDAP-08 | DLL의 규칙 수신 스레드는 변경 알림 이벤트를 **최대 10초** 기다린다. 이벤트가 켜지거나 10초가 지나면 머리말의 일련번호를 보고, 바뀌었으면 문서를 읽어 적용한다. 처음 받을 때는 함수 주소까지 모두 적용해 후킹을 걸고, 그 뒤로는 규칙과 디버그 설정만 바꾼다(주소는 이미 후킹한 곳이므로 바꾸지 않음). 새 규칙을 읽거나 해석하다 실패하면 **이전 규칙을 그대로 쓰고** `config_rejected`를 보낸다(FR-LDAP-09a). | M |
-| FR-LDAP-09 | DLL은 읽은 YAML을 **직접 해석**한다(규칙 수신 스레드에서, `purplex-rules.dll` 사용). 이때 "조건 없음"을 뜻하는 여러 표기(목록 조건의 생략·null·`[]`·`["*"]`, 문자열 조건의 생략·null·`""`·`"*"`)를 내부 표식 하나로 통일하고, 검색 범위(scope)는 base / one level / subtree / 없음 중 하나로 바꾼다. 판정 엔진은 그 표식만 본다. | M |
+| FR-LDAP-09 | DLL은 읽은 JSON을 **직접 해석**한다(규칙 수신 스레드에서, `purplex-rules.dll` 사용). 이때 "조건 없음"을 뜻하는 여러 표기(목록 조건의 생략·null·`[]`·`["*"]`, 문자열 조건의 생략·null·`""`·`"*"`)를 내부 표식 하나로 통일하고, 검색 범위(scope)는 base / one level / subtree / 없음 중 하나로 바꾼다. 판정 엔진은 그 표식만 본다. | M |
 | FR-LDAP-09a | DLL은 문서를 적용할 때마다 이벤트 파이프로 결과를 보고한다: 적용하면 `config_updated`(일련번호, 문서 해시, 규칙 수), 거부하면 `config_rejected`(일련번호, 문서 해시, 이유). 에이전트는 이 보고로 "에이전트가 쓴 문서를 DLL이 실제로 적용했는지"를 판단해 상태와 `dllUpdated`에 반영한다(5.3.8절). | M |
 
 #### 후킹과 요청 처리
@@ -319,7 +319,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | FR-LDAP-11 | 요청 한 건의 처리는 종류와 상관없이 같은 순서다: ① 정보 모으기(누가, 어디서, 무엇을) → ② 판정 → ③ 집행(허용이면 원래 함수 호출, 차단이면 막기) → ④ 감사(이벤트를 큐에 넣기만 하고 즉시 돌아옴). | M |
 | FR-LDAP-12 | 차단 방법은 요청 종류별로 다르다. **검색**은 검색 조건을 "아무것도 안 맞는 조건"으로 바꿔 원래 함수를 호출해 결과를 0건으로 만든다. **그 외(추가·삭제·수정·이름 변경·비교·확장)**는 원래 함수를 부르지 않고 "권한 부족"(LDAP 오류 코드 50)을 돌려준다. | M |
 | FR-LDAP-13 | 요청자 정보는 이렇게 얻는다. **IP·포트**는 연결 생성 함수를 후킹해 연결마다 기록해 둔 값. **사용자**는 로그인(bind) 시 기록한 이름, 없으면 요청 스레드의 토큰에서 얻은 SID(Windows가 계정마다 붙이는 고유 번호)를 `DOMAIN\user`로 바꾼 값, 그것도 안 되면 SID 문자열 그대로. **그룹**은 요청자의 토큰에서 켜진 그룹 SID 목록이며, 그룹 조건이 있는 규칙을 확인할 때만 요청당 최대 한 번 읽는다(비싸기 때문). | M |
-| FR-LDAP-14 | 규칙 묶음(정책)은 한 덩어리의 **불변 스냅샷**으로 만들어 원자적으로 교체한다. 스냅샷에는 원본 규칙, 그룹 이름을 SID로 바꿔 둔 사본, 규칙마다 미리 만든 YAML 한 줄 문자열(이벤트에 실을 "맞은 규칙 내용"), 빠른 판정용 색인, 규칙 묶음의 해시값이 들어 있다. 요청을 처리하는 경로에서는 **잠금도, 외부 조회도, 파일/네트워크 I/O도 하지 않는다.** | M |
+| FR-LDAP-14 | 규칙 묶음(정책)은 한 덩어리의 **불변 스냅샷**으로 만들어 원자적으로 교체한다. 스냅샷에는 원본 규칙, 그룹 이름을 SID로 바꿔 둔 사본, 규칙마다 미리 만든 JSON 한 줄 문자열(이벤트에 실을 "맞은 규칙 내용"), 빠른 판정용 색인, 규칙 묶음의 해시값이 들어 있다. 요청을 처리하는 경로에서는 **잠금도, 외부 조회도, 파일/네트워크 I/O도 하지 않는다.** | M |
 | FR-LDAP-15 | 모든 후킹 함수의 본문은 공용 **예외 울타리(hookGuard)** 안에서 실행한다. 규칙은 네 가지다. (1) 판정 전에 예외나 메모리 접근 오류가 나면 원래 함수를 그냥 호출한다(fail-open). (2) 판정 후(로그·이벤트 중)에 예외가 나면 이미 내린 판정을 유지한다. (3) 원래 함수 자신이 던진 예외는 그대로 통과시키고 다시 부르지 않는다. (4) 하드웨어 오류가 아닌 특수 예외(RPC가 차단을 알리는 신호 등)는 그대로 통과시킨다. | M |
 | FR-LDAP-16 | LSASS 내부 데이터를 읽을 때는 상한을 둔다. 문자열은 1MiB까지만 읽고, 검색 조건의 중첩 깊이에 상한을 둬 조작된 요청이 스택을 넘치게 하지 못하게 한다. 속성이 1,024개를 넘는 이벤트는 버린다. | M |
 
@@ -334,24 +334,24 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 **이 절이 하는 일**: RPC를 쓰는 여러 프로세스에 DLL을 넣고, 규칙으로 RPC 호출을 판정하며, 주입이 빠진 프로세스를 찾아냅니다.
 
-**LDAP과 다른 점**: LDAP은 LSASS 한 프로세스만 다루지만, RPC는 수십 개 프로세스를 다룹니다. 0.3까지는 주입을 별도 RPC 매니저 서비스가 맡았으나, 0.4부터는 **에이전트가 직접** 주입하고 Windows 내장 필터도 만듭니다(매니저 서비스 없음, D-16). 규칙은 LDAP과 같은 **공유 메모리**로 전달하고, 규칙을 적는 YAML 형식도 LDAP과 같습니다.
+**LDAP과 다른 점**: LDAP은 LSASS 한 프로세스만 다루지만, RPC는 수십 개 프로세스를 다룹니다. 0.3까지는 주입을 별도 RPC 매니저 서비스가 맡았으나, 0.4부터는 **에이전트가 직접** 주입하고 Windows 내장 필터도 만듭니다(매니저 서비스 없음, D-16). 규칙은 LDAP과 같은 **공유 메모리**로 전달하고, 규칙을 적는 JSON 형식도 LDAP과 같습니다.
 
 #### 주입과 규칙 전달
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-RPC-01 | 에이전트는 `rpcrt4.dll`(Windows RPC 런타임)을 로드한 프로세스에 `purplex-rpc.dll`을 주입한다. 시작할 때 전체 프로세스를 한 번 훑고, 그 뒤로는 새 프로세스가 생길 때 알림(WMI 이벤트)을 받아 주입한다. 주입은 에이전트 서비스 안의 전용 작업이 맡으며, 주입 실패·보호 프로세스(PPL)·32비트 프로세스는 각각 따로 센다(FR-RPC-09). 별도 매니저 exe를 띄우지 않는다. | M |
-| FR-RPC-02 | RPC 규칙의 **원본은 `rpc-rules.yaml` 파일 하나**다. 에이전트는 받은 YAML을 `purplex-rules.dll`로 검증·정규화해 이 파일에 안전하게(임시 파일에 쓰고 이름 바꾸기) 저장하고, **정규화된 문서를 공유 메모리 `Global\PurplexRpcRules`의 빈 칸에 쓴 뒤** 머리말을 바꾸고 변경 알림 이벤트 `Global\PurplexRpcRulesChanged`를 켠다(0.5절). 공유 메모리·이벤트는 SYSTEM·Administrators·`NT SERVICE\ALL SERVICES`만 읽고 **SYSTEM만 쓰며, NULL DACL을 쓰지 않는다.** 검증에 실패하면 파일·공유 메모리를 바꾸지 않고 오류 목록을 돌려준다. | M |
-| FR-RPC-03 | `purplex-rpc.dll`은 변경 알림 이벤트를 **최대 10초** 기다렸다가 공유 메모리의 YAML 문서를 읽어 직접 해석·적용한다(`purplex-rules.dll` 사용). 해석에 실패하면 이전 규칙을 유지한다. 규칙마다 이름이 들어 있으므로 판정 결과에 그 이름을 실어 보내고, 적용·거부 결과를 이벤트 파이프로 보고한다(`config_updated`/`config_rejected`, FR-LDAP-09a와 같음). | M |
-| FR-RPC-04 | Windows 내장 RPC 필터는 에이전트가 `rpc-platform-filters.yaml`(5.3.5)을 직접 읽어 만든다. 규칙 배포나 파일 변경이 있으면 기존 필터를 모두 지웠다가 다시 만든다. 필터 등록에 실패하면 포털에 원인을 담은 실패 응답을 보내고, 서비스가 재시작하면 다시 시도한다(이때 실패해도 서비스는 멈추지 않고 경고만 남긴다). | M |
+| FR-RPC-02 | RPC 규칙의 **원본은 `rpc-rules.json` 파일 하나**다. 에이전트는 받은 JSON을 `purplex-rules.dll`로 검증·정규화해 이 파일에 안전하게(임시 파일에 쓰고 이름 바꾸기) 저장하고, **정규화된 문서를 공유 메모리 `Global\PurplexRpcRules`의 빈 칸에 쓴 뒤** 머리말을 바꾸고 변경 알림 이벤트 `Global\PurplexRpcRulesChanged`를 켠다(0.5절). 공유 메모리·이벤트는 SYSTEM·Administrators·`NT SERVICE\ALL SERVICES`만 읽고 **SYSTEM만 쓰며, NULL DACL을 쓰지 않는다.** 검증에 실패하면 파일·공유 메모리를 바꾸지 않고 오류 목록을 돌려준다. | M |
+| FR-RPC-03 | `purplex-rpc.dll`은 변경 알림 이벤트를 **최대 10초** 기다렸다가 공유 메모리의 JSON 문서를 읽어 직접 해석·적용한다(`purplex-rules.dll` 사용). 해석에 실패하면 이전 규칙을 유지한다. 규칙마다 이름이 들어 있으므로 판정 결과에 그 이름을 실어 보내고, 적용·거부 결과를 이벤트 파이프로 보고한다(`config_updated`/`config_rejected`, FR-LDAP-09a와 같음). | M |
+| FR-RPC-04 | Windows 내장 RPC 필터는 에이전트가 `rpc-platform-filters.json`(5.3.5)을 직접 읽어 만든다. 규칙 배포나 파일 변경이 있으면 기존 필터를 모두 지웠다가 다시 만든다. 필터 등록에 실패하면 포털에 원인을 담은 실패 응답을 보내고, 서비스가 재시작하면 다시 시도한다(이때 실패해도 서비스는 멈추지 않고 경고만 남긴다). | M |
 
-> **기존 제품과 달라진 점**: 기존 제품은 RPC 규칙을 `key:value`를 공백으로 이어 붙인 한 줄 텍스트로 저장했고, 버전·이름은 주석 줄에 따로 적었습니다. 그래서 "이름이나 버전 문자열에 규칙 표식이 섞이면 규칙으로 오인되는" 문제를 막기 위한 안전장치가 필요했습니다. 이제는 규칙이 처음부터 끝까지 구조화된 YAML이라, 문자열 값은 항상 문자열로만 읽히고 규칙 조건으로 해석될 수 없습니다. 또 기존 RPC 공유 메모리는 NULL DACL(누구나 쓰기 가능)로 만들어졌으나, 이제는 SYSTEM만 쓸 수 있게 막습니다.
+> **기존 제품과 달라진 점**: 기존 제품은 RPC 규칙을 `key:value`를 공백으로 이어 붙인 한 줄 텍스트로 저장했고, 버전·이름은 주석 줄에 따로 적었습니다. 그래서 "이름이나 버전 문자열에 규칙 표식이 섞이면 규칙으로 오인되는" 문제를 막기 위한 안전장치가 필요했습니다. 이제는 규칙이 처음부터 끝까지 구조화된 JSON이라, 문자열 값은 항상 문자열로만 읽히고 규칙 조건으로 해석될 수 없습니다. 또 기존 RPC 공유 메모리는 NULL DACL(누구나 쓰기 가능)로 만들어졌으나, 이제는 SYSTEM만 쓸 수 있게 막습니다.
 
 #### Windows 내장 RPC 필터
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-RPC-05 | Windows 내장 RPC 필터는 **별도 YAML 파일 `rpc-platform-filters.yaml`**(5.3.5)에 적는다. 이 파일은 포털 배포 대상이 아니고 운영자가 직접 편집한다. 포털이 RPC 규칙을 배포해도 이 파일은 **바뀌지 않는다.** | M |
+| FR-RPC-05 | Windows 내장 RPC 필터는 **별도 JSON 파일 `rpc-platform-filters.json`**(5.3.5)에 적는다. 이 파일은 포털 배포 대상이 아니고 운영자가 직접 편집한다. 포털이 RPC 규칙을 배포해도 이 파일은 **바뀌지 않는다.** | M |
 | FR-RPC-06 | 이 파일의 규칙도 RPC 규칙과 같은 판정 원칙(허용 우선, 어느 규칙에도 안 맞는 원격 호출은 허용 + 기록)을 따른다. 에이전트가 Windows 필터를 그 결과가 나오도록 배치한다. 파일이 없거나 규칙이 비어 있으면 필터를 아예 만들지 않는다. 프로토콜 값은 정확한 이름만 쓰고(ncacn_ip_tcp, ncacn_np, ncacn_http, ncalrpc, remote), 함수 번호(opnum) 조건은 지원하는 Windows 버전에서만 필터가 만들어진다. | S |
 | FR-RPC-06a | 필터와 하위 계층(sublayer)은 **영구(PERSISTENT)**로 등록해 재부팅 뒤에도 남게 하되, 에이전트는 **자기만의 공급자(provider) GUID**로 등록하고 제거·재적용 때 그 GUID의 필터만 지운다(다른 제품의 WFP 필터를 건드리지 않기 위해). 제품을 제거하면 이 필터와 하위 계층을 모두 지운다(FR-INSTALL-08). | M |
 | FR-RPC-06b | Windows 내장 필터의 판정 결과는 우리 DLL을 거치지 않으므로 이벤트 파이프로 오지 않는다. 결과는 Windows 보안 로그(RPC 이벤트 5712)에만 남는다. 이를 Collector로 보내려면 에이전트가 보안 로그를 읽어 이벤트로 바꿔야 하며, 이 수집 여부는 **[결정 필요: Q-14]**. 또 opnum 조건 필터가 결과를 로그에 남기게 하려면 시스템 감사 정책(Detailed Tracking > RPC Events)을 켜야 하므로, 에이전트가 이를 켤지도 Q-14에서 함께 정한다. | S |
@@ -375,7 +375,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 ### 5.3 규칙 (FR-RULE)
 
-**이 절이 하는 일**: 규칙을 어떤 파일에 어떤 모양으로 적는지(YAML), 여러 규칙이 동시에 맞을 때 무엇을 따르는지(판정 원칙) 정합니다. LDAP, RPC, Windows 내장 RPC 필터 모두 **같은 문서 구조와 같은 판정 원칙**을 씁니다.
+**이 절이 하는 일**: 규칙을 어떤 파일에 어떤 모양으로 적는지(JSON), 여러 규칙이 동시에 맞을 때 무엇을 따르는지(판정 원칙) 정합니다. LDAP, RPC, Windows 내장 RPC 필터 모두 **같은 문서 구조와 같은 판정 원칙**을 씁니다.
 
 #### 5.3.1 공통 판정 원칙
 
@@ -394,70 +394,72 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 > **예시로 이해하기**
 >
-> ```yaml
-> rules:
->   - name: LAPS 비밀번호 읽기 차단           # 규칙 0
->     action: block
->     match:
->       operations: [search]
->       attributes: [ms-Mcs-AdmPwd]
->   - name: LAPS 관리자 허용                  # 규칙 1
->     action: allow
->     match:
->       operations: [search]
->       attributes: [ms-Mcs-AdmPwd]
->       users: ['CORP\laps-reader']
+> ```json
+> {
+>   "rules": [
+>     { "name": "LAPS 비밀번호 읽기 차단", "action": "block",
+>       "match": { "operations": ["search"], "attributes": ["ms-Mcs-AdmPwd"] } },
+>     { "name": "LAPS 관리자 허용", "action": "allow",
+>       "match": { "operations": ["search"], "attributes": ["ms-Mcs-AdmPwd"],
+>                  "users": ["CORP\\laps-reader"] } }
+>   ]
+> }
 > ```
 >
 > - 일반 사용자 alice가 `ms-Mcs-AdmPwd`를 검색 → 규칙 0만 맞음 → **차단**, 기록.
 > - 관리자 laps-reader가 같은 검색 → 규칙 0도 맞고 규칙 1도 맞음 → allow가 이겨 **허용**, Overrode이므로 **항상 기록**.
 > - 누군가 `cn`을 검색 → 아무 규칙도 안 맞음 → **허용**, 기록.
 
-#### 5.3.2 규칙 파일 형식 (YAML)
+#### 5.3.2 규칙 파일 형식 (JSON)
 
-**왜 YAML인가**: 기존 제품은 LDAP 규칙을 JSON 파일로, RPC 규칙을 `key:value` 한 줄 텍스트로 적어 두 형식을 따로 배워야 했습니다. YAML은 주석을 달 수 있고 들여쓰기로 구조가 보여 사람이 읽고 고치기 쉽습니다. 하나의 형식으로 통일하면 포털, 운영자, 개발자가 같은 도구와 같은 검증 규칙을 씁니다.
+**왜 JSON인가**: 기존 제품은 LDAP 규칙을 JSON 파일로, RPC 규칙을 `key:value` 한 줄 텍스트로 적어 두 형식을 따로 배워야 했습니다. 이 제품은 둘 다 **JSON으로 통일**합니다. JSON은 에이전트(C#)와 네이티브(C++) 양쪽에 성숙한 파서가 있고 문법이 단순해 **두 파서가 같은 글을 다르게 읽을 위험이 작습니다**. 하나의 형식으로 통일하면 포털, 운영자, 개발자가 같은 도구와 같은 검증 규칙을 씁니다. (JSON은 주석을 쓸 수 없으므로 설명은 `description` 키에 적습니다.)
 
 **문서 구조**(LDAP·RPC 공통, 자세한 설명은 부록 A):
 
-```yaml
-apiVersion: purplex/v1        # 형식 버전 (필수)
-kind: LdapRuleSet             # 문서 종류: LdapRuleSet | RpcRuleSet | RpcPlatformFilterSet (필수)
-metadata:                     # 배포 정보 (선택)
-  version: "2026.11.02-1"
-  updatedAt: "2026-11-02T09:00:00Z"
-  description: 본사 DC 기본 정책
-settings:                     # 문서 단위 설정 (선택, 종류별로 다름)
-  debug: false
-rules:                        # 규칙 목록 (필수, 빈 목록 허용)
-  - name: 규칙 이름
-    description: 설명
-    action: block             # allow | block
-    audit: true               # true | false
-    match:                    # 판정 조건 (종류별 키가 다름)
-      operations: [search]
-    except:                   # 면제 조건 (LDAP만)
-      groups: ['CORP\Domain Admins']
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "metadata": {
+    "version": "2026.11.02-1",
+    "updatedAt": "2026-11-02T09:00:00Z",
+    "description": "본사 DC 기본 정책"
+  },
+  "settings": { "debug": false },
+  "rules": [
+    {
+      "name": "규칙 이름",
+      "description": "설명",
+      "action": "block",
+      "audit": true,
+      "match": { "operations": ["search"] },
+      "except": { "groups": ["CORP\\Domain Admins"] }
+    }
+  ]
+}
 ```
+
+- `apiVersion`·`kind`는 필수, `metadata`·`settings`·`except`는 선택입니다. `kind`는 `LdapRuleSet` / `RpcRuleSet` / `RpcPlatformFilterSet` 중 하나, `rules`는 빈 배열(`[]`)을 허용합니다. `except`는 LDAP만, `verbose`는 RPC만 씁니다.
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-RULE-11 | LDAP 규칙, RPC 규칙, Windows 내장 RPC 필터는 모두 위의 **같은 문서 구조**(`apiVersion`, `kind`, `metadata`, `settings`, `rules`)로 정의한다. 규칙 항목의 공통 키(`name`, `description`, `action`, `audit`, `match`)도 같다. 종류마다 다른 것은 `match` 안의 조건 키와 `kind`별 추가 키(`except`, `verbose`, `settings.debug`)뿐이다. | M |
-| FR-RULE-12 | 파일은 UTF-8(BOM 허용)이고 **YAML 1.2** 문법을 따른다. 한 파일에 문서는 하나만 둔다(`---`로 여러 문서 금지). 문서 크기 상한은 1MB다. | M |
-| FR-RULE-13 | **엄격하게 읽는다.** 다음은 모두 문서 전체를 거부한다: 모르는 키(예: `atributes` 오타. 그냥 무시하면 조건이 빠져 규칙이 조용히 넓어지므로), 같은 매핑 안의 중복 키, 앵커·별칭(`&`, `*`로 시작하는 참조. 재사용 폭탄 방지와 단순성을 위해), 사용자 정의 태그(`!` 표기), 값 형식 오류. | M |
-| FR-RULE-14 | 값 형식: `action`은 `allow`/`block`(대소문자 무관, 소문자로 통일. `deny`는 `block`으로 바꾸고 경고), 생략 시 `allow`. `audit`는 불리언 `true`/`false`이며 익숙함을 위해 문자열 `on`/`off`도 받는다. 생략 시 `true`. 그 밖의 값은 거부한다. | M |
+| FR-RULE-12 | 파일은 UTF-8(BOM 허용)이고 **표준 JSON(RFC 8259)** 문법을 따른다. 주석·후행 쉼표(trailing comma)·`NaN`·`Infinity` 같은 확장은 허용하지 않는다. 문서 하나만 담고, 문서 크기 상한은 1MB다. | M |
+| FR-RULE-13 | **엄격하게 읽는다.** 다음은 모두 문서 전체를 거부한다: 모르는 키(예: `atributes` 오타. 그냥 무시하면 조건이 빠져 규칙이 조용히 넓어지므로), 같은 객체 안의 중복 키, 타입 불일치(문자열 자리에 숫자 등), 값 형식 오류, 주석·후행 쉼표. | M |
+| FR-RULE-14 | 값 형식: `action`은 `allow`/`block`(대소문자 무관, 소문자로 통일. `deny`는 `block`으로 바꾸고 경고), 생략 시 `allow`. `audit`는 불리언 `true`/`false`이며 익숙함을 위해 문자열 `"on"`/`"off"`도 받는다. 생략 시 `true`. 그 밖의 값은 거부한다. | M |
 | FR-RULE-15 | `kind`는 받은 경로와 맞아야 한다. LDAP 배포에 `RpcRuleSet`을 보내거나, 모르는 `apiVersion`이면 거부한다. | M |
-| FR-RULE-16 | 검증 오류는 **위치 경로와 이유**를 함께 돌려준다. 형식: `rules[2].match.opnum: 0~65535 범위를 벗어났습니다 (70000)`. 포털은 이 목록(`validation_errors`)을 그대로 보여 줄 수 있다. YAML 문법 오류는 줄·열 번호를 담는다. | M |
-| FR-RULE-17 | 규칙 YAML은 **에이전트와 네이티브가 모두 직접 읽는다.** 에이전트는 받은 문서를 검증·정규화해 저장하고, 공유 메모리로 LDAP DLL(FR-LDAP-07)과 RPC DLL(FR-RPC-02)에 **정규화된 YAML 그대로** 넘긴다. 규칙을 JSON 등 다른 형식으로 바꾸는 단계는 없다. 정규화(5.3.8절)는 **에이전트가 먼저** 하고, DLL은 정규화된 좁은 형태만 다시 읽는다. "조건 없음" 표기 통일, `action` 소문자화, SDDL 별칭을 SID로 바꾸기도 정규화에 포함된다. | M |
-| FR-RULE-18 | 포털 배포로 받은 문서는 `metadata.updatedAt`이 없으면 받은 시각(UTC)을 채우고, `metadata.version`이 없으면 비운 상태(null)로 둔다. 저장할 때는 에이전트가 정규화한 YAML(키 순서 고정, 주석 없음)로 다시 쓴다. 서비스 재시작 때의 재적용은 새 배포가 아니므로 파일을 다시 쓰지 않는다. | M |
-| FR-RULE-19 | 규칙 파일 세 개를 **모두 감시**한다. 운영자가 직접 고치면 자동으로 다시 읽어 **포털 배포와 같은 검증**을 하고, 통과하면 적용, 실패하면 이전 규칙을 유지하고 경고 로그에 오류 목록을 남긴다. 직접 고친 파일은 에이전트가 다시 쓰지 않으므로 운영자의 주석이 남는다. | M |
+| FR-RULE-16 | 검증 오류는 **위치 경로와 이유**를 함께 돌려준다. 형식: `rules[2].match.opnum: 0~65535 범위를 벗어났습니다 (70000)`. 포털은 이 목록(`validation_errors`)을 그대로 보여 줄 수 있다. JSON 문법 오류는 바이트 위치(또는 줄·열)를 담는다. | M |
+| FR-RULE-17 | 규칙 JSON은 **에이전트와 네이티브가 모두 직접 읽는다.** 에이전트는 받은 문서를 검증·정규화해 저장하고, 공유 메모리로 LDAP DLL(FR-LDAP-07)과 RPC DLL(FR-RPC-02)에 **정규화된 JSON 그대로** 넘긴다. 규칙을 다른 형식으로 바꾸는 단계는 없다. 정규화(5.3.8절)는 **에이전트가 먼저** 하고, DLL은 정규화된 형태만 다시 읽는다. "조건 없음" 표기 통일, `action` 소문자화, SDDL 별칭을 SID로 바꾸기도 정규화에 포함된다. | M |
+| FR-RULE-18 | 포털 배포로 받은 문서는 `metadata.updatedAt`이 없으면 받은 시각(UTC)을 채우고, `metadata.version`이 없으면 비운 상태(null)로 둔다. 저장할 때는 에이전트가 정규화한 JSON(키 순서 고정, 사람이 읽을 수 있게 들여쓴 형태)으로 다시 쓴다. 서비스 재시작 때의 재적용은 새 배포가 아니므로 파일을 다시 쓰지 않는다. | M |
+| FR-RULE-19 | 규칙 파일 세 개를 **모두 감시**한다. 운영자가 직접 고치면 자동으로 다시 읽어 **포털 배포와 같은 검증**을 하고, 통과하면 적용, 실패하면 이전 규칙을 유지하고 경고 로그에 오류 목록을 남긴다. 운영자가 직접 고친 파일은, 포털이 다시 배포하기 전까지는 에이전트가 함부로 다시 쓰지 않는다. | M |
 | FR-RULE-20 | 문서를 저장하기 전에 기존 파일을 `.bak`으로 남기고, 임시 파일에 다 쓴 뒤 이름을 바꿔(원자적 저장) 반만 써진 파일이 생기지 않게 한다. | M |
 | FR-RULE-21 | 규칙 이름(`name`)은 한 줄 문자열이다(줄바꿈 거부). 이름은 판정에 쓰지 않고 이벤트의 `matched_rule_name`에 그대로 실린다. 같은 문서 안에서 이름이 겹치면 거부하지 않고 경고만 남긴다(이벤트에서 구분이 어려워지므로 겹치지 않게 쓰기를 권장). | M |
 | FR-RULE-22 | 설치 시 예시 규칙 파일(부록 B의 예시)을 `rules\samples\` 폴더에 함께 넣는다. 예시는 적용되지 않는다. | S |
-| FR-RULE-27 | YAML을 읽고 검사하는 코드는 **규칙 해석 DLL 하나**(`purplex-rules.dll`, C++)에 둔다. `purplex-ldap.dll`과 `purplex-rpc.dll`은 이를 링크해 쓰고, 에이전트(C#)는 같은 DLL을 **P/Invoke**로 부른다. 그래서 "에이전트는 통과시켰는데 DLL은 거부하는" 어긋남이 생기지 않는다. 역할 분담(에이전트=정책 검증+정규화, DLL=안전한 재읽기+적용)은 5.3.8절에 있다. **[결정 필요: D-11]** | M |
-| FR-RULE-28 | LSASS·RPC 프로세스 안의 YAML 해석은 안전 규칙을 지킨다: (1) 후킹 스레드가 아니라 규칙 수신 스레드에서만 해석, (2) 문서 1MB·중첩 깊이 32·규칙 수 상한, (3) 앵커·별칭·태그를 만나면 즉시 중단, (4) 예외가 스레드 밖으로 나가지 않음(모두 잡아 오류 코드로 바꿈), (5) 해석·검증 실패 시 이전 정책 유지, (6) C++ 런타임 정적 링크. 해석기에는 깨진 입력·거대 입력을 넣는 퍼징(fuzzing) 시험을 한다. | M |
-| FR-RULE-29 | 네이티브 YAML 라이브러리 조건: YAML 1.2, 중복 키 감지(라이브러리가 못 하면 `purplex-rules.dll`이 직접 검사), 오류 위치(줄·열) 제공, 예외 없이 오류를 돌려주거나 그렇게 감쌀 수 있음, 정적 링크 가능, 사용 허가(라이선스)가 상용 배포에 맞음. 후보: rapidyaml, yaml-cpp, libyaml. **[결정 필요]** | M |
+| FR-RULE-27 | JSON을 읽고 검사하는 코드는 **규칙 해석 DLL 하나**(`purplex-rules.dll`, C++)에 둔다. `purplex-ldap.dll`과 `purplex-rpc.dll`은 이를 링크해 쓰고, 에이전트(C#)는 같은 DLL을 **P/Invoke**로 부른다. 그래서 "에이전트는 통과시켰는데 DLL은 거부하는" 어긋남이 생기지 않는다. 역할 분담(에이전트=정책 검증+정규화, DLL=안전한 재읽기+적용)은 5.3.8절에 있다. **[결정 필요: D-11]** | M |
+| FR-RULE-28 | LSASS·RPC 프로세스 안의 JSON 해석은 안전 규칙을 지킨다: (1) 후킹 스레드가 아니라 규칙 수신 스레드에서만 해석, (2) 문서 1MB·중첩 깊이 32·규칙 수 상한, (3) 예외가 스레드 밖으로 나가지 않음(모두 잡아 오류 코드로 바꿈), (4) 해석·검증 실패 시 이전 정책 유지, (5) C++ 런타임 정적 링크. 해석기에는 깨진 입력·거대 입력·깊은 중첩을 넣는 퍼징(fuzzing) 시험을 한다. | M |
+| FR-RULE-29 | 네이티브 JSON 라이브러리 조건: 표준 JSON(RFC 8259) 엄격 모드(주석·후행 쉼표 거부), 중복 키 감지(라이브러리가 못 하면 `purplex-rules.dll`이 직접 검사), 오류 위치 제공, 예외 없이 오류를 돌려주거나 그렇게 감쌀 수 있음, 중첩 깊이 상한 설정 가능, 정적 링크 가능, 사용 허가(라이선스)가 상용 배포에 맞음. 후보: RapidJSON, nlohmann/json, simdjson. **[결정 필요]** | M |
 
-#### 5.3.3 LDAP 규칙 (`kind: LdapRuleSet`, 파일 `ldap-rules.yaml`)
+#### 5.3.3 LDAP 규칙 (`kind: LdapRuleSet`, 파일 `ldap-rules.json`)
 
 `match`에 쓰는 조건 키입니다. 목록 조건은 값 여러 개 중 하나만 맞으면 되고(OR), 조건 종류끼리는 모두 맞아야 합니다(AND). 값 하나만 쓸 때도 목록 형식(`[search]`)으로 씁니다.
 
@@ -486,7 +488,7 @@ LDAP 전용 키:
 - 목록 안의 빈 문자열(`[""]`)은 뜻이 모호하므로 거부한다.
 - 검색 조건식 분석 상한: 깊이 32, 항목 512개.
 
-#### 5.3.4 RPC 규칙 (`kind: RpcRuleSet`, 파일 `rpc-rules.yaml`)
+#### 5.3.4 RPC 규칙 (`kind: RpcRuleSet`, 파일 `rpc-rules.json`)
 
 모든 조건은 **값 하나**(목록 아님)이며, 안 쓴 조건은 "조건 없음"입니다. 값 여러 개를 허용하고 싶으면 규칙을 여러 개 씁니다(기존 제품과 같은 판정 범위를 유지하기 위해).
 
@@ -512,7 +514,7 @@ RPC 전용 키:
 - `rules: []`(빈 목록)이면 규칙이 모두 지워지고 "안 맞으면 허용 + 기록" 기본 동작만 남는다.
 - RPC 규칙에는 `except`가 없다.
 
-#### 5.3.5 Windows 내장 RPC 필터 (`kind: RpcPlatformFilterSet`, 파일 `rpc-platform-filters.yaml`)
+#### 5.3.5 Windows 내장 RPC 필터 (`kind: RpcPlatformFilterSet`, 파일 `rpc-platform-filters.json`)
 
 Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows Filtering Platform의 일부)을 쓰는 규칙입니다. 우리 DLL이 아니라 Windows가 판정하므로, DLL이 주입되지 않은 프로세스까지 막을 수 있다는 장점이 있습니다.
 
@@ -548,29 +550,29 @@ Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows 
 
 | 항목 | 기존 제품 | Purplex Agent |
 | --- | --- | --- |
-| LDAP 규칙 파일 | `config.json` (JSON) | `ldap-rules.yaml` (YAML) |
-| RPC 규칙 파일 | `key:value` 한 줄 텍스트 파일(옛 이름은 14장) | `rpc-rules.yaml` (YAML) |
-| Windows 내장 RPC 필터 | RPC 규칙 파일 안의 별도 줄. 포털 배포 때 지워짐 | 별도 파일 `rpc-platform-filters.yaml`. 포털 배포와 무관하게 유지 **[결정 필요: D-12]** |
+| LDAP 규칙 파일 | `config.json` (JSON) | `ldap-rules.json` (JSON) |
+| RPC 규칙 파일 | `key:value` 한 줄 텍스트 파일(옛 이름은 14장) | `rpc-rules.json` (JSON) |
+| Windows 내장 RPC 필터 | RPC 규칙 파일 안의 별도 줄. 포털 배포 때 지워짐 | 별도 파일 `rpc-platform-filters.json`. 포털 배포와 무관하게 유지 **[결정 필요: D-12]** |
 | 문서 구조 | LDAP과 RPC가 서로 다름 | `apiVersion / kind / metadata / settings / rules` 공통 |
 | 버전·배포 시각 | LDAP: JSON 최상위 키, RPC: 파일 첫 줄 주석 | 둘 다 `metadata.version`, `metadata.updatedAt` |
 | 규칙 이름 | LDAP: `name` 키, RPC: 규칙 앞 주석 줄 | 둘 다 `name` 키 |
 | 설명 | LDAP: `info` | 둘 다 `description` |
 | 조건 위치 | 규칙 최상위에 섞여 있음 | `match` 아래로 모음 |
-| audit 값 | LDAP: `"on"/"off"` 문자열, RPC: 불리언 | 둘 다 불리언(`on`/`off` 문자열도 받음) |
+| audit 값 | LDAP: `"on"/"off"` 문자열, RPC: 불리언 | 둘 다 불리언(`"on"`/`"off"` 문자열도 받음) |
 | LDAP debug | `"on"/"off"` 문자열 | `settings.debug` 불리언 |
 | RPC 키 이름 | `opNum`, `addr` | `opnum`, `ip` |
 | 모르는 키 | 무시 | 거부(오타로 규칙이 넓어지는 것을 막기 위해) |
 | 직접 편집 감지 | LDAP: 자동 감지, RPC: 감지 없음(수동 반영 필요) | 둘 다 자동 감지 |
 | 직접 편집한 잘못된 규칙 | LDAP: 일부 경고 후 적용, RPC: DLL이 그 줄만 버림 | 둘 다 문서 전체 거부, 이전 규칙 유지 **[결정 필요: D-13]** |
-| DLL이 받는 형식 | LDAP: JSON, RPC: 텍스트 줄 | 둘 다 정규화된 YAML(네이티브가 직접 해석) |
+| DLL이 받는 형식 | LDAP: JSON, RPC: 텍스트 줄 | 둘 다 정규화된 JSON(네이티브가 직접 해석) |
 | 규칙 전달 통로 | LDAP: 규칙 파이프, RPC: 공유 메모리 | 둘 다 공유 메모리 + 변경 알림 이벤트 **[결정 필요: D-17]** |
 | 규칙 해석 코드 | LDAP·RPC가 각자 파서 보유, 에이전트도 따로 해석 | 규칙 해석 DLL `purplex-rules.dll` 하나를 에이전트·두 DLL이 공유. 에이전트=검증+정규화, DLL=안전한 재읽기+적용 **[결정 필요: D-11]** |
 | 실행 파일 구성 | 서비스 exe + 매니저 exe + 후킹·이벤트 DLL 4종 + 심볼 DLL + 스크립트(9개) | `purplex-agent.exe` + `purplex-ldap.dll` + `purplex-rpc.dll` + `purplex-rules.dll` + `symsrv.dll`(5개) **[결정 필요: D-16]** |
 | RPC 주입 주체 | 별도 RPC 매니저 서비스 | 에이전트 서비스가 직접 **[결정 필요: D-16]** |
-| 이벤트에 실리는 "맞은 규칙 내용"(LDAP) | JSON 문자열(`matched_rule_json`) | YAML 한 줄 문자열(`matched_rule_yaml`) **[결정 필요: D-15]** |
-| 포털 메시지 | JSON 규칙 배열 | YAML 문서 문자열(5.4절) |
+| 이벤트에 실리는 "맞은 규칙 내용"(LDAP) | JSON 문자열(`matched_rule_json`) | JSON 한 줄 문자열(`matched_rule_json`, 통합 스키마) |
+| 포털 메시지 | JSON 규칙 배열 | JSON 문서 문자열(5.4절) |
 
-YAML 작성법과 예시는 **부록 A·B**에 있습니다.
+JSON 작성법과 예시는 **부록 A·B**에 있습니다.
 
 #### 5.3.8 검증 분담: 에이전트와 DLL이 무엇을 확인하나
 
@@ -590,17 +592,17 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 **신뢰 경계**: 매니저가 없어지고 에이전트가 규칙 파일을 감시하므로, DLL에 들어가는 모든 입력은 에이전트를 거칩니다. DLL은 파일을 직접 읽지 않고 공유 메모리만 읽으며, 공유 메모리는 SYSTEM만 쓸 수 있습니다(FR-LDAP-07, FR-RPC-02). 그래서 "에이전트가 검증·정규화한 문서만 DLL에 들어간다"가 성립합니다.
 
-**가장 큰 위험: 두 파서가 같은 글을 다르게 읽는 것**. 에이전트와 DLL이 서로 다른 YAML 라이브러리를 쓰면(특히 에이전트가 .NET이고 DLL이 C++이면), 같은 문서를 다르게 해석할 수 있습니다. 예: `NO`를 문자열로 볼지 false로 볼지, 중복 키 중 어느 값을 쓸지, `010`을 10으로 볼지 8로 볼지. 이를 막는 장치:
+**파서 차이 위험은 작습니다.** 이유는 두 가지입니다. (1) 에이전트(C#)는 JSON을 C# 라이브러리로 직접 파싱하지 않고, 입력 원본을 그대로 `purplex-rules.dll`(C++)에 넘겨 검증·정규화를 시킵니다. 즉 **실제 파서는 C++ 하나**이고, 두 후킹 DLL도 같은 DLL을 씁니다. (2) JSON은 YAML과 달리 `NO`/`yes` 같은 암묵적 불리언, 8진수, 앵커 같은 모호함이 없어 구현 간 해석 차이가 거의 없습니다. 그래도 다음 장치를 둬 "에이전트가 본 것 = DLL이 적용한 것"을 보장합니다.
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-RULE-30 | 에이전트는 검증을 마친 뒤 사람이 쓴 원본이 아니라 **정규화된 좁은 YAML**을 공유 메모리에 올린다. 정규화 규칙: 블록 스타일만, 모든 스칼라를 따옴표로 감싸기, 키 순서 고정, 주석·앵커·태그·빈 줄 없음, 불리언은 `true`/`false`만, 정수는 10진수만. DLL 쪽 해석기는 이 좁은 형태만 받고, 벗어나면 거부한다(그러면 에이전트와 DLL의 해석이 갈릴 여지가 없다). | M |
-| FR-RULE-31 | 에이전트와 DLL은 같은 `purplex-rules.dll`을 쓰되, 저장소의 **공용 예시 파일**(부록 B)을 양쪽 테스트가 함께 읽어 "같은 문서 → 같은 규칙"을 확인한다. 한쪽만 바꾸면 양쪽 테스트가 같이 실패하게 한다(NFR-08). | M |
+| FR-RULE-30 | 에이전트는 검증을 마친 뒤 사람이 쓴 원본이 아니라 **정규화된(canonical) JSON**을 공유 메모리에 올린다. 정규화 규칙: 키 순서 고정, 불필요한 공백 정리(또는 일정한 들여쓰기), 중복 키 제거, 숫자·불리언·문자열 표기 통일(UTF-8, 유니코드 이스케이프 정규화). 문서 해시는 이 정규화된 바이트로 계산한다. DLL은 같은 정규화 함수(`purplex-rules.dll`)를 거친 바이트를 받으므로 해시가 일치한다. | M |
+| FR-RULE-31 | 에이전트와 DLL은 같은 `purplex-rules.dll`을 쓰되, 저장소의 **공용 예시 파일**(부록 B)을 양쪽 테스트가 함께 읽어 "같은 문서 → 같은 규칙·같은 정규화·같은 해시"를 확인한다. 한쪽만 바꾸면 양쪽 테스트가 같이 실패하게 한다(NFR-08). | M |
 | FR-RULE-32 | DLL은 적용·거부 결과를 이벤트 파이프로 보고한다(FR-LDAP-09a). 에이전트는 자기가 쓴 일련번호·해시와 DLL이 보고한 값이 **다르거나**, 정해진 시간 안에 `config_updated`가 오지 않으면 상태를 fail(사유 `LDAP/RPC rules not applied by hook: …`)로 바꾸고 포털에 알린다. 그래서 두 파서가 어긋나도 조용히 지나가지 않는다. | M |
 
 **이 분담의 장점**: 규칙 해석용으로 이미 `purplex-rules.dll`이 있으므로 실행 파일은 5개 그대로입니다. LSASS·RPC 프로세스에 들어가는 판정 코드에서 정책 검증과 오류 메시지 만들기가 빠져 작아집니다. 위치 경로가 붙은 친절한 오류 메시지는 에이전트 쪽에서 만들어 포털·로그에 보냅니다. 운영자용 `purplex-agent.exe validate` 명령도 같은 검증 코드를 씁니다.
 
-**남는 부담**: YAML 해석기가 에이전트와 DLL 양쪽에 필요합니다(둘 다 `purplex-rules.dll`을 쓰므로 코드는 하나지만 로드되는 프로세스는 여럿). DLL 쪽은 정규화된 좁은 형태만 읽으므로 공격면이 작습니다. 에이전트는 C#(.NET)이지만 **YAML 파싱을 C# 라이브러리로 직접 하지 않고**, 입력 원본을 그대로 `purplex-rules.dll`(C++)에 P/Invoke로 넘겨 검증·정규화를 시킵니다. 그래야 에이전트와 DLL이 한 구현을 공유합니다(D-20).
+**남는 부담**: JSON 해석기(`purplex-rules.dll`)가 여러 프로세스에 로드됩니다(에이전트, LSASS, RPC 프로세스마다). 코드는 하나지만 LSASS 안에서도 도므로 FR-RULE-28의 안전 규칙과 퍼징이 필수입니다. 에이전트는 C#(.NET)이지만 **JSON 파싱을 C# 라이브러리로 직접 하지 않고**, 입력 원본을 그대로 `purplex-rules.dll`(C++)에 P/Invoke로 넘겨 검증·정규화를 시킵니다. 그래야 에이전트와 DLL이 한 구현을 공유합니다(D-20).
 
 ### 5.4 포털과의 통신 (FR-PORTAL)
 
@@ -626,17 +628,17 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PORTAL-07 | `ldap_config_push` / `rpc_config_push` data: `{document: "<YAML 문서 전체를 담은 문자열>"}`. 처리 순서: YAML 읽기 → `kind` 확인(`LdapRuleSet` / `RpcRuleSet`) → 검증·정규화(5.3절) → 원자적 저장 → 공유 메모리에 쓰고 변경 알림 이벤트 켜기(LDAP·RPC 모두) → (RPC면) Windows 내장 필터 재적용. 응답 `{header{success, message}, validation_errors?}`. 적용 여부는 DLL의 `config_updated` 보고로 확인한다(FR-RULE-32). | M |
-| FR-PORTAL-08 | 배포 실패 응답 메시지는 원인별로 다르게 쓴다: 해당 보호가 꺼짐(`ProtectionMode`), YAML 문법 오류(줄·열 포함), `kind`/`apiVersion` 불일치, 검증 실패(+`validation_errors`), 파일 쓰기 실패, 공유 메모리 쓰기 실패, (RPC) Windows 내장 필터 등록 실패, DLL이 적용하지 않음(`config_rejected` 또는 시간 초과). 파일은 저장됐으나 적용만 안 된 경우 그 사실을 메시지에 밝힌다. | M |
-| FR-PORTAL-09 | `ldap_config_pull` / `rpc_config_pull` 응답: `{header, document, version, updatedAt}`. `document`는 **지금 디스크에 있는 규칙 YAML 파일 내용 그대로**다(DLL 상태가 아님). `version`/`updatedAt`은 그 문서의 `metadata`에서 꺼낸 값을 편의상 함께 싣는다(없으면 null). LDAP·RPC 응답에 `dllUpdated`(DLL이 이 문서를 실제 적용했는지. DLL의 `config_updated` 보고로 판단하며, 배포 직후 반영 전에는 false일 수 있음)를 더한다. | M |
-| FR-PORTAL-10 | 포털이 보내는 YAML도 5.3절의 엄격한 검증을 받는다. 포털은 저장 단계에서 같은 규칙(조건 없는 allow 거부, 값 형식)을 먼저 검사해 잘못된 규칙이 배포까지 가지 않게 하는 것이 바람직하다(포털 요구사항). | S |
+| FR-PORTAL-07 | `ldap_config_push` / `rpc_config_push` data: `{document: "<JSON 문서 전체를 담은 문자열>"}`. 처리 순서: JSON 읽기 → `kind` 확인(`LdapRuleSet` / `RpcRuleSet`) → 검증·정규화(5.3절) → 원자적 저장 → 공유 메모리에 쓰고 변경 알림 이벤트 켜기(LDAP·RPC 모두) → (RPC면) Windows 내장 필터 재적용. 응답 `{header{success, message}, validation_errors?}`. 적용 여부는 DLL의 `config_updated` 보고로 확인한다(FR-RULE-32). | M |
+| FR-PORTAL-08 | 배포 실패 응답 메시지는 원인별로 다르게 쓴다: 해당 보호가 꺼짐(`ProtectionMode`), JSON 문법 오류(위치 포함), `kind`/`apiVersion` 불일치, 검증 실패(+`validation_errors`), 파일 쓰기 실패, 공유 메모리 쓰기 실패, (RPC) Windows 내장 필터 등록 실패, DLL이 적용하지 않음(`config_rejected` 또는 시간 초과). 파일은 저장됐으나 적용만 안 된 경우 그 사실을 메시지에 밝힌다. | M |
+| FR-PORTAL-09 | `ldap_config_pull` / `rpc_config_pull` 응답: `{header, document, version, updatedAt}`. `document`는 **지금 디스크에 있는 규칙 JSON 파일 내용 그대로**다(DLL 상태가 아님). `version`/`updatedAt`은 그 문서의 `metadata`에서 꺼낸 값을 편의상 함께 싣는다(없으면 null). LDAP·RPC 응답에 `dllUpdated`(DLL이 이 문서를 실제 적용했는지. DLL의 `config_updated` 보고로 판단하며, 배포 직후 반영 전에는 false일 수 있음)를 더한다. | M |
+| FR-PORTAL-10 | 포털이 보내는 JSON도 5.3절의 엄격한 검증을 받는다. 포털은 저장 단계에서 같은 규칙(조건 없는 allow 거부, 값 형식)을 먼저 검사해 잘못된 규칙이 배포까지 가지 않게 하는 것이 바람직하다(포털 요구사항). | S |
 
 #### 로그 제어와 REST 호출
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-PORTAL-11 | 로그 제어 메시지: `log_level_change`(실행 중 로그 수준 변경), `log_runtime`(최근 로그 줄을 돌려주고 실시간 전송 시작, 이후 새 줄은 `log_runtime_appended`로 보냄), `log_runtime_stop`, `log_file_list`(로그 파일 목록), `log_file_download`(파일 전송, 나눠 보낼 수 있음). 모두 `header{success, message}`로 응답한다. | M |
-| FR-PORTAL-12 | 시작할 때 REST(일반 HTTP 요청)로 LDAP 규칙을 미리 받는다: `GET <포털>/api/rule/config/export?agent_id=<id>&kind=LdapRuleSet`, 응답 본문은 YAML(`Content-Type: application/yaml`). 받은 문서는 push와 같은 검증을 거친다. 실패하면 5초 간격 3번 재시도한 뒤 디스크의 `ldap-rules.yaml`로 진행한다. 검증에 실패한 문서는 거부하고 디스크 규칙을 유지한다. RPC 규칙도 같은 방식으로 받을지는 **[결정 필요]**(기존 제품은 LDAP만 미리 받음). | M |
+| FR-PORTAL-12 | 시작할 때 REST(일반 HTTP 요청)로 LDAP 규칙을 미리 받는다: `GET <포털>/api/rule/config/export?agent_id=<id>&kind=LdapRuleSet`, 응답 본문은 JSON(`Content-Type: application/json`). 받은 문서는 push와 같은 검증을 거친다. 실패하면 5초 간격 3번 재시도한 뒤 디스크의 `ldap-rules.json`로 진행한다. 검증에 실패한 문서는 거부하고 디스크 규칙을 유지한다. RPC 규칙도 같은 방식으로 받을지는 **[결정 필요]**(기존 제품은 LDAP만 미리 받음). | M |
 | FR-PORTAL-13 | Collector 서버 목록 조회: `GET <포털>/api/cluster/collectors/running`. 이 호출은 **포털 TLS 설정**(`PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath`)을 따른다(Collector용 gRPC TLS 설정과 다름). 실행 중(RUNNING) 노드가 없거나 상태 값이 빠져 있으면 경고를 남긴다. | M |
 | FR-PORTAL-14 | 상태 보고(HealthInfo)에 필드를 더할 때는 "포털은 모르는 필드를 무시한다"고 가정한다. 필드 이름, 실패 사유 문구, 순서는 한 번 정하면 바꾸지 않는다(포털 화면이 그대로 보여 주므로). | M |
 
@@ -664,8 +666,8 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-COLLECT-07 | LDAP 이벤트 변환(`GrpcOutputMode`): `enriched`(기본)는 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp) + DLL이 보낸 원본 12개 + 맞은 규칙 정보(matched_rule_yaml, matched_rule_name)를 채운다. `raw`는 DLL 원본만 채운다(디버깅용). source_ip는 IPv4 형식으로 통일한다. | M |
-| FR-COLLECT-08 | `matched_rule_name`(LDAP·RPC)과 `matched_rule_yaml`(LDAP만, 맞은 규칙을 YAML 흐름 형식 한 줄로 적은 것. 예: `{name: LAPS 차단, action: block, match: {operations: [search]}}`)은 맞은 규칙이 있으면 **허용이든 차단이든** DLL이 보낸 값 그대로 채우고, 아무 규칙도 안 맞았으면 빈 문자열이다. 에이전트가 다시 계산하지 않는다. | M |
+| FR-COLLECT-07 | LDAP 이벤트 변환(`GrpcOutputMode`): `enriched`(기본)는 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp) + DLL이 보낸 원본 12개 + 맞은 규칙 정보(matched_rule_json, matched_rule_name)를 채운다. `raw`는 DLL 원본만 채운다(디버깅용). source_ip는 IPv4 형식으로 통일한다. | M |
+| FR-COLLECT-08 | `matched_rule_name`(LDAP·RPC)과 `matched_rule_json`(LDAP만, 맞은 규칙을 JSON 한 줄로 적은 것. 예: `{"name":"LAPS 차단","action":"block","match":{"operations":["search"]}}`)은 맞은 규칙이 있으면 **허용이든 차단이든** DLL이 보낸 값 그대로 채우고, 아무 규칙도 안 맞았으면 빈 문자열이다. 에이전트가 다시 계산하지 않는다. | M |
 | FR-COLLECT-09 | event_type 값(LDAP): search→`LDAP_SEARCH_CALL`, add→`LDAP_ADD_CALL`, delete→`LDAP_DELETE_CALL`, modify→`LDAP_MODIFY_CALL`, modifydn→`LDAP_MODIFYDN_CALL`, compare→`LDAP_COMPARE_CALL`, extended→`LDAP_EXTENDED_CALL`, 규칙 갱신→`CONFIG_UPDATED`, 보호 시작/해제→`PROTECTION_ADDED`/`PROTECTION_REMOVED`(내부 번호 257~266). RPC는 `RPC_CALL` 등. | M |
 | FR-COLLECT-10 | 심각도(`level`): 차단이면 Warning, 허용이면 Information(LDAP·RPC 동일). | M |
 | FR-COLLECT-11 | 통신 규격(protobuf, 구글이 만든 메시지 형식 정의 언어)을 바꿀 때 기존 필드 번호를 재사용하거나 바꾸지 않는다. 없애는 필드는 "예약(reserved)" 처리한다. 규격 변경은 Collector·포털과 함께 호환 시험을 해야 끝난다. | M |
@@ -745,7 +747,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FR-CONFIG-03 | 기본 `appsettings.json`에 특정 고객의 URL이나 인증서를 넣지 않는다. 환경별 값은 override와 설치 옵션으로만 다룬다. | M |
 | FR-CONFIG-04 | 설정 키와 기본값은 아래 표를 따른다. 키를 더하거나 기본값을 바꾸면 운영 가이드의 설정 표와 기본값 테스트를 함께 고친다. | M |
 
-> **설정 파일과 규칙 파일은 다릅니다.** `appsettings*.json`은 에이전트 자체의 동작(주소, 주기, 경로)을 정하는 **설정**이고, `*-rules.yaml`은 무엇을 허용·차단할지 정하는 **규칙**입니다. 설정은 기존처럼 JSON으로 둡니다(.NET 표준 설정 방식).
+> **설정 파일과 규칙 파일은 다릅니다.** `appsettings*.json`은 에이전트 자체의 동작(주소, 주기, 경로)을 정하는 **설정**이고, `*-rules.json`은 무엇을 허용·차단할지 정하는 **규칙**입니다. 설정 파일(`appsettings*.json`)과 규칙 파일(`*-rules.json`)은 둘 다 JSON이지만 **역할과 스키마가 다릅니다**. 설정은 .NET 표준 설정 방식, 규칙은 부록 A의 스키마를 따릅니다.
 
 설정 키(`Agent` 구역):
 
@@ -757,9 +759,9 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ServerGrpcUrls | [] | Collector 주소. 비워 두면 런타임에 포털에서 채움 |
 | LdapCollectorUrls / RpcCollectorUrls | 없음 | 비상용 Collector 주소 |
 | ProtectionMode | Both | Ldap / Rpc / Both(둘 다) |
-| LdapRulesPath | `<ProgramData>\rules\ldap-rules.yaml` | LDAP 규칙 파일 |
-| RpcRulesPath | `<ProgramData>\rules\rpc-rules.yaml` | RPC 규칙 파일 |
-| RpcPlatformFiltersPath | `<ProgramData>\rules\rpc-platform-filters.yaml` | Windows 내장 RPC 필터 파일 |
+| LdapRulesPath | `<ProgramData>\rules\ldap-rules.json` | LDAP 규칙 파일 |
+| RpcRulesPath | `<ProgramData>\rules\rpc-rules.json` | RPC 규칙 파일 |
+| RpcPlatformFiltersPath | `<ProgramData>\rules\rpc-platform-filters.json` | Windows 내장 RPC 필터 파일 |
 | LdapHookDllPath | `<ProgramFiles>\purplex-ldap.dll` | LDAP 후킹 DLL 경로. 같은 폴더에 `purplex-rules.dll`이 있어야 함 |
 | RpcHookDllPath | `<ProgramFiles>\purplex-rpc.dll` | RPC 후킹 DLL 경로. 같은 폴더에 `purplex-rules.dll`이 있어야 함 |
 | QueueDirectory / RpcQueueDirectory | `<ProgramData>\ldap-queue` / `rpc-queue` | WAL 폴더 |
@@ -793,7 +795,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FR-INSTALL-01 | 하나의 64비트 MSI(WiX 도구로 제작)로 4.1절의 실행 파일 5개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`)와 설정 기본값, 인증서 샘플, 규칙 예시 파일을 설치한다. 별도 RPC 매니저 exe나 진단 스크립트는 없다(진단은 `purplex-agent.exe`의 하위 명령으로, FR-INSTALL-13). | M |
 | FR-INSTALL-02 | 설치 위치: `Program Files\Purplex\Agent`(5개 파일 전부, 설정, 도구)와 `ProgramData\Purplex\Agent`(규칙, 큐, 인증서, 로그, 토큰) 두 곳으로 **통일**한다. LSASS·RPC 프로세스가 로드하는 네이티브 DLL(`purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`)은 **설치 폴더에서** 전체 경로로 주입한다. `System32`에는 두지 않는다(제거 후 잔존·버전 혼선 방지, D-9). 네이티브 DLL은 C++ 런타임을 안에 포함해(정적 링크) VC++ 재배포 패키지를 따로 설치하지 않는다. | M |
 | FR-INSTALL-03 | 설치 옵션(MSI 속성): `SERVER_PORTAL_URL`, `PROTECTION_MODE`(Ldap/Rpc/Both), `AGENT_PROFILE`(Local/Dev/Production 중 선택), `AGENT_ID`, `USE_TLS`(포털), `GRPC_TLS`(Collector), `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`(설치 중 함수 주소 계산 여부), `REBOOT`. 화면 설치와 `/qn` 무인 설치가 같은 옵션을 쓴다. Collector 주소 입력란은 없다. | M |
-| FR-INSTALL-04 | 설치 중 실행하는 추가 작업(Custom Action)과 순서: 파일 복사 → override 설정 파일 생성 → 포털 토큰 저장(고정 토큰을 DPAPI로 암호화, 설치·재설치·업그레이드마다 덮어씀) → 빈 규칙 파일 생성(`ldap-rules.yaml`, `rpc-rules.yaml`을 `rules: []`로, 없을 때만) → 함수 주소 계산(선택, 실패해도 설치는 계속) → 서비스 등록·시작. RPC 주입과 Windows 내장 필터는 서비스가 시작하며 스스로 하므로 별도 등록 작업이 없다. | M |
+| FR-INSTALL-04 | 설치 중 실행하는 추가 작업(Custom Action)과 순서: 파일 복사 → override 설정 파일 생성 → 포털 토큰 저장(고정 토큰을 DPAPI로 암호화, 설치·재설치·업그레이드마다 덮어씀) → 빈 규칙 파일 생성(`ldap-rules.json`, `rpc-rules.json`을 `rules: []`로, 없을 때만) → 함수 주소 계산(선택, 실패해도 설치는 계속) → 서비스 등록·시작. RPC 주입과 Windows 내장 필터는 서비스가 시작하며 스스로 하므로 별도 등록 작업이 없다. | M |
 | FR-INSTALL-05 | Windows 서비스 등록: 서비스 이름 `PurplexAgent`, 표시 이름 `Purplex Agent`, LocalSystem 계정, 자동(지연) 시작, 실패 시 1·2·3차 모두 재시작(5초 뒤, 실패 횟수는 하루 뒤 초기화). | M |
 | FR-INSTALL-06 | `REBOOT=ReallySuppress`로 **DC를 자동 재부팅하지 않는다.** LSASS가 잡고 있는 DLL은 다음 부팅 때 교체되도록 예약되고(Windows의 PendingFileRenameOperations 기능), MSI는 종료 코드 3010("성공, 재부팅 필요")을 돌려줄 수 있다. | M |
 | FR-INSTALL-07 | 재설치·업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\Purplex\Agent\Settings`에 저장)을 미리 채운다. 인증서 3종은 설치할 때마다 덮어쓴다. **[결정 필요: 고객이 바꾼 인증서를 보존할지. 기존 제품은 덮어씀]** | M |
@@ -802,7 +804,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FR-INSTALL-10 | 빌드는 스크립트 하나가 처음부터 끝까지 한다: 규칙 해석 DLL(`purplex-rules.dll`) → LDAP 네이티브 → RPC 네이티브 → 에이전트 게시 → 설치 파일 모으기 → 코드 서명 → MSI 생성 → MSI 서명. | M |
 | FR-INSTALL-11 | 코드 서명: 실행 파일 5개 중 우리가 만든 4개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`; symsrv.dll은 Microsoft 서명)와 MSI에 SHA256 서명과 시각 도장(RFC 3161 타임스탬프)을 붙인다. 서명 인수가 없으면 경고만 내고 서명 없이 빌드한다. WDAC가 켜진 서버에서는 서명자나 파일 해시를 허용 목록에 넣어야 한다. | M |
 | FR-INSTALL-12 | 지원 OS: Windows Server 2016 / 2019 / 2022 DC. 설치 후 5번 이상 재부팅해도 LSASS 크래시(Application 이벤트 1000)와 자동 재부팅이 없어야 한다. | M |
-| FR-INSTALL-13 | 운영자·진단용 명령은 모두 `purplex-agent.exe`의 하위 명령으로 둔다: `validate <파일>`(규칙 YAML 검증, `purplex-rules.dll` 사용), `injection`(RPC 주입 현황, FR-RPC-10), `filters`(현재 Windows 내장 RPC 필터 보기), `offsets`(함수 주소 계산 결과 보기), `status`(상태 요약). 서비스로 실행할 때와 명령으로 실행할 때를 인수로 구분한다. | S |
+| FR-INSTALL-13 | 운영자·진단용 명령은 모두 `purplex-agent.exe`의 하위 명령으로 둔다: `validate <파일>`(규칙 JSON 검증, `purplex-rules.dll` 사용), `injection`(RPC 주입 현황, FR-RPC-10), `filters`(현재 Windows 내장 RPC 필터 보기), `offsets`(함수 주소 계산 결과 보기), `status`(상태 요약). 서비스로 실행할 때와 명령으로 실행할 때를 인수로 구분한다. | S |
 
 ### 5.11 시작·종료·제거 동작과 실패 시 동작 (FR-LIFE)
 
@@ -810,7 +812,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | 상황 | 에이전트 | DLL(LSASS 안) |
 | --- | --- | --- |
-| 서비스 시작 | 토큰 읽기 → 함수 주소 확보 → 포털 REST로 규칙 미리 받기 → 규칙 YAML 검증·정규화 → 공유 메모리에 쓰기 → LDAP 주입(또는 재연결)·RPC 주입 시작·Windows 내장 필터 적용 → 포털 WebSocket `register` → Collector 목록 받기 → 파이프라인·상태·주입 조사·규칙 파일 감시 루프 시작. 주입에 실패해도 서비스는 계속 돈다 | 변경 알림 대기 → 첫 규칙 읽기 → 후킹 → `protection_added` |
+| 서비스 시작 | 토큰 읽기 → 함수 주소 확보 → 포털 REST로 규칙 미리 받기 → 규칙 JSON 검증·정규화 → 공유 메모리에 쓰기 → LDAP 주입(또는 재연결)·RPC 주입 시작·Windows 내장 필터 적용 → 포털 WebSocket `register` → Collector 목록 받기 → 파이프라인·상태·주입 조사·규칙 파일 감시 루프 시작. 주입에 실패해도 서비스는 계속 돈다 | 변경 알림 대기 → 첫 규칙 읽기 → 후킹 → `protection_added` |
 | 서비스 재시작·업그레이드·재부팅 전 종료 | 파이프와 핸들만 정리, DLL 빼기 신호는 보내지 않음(공유 메모리는 DLL이 열고 있어 사라지지 않음), 종료 상태 하트비트 전송, 메모리 큐를 WAL로 옮김 | 보호 대상 프로세스에 남아 마지막 규칙으로 계속 보호. 이벤트는 큐에 쌓였다가 재연결 후 전송 |
 | 제품 제거 | 제거 표시 파일 감지 → LDAP DLL 빼기 신호 → Windows 내장 필터 삭제 → `unregister` | 10초 안에 후킹 해제 → `protection_removed` → 스스로 언로드 |
 | 운영자가 규칙 파일을 직접 고침 | 변경 감지 → 검증·정규화 → 통과하면 공유 메모리 갱신·알림, 실패하면 이전 규칙 유지 + 경고 | 변경 알림(최대 10초)에 새 규칙 |
@@ -824,8 +826,8 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | --- | --- | --- |
 | 함수 주소 하나라도 못 구함 | 주입하지 않음, 에이전트는 계속 실행 | fail-closed(주입 안 함) |
 | DLL이 첫 규칙을 못 받음·주소 누락 | `protection_removed` 보내고 스스로 빠짐 | 보호 없음(로그) |
-| 규칙 YAML 검증 실패(배포·직접 편집 모두) | 문서 전체 거부, 이전 규칙 유지 | 마지막 정상 규칙 |
-| DLL이 새 규칙 YAML을 읽다 실패 | 이전 규칙 유지, `config_rejected` 보고 → 에이전트 상태 fail | 마지막 정상 규칙 |
+| 규칙 JSON 검증 실패(배포·직접 편집 모두) | 문서 전체 거부, 이전 규칙 유지 | 마지막 정상 규칙 |
+| DLL이 새 규칙 JSON을 읽다 실패 | 이전 규칙 유지, `config_rejected` 보고 → 에이전트 상태 fail | 마지막 정상 규칙 |
 | 에이전트·DLL 파서가 같은 문서를 다르게 읽음 | DLL 보고 해시가 에이전트 것과 달라 상태 fail(FR-RULE-32) | 드러남(조용히 지나가지 않음) |
 | 규칙이 오기 전에 요청이 들어옴 | 빈 규칙 = 전부 허용 + 기록 | fail-open |
 | 후킹 안에서 예외·메모리 오류 | 판정 전이면 원래 함수 호출, 후면 판정 유지 | fail-open / 판정 보존 |
@@ -846,14 +848,14 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 분류 | 요구사항 |
 | --- | --- | --- |
-| NFR-01 | 안전성 | LSASS·RPC 프로세스 안에서 도는 코드는 기다리는 I/O, 긴 대기, 되돌아오는 LDAP 조회, 상한 없는 큐를 금지한다. 후킹 본문은 예외 울타리를 반드시 통과한다. 여러 스레드가 함께 보는 데이터는 "원자적으로 바꿔 끼우는 스냅샷"과 "잠금으로 보호하는 연결 목록" 둘뿐이다. LSASS 안의 YAML 해석은 FR-RULE-28의 안전 규칙을 지킨다. |
+| NFR-01 | 안전성 | LSASS·RPC 프로세스 안에서 도는 코드는 기다리는 I/O, 긴 대기, 되돌아오는 LDAP 조회, 상한 없는 큐를 금지한다. 후킹 본문은 예외 울타리를 반드시 통과한다. 여러 스레드가 함께 보는 데이터는 "원자적으로 바꿔 끼우는 스냅샷"과 "잠금으로 보호하는 연결 목록" 둘뿐이다. LSASS 안의 JSON 해석은 FR-RULE-28의 안전 규칙을 지킨다. |
 | NFR-02 | 성능 | 판정 시간이 규칙 수에 거의 비례하지 않는다(5.3.6). 정상일 때 에이전트 큐는 디스크를 쓰지 않는다. "안 맞는 요청도 기록"하므로 늘어난 이벤트 양을 큐·파이프·gRPC가 감당해야 한다. |
 | NFR-03 | 내구성 | Collector 장애 중 이벤트 유실 0(디스크 한도 안). 서비스 강제 종료나 VM 전원 차단 뒤 재시작해도 WAL이 깨진 부분을 건너뛰고 계속 처리한다. |
-| NFR-04 | 보안 | LDAP 이벤트 파이프·규칙 공유 메모리는 SYSTEM만, RPC 이벤트 파이프·RPC 규칙 공유 메모리는 SYSTEM·Administrators·`NT SERVICE\ALL SERVICES`만 접근(0.5절). **규칙 공유 메모리는 어느 경우에도 SYSTEM만 쓰며 NULL DACL을 쓰지 않는다**(기존 제품의 RPC 공유 메모리 NULL DACL 결함을 고침). 포털 토큰은 암호화·숨김·권한 제한, 로그 금지. 개인키 반출 금지, 운영에서 인증서 검증 우회 금지. 규칙 이름·버전 같은 자유 텍스트가 규칙 조건으로 해석되는 일이 없어야 한다(구조화된 YAML로만 전달). YAML은 앵커·별칭·태그를 금지해 파서 공격면을 줄인다. DLL에 들어가는 규칙은 모두 에이전트가 검증·정규화한 것뿐이고, 정규화된 좁은 형태만 받으므로 두 파서가 어긋날 여지가 작다(5.3.8절). |
+| NFR-04 | 보안 | LDAP 이벤트 파이프·규칙 공유 메모리는 SYSTEM만, RPC 이벤트 파이프·RPC 규칙 공유 메모리는 SYSTEM·Administrators·`NT SERVICE\ALL SERVICES`만 접근(0.5절). **규칙 공유 메모리는 어느 경우에도 SYSTEM만 쓰며 NULL DACL을 쓰지 않는다**(기존 제품의 RPC 공유 메모리 NULL DACL 결함을 고침). 포털 토큰은 암호화·숨김·권한 제한, 로그 금지. 개인키 반출 금지, 운영에서 인증서 검증 우회 금지. 규칙 이름·버전 같은 자유 텍스트가 규칙 조건으로 해석되는 일이 없어야 한다(구조화된 JSON으로만 전달). JSON은 주석·앵커·태그가 없어 YAML보다 파서 공격면이 작다. DLL에 들어가는 규칙은 모두 에이전트가 검증·정규화한 것뿐이고, 실제 파서는 `purplex-rules.dll`(C++) 하나이므로 구현 간 해석 차이가 없다(5.3.8절). |
 | NFR-05 | 호환성 | Windows Server 2016/2019/2022. VC++ 재배포 패키지 없는 서버에서 동작. WDAC 환경은 서명된 빌드. RunAsPPL LSASS는 지원 범위 밖이며 원인을 로그에 분명히 남긴다. |
 | NFR-06 | 운영성 | 운영자가 운영 가이드만으로 설치 후 점검, 설정 변경, 규칙 직접 편집, 인증서 교체, 큐·디스크 점검, 장애 대응, 진단 수집(개인키·이벤트 내용 제외, 개인정보 가림)을 할 수 있다. 규칙 거부 사유는 위치 경로와 함께 로그와 포털 응답에 남는다. |
 | NFR-07 | 관측성 | 하트비트와 상태 응답에 실패 사유가 사람이 읽는 문장으로 실린다. 이벤트에 규칙 묶음 해시가 실려 "어떤 규칙으로 판정했는지" 추적할 수 있다. 규칙 적용 이력 파일로 배포가 적용됐는지 증명한다. |
-| NFR-08 | 테스트 가능성 | 판정·정규화·변환·파싱 같은 순수 논리는 I/O와 분리해 일반 테스트에서 직접 호출한다. 에이전트와 네이티브가 주고받는 데이터 형식은 저장소 안의 **공용 예시 파일**을 양쪽 테스트가 같이 읽는다(한쪽만 바꾸면 양쪽이 같이 실패). 부록 B의 YAML 예시는 그대로 테스트 입력으로 쓰며, 에이전트(`purplex-rules.dll` 호출)와 두 후킹 DLL이 같은 예시에 같은 정규화·판정 결과를 내는지 확인한다(FR-RULE-31). 후킹 본문은 자동 테스트가 없으므로 빌드 + 코드 리뷰 + 실제 서버 시험으로 검증한다. |
+| NFR-08 | 테스트 가능성 | 판정·정규화·변환·파싱 같은 순수 논리는 I/O와 분리해 일반 테스트에서 직접 호출한다. 에이전트와 네이티브가 주고받는 데이터 형식은 저장소 안의 **공용 예시 파일**을 양쪽 테스트가 같이 읽는다(한쪽만 바꾸면 양쪽이 같이 실패). 부록 B의 JSON 예시는 그대로 테스트 입력으로 쓰며, 에이전트(`purplex-rules.dll` 호출)와 두 후킹 DLL이 같은 예시에 같은 정규화·판정 결과를 내는지 확인한다(FR-RULE-31). 후킹 본문은 자동 테스트가 없으므로 빌드 + 코드 리뷰 + 실제 서버 시험으로 검증한다. |
 | NFR-09 | 유지보수성 | 소스는 4.2절 모듈로 나눈다(`purplex-agent` C#, `purplex-ldap`·`purplex-rpc`·`purplex-rules` C++, `install`). 에이전트(C#) 내부 의존 방향: Core(모델·인터페이스·검증) ← Infrastructure / Communication / Injection ← Service(조립), 바깥 프로젝트끼리는 참조하지 않는다. 네이티브는 `purplex-ldap`·`purplex-rpc`가 `purplex-rules`를 링크하고 그 반대는 없다. 파일 300줄, 함수 인자 3개, 주석 비율 같은 구조 제한과 설계 4원칙(응집도·결합도·단일 책임·가독성)을 도구로 검사한다. **[결정 필요: 기존 제품의 개발 하네스(자동 검사·역할별 AI 에이전트)를 얼마나 가져올지]** |
 | NFR-10 | 언어 | 문서·로그·주석은 한국어. 포털로 보내는 메시지 문구는 한 번 정하면 계약이므로 바꾸지 않는다. |
 
@@ -865,19 +867,19 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | 계약 | 쓰는 쪽 → 읽는 쪽 | 형식 요약 |
 | --- | --- | --- |
-| 규칙 YAML 문서 | 포털·운영자 → 에이전트 | `apiVersion: purplex/v1`, `kind: LdapRuleSet / RpcRuleSet / RpcPlatformFilterSet`. 스키마는 부록 A. **포털은 YAML을 만들고 보내도록 바뀌어야 한다** |
-| LDAP 규칙 공유 메모리 | 에이전트 → purplex-ldap.dll | `Global\PurplexLdapRules` + 변경 알림 `Global\PurplexLdapRulesChanged`. 머리말(일련번호·칸 번호·길이·해시) + 이중 버퍼. 내용은 후킹 설정 YAML 문서(`kind: LdapHookConfig`: `offsets`, `logPath`, `ruleSet`). 부록 A.10 |
-| RPC 규칙 공유 메모리 | 에이전트 → purplex-rpc.dll | `Global\PurplexRpcRules` + 변경 알림 `Global\PurplexRpcRulesChanged`. 머리말 + 이중 버퍼 사이에 정규화된 `rpc-rules.yaml` 문서 |
-| 규칙 해석 DLL | purplex-rules.dll → 에이전트·두 후킹 DLL | 같은 YAML에 같은 검증·정규화 결과. 함수: 검증(오류 목록 반환), 정규화(좁은 YAML 반환), 요약(kind, version, 규칙 수). 에이전트는 자기 언어에서 이 DLL을 직접 호출(예: .NET P/Invoke) |
-| LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 | JSON 한 줄씩(NDJSON): Operation, SourceIp, SourcePort, User, Dn, Filter, Scope, Oid, Attributes[], Action("Allowed"/"Blocked"), MatchedRuleName, Overrode, RulesetHash, MatchedRuleYaml, ExemptedRuleIndex, ExemptedRuleName, NativeEventId, Timestamp(밀리초). 관리 이벤트(보호 시작/해제, 규칙 적용·거부) 포함 |
+| 규칙 JSON 문서 | 포털·운영자 → 에이전트 | `apiVersion: purplex/v1`, `kind: LdapRuleSet / RpcRuleSet / RpcPlatformFilterSet`. 스키마는 부록 A. **포털은 RPC 규칙도 JSON 문서로 만들어 보내야 한다** |
+| LDAP 규칙 공유 메모리 | 에이전트 → purplex-ldap.dll | `Global\PurplexLdapRules` + 변경 알림 `Global\PurplexLdapRulesChanged`. 머리말(일련번호·칸 번호·길이·해시) + 이중 버퍼. 내용은 후킹 설정 JSON 문서(`kind: LdapHookConfig`: `offsets`, `logPath`, `ruleSet`). 부록 A.10 |
+| RPC 규칙 공유 메모리 | 에이전트 → purplex-rpc.dll | `Global\PurplexRpcRules` + 변경 알림 `Global\PurplexRpcRulesChanged`. 머리말 + 이중 버퍼 사이에 정규화된 `rpc-rules.json` 문서 |
+| 규칙 해석 DLL | purplex-rules.dll → 에이전트·두 후킹 DLL | 같은 JSON에 같은 검증·정규화 결과. 함수: 검증(오류 목록 반환), 정규화(canonical JSON 반환), 요약(kind, version, 규칙 수). 에이전트(C#)는 P/Invoke로 호출 |
+| LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 | JSON 한 줄씩(NDJSON): Operation, SourceIp, SourcePort, User, Dn, Filter, Scope, Oid, Attributes[], Action("Allowed"/"Blocked"), MatchedRuleName, Overrode, RulesetHash, MatchedRuleJson, ExemptedRuleIndex, ExemptedRuleName, NativeEventId, Timestamp(밀리초). 관리 이벤트(보호 시작/해제, 규칙 적용·거부) 포함 |
 | RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 | JSON 한 줄씩: FunctionName, ProcessID, ProcessName, Protocol, Endpoint, SourceAddress, UuidString, OpNum, ClientName, AuthnLevel, AuthnSvc, SrcPort, DestAddress, DstPort, ClientSID, Action, MatchedRuleName, NativeEventId, Timestamp |
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 | 이벤트 파이프의 관리 이벤트: `config_updated`(일련번호, 문서 해시, 규칙 수) / `config_rejected`(일련번호, 문서 해시, 이유). FR-RULE-32 |
-| Collector gRPC | 에이전트 → Collector | 서비스 3개: `LdapEventCollector.IngestEvents`, `RpcEventCollector.IngestRpcEvents`, `AgentClusterService.GetClusterMembers`. LDAP 이벤트 필드 번호: 1~5 메타, 10~21 DLL 원본, 31 matched_rule_name, 32 matched_rule_yaml(신설, 30 matched_rule_json은 reserved로 폐기, D-15). RPC 이벤트: 1~5 메타, 11~23 DLL 원본, 30 action, 31 level, 32 matched_rule_name |
+| Collector gRPC | 에이전트 → Collector | 서비스 3개: `LdapEventCollector.IngestEvents`, `RpcEventCollector.IngestRpcEvents`, `AgentClusterService.GetClusterMembers`. LDAP 이벤트 필드 번호: 1~5 메타, 10~21 DLL 원본, 30 matched_rule_json, 31 matched_rule_name(기존 제품의 필드 번호 유지). RPC 이벤트: 1~5 메타, 11~23 DLL 원본, 30 action, 31 level, 32 matched_rule_name |
 | 포털 WebSocket | 에이전트 ↔ 포털 | 봉투(FR-PORTAL-02), 메시지 종류(FR-PORTAL-04), 규칙 메시지의 `document` 필드(FR-PORTAL-07, 09) |
-| 포털 REST | 에이전트 → 포털 | `GET /api/rule/config/export?agent_id=…&kind=…`(YAML 응답), `GET /api/cluster/collectors/running`, Bearer 토큰 |
+| 포털 REST | 에이전트 → 포털 | `GET /api/rule/config/export?agent_id=…&kind=…`(JSON 응답), `GET /api/cluster/collectors/running`, Bearer 토큰 |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll | 이벤트 객체 `Global\PurplexLdapUnload` |
 
-> **JSON을 쓰는 곳과 쓰지 않는 곳**: 규칙의 정의·저장·전달(포털 → 에이전트 → DLL)에는 JSON을 쓰지 않고 YAML만 씁니다. 이벤트 파이프(NDJSON), 포털 WebSocket 메시지 봉투, .NET 설정 파일(`appsettings*.json`)은 규칙이 아니므로 이번 개정에서 그대로 JSON입니다. 이것들도 바꿀지는 Q-12에서 정합니다.
+> **어디나 JSON입니다**: 규칙의 정의·저장·전달(포털 → 에이전트 → DLL), 이벤트 파이프(NDJSON), 포털 WebSocket 메시지 봉투, .NET 설정 파일(`appsettings*.json`)이 모두 JSON입니다. 다만 **규칙 JSON**과 **설정 JSON**은 스키마가 다릅니다(규칙은 부록 A, 설정은 5.9절). 규칙·이벤트·메시지·설정이 한 형식이라 도구와 검증을 공유하기 쉽습니다.
 
 ---
 
@@ -886,7 +888,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 위치 | 내용 |
 | --- | --- |
 | `C:\Program Files\Purplex\Agent\` | `purplex-agent.exe`, appsettings*.json, appsettings.override.json, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, symsrv.dll |
-| `C:\ProgramData\Purplex\Agent\rules\` | ldap-rules.yaml(+ .bak), rpc-rules.yaml(+ .bak), rpc-platform-filters.yaml, samples\(예시) |
+| `C:\ProgramData\Purplex\Agent\rules\` | ldap-rules.json(+ .bak), rpc-rules.json(+ .bak), rpc-platform-filters.json, samples\(예시) |
 | `C:\ProgramData\Purplex\Agent\` | rule-apply-history.json(적용 이력), logs\, ldap-hook.log, recent-events.jsonl, ldap-queue\, rpc-queue\, sent-logs\, certs\(client.crt, client.key, collector-ca.crt), .portal-token(숨김) |
 | 레지스트리 | `HKLM\Software\Purplex\Agent\Settings`(설치 입력값), 시스템 환경 변수 `PURPLEX_PROFILE` |
 | Named Pipe | `\\.\pipe\PurplexLdapEvents`(LDAP 이벤트), `\\.\pipe\PurplexRpcEvents`(RPC 이벤트) |
@@ -899,13 +901,13 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 ### 9.1 자동 검증
 
 - 에이전트 테스트: Core, Communication, Injection, Service, Architecture(의존 방향 검사) 단위.
-- **규칙 YAML 검증 테스트**: 부록 B의 올바른 예시는 모두 통과하고, B.4의 잘못된 예시는 모두 지정된 경로·이유로 거부되어야 한다. 예시 파일을 테스트 입력으로 그대로 쓴다.
-- **에이전트·DLL 일치 테스트(파서 차이 방지)**: 같은 예시 문서를 에이전트(`purplex-rules.dll` 호출)와 DLL 양쪽에서 읽어 **같은 정규화 결과·같은 규칙·같은 해시**가 나오는지 확인한다(FR-RULE-31). 정규화된 좁은 YAML을 벗어난 입력을 DLL이 거부하는지도 본다(FR-RULE-30).
-- **판정 범위 유지 테스트**: 기존 제품의 판정 테스트 사례를 YAML로 옮겨, 같은 요청에 같은 판정이 나오는지 네이티브 판정 엔진에서 확인한다.
-- **YAML 해석기 안전 시험**: 깨진 문서, 1MB 초과, 깊은 중첩, 앵커·별칭 폭탄, 잘못된 UTF-8을 넣는 퍼징 시험에서 `purplex-rules.dll`이 멈추거나 죽지 않고 오류를 돌려줘야 한다.
+- **규칙 JSON 검증 테스트**: 부록 B의 올바른 예시는 모두 통과하고, B.4의 잘못된 예시는 모두 지정된 경로·이유로 거부되어야 한다. 예시 파일을 테스트 입력으로 그대로 쓴다.
+- **에이전트·DLL 일치 테스트**: 같은 예시 문서를 에이전트(`purplex-rules.dll` 호출)와 DLL 양쪽에서 읽어 **같은 정규화 결과·같은 규칙·같은 해시**가 나오는지 확인한다(FR-RULE-31). 주석·후행 쉼표 등 비표준 입력을 거부하는지도 본다(FR-RULE-12·13).
+- **판정 범위 유지 테스트**: 기존 제품의 판정 테스트 사례를 JSON으로 옮겨, 같은 요청에 같은 판정이 나오는지 네이티브 판정 엔진에서 확인한다.
+- **JSON 해석기 안전 시험**: 깨진 문서, 1MB 초과, 깊은 중첩, 잘못된 UTF-8을 넣는 퍼징 시험에서 `purplex-rules.dll`이 멈추거나 죽지 않고 오류를 돌려줘야 한다.
 - **공유 메모리 동시성 테스트**: 에이전트가 계속 쓰는 동안 DLL이 계속 읽어도 찢어진 문서를 적용하지 않는지(이중 버퍼·일련번호·해시), 변경 알림이 1초 안에 반영되는지, 에이전트 재시작 때 객체가 유지되는지 확인한다.
-- C++ 테스트 프로그램: LDAP 공통 논리, LDAP 후킹 울타리·이벤트 JSON·재시도 큐, RPC 판정·필터 배치·공유 메모리 머리말·주입 보고, RPC 이벤트 JSON, `purplex-rules.dll`의 YAML 해석·검증·정규화.
-- 에이전트↔네이티브 공용 예시 파일(규칙 YAML 예시, 후킹 설정 YAML, 이벤트 JSON, `injection` 출력)을 양쪽 테스트가 읽는다.
+- C++ 테스트 프로그램: LDAP 공통 논리, LDAP 후킹 울타리·이벤트 JSON·재시도 큐, RPC 판정·필터 배치·공유 메모리 머리말·주입 보고, RPC 이벤트 JSON, `purplex-rules.dll`의 JSON 해석·검증·정규화.
+- 에이전트↔네이티브 공용 예시 파일(규칙 JSON 예시, 후킹 설정 JSON, 이벤트 JSON, `injection` 출력)을 양쪽 테스트가 읽는다.
 - 구조 제한, 네이티브 설계 규칙(후킹 울타리, 중복 파일, 인코딩), 스펙↔테스트 연결, 테스트 약화 방지 검사. **[결정 필요: 어디까지 도입할지]**
 
 ### 9.2 실제 서버에서의 수용 시험 (기존 제품의 60개 시나리오를 요약)
@@ -918,7 +920,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | Collector 찾기·암호화 | 시작 시 목록 로그 1회, 10초 안에 변경 감지, 포털 다운 시 대체 경로, 주기 보정, 인증서 누락 오류 문구, RUNNING 없음 경고 |
 | 이벤트 파이프라인·장애 내성 | DLL 값이 그대로 전달, 여러 프로세스가 RPC 파이프에 동시 접속, 노드 종료/무응답 시 다른 노드로, 모두 꺼지면 WAL 증가·복구 후 감소, 소리 없는 네트워크 끊김 측정, 디스크 95%에서 Critical, 전원 차단 후 복구, 긴 검색 조건 분할·조립, 버퍼 가득·처리량 제한 복귀, 부하 |
 | 하트비트·상태 | 24시간 failedCount, 장애 해소 후 복귀, RPC 처리 건수 시점 |
-| 규칙 배포/조회(YAML) | 정상 push·pull(YAML 문서 왕복), 조건 없는 allow 거부 + 기존 유지, 모르는 키·중복 키·앵커 거부, `kind` 불일치 거부, 검증 오류에 경로 포함, `updatedAt` UTC 채움, RPC 실패 원인별 메시지, 직접 편집 감지(LDAP·RPC 모두), 직접 편집 오류 시 이전 규칙 유지, Windows 내장 필터 파일이 RPC 배포 뒤에도 유지 |
+| 규칙 배포/조회(JSON) | 정상 push·pull(JSON 문서 왕복), 조건 없는 allow 거부 + 기존 유지, 모르는 키·중복 키·주석·후행 쉼표 거부, `kind` 불일치 거부, 검증 오류에 경로 포함, `updatedAt` UTC 채움, RPC 실패 원인별 메시지, 직접 편집 감지(LDAP·RPC 모두), 직접 편집 오류 시 이전 규칙 유지, Windows 내장 필터 파일이 RPC 배포 뒤에도 유지 |
 | 실제 트래픽 판정 | 허용 우선 + Overrode, 안 맞으면 허용 + 기록, except 면제, 검색 조건·범위·그룹·`"*"`/null/[] 표기, RPC 차단 → ACCESS_DENIED, Windows 내장 필터 허용 우선·opnum, verbose |
 | 운영 기능 | 로그 제어, 로그 디스크 보호·보관, 정상 종료 시 상태 전송과 큐 이어짐 |
 
@@ -926,13 +928,13 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 ## 10. 전제와 제약
 
-1. 포털과 Collector 코드는 이 저장소에 없다. **포털이 YAML 규칙 문서를 만들고 `document` 필드로 보내도록 바뀌어야 한다.** 포털이 모르는 상태 필드를 무시하는지도 포털 담당자에게 확인해야 한다 **[미결 Q-3]**.
+1. 포털과 Collector 코드는 이 저장소에 없다. **포털이 RPC 규칙도 JSON 문서로 만들어 `document` 필드로 보내도록 바뀌어야 한다**(기존 LDAP은 이미 JSON, RPC는 한 줄 텍스트였음). 포털이 모르는 상태 필드를 무시하는지도 포털 담당자에게 확인해야 한다 **[미결 Q-3]**.
 2. `ntdsai.dll` 내부 구조는 Microsoft가 공개하지 않았다. Windows 업데이트로 구조가 바뀌면 후킹이 깨질 수 있다. 그래서 매번 주소를 새로 구하고, 못 구하면 주입하지 않는 것이 필수다.
 3. 인터넷이 안 되는 DC는 심볼 서버에 접속할 수 없다. symsrv.dll과 미리 받아 둔 심볼 캐시(`C:\Symbols`)가 있어야 주입된다.
 4. Windows 내장 RPC 필터는 named pipe로 들어온 호출의 IP를 알 수 없고, 함수 번호 조건은 일부 Windows 버전에서만 된다.
 5. 포털 화면에는 audit 설정이 없어서 포털에서 만든 규칙은 모두 `audit: true`로 배포된다(기존 제품 기준).
-6. YAML 해석은 규칙 해석 DLL `purplex-rules.dll`(C++)이 맡고, 에이전트(C#)는 이를 P/Invoke로 호출한다. 라이브러리는 FR-RULE-29 조건을 만족해야 하며, 5.3.2절의 엄격한 읽기(YAML 1.2, 모르는 키·중복 키·앵커·태그 거부)를 직접 구현하거나 감싸야 한다. 에이전트와 DLL은 같은 DLL을 쓰지만 정규화된 좁은 YAML로만 주고받아 파서 차이를 막는다(5.3.8절).
-7. LSASS 안에 YAML 해석기가 들어가므로, 해석기 결함은 곧 DC 장애로 이어질 수 있다. 그래서 해석은 규칙 수신 스레드에서만 하고(후킹 경로 밖), 입력은 SYSTEM만 쓸 수 있는 공유 메모리로만 받는다.
+6. JSON 해석은 규칙 해석 DLL `purplex-rules.dll`(C++)이 맡고, 에이전트(C#)는 이를 P/Invoke로 호출한다. 라이브러리는 FR-RULE-29 조건을 만족해야 하며, 5.3.2절의 엄격한 읽기(표준 JSON, 모르는 키·중복 키·주석·후행 쉼표 거부)를 직접 구현하거나 감싸야 한다. 에이전트와 DLL은 같은 DLL을 쓰므로 파서 차이가 없다(5.3.8절).
+7. LSASS 안에 JSON 해석기가 들어가므로, 해석기 결함은 곧 DC 장애로 이어질 수 있다. 그래서 해석은 규칙 수신 스레드에서만 하고(후킹 경로 밖), 입력은 SYSTEM만 쓸 수 있는 공유 메모리로만 받는다.
 8. RPC 주입과 Windows 내장 필터를 에이전트가 직접 하므로, 에이전트 프로세스는 WMI 프로세스 생성 이벤트 구독, WFP(필터 엔진) 등록, 다른 프로세스 열기·주입 권한을 가진다. 이 권한은 LocalSystem이면 충분하다.
 
 ---
@@ -943,11 +945,11 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | --- | --- | --- |
 | Q-1 | 전송 확인(ACK) 없이 "보냈다"로 치는 문제: Collector의 ACK 도입 또는 keepalive 조정 | 소리 없는 네트워크 끊김 측정 결과 |
 | Q-2 | gRPC 전송기가 특정 예외 말고 다른 예외에서는 죽은 스트림을 안 닫는 문제를 고칠지 | 죽은 노드 재시도 빈도 |
-| Q-3 | 포털이 YAML 문서 송수신, 새 메시지 형식, 모르는 상태 필드 무시를 지원하는지 | 포털 담당 확인 |
+| Q-3 | 포털이 통합 JSON 규칙 문서 송수신(RPC 포함), 새 메시지 형식, 모르는 상태 필드 무시를 지원하는지 | 포털 담당 확인 |
 | Q-4 | `ips: ["0.0.0.0/0"]`처럼 사실상 "모두"를 뜻하는 allow를 막을지 | 운영 정책 |
 | Q-5 | 작업 종류만 적은 관찰용 allow를 거부하는 것이 운영 규칙에 문제없는지 | 운영 규칙 점검 |
 | Q-6 | 코드 서명 인증서 확보와 고객 WDAC 정책 등록 | 설치 시험 결과 |
-| Q-7 | 기존 제품의 규칙 파일(`config.json`, 한 줄 텍스트)을 YAML로 바꿔 주는 변환 도구를 제공할지 | 기존 고객 이전 계획 |
+| Q-7 | 기존 제품의 규칙 파일(`config.json`, 한 줄 텍스트 `RpcFw.conf`)을 통합 JSON 스키마로 바꿔 주는 변환 도구를 제공할지(특히 RPC) | 기존 고객 이전 계획 |
 | Q-8 | 주입이 빠진 RPC 프로세스에 다시 주입할지 | 주입 가시성 운영 데이터 |
 | Q-9 | LDAP의 Overrode·면제 정보를 Collector 이벤트에도 실을지(지금은 에이전트까지만 전달) | 포털/Collector 요구 |
 | Q-10 | `health` 응답에 RPC 전용 수치(큐·연결)를 넣을지 | 포털 요구 |
@@ -967,7 +969,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | --- | --- | --- | --- |
 | D-1 | 판정은 DLL만 하고 에이전트는 다시 계산하지 않음 | 에이전트는 검증·정규화만 | 에이전트 재계산을 넣으면 해시 확인·규칙 정보 전달 약속이 바뀜 |
 | D-2 | 허용 우선(옛 "처음 맞는 규칙" 방식 폐기) | 포털 검증 규칙과 일치 | 포털·문서·테스트 전면 수정 |
-| D-3 | 규칙 원본은 YAML 파일(LDAP·RPC 각 하나) | 포털·운영자가 같은 형식 사용 | — (이번 개정에서 정함) |
+| D-3 | 규칙 원본은 JSON 파일(LDAP·RPC 각 하나, 통합 스키마) | 포털·운영자가 같은 형식 사용 | — (0.5에서 확정) |
 | D-4 | Collector 주소를 포털에서만 받음 | 설치 입력 단순 | 포털 없는 환경을 지원하려면 설치 옵션 복원 |
 | D-5 | 고정 포털 토큰을 설치 파일에 내장 | 토큰 바꾸려면 MSI 재빌드 | 설치 시 토큰 입력 또는 등록 API 검토 |
 | D-6 | 메모리 우선 + WAL은 실패분만(순서 비보장) | 정상일 때 디스크 I/O 0 | 순서 보장이 필요하면 WAL 상시 경로로 회귀 |
@@ -975,16 +977,17 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | D-8 | 인증서를 설치할 때마다 덮어씀 | 고객 인증서 유실 위험 | 덮어쓰지 않기 또는 외부 폴더 참조 |
 | D-9 | **네이티브 DLL을 설치 폴더에만 두고 System32에 두지 않음** (이번 개정) | 제거 후 잔존·버전 혼선이 없음. 전체 경로로 주입 | System32에 두면 로더가 자동으로 찾지만 제거 후 남고 버전이 섞일 수 있음 |
 | D-10 | 개발 하네스(스펙 → 시나리오 → 테스트 순서, 자동 검사, 역할별 AI 에이전트) | 품질 보증에 비용 | 새 저장소에서 도입 범위 결정(NFR-09) |
-| D-11 | **네이티브가 YAML을 직접 읽고, 해석·검증·정규화 코드는 규칙 해석 DLL `purplex-rules.dll` 하나를 에이전트·두 후킹 DLL이 공유** (이번 개정) | 규칙이 끝까지 한 형식이라 변환 단계와 변환 버그가 없음. 같은 DLL을 쓰므로 에이전트와 DLL의 판단이 어긋나지 않음 | 대신 보호 대상 프로세스 안 코드가 커지고 YAML 해석기의 공격면이 생기므로 FR-RULE-28 안전 규칙과 퍼징 시험이 필수. 에이전트가 파서를 따로 쓰는 방식은 두 구현이 어긋날 위험이 있어 택하지 않음(대신 에이전트=정책 검증+정규화, DLL=정규화된 좁은 YAML 재읽기로 나눔, 5.3.8절) |
+| D-11 | **네이티브가 JSON을 직접 읽고, 해석·검증·정규화 코드는 규칙 해석 DLL `purplex-rules.dll` 하나를 에이전트·두 후킹 DLL이 공유** (이번 개정) | 규칙이 끝까지 한 형식이라 변환 단계와 변환 버그가 없음. 같은 DLL을 쓰므로 에이전트와 DLL의 판단이 어긋나지 않음 | 대신 보호 대상 프로세스 안 코드가 커지고 JSON 해석기의 공격면이 생기므로 FR-RULE-28 안전 규칙과 퍼징 시험이 필수. 에이전트가 파서를 따로 쓰는 방식은 두 구현이 어긋날 위험이 있어 택하지 않음(대신 에이전트=정책 검증+정규화, DLL=정규화된 JSON 재읽기로 나눔, 5.3.8절) |
 | D-12 | **Windows 내장 RPC 필터를 별도 파일로 분리** (이번 개정) | 포털 배포가 운영자의 필터를 지우지 않음 | 기존처럼 한 파일에 두면 배포 때마다 직접 넣은 필터가 사라짐 |
 | D-13 | **직접 편집한 파일도 포털 배포와 같은 검증, 실패 시 문서 전체 거부** (이번 개정) | 규칙 적용 방식이 경로와 무관하게 하나. 오타가 조용히 규칙을 넓히지 않음 | 기존처럼 일부만 버리고 적용하면 운영자가 실수를 알아차리기 어려움 |
 | D-14 | **모르는 키를 거부** (이번 개정) | `atributes` 같은 오타가 조건을 빠뜨려 규칙을 넓히는 사고를 막음 | 무시하면 하위 호환은 쉬우나 안전하지 않음. 새 키는 `apiVersion`을 올려 추가 |
-| D-15 | **이벤트의 "맞은 규칙 내용"을 JSON 대신 YAML 한 줄로** (이번 개정) | 규칙 표현이 어디서나 YAML로 같음 | Collector가 새 필드(`matched_rule_yaml`)를 읽도록 바뀌어야 함. 바꾸지 않으려면 기존 `matched_rule_json`을 유지해야 하나 그러면 규칙에 JSON을 쓰지 않는다는 원칙과 어긋남 |
+| D-15 | **이벤트의 "맞은 규칙 내용"은 JSON 한 줄(`matched_rule_json`, 필드 30)** (0.5에서 되돌림) | 규칙 표현이 어디서나 JSON으로 같고, 기존 제품의 필드 번호(30)를 그대로 쓸 수 있음 | — (0.4에서 잠시 `matched_rule_yaml`로 바꿨다가 0.5에서 JSON으로 복귀) |
 | D-16 | **RPC 매니저 서비스를 없애고 에이전트가 직접 주입·WFP·WAL을 함. 실행 파일 5개로 단순화** (0.4 개정) | 프로세스·설치물이 줄고, 규칙 검증 관문이 에이전트 하나로 모임(신뢰 경계 단순) | 에이전트 프로세스가 더 많은 네이티브 작업을 하게 되어 권한·안정성 부담이 에이전트로 모임. 매니저를 따로 두면 격리는 되나 통신·배포·검증이 두 벌이 됨 |
 | D-17 | **LDAP·RPC 규칙을 모두 공유 메모리 + 변경 알림 이벤트로 전달(규칙 파이프 폐지)** (0.4 개정) | 두 보호의 규칙 전달이 한 방식으로 통일. 변경 시 1초 내 반영 | 공유 메모리는 동기화(이중 버퍼·일련번호·해시)를 직접 구현해야 함. 파이프 방식보다 구현이 조금 더 복잡하나, 폴링 지연(최대 10초)이 사라짐 |
 | D-18 | **규칙 공유 메모리를 SYSTEM만 쓰게 하고 NULL DACL 폐지** (0.4 개정) | 일반·서비스 프로세스가 규칙을 바꿔 쓰지 못함(기존 RPC 공유 메모리 결함 수정) | NULL DACL은 설정이 쉬우나 아무나 규칙을 바꿀 수 있어 보안상 불가 |
 | D-19 | **이벤트 DLL을 후킹 DLL에 합치고(LDAP·RPC 각각), LDAP·RPC DLL은 합치지 않음** (0.4 개정) | 파일 수가 줄고, 한 프로세스 안 두 DLL의 수명·큐 공유가 쉬워짐 | LDAP·RPC까지 합치면 RPC 프로세스에 불필요한 LDAP 코드가 실리고 LSASS 코드가 커짐 |
 | D-20 | **에이전트는 C#(.NET), 나머지(`purplex-ldap`·`purplex-rpc`·`purplex-rules`)는 C++로 개발** (0.4 개정, 확정). 에이전트는 `purplex-rules.dll`을 P/Invoke로 부른다. 모듈 구성은 4.2절 | 통신·큐·설정·WAL에 .NET 생태계(gRPC·WebSocket·FasterLog·DPAPI·Serilog)를 그대로 쓰고, 규칙 해석·후킹은 C++로 LSASS 안전성을 지킴 | 전부 C++면 배포는 가벼우나 통신·큐·설정·WAL을 새로 만들어야 함. 전부 C#은 LSASS 안 코드에 불가 |
+| D-21 | **규칙 포맷을 JSON으로 통일(LDAP·RPC 모두)** (0.5에서 확정, 0.4의 YAML 통일을 되돌림) | JSON은 C#·C++ 양쪽에 성숙한 파서가 있고 모호함이 적어 두 파서가 어긋날 위험이 작음. LDAP은 원래 JSON이라 이전 비용이 적음 | YAML의 주석·가독성 이점은 포기(설명은 `description` 키로). RPC는 한 줄 텍스트 → JSON 통합 스키마로 바뀌므로 포털·이전 도구가 바뀌어야 함(Q-7) |
 
 ---
 
@@ -1029,7 +1032,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | PPL | Protected Process Light. Windows가 외부 접근을 막는 보호 프로세스(lsass(RunAsPPL 시), csrss 등). 주입 불가 |
 | RunAsPPL | LSASS를 PPL로 띄우는 Windows 설정. 켜져 있으면 이 제품의 LDAP 주입이 불가 |
 | LDAP 보호 / RPC 보호 | 이 제품이 LDAP 요청·RPC 호출을 가로채 규칙으로 판정·집행·기록하는 기능의 이름 |
-| 규칙 해석 DLL(purplex-rules.dll) | 규칙 YAML을 읽고 검사·정규화하는 DLL. 에이전트와 두 후킹 DLL이 같은 파일을 쓴다(5.3.8절) |
+| 규칙 해석 DLL(purplex-rules.dll) | 규칙 JSON을 읽고 검사·정규화하는 DLL. 에이전트와 두 후킹 DLL이 같은 파일을 쓴다(5.3.8절) |
 | 변경 알림 이벤트 | 규칙이 바뀌었음을 알리려고 에이전트가 켜는 Windows 이벤트 객체. DLL이 기다렸다가 공유 메모리를 다시 읽는다 |
 | 이중 버퍼 | 공유 메모리에 규칙 칸을 두 개 두어, 쓰는 중에도 읽는 쪽이 완성된 칸만 보게 하는 방법 |
 
@@ -1043,30 +1046,30 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | Overrode | allow가 같은 요청에 맞은 block을 이긴 상태. 항상 기록 |
 | except(면제) | LDAP 규칙 하나에서만 특정 사용자·그룹·IP를 빼 주는 조건 |
 | 조건 없음 | 그 조건을 검사하지 않음(모든 값에 맞음). 여러 표기가 같은 뜻 |
-| 규칙 문서 / 규칙 파일 | 규칙들을 담은 YAML 문서 하나. `kind`로 LDAP·RPC·Windows 내장 필터를 구분 |
-| 후킹 설정 문서(LdapHookConfig) | 에이전트가 LDAP 규칙 공유 메모리로 LDAP DLL에 보내는 YAML 문서. 함수 주소·로그 경로와 LDAP 규칙 문서를 함께 담음(부록 A.10) |
-| 정규화(normalize) | 검증을 통과한 YAML을 좁고 모호하지 않은 형태로 다시 쓰는 일. 블록 스타일·따옴표·키 순서 고정·주석/앵커 없음. 에이전트가 하고 DLL은 이 형태만 읽음(5.3.8절, FR-RULE-30) |
+| 규칙 문서 / 규칙 파일 | 규칙들을 담은 JSON 문서 하나. `kind`로 LDAP·RPC·Windows 내장 필터를 구분 |
+| 후킹 설정 문서(LdapHookConfig) | 에이전트가 LDAP 규칙 공유 메모리로 LDAP DLL에 보내는 JSON 문서. 함수 주소·로그 경로와 LDAP 규칙 문서를 함께 담음(부록 A.10) |
+| 정규화(normalize) | 검증을 통과한 JSON을 모호하지 않은 형태(canonical JSON)로 다시 쓰는 일. 키 순서 고정·공백 통일·중복 키 제거. 에이전트가 하고 해시는 이 바이트로 계산(5.3.8절, FR-RULE-30) |
 | P/Invoke | .NET 코드에서 C/C++로 만든 DLL 함수를 직접 부르는 방법 |
 | 퍼징(fuzzing) | 깨지거나 이상한 입력을 대량으로 넣어 프로그램이 멈추거나 죽는지 찾는 시험 |
 | 정책 스냅샷 | 규칙·색인·해시를 한 덩어리로 만들어 원자적으로 교체하는 불변 객체 |
 | 색인(index) / 비트 묶음(bitset) | 요청마다 규칙 전부를 보지 않고 후보만 빨리 고르기 위한 표. 규칙 번호 집합을 비트로 표현 |
-| 규칙 묶음 해시(ruleset hash) | DLL이 판정에 쓴 규칙 YAML 문서 바이트의 요약값(FNV-1a 64비트). 이벤트마다 실려 "어떤 규칙으로 판정했나"를 추적 |
+| 규칙 묶음 해시(ruleset hash) | DLL이 판정에 쓴 정규화된 규칙 JSON 바이트의 요약값(FNV-1a 64비트). 이벤트마다 실려 "어떤 규칙으로 판정했나"를 추적 |
 | RFC 4515 | LDAP 검색 조건식(`(&(objectClass=user)(cn=a*))`)의 표준 문법 |
 | Windows 내장 RPC 필터(WFP RPC Filters) | Windows Filtering Platform이 제공하는 RPC 필터. 우리 DLL 없이 Windows가 판정 |
 | fail-open / fail-closed | 실패 시 허용 쪽으로 기움 / 동작하지 않는 쪽으로 기움 (0.8절) |
 
-### YAML
+### JSON
 
 | 용어 | 뜻 |
 | --- | --- |
-| YAML | 들여쓰기로 구조를 표현하는 설정 파일 형식. 주석(`#`)을 달 수 있음 |
-| 매핑(mapping) | `키: 값` 쌍의 묶음. 예: `action: block` |
-| 시퀀스(sequence) | 목록. `- 값` 줄로 쓰거나(블록 형식) `[a, b]`처럼 한 줄로 씀(흐름 형식) |
-| 스칼라(scalar) | 문자열·숫자·불리언 같은 단일 값 |
-| 따옴표 | `'작은따옴표'`는 안의 글자를 그대로(백슬래시도 그대로), `"큰따옴표"`는 `\n`, `\u` 같은 이스케이프를 해석 |
-| 앵커·별칭(anchor/alias) | `&이름`으로 표시한 값을 `*이름`으로 다시 쓰는 YAML 기능. 이 제품은 금지 |
-| 태그(tag) | `!타입`으로 값의 형식을 지정하는 YAML 기능. 이 제품은 금지 |
-| apiVersion / kind | 규칙 문서의 형식 버전과 종류를 밝히는 맨 위 키 |
+| JSON | `{ }`(객체)와 `[ ]`(배열)로 구조를 적는 데이터 형식. 주석을 쓸 수 없음 |
+| 객체(object) | `"키": 값` 쌍의 묶음. 예: `{"action": "block"}` |
+| 배열(array) | 값의 목록. 예: `["search", "add"]` |
+| 값(value) | 문자열·숫자·불리언·null·객체·배열 |
+| 문자열 이스케이프 | JSON 문자열의 `\\`는 역슬래시 하나, `\"`는 따옴표, `\n`은 줄바꿈. 예: `"CORP\\alice"`는 `CORP\alice` |
+| 후행 쉼표(trailing comma) | 배열·객체 마지막 요소 뒤의 쉼표. 표준 JSON에서 금지이며 이 제품도 거부 |
+| canonical JSON | 키 순서·공백을 규칙대로 통일해 바이트가 결정적이 되게 한 JSON. 해시 계산과 비교에 씀(5.3.8절) |
+| apiVersion / kind | 규칙 문서의 형식 버전과 종류를 밝히는 최상위 키 |
 
 ### 통신
 
@@ -1142,11 +1145,11 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | RPC 후킹+이벤트 DLL | `rpcFireWall.dll` + `rpcMessages.dll` | `purplex-rpc.dll` | 두 DLL을 하나로(D-19) |
 | RPC 매니저 | `rpcFwManager.exe` | (없음) | 에이전트가 흡수(D-16). 진단은 `purplex-agent.exe <명령>` |
 | 규칙 해석 DLL | (없음) | `purplex-rules.dll` | 신설(D-11) |
-| LDAP 규칙 파일 | `config.json` | `rules\ldap-rules.yaml` | 형식 변경(JSON → YAML) |
-| RPC 규칙 파일 | `RpcFw.conf` | `rules\rpc-rules.yaml` | 형식 변경(한 줄 텍스트 → YAML) |
+| LDAP 규칙 파일 | `config.json` | `rules\ldap-rules.json` | 통합 스키마로 재구성(형식은 JSON 유지) |
+| RPC 규칙 파일 | `RpcFw.conf` | `rules\rpc-rules.json` | 형식 변경(한 줄 텍스트 → JSON) |
 | RPC 규칙 줄 표식 | `fw:` / `flt:` | (없음) `kind: RpcRuleSet` / `kind: RpcPlatformFilterSet` | 별도 파일로 분리 |
-| DLL로 가는 규칙 형식 | LDAP: JSON(파이프), RPC: 한 줄 텍스트(공유 메모리) | 둘 다 정규화된 YAML(공유 메모리) | 함께 바꿔야 함(DLL) |
-| 이벤트의 맞은 규칙 내용 | `MatchedRuleJson` / `matched_rule_json`(30) | `MatchedRuleYaml` / `matched_rule_yaml`(32) | 함께 바꿔야 함(DLL·Collector) |
+| DLL로 가는 규칙 형식 | LDAP: JSON(파이프), RPC: 한 줄 텍스트(공유 메모리) | 둘 다 정규화된 JSON(공유 메모리) | 함께 바꿔야 함(DLL) |
+| 이벤트의 맞은 규칙 내용 | `MatchedRuleJson` / `matched_rule_json`(30) | `MatchedRuleJson` / `matched_rule_json`(30, 통합 스키마) | 필드 번호 유지 |
 | 규칙 적용 이력 | `config-apply-history.json` | `rule-apply-history.json` | |
 | LDAP 후킹 로그 | `ldapfw-hook.log` | `ldap-hook.log` | |
 | 전송 증거 로그 폴더 | `rpc-logs` | `sent-logs` | |
@@ -1217,9 +1220,9 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 1 | 규칙 코어 | `purplex-rules`(파싱·검증·정규화·판정·색인·해시), C 내보내기, C# 래퍼 | FR-RULE-01~32, D-11, 5.3.8 | 부록 B 예시가 모두 통과/거부되고, 에이전트(P/Invoke)와 네이티브가 **같은 정규화·판정 결과**를 낸다. 퍼징·판정 범위 유지 테스트 통과. LSASS 불필요 |
 | 2 | LDAP 보호(끝에서 끝) | `purplex-ldap`, 에이전트의 주입·공유 메모리·이벤트 수신 | FR-LDAP-01~18, FR-PIPE(LDAP), 0.5 | 테스트 DC에서 규칙 배포(파일) → 차단/허용/감사 동작, 공유 메모리 즉시 반영, `config_updated` 보고, **재부팅 5회 LSASS 크래시 0** |
 | 3 | RPC 보호(끝에서 끝) | `purplex-rpc`, 에이전트의 WMI 주입·주입 조사·RPC 공유 메모리 | FR-RPC-01~03, 07~11 | 다중 프로세스 주입, DCSync 류 차단(ACCESS_DENIED), 주입 가시성 보고, 32비트·PPL 분류 |
-| 4 | Windows 내장 RPC 필터 | 에이전트의 WFP 필터 관리 | FR-RPC-04~06b, D-12 | `rpc-platform-filters.yaml`로 필터 적용/제거, 공급자 GUID로 우리 필터만 정리, opnum 지원 분기 |
-| 5 | 포털 연동 | 에이전트 통신(WebSocket·REST·토큰) | FR-PORTAL-01~14 | 모의 포털로 register/heartbeat, 규칙 push/pull(YAML 왕복), 토큰 인증, 시작 시 선적재 |
-| 6 | 이벤트 파이프라인·Collector | 하이브리드 큐·WAL, gRPC 전송 | FR-COLLECT-01~12, FR-PIPE 전체 | Collector 장애 중 **무손실**·복구 후 재전송, 라운드로빈·failover, mTLS, `matched_rule_yaml` 채움 |
+| 4 | Windows 내장 RPC 필터 | 에이전트의 WFP 필터 관리 | FR-RPC-04~06b, D-12 | `rpc-platform-filters.json`로 필터 적용/제거, 공급자 GUID로 우리 필터만 정리, opnum 지원 분기 |
+| 5 | 포털 연동 | 에이전트 통신(WebSocket·REST·토큰) | FR-PORTAL-01~14 | 모의 포털로 register/heartbeat, 규칙 push/pull(JSON 왕복), 토큰 인증, 시작 시 선적재 |
+| 6 | 이벤트 파이프라인·Collector | 하이브리드 큐·WAL, gRPC 전송 | FR-COLLECT-01~12, FR-PIPE 전체 | Collector 장애 중 **무손실**·복구 후 재전송, 라운드로빈·failover, mTLS, `matched_rule_json` 채움 |
 | 7 | 상태·지표·로그·운영 명령 | 상태 판정, Prometheus, 로그 정리, CLI | FR-HEALTH, FR-LOG, FR-INSTALL-13 | 실패 사유 문구 정확, 장애 해소 후 자동 복구, `purplex-agent validate/injection/filters` 동작 |
 | 8 | 설치와 출시 | `install`(MSI·서명·업그레이드·제거) | FR-INSTALL-01~12 | 무인 설치, 토큰·빈 규칙 생성, 서비스 등록, 재부팅 억제(3010), 완전 제거(필터·후킹 포함) |
 | 9 | 수용 시험·안정화 | 시험 자동화·문서 | 9.2 전체, NFR 전체 | 9.2의 영역별 시나리오 통과, 전원 차단·부하·폐쇄망·WDAC 환경 확인 |
@@ -1233,11 +1236,11 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 ### 16.4 각 단계의 상세
 
 - **Phase 0 기반과 뼈대**: `purplex-agent`(C#), `purplex-ldap`·`purplex-rpc`·`purplex-rules`(C++), `install` 모듈을 만들고 하나의 스크립트로 순서대로 빌드(FR-INSTALL-10). `purplex-rules`는 "항상 빈 규칙을 통과시키는" 최소 구현으로 시작해 C# P/Invoke 경계를 먼저 뚫습니다. 설정 계층(FR-CONFIG)과 로깅(FR-LOG 일부)을 깝니다.
-- **Phase 1 규칙 코어**: 제품의 심장입니다. 엄격한 YAML 읽기(FR-RULE-11~16), 정규화(FR-RULE-30), 판정 원칙(FR-RULE-01~10), 빠른 색인(FR-RULE-23~26), 안전 규칙·퍼징(FR-RULE-28)을 모두 여기서 끝냅니다. 기존 제품의 판정 사례를 YAML로 옮겨 **같은 판정**이 나오는지, 에이전트와 DLL이 **같은 결과**를 내는지(FR-RULE-31) 확인합니다. 이 단계는 LSASS 없이 일반 테스트로 완결됩니다.
+- **Phase 1 규칙 코어**: 제품의 심장입니다. 엄격한 JSON 읽기(FR-RULE-11~16), 정규화(FR-RULE-30), 판정 원칙(FR-RULE-01~10), 빠른 색인(FR-RULE-23~26), 안전 규칙·퍼징(FR-RULE-28)을 모두 여기서 끝냅니다. 기존 제품의 판정 사례를 통합 JSON 스키마로 옮겨 **같은 판정**이 나오는지, 에이전트와 DLL이 **같은 결과**를 내는지(FR-RULE-31) 확인합니다. 이 단계는 LSASS 없이 일반 테스트로 완결됩니다.
 - **Phase 2 LDAP 보호**: 함수 주소 확보(FR-LDAP-01~03), 주입·재주입(FR-LDAP-04~06), 공유 메모리·변경 알림(FR-LDAP-07~09a), Detours 후킹과 요청 처리·차단(FR-LDAP-10~16), 예외 울타리(FR-LDAP-15)를 붙입니다. 에이전트는 규칙을 공유 메모리에 쓰고 이벤트 파이프를 받습니다. **여기서 "규칙 → 판정 → 차단 → 이벤트 → 수신"의 끝에서 끝 틀이 완성**됩니다. 안정성(재부팅 반복 크래시 0)이 최우선 DoD입니다.
 - **Phase 3 RPC 보호**: 에이전트가 WMI로 새 프로세스를 잡아 `purplex-rpc.dll`을 주입(FR-RPC-01), RPC 공유 메모리로 규칙 전달(FR-RPC-02~03), 후킹·판정·차단·이벤트(FR-RPC-07~08), 주입 가시성(FR-RPC-09~11)을 넣습니다. Phase 2의 틀을 재사용합니다.
 - **Phase 4 Windows 내장 RPC 필터**: WFP 영구 필터를 우리 공급자 GUID로 등록·정리(FR-RPC-04~06b). DLL 주입이 안 된 프로세스까지 막는 보강층입니다.
-- **Phase 5 포털 연동**: WebSocket 봉투·메시지(FR-PORTAL-01~11), 토큰(DPAPI), 규칙 push/pull(YAML), REST 선적재·Collector 목록(FR-PORTAL-12~13). 모의 포털로 검증합니다.
+- **Phase 5 포털 연동**: WebSocket 봉투·메시지(FR-PORTAL-01~11), 토큰(DPAPI), 규칙 push/pull(JSON), REST 선적재·Collector 목록(FR-PORTAL-12~13). 모의 포털로 검증합니다.
 - **Phase 6 이벤트 파이프라인·Collector**: 버퍼·메모리 큐·WAL 하이브리드(FR-PIPE-01~13)와 gRPC 클라이언트 스트리밍·라운드로빈·mTLS(FR-COLLECT-01~12). Collector 장애 중 무손실이 핵심입니다.
 - **Phase 7 상태·지표·로그·운영 명령**: 상태 판정과 실패 사유(FR-HEALTH), Prometheus(FR-HEALTH-05), 로그 보관(FR-LOG), 운영자 하위 명령(FR-INSTALL-13).
 - **Phase 8 설치와 출시**: `install` 모듈의 MSI(FR-INSTALL-01~09, 11~12), Custom Action, 서명, 업그레이드·제거. 제거 시 후킹 해제와 WFP 필터 정리를 포함합니다.
@@ -1247,27 +1250,29 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 ---
 
-## 부록 A. 규칙 YAML 작성 가이드
+## 부록 A. 규칙 JSON 작성 가이드
 
-이 부록은 규칙을 직접 쓰거나 포털에서 규칙 YAML을 만드는 개발자를 위한 상세 설명입니다.
+이 부록은 규칙을 직접 쓰거나 포털에서 규칙 JSON을 만드는 개발자를 위한 상세 설명입니다.
 
-### A.1 처음 보는 사람을 위한 YAML 3분 요약
+### A.1 처음 보는 사람을 위한 JSON 3분 요약
 
-```yaml
-# '#' 뒤는 주석입니다. 에이전트는 무시합니다.
-name: 값                     # 매핑: "키: 값" (콜론 뒤에 공백 한 칸 필수)
-match:                       # 값이 또 다른 매핑이면 다음 줄부터 들여씁니다
-  operations: [search]       # 흐름 형식 목록: 대괄호, 쉼표로 구분
-  attributes:                # 블록 형식 목록: "- " 로 시작하는 줄
-    - unicodePwd
-    - userPassword
-audit: true                  # 불리언: true / false
-opnum: 3                     # 정수
-user: 'CORP\alice'           # 작은따옴표: 안의 글자를 그대로 (백슬래시 포함)
+```json
+{
+  "name": "값",
+  "match": {
+    "operations": ["search"],
+    "attributes": ["unicodePwd", "userPassword"]
+  },
+  "audit": true,
+  "opnum": 3,
+  "user": "CORP\\alice"
+}
 ```
 
-- **들여쓰기는 공백만** 씁니다(탭 금지). 같은 깊이의 키는 같은 칸에서 시작해야 합니다. 이 문서의 예시는 2칸 들여쓰기를 씁니다.
-- 목록은 두 형식이 같은 뜻입니다: `[a, b]` = `- a` / `- b`. 짧으면 한 줄, 길면 여러 줄로 씁니다.
+- 객체는 `{ }`, 배열(목록)은 `[ ]`, `"키": 값` 쌍은 쉼표로 구분합니다. **마지막 요소 뒤 쉼표(후행 쉼표)는 금지**입니다.
+- 문자열은 **큰따옴표**만 씁니다. 역슬래시는 `\\`로 씁니다. 예: `"CORP\\alice"`는 `CORP\alice`를 뜻합니다.
+- **JSON에는 주석이 없습니다.** 설명은 `description` 키에 적습니다(이 가이드의 예시 안 한국어 설명은 이해를 돕기 위한 것이며 실제 파일에는 넣지 않습니다).
+- 들여쓰기는 보기 좋으라고 넣을 뿐 의미가 없습니다. 에이전트가 저장할 때는 정규화된 형태로 다시 씁니다.
 
 ### A.2 문서 맨 위 구조
 
@@ -1275,23 +1280,23 @@ user: 'CORP\alice'           # 작은따옴표: 안의 글자를 그대로 (백�
 | --- | --- | --- | --- |
 | `apiVersion` | 예 | 문자열 | 형식 버전. 지금은 `purplex/v1`만 있음. 모르는 값이면 거부 |
 | `kind` | 예 | 문자열 | 문서 종류. `LdapRuleSet`, `RpcRuleSet`, `RpcPlatformFilterSet` 중 하나 |
-| `metadata` | 아니오 | 매핑 | 배포 정보. 판정에는 쓰지 않음 |
-| `metadata.version` | 아니오 | 문자열 | 포털이 붙이는 버전. 숫자처럼 보여도 문자열로 다룸(`"3"`처럼 따옴표 권장). 생략하면 null |
+| `metadata` | 아니오 | 객체 | 배포 정보. 판정에는 쓰지 않음 |
+| `metadata.version` | 아니오 | 문자열 | 포털이 붙이는 버전. 숫자처럼 보여도 문자열로 다룸(`"3"`처럼 따옴표 필수). 생략하면 null |
 | `metadata.updatedAt` | 아니오 | 문자열 | 배포 시각(ISO 8601). 생략하면 에이전트가 받은 시각(UTC)으로 채움. `+09:00` 같은 오프셋도 받고 UTC(`…Z`)로 바꿔 저장 |
 | `metadata.description` | 아니오 | 문자열 | 문서 설명 |
-| `settings` | 아니오 | 매핑 | 문서 단위 설정. `LdapRuleSet`만 `debug`(불리언)를 가짐. 다른 종류에서 키를 쓰면 거부 |
-| `rules` | 예 | 목록 | 규칙 목록. 빈 목록(`[]`) 허용 = "규칙 없음, 모든 요청 허용 + 기록" |
+| `settings` | 아니오 | 객체 | 문서 단위 설정. `LdapRuleSet`만 `debug`(불리언)를 가짐. 다른 종류에서 키를 쓰면 거부 |
+| `rules` | 예 | 배열 | 규칙 목록. 빈 배열(`[]`) 허용 = "규칙 없음, 모든 요청 허용 + 기록" |
 
 ### A.3 규칙 항목의 공통 키
 
 | 키 | 필수 | 타입 | 기본값 | 뜻 |
 | --- | --- | --- | --- | --- |
 | `name` | 아니오(권장) | 문자열 | 없음 | 규칙 이름. 한 줄. 이벤트의 `matched_rule_name`으로 전달. 문서 안에서 겹치지 않게 쓰기를 권장 |
-| `description` | 아니오 | 문자열 | 없음 | 설명. 판정에 쓰지 않음. 여러 줄 가능(`|` 블록 문자열) |
+| `description` | 아니오 | 문자열 | 없음 | 설명. 판정에 쓰지 않음. 주석을 못 쓰는 JSON에서 메모 자리로 쓴다 |
 | `action` | 아니오 | 문자열 | `allow` | `allow` 또는 `block`. 대소문자 무관. `deny`는 `block`으로 바꾸고 경고 |
-| `audit` | 아니오 | 불리언 | `true` | `true`면 맞은 요청을 기록. `on`/`off` 문자열도 받음 |
-| `match` | 아니오 | 매핑 | 조건 없음 | 판정 조건. 키는 종류별로 다름(A.4, A.5). 생략하거나 비우면 "조건 없음" |
-| `except` | 아니오 | 매핑 | 면제 없음 | `LdapRuleSet`만. A.4.2 |
+| `audit` | 아니오 | 불리언 | `true` | `true`면 맞은 요청을 기록. `"on"`/`"off"` 문자열도 받음 |
+| `match` | 아니오 | 객체 | 조건 없음 | 판정 조건. 키는 종류별로 다름(A.4, A.5). 생략하거나 비우면 "조건 없음" |
+| `except` | 아니오 | 객체 | 면제 없음 | `LdapRuleSet`만. A.4.2 |
 | `verbose` | 아니오 | 불리언 | `false` | `RpcRuleSet`만. 상세 디버그 출력 |
 
 > **주의**: `action`을 생략하면 allow입니다. 조건 없는 allow는 거부되므로, 조건 없이 `action`까지 빠뜨린 규칙(예: 이름만 있는 규칙)은 문서 전체 거부의 원인이 됩니다.
@@ -1302,11 +1307,11 @@ user: 'CORP\alice'           # 작은따옴표: 안의 글자를 그대로 (백�
 
 | 키 | 타입 | 허용 값 | 비교 방법 | 조건 없음 표기 |
 | --- | --- | --- | --- | --- |
-| `operations` | 목록 | `add`, `delete`, `modify`, `modifydn`, `search`, `compare`, `extended`, `"*"` | 요청 종류가 목록에 있으면 맞음 | 생략, `null`, `[]`, `["*"]` |
-| `ips` | 목록 | IPv4·IPv6 주소, CIDR, `"*"` | 같은 주소이거나 대역 안이면 맞음 | 위와 같음 |
-| `users` | 목록 | `DOMAIN\사용자`, `"*"` | 대소문자 무시, 정확히 일치 | 위와 같음 |
-| `groups` | 목록 | `DOMAIN\그룹`, `"*"` | 요청자 토큰의 그룹 SID 중 하나와 같으면 맞음(중첩 그룹 포함) | 위와 같음 |
-| `attributes` | 목록 | LDAP 속성 이름 | 요청 속성 중 하나라도 목록에 있으면 맞음. 대소문자 무시 | 위와 같음 |
+| `operations` | 배열 | `add`, `delete`, `modify`, `modifydn`, `search`, `compare`, `extended`, `"*"` | 요청 종류가 목록에 있으면 맞음 | 생략, `null`, `[]`, `["*"]` |
+| `ips` | 배열 | IPv4·IPv6 주소, CIDR, `"*"` | 같은 주소이거나 대역 안이면 맞음 | 위와 같음 |
+| `users` | 배열 | `DOMAIN\사용자`, `"*"` | 대소문자 무시, 정확히 일치 | 위와 같음 |
+| `groups` | 배열 | `DOMAIN\그룹`, `"*"` | 요청자 토큰의 그룹 SID 중 하나와 같으면 맞음(중첩 그룹 포함) | 위와 같음 |
+| `attributes` | 배열 | LDAP 속성 이름 | 요청 속성 중 하나라도 목록에 있으면 맞음. 대소문자 무시 | 위와 같음 |
 | `dn` | 문자열 | DN | 요청 DN이 이 값으로 끝나면 맞음. 대소문자 무시 | 생략, `null`, `""`, `"*"` |
 | `oid` | 문자열 | 확장 작업 OID | 정확히 일치 | 위와 같음 |
 | `filter` | 문자열 | RFC 4515 조건식 | 뜻으로 포함 비교(5.3.3) | 위와 같음 |
@@ -1326,14 +1331,17 @@ user: 'CORP\alice'           # 작은따옴표: 안의 글자를 그대로 (백�
 
 #### A.4.2 `except`
 
-```yaml
-except:
-  users:  ['CORP\svc-backup']        # 이 사용자이고
-  groups: ['CORP\Backup Operators']  # 이 그룹에도 속하고
-  ips:    [10.0.5.0/24]              # 이 대역에서 왔을 때만 면제
+```json
+{
+  "except": {
+    "users":  ["CORP\\svc-backup"],
+    "groups": ["CORP\\Backup Operators"],
+    "ips":    ["10.0.5.0/24"]
+  }
+}
 ```
 
-- 지정한 항목끼리는 **모두 맞아야** 면제됩니다(AND). 각 목록 안은 하나만 맞으면 됩니다(OR).
+- 지정한 항목끼리는 **모두 맞아야** 면제됩니다(AND). 각 배열 안은 하나만 맞으면 됩니다(OR). 위 예는 "그 사용자이고, 그 그룹에 속하고, 그 대역에서 온" 요청만 면제합니다.
 - 면제는 **그 규칙 하나만** 건너뜁니다. 같은 요청에 맞는 다른 block 규칙은 그대로 적용됩니다.
 - 모든 block에서 빼 주고 싶으면 except 대신 대상을 지정한 allow 규칙을 씁니다.
 - 아무 항목도 없거나 `"*"`만 쓰면 아무도 면제하지 않습니다.
@@ -1350,7 +1358,7 @@ except:
 | 키 | 타입 | 허용 값 | 비교 방법 | Windows 내장 필터에서 |
 | --- | --- | --- | --- | --- |
 | `uuid` | 문자열 | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`(중괄호 허용) | 정확히 일치, 대소문자 무관 | 같음 |
-| `opnum` | 정수 | 0~65535, 앞자리 0 없이 | 같으면 맞음 | 지원하는 Windows에서만 |
+| `opnum` | 정수 | 0~65535 | 같으면 맞음 | 지원하는 Windows에서만 |
 | `ip` | 문자열 | IPv4·IPv6 주소 또는 CIDR | 같은 주소이거나 대역 안. **IP를 모르면 block에는 맞고 allow에는 안 맞음** | IP를 모르면 둘 다 안 맞음 |
 | `protocol` | 문자열 | 예: `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc` | 요청 프로토콜 이름에 이 글자가 **들어 있으면** 맞음 | **정확한 이름만**: `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote` |
 | `sid` | 문자열 | SID 또는 SDDL 별칭 | 호출자 토큰의 사용자 SID나 켜진 그룹 SID와 같으면 맞음 | 같음 |
@@ -1378,49 +1386,46 @@ except:
 
 | 조건 형식 | 같은 뜻의 표기 | 권장 |
 | --- | --- | --- |
-| LDAP 목록 조건 | 키 생략 / `null` / `~` / `[]` / `["*"]` | 키 생략 |
+| LDAP 배열 조건 | 키 생략 / `null` / `[]` / `["*"]` | 키 생략 |
 | LDAP 문자열 조건 | 키 생략 / `null` / `""` / `"*"` | 키 생략 |
 | RPC 조건 | 키 생략 / `null` | 키 생략 |
-| `match` 전체 | `match` 생략 / `match: {}` / `match: null` | 조건 없는 block일 때만 사용 |
+| `match` 전체 | `match` 생략 / `"match": {}` / `"match": null` | 조건 없는 block일 때만 사용 |
 
-- 목록 안에 `"*"`가 **하나라도** 있으면 그 조건 전체가 "모든 값"이 됩니다. `users: ['CORP\alice', "*"]`는 alice만이 아니라 모든 사용자입니다.
-- 목록 안의 빈 문자열(`[""]`)은 거부됩니다.
+- 배열 안에 `"*"`가 **하나라도** 있으면 그 조건 전체가 "모든 값"이 됩니다. `"users": ["CORP\\alice", "*"]`는 alice만이 아니라 모든 사용자입니다.
+- 배열 안의 빈 문자열(`[""]`)은 거부됩니다.
 
-### A.7 YAML 작성 시 자주 하는 실수
+### A.7 JSON 작성 시 자주 하는 실수
 
 | 실수 | 잘못된 예 | 무슨 일이 생기나 | 올바른 예 |
 | --- | --- | --- | --- |
-| `*`를 따옴표 없이 씀 | `users: [*]` | YAML에서 `*`는 별칭 기호라 문법 오류 | `users: ["*"]` |
-| 큰따옴표 안의 백슬래시 | `users: ["CORP\User"]` | `\U`가 유니코드 이스케이프로 해석되어 오류 | `users: ['CORP\User']` (작은따옴표) |
-| 탭 들여쓰기 | (탭 문자) | YAML은 탭 들여쓰기 금지, 문법 오류 | 공백 2칸 |
-| 콜론 뒤 공백 없음 | `action:block` | 키가 아니라 문자열 하나로 읽혀 구조 오류 | `action: block` |
-| 키 오타 | `atributes: [unicodePwd]` | 모르는 키로 **문서 전체 거부**(무시하면 조건이 빠져 규칙이 넓어지므로) | `attributes: [unicodePwd]` |
-| `audit`에 yes/no | `audit: yes` | YAML 1.2에서 `yes`는 문자열, 거부 | `audit: true` |
-| SDDL 별칭을 따옴표 없이 | `sid: NO` | 일부 YAML 1.1 파서는 `NO`를 false로 읽음 | `sid: 'NO'` (별칭은 따옴표 권장) |
-| opnum 앞에 0 | `opnum: 010` | 파서에 따라 8진수(8)로 읽힐 수 있어 거부 | `opnum: 10` |
-| 버전을 숫자로 | `version: 1.10` | 숫자 1.1로 읽혀 끝의 0이 사라짐 | `version: "1.10"` |
-| 값 안의 `#` | `description: A #1 rule` | 공백 뒤 `#`부터 주석으로 잘림 | `description: 'A #1 rule'` |
-| 조건식에 따옴표 없음 | `filter: (&(cn=a)(sn=b))` | 이 경우는 괜찮지만 `:`, `#`가 섞이면 깨질 수 있음 | `filter: '(&(cn=a)(sn=b))'` (항상 작은따옴표 권장) |
-| 같은 키 두 번 | `action: block` 두 줄 | 중복 키로 거부 | 한 번만 |
-| 앵커 재사용 | `match: &m {…}` / `match: *m` | 앵커·별칭 금지로 거부 | 규칙마다 직접 적기 |
+| 역슬래시를 그대로 씀 | `"users": ["CORP\alice"]` | `\a`는 잘못된 이스케이프라 문법 오류 | `"users": ["CORP\\alice"]` |
+| 작은따옴표 사용 | `'search'` | JSON은 큰따옴표만 허용 | `"search"` |
+| 후행 쉼표 | `["search",]` 또는 `{...,}` | 표준 JSON 위반으로 거부 | 마지막 요소 뒤 쉼표 빼기 |
+| 주석 삽입 | `// 설명` 또는 `# 설명` | JSON에 주석 없음, 거부 | `description` 키에 적기 |
+| 키 오타 | `"atributes": [...]` | 모르는 키로 **문서 전체 거부**(무시하면 조건이 빠져 규칙이 넓어지므로) | `"attributes": [...]` |
+| `audit`를 문자열로 혼동 | `"audit": "true"` | 불리언 자리에 문자열(단 `"on"`/`"off"`는 허용) | `"audit": true` |
+| opnum을 문자열로 | `"opnum": "3"` | 정수 자리에 문자열이라 타입 오류 | `"opnum": 3` |
+| 버전을 숫자로 | `"version": 1.10` | 숫자 1.1이 되어 끝의 0이 사라짐 | `"version": "1.10"` |
+| 같은 키 두 번 | `"action"`을 두 번 | 중복 키로 거부 | 한 번만 |
+| 숫자 앞 0 | `"opnum": 010` | 표준 JSON은 앞자리 0 금지, 거부 | `"opnum": 10` |
 
 ### A.8 검증 단계와 오류 메시지
 
-검사는 `purplex-rules.dll`이 하므로 에이전트와 두 후킹 DLL이 같은 문서에 같은 결과를 냅니다. 아래 순서로 검사하고, 앞 단계에서 실패하면 다음 단계로 가지 않습니다. 같은 단계 안의 오류는 **모두 모아서** 한 번에 돌려줍니다. 1~5단계의 정책 검증은 에이전트가 하고, DLL은 정규화된 좁은 YAML을 안전하게 다시 읽습니다(5.3.8절).
+검사는 `purplex-rules.dll`이 하므로 에이전트와 두 후킹 DLL이 같은 문서에 같은 결과를 냅니다. 아래 순서로 검사하고, 앞 단계에서 실패하면 다음 단계로 가지 않습니다. 같은 단계 안의 오류는 **모두 모아서** 한 번에 돌려줍니다. 1~5단계의 정책 검증은 에이전트가 하고, DLL은 정규화된 JSON을 안전하게 다시 읽습니다(5.3.8절).
 
 | 단계 | 검사 | 오류 예 |
 | --- | --- | --- |
-| 1. 문법 | YAML 1.2 문법, 탭, 앵커·별칭·태그, 여러 문서, 1MB 상한 | `line 7, column 12: 앵커와 별칭은 사용할 수 없습니다` |
-| 2. 구조 | `apiVersion`, `kind`, 모르는 키, 중복 키, 타입(목록/문자열/정수/불리언) | `rules[1].match.atributes: 알 수 없는 키입니다` |
+| 1. 문법 | 표준 JSON(RFC 8259) 문법, 주석·후행 쉼표 금지, 문서 하나, 1MB 상한 | `offset 142: 후행 쉼표는 사용할 수 없습니다` |
+| 2. 구조 | `apiVersion`, `kind`, 모르는 키, 중복 키, 타입(배열/문자열/정수/불리언) | `rules[1].match.atributes: 알 수 없는 키입니다` |
 | 3. 값 | IP·CIDR 형식, UUID 형식, opnum 범위, action·audit 값, scope·operations 값, 빈 문자열, 이름의 줄바꿈 | `rules[4].match.opnum: 0~65535 범위를 벗어났습니다 (70000)` |
 | 4. 의미 | 조건 없는 allow, 대상 없는 LDAP allow, `kind`에 없는 키(`except`를 RPC에) | `rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다` |
 | 5. 경고(거부 아님) | 이름 중복, `deny` 사용, filter 문법 오류(글자 비교로 대체됨) | `rules[3].name: 'LAPS 차단' 이름이 rules[1]과 겹칩니다` |
 
 IP·CIDR 값 형식(포털과 같게): IPv4는 점으로 구분한 숫자 넷이며 앞자리 0은 안 됩니다(`10.0.0.01` 불가). IPv6는 그룹당 16진수 1~4자리이며 `%` 존 표기는 안 됩니다. CIDR 접두 길이는 IPv4 32, IPv6 128 이하입니다. 호스트 이름은 쓸 수 없습니다.
 
-### A.9 기존 형식에서 YAML로 옮기기
+### A.9 기존 형식에서 새 통합 JSON으로 옮기기
 
-**LDAP (`config.json` → `ldap-rules.yaml`)**
+**LDAP (`config.json` → `ldap-rules.json`)**
 
 ```json
 {
@@ -1436,27 +1441,31 @@ IP·CIDR 값 형식(포털과 같게): IPv4는 점으로 구분한 숫자 넷이
 }
 ```
 
-```yaml
-apiVersion: purplex/v1
-kind: LdapRuleSet
-metadata:
-  version: "1.0"
-  updatedAt: "2026-07-22T09:00:00Z"
-settings:
-  debug: false                       # "off" → false
-rules:
-  - name: block-password-attribute-search
-    description: 비밀번호 속성 조회 차단   # info → description
-    action: block
-    audit: true                      # "on" → true
-    match:                           # 조건은 match 아래로
-      operations: [search]
-      dn: 'DC=example,DC=com'
-      attributes: [unicodePwd, userPassword]
-      # ips: ["*"], users: ["*"] 는 "조건 없음"이므로 생략
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "metadata": { "version": "1.0", "updatedAt": "2026-07-22T09:00:00Z" },
+  "settings": { "debug": false },
+  "rules": [
+    {
+      "name": "block-password-attribute-search",
+      "description": "비밀번호 속성 조회 차단",
+      "action": "block",
+      "audit": true,
+      "match": {
+        "operations": ["search"],
+        "dn": "DC=example,DC=com",
+        "attributes": ["unicodePwd", "userPassword"]
+      }
+    }
+  ]
+}
 ```
 
-**RPC (`RpcFw.conf` → `rpc-rules.yaml`)**
+바뀐 점: 최상위에 `apiVersion`·`kind` 추가, `debug`는 `settings` 아래 불리언으로(`"off"`→`false`), `info`→`description`, `audit` `"on"`→`true`, 조건은 모두 `match` 아래로. `"ips": ["*"]`·`"users": ["*"]`는 "조건 없음"이라 생략합니다.
+
+**RPC (`RpcFw.conf` → `rpc-rules.json`)**
 
 ```
 ; meta version=3 updatedAt=2026-03-01T12:00:00Z
@@ -1465,157 +1474,171 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 addr:10.0.0.1 action:allow audit:tr
 fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
 ```
 
-```yaml
-apiVersion: purplex/v1
-kind: RpcRuleSet
-metadata:
-  version: "3"                       # ; meta 줄 → metadata
-  updatedAt: "2026-03-01T12:00:00Z"
-rules:
-  - name: Allow DRSUAPI from DC1     # ; name: 줄 → name
-    action: allow
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
-      ip: 10.0.0.1                   # addr → ip
-  - name: Block DRSUAPI elsewhere    # 이름이 없던 규칙에도 이름을 붙이기를 권장
-    action: block
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "metadata": { "version": "3", "updatedAt": "2026-03-01T12:00:00Z" },
+  "rules": [
+    {
+      "name": "Allow DRSUAPI from DC1",
+      "action": "allow",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "ip": "10.0.0.1" }
+    },
+    {
+      "name": "Block DRSUAPI elsewhere",
+      "action": "block",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2" }
+    }
+  ]
+}
 ```
 
-| 기존 RPC 토큰 | YAML 키 |
+`; meta` 줄은 `metadata`로, `; name:` 줄은 `name`으로 옮기고, 이름이 없던 규칙에도 이름을 붙이기를 권장합니다.
+
+| 기존 RPC 토큰 | JSON 키 |
 | --- | --- |
 | `uuid:` | `match.uuid` |
-| `opnum:` | `match.opnum` (기존 JSON의 `opNum`) |
+| `opnum:` | `match.opnum` (기존 LDAP JSON의 `opNum`) |
 | `addr:` | `match.ip` |
 | `prot:` | `match.protocol` |
 | `sid:` | `match.sid` |
 | `action:` | `action` |
 | `audit:` | `audit` |
-| `verbose:true` | `verbose: true` |
+| `verbose:true` | `"verbose": true` |
 | `; name:` 줄 | `name` |
 | `; meta version=… updatedAt=…` 줄 | `metadata.version`, `metadata.updatedAt` |
-| `flt:` 줄 | 별도 파일 `rpc-platform-filters.yaml`의 규칙 |
+| `flt:` 줄 | 별도 파일 `rpc-platform-filters.json`의 규칙 |
 
 ### A.10 후킹 설정 문서 (`kind: LdapHookConfig`, LDAP 규칙 공유 메모리 전용)
 
-에이전트가 LDAP 규칙 공유 메모리(`Global\PurplexLdapRules`)로 `purplex-ldap.dll`에 보내는 문서입니다. 사람이 직접 쓰지 않고 에이전트가 정규화해 만듭니다. LDAP DLL은 규칙 말고도 후킹할 함수 주소가 필요하므로, 그것과 규칙 문서를 한 YAML 문서에 담습니다. RPC는 함수 주소가 필요 없어 정규화된 `rpc-rules.yaml`을 그대로 공유 메모리에 올립니다.
+에이전트가 LDAP 규칙 공유 메모리(`Global\PurplexLdapRules`)로 `purplex-ldap.dll`에 보내는 문서입니다. 사람이 직접 쓰지 않고 에이전트가 정규화해 만듭니다. LDAP DLL은 규칙 말고도 후킹할 함수 주소가 필요하므로, 그것과 규칙 문서를 한 JSON 문서에 담습니다. RPC는 함수 주소가 필요 없어 정규화된 `rpc-rules.json`을 그대로 공유 메모리에 올립니다.
 
-```yaml
-apiVersion: purplex/v1
-kind: LdapHookConfig
-logPath: 'C:\ProgramData\Purplex\Agent\ldap-hook.log'
-offsets:                        # ntdsai.dll 기준 함수 위치(10진수). 서비스 시작마다 새로 계산
-  addRequest: 358560
-  delRequest: 359120
-  modifyRequest: 360448
-  modifyDNRequest: 361904
-  compareRequest: 362816
-  searchRequest: 481272
-  searchRequestVersion: 2       # 1 또는 2
-  extendedRequest: 492032
-  extendedRequestVersion: 5     # 4 또는 5
-  init: 300112
-  cleanup: 301520
-  setSecurityContextAtts: 305664
-  getUserNameA: 410880
-  getUserSIDFromCurrentToken: 411392
-  impersonateAnyClient: 412160
-  unImpersonateAnyClient: 412544
-ruleSet:                        # ldap-rules.yaml 문서 내용 그대로 (apiVersion, kind, metadata, settings, rules)
-  apiVersion: purplex/v1
-  kind: LdapRuleSet
-  metadata:
-    version: "2026.11.02-1"
-  settings:
-    debug: false
-  rules:
-    - name: LAPS 비밀번호 읽기 차단
-      action: block
-      match:
-        operations: [search]
-        attributes: [ms-Mcs-AdmPwd]
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapHookConfig",
+  "logPath": "C:\\ProgramData\\Purplex\\Agent\\ldap-hook.log",
+  "offsets": {
+    "addRequest": 358560,
+    "delRequest": 359120,
+    "modifyRequest": 360448,
+    "modifyDNRequest": 361904,
+    "compareRequest": 362816,
+    "searchRequest": 481272,
+    "searchRequestVersion": 2,
+    "extendedRequest": 492032,
+    "extendedRequestVersion": 5,
+    "init": 300112,
+    "cleanup": 301520,
+    "setSecurityContextAtts": 305664,
+    "getUserNameA": 410880,
+    "getUserSIDFromCurrentToken": 411392,
+    "impersonateAnyClient": 412160,
+    "unImpersonateAnyClient": 412544
+  },
+  "ruleSet": {
+    "apiVersion": "purplex/v1",
+    "kind": "LdapRuleSet",
+    "metadata": { "version": "2026.11.02-1" },
+    "settings": { "debug": false },
+    "rules": [
+      {
+        "name": "LAPS 비밀번호 읽기 차단",
+        "action": "block",
+        "match": { "operations": ["search"], "attributes": ["ms-Mcs-AdmPwd"] }
+      }
+    ]
+  }
+}
 ```
 
+- `offsets`는 `ntdsai.dll` 기준 함수 위치(10진수)이며 서비스 시작마다 새로 계산합니다. `searchRequestVersion`은 1 또는 2, `extendedRequestVersion`은 4 또는 5입니다. `ruleSet`은 `ldap-rules.json` 문서 내용 그대로입니다.
 - `offsets`의 16개 키가 모두 있어야 합니다. 하나라도 없으면 DLL은 후킹하지 않고 `protection_removed`를 보낸 뒤 빠집니다(FR-LDAP-02와 같은 fail-closed).
 - 첫 수신 뒤에는 `offsets`를 다시 적용하지 않고 `ruleSet`과 `ruleSet.settings.debug`만 바꿉니다.
-- `ruleSet`은 `ldap-rules.yaml`과 같은 검증(5.3.2)을 받습니다. 위 숫자는 형식 설명용 예시입니다.
+- `ruleSet`은 `ldap-rules.json`과 같은 검증(5.3.2)을 받습니다. 위 숫자는 형식 설명용 예시입니다.
 
 ---
 
 ## 부록 B. 예시 모음
 
-모든 예시는 도메인 `corp.local`(NetBIOS 이름 `CORP`)을 가정합니다. 실제 환경의 이름·주소로 바꿔 쓰세요. **처음 적용할 때는 `action: block` 대신 `audit: true`만으로 관찰한 뒤 차단으로 바꾸기를 권장합니다**(맞는 규칙이 없는 요청도 기록되므로, 규칙 없이 며칠 관찰하면 평소 트래픽을 알 수 있습니다).
+모든 예시는 도메인 `corp.local`(NetBIOS 이름 `CORP`)을 가정합니다. 실제 환경의 이름·주소로 바꿔 쓰세요. **처음 적용할 때는 `"action": "block"` 대신 `"audit": true`만으로 관찰한 뒤 차단으로 바꾸기를 권장합니다**(맞는 규칙이 없는 요청도 기록되므로, 규칙 없이 며칠 관찰하면 평소 트래픽을 알 수 있습니다). B.1.2 이후의 규칙 조각은 모두 `"rules"` 배열 안에 들어가는 객체입니다.
 
 ### B.1 LDAP 예시
 
 #### B.1.1 전체 문서 예: 기본 보호 정책
 
-```yaml
-apiVersion: purplex/v1
-kind: LdapRuleSet
-metadata:
-  version: "2026.11.02-1"
-  updatedAt: "2026-11-02T09:00:00Z"
-  description: 본사 DC 기본 LDAP 보호 정책
-settings:
-  debug: false
-rules:
-  - name: LAPS 비밀번호 읽기 차단
-    description: LAPS 관리자 그룹만 로컬 관리자 비밀번호를 읽을 수 있다
-    action: block
-    match:
-      operations: [search]
-      attributes: [ms-Mcs-AdmPwd, msLAPS-Password, msLAPS-EncryptedPassword]
-    except:
-      groups: ['CORP\LAPS Readers']
-
-  - name: Shadow Credentials 차단
-    description: msDS-KeyCredentialLink 변경은 Entra Connect 서비스 계정만 허용
-    action: block
-    match:
-      operations: [modify]
-      attributes: [msDS-KeyCredentialLink]
-    except:
-      users: ['CORP\svc-entraconnect']
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "metadata": {
+    "version": "2026.11.02-1",
+    "updatedAt": "2026-11-02T09:00:00Z",
+    "description": "본사 DC 기본 LDAP 보호 정책"
+  },
+  "settings": { "debug": false },
+  "rules": [
+    {
+      "name": "LAPS 비밀번호 읽기 차단",
+      "description": "LAPS 관리자 그룹만 로컬 관리자 비밀번호를 읽을 수 있다",
+      "action": "block",
+      "match": {
+        "operations": ["search"],
+        "attributes": ["ms-Mcs-AdmPwd", "msLAPS-Password", "msLAPS-EncryptedPassword"]
+      },
+      "except": { "groups": ["CORP\\LAPS Readers"] }
+    },
+    {
+      "name": "Shadow Credentials 차단",
+      "description": "msDS-KeyCredentialLink 변경은 Entra Connect 서비스 계정만 허용",
+      "action": "block",
+      "match": { "operations": ["modify"], "attributes": ["msDS-KeyCredentialLink"] },
+      "except": { "users": ["CORP\\svc-entraconnect"] }
+    }
+  ]
+}
 ```
 
 #### B.1.2 BloodHound류 정찰 차단
 
 BloodHound는 평소 잘 안 쓰는 속성을 대량으로 검색합니다. 그 속성의 검색을 막으면 수집이 실패합니다.
 
-```yaml
-  - name: 정찰 속성 검색 차단
-    action: block
-    match:
-      operations: [search]
-      attributes:
-        - adminCount
-        - msDS-AllowedToDelegateTo
-        - msDS-AllowedToActOnBehalfOfOtherIdentity
-        - userPassword
-        - unixUserPassword
-  - name: 정찰 속성 검색 허용 - 보안팀 점검 서버
-    action: allow
-    match:
-      operations: [search]
-      attributes: [adminCount, msDS-AllowedToDelegateTo, msDS-AllowedToActOnBehalfOfOtherIdentity]
-      ips: [10.0.50.10, 10.0.50.11]
+```json
+{
+  "name": "정찰 속성 검색 차단",
+  "action": "block",
+  "match": {
+    "operations": ["search"],
+    "attributes": ["adminCount", "msDS-AllowedToDelegateTo",
+                   "msDS-AllowedToActOnBehalfOfOtherIdentity", "userPassword", "unixUserPassword"]
+  }
+}
+```
+```json
+{
+  "name": "정찰 속성 검색 허용 - 보안팀 점검 서버",
+  "action": "allow",
+  "match": {
+    "operations": ["search"],
+    "attributes": ["adminCount", "msDS-AllowedToDelegateTo", "msDS-AllowedToActOnBehalfOfOtherIdentity"],
+    "ips": ["10.0.50.10", "10.0.50.11"]
+  }
+}
 ```
 
 > 두 번째 규칙은 첫 규칙과 겹치는 요청에서 **allow가 이기므로** 점검 서버의 요청이 통과하고, Overrode로 항상 기록됩니다.
 
 #### B.1.3 Kerberoasting 준비 단계 차단 (SPN 열거)
 
-```yaml
-  - name: SPN 열거 차단
-    description: 서비스 계정 목록을 훑는 검색을 막는다
-    action: block
-    match:
-      operations: [search]
-      filter: '(servicePrincipalName=*)'
-    except:
-      groups: ['CORP\SPN Admins']
+```json
+{
+  "name": "SPN 열거 차단",
+  "description": "서비스 계정 목록을 훑는 검색을 막는다",
+  "action": "block",
+  "match": { "operations": ["search"], "filter": "(servicePrincipalName=*)" },
+  "except": { "groups": ["CORP\\SPN Admins"] }
+}
 ```
 
 `filter`는 뜻으로 비교하므로 아래 요청들이 모두 이 규칙에 맞습니다.
@@ -1631,60 +1654,64 @@ BloodHound는 평소 잘 안 쓰는 속성을 대량으로 검색합니다. 그 
 
 #### B.1.4 Targeted Kerberoasting·RBCD 차단 (위험한 속성 변경)
 
-```yaml
-  - name: SPN 변경 차단
-    action: block
-    match:
-      operations: [modify]
-      attributes: [servicePrincipalName]
-    except:
-      groups: ['CORP\Domain Admins']
-  - name: 리소스 기반 위임(RBCD) 설정 차단
-    action: block
-    match:
-      operations: [modify]
-      attributes: [msDS-AllowedToActOnBehalfOfOtherIdentity]
-    except:
-      groups: ['CORP\Domain Admins']
+```json
+{
+  "name": "SPN 변경 차단",
+  "action": "block",
+  "match": { "operations": ["modify"], "attributes": ["servicePrincipalName"] },
+  "except": { "groups": ["CORP\\Domain Admins"] }
+}
+```
+```json
+{
+  "name": "리소스 기반 위임(RBCD) 설정 차단",
+  "action": "block",
+  "match": { "operations": ["modify"], "attributes": ["msDS-AllowedToActOnBehalfOfOtherIdentity"] },
+  "except": { "groups": ["CORP\\Domain Admins"] }
+}
 ```
 
 #### B.1.5 AdminSDHolder 권한(DACL) 변경 차단
 
-```yaml
-  - name: AdminSDHolder 권한 변경 차단
-    description: 보호 그룹의 권한 원본을 바꾸는 시도를 막는다
-    action: block
-    match:
-      operations: [modify]
-      dn: 'CN=AdminSDHolder,CN=System,DC=corp,DC=local'
-      attributes: [nTSecurityDescriptor]
+```json
+{
+  "name": "AdminSDHolder 권한 변경 차단",
+  "description": "보호 그룹의 권한 원본을 바꾸는 시도를 막는다",
+  "action": "block",
+  "match": {
+    "operations": ["modify"],
+    "dn": "CN=AdminSDHolder,CN=System,DC=corp,DC=local",
+    "attributes": ["nTSecurityDescriptor"]
+  }
+}
 ```
 
 > `dn`은 **접미사** 비교라서 `CN=AdminSDHolder,…` 객체 자체와 그 아래 객체 모두에 맞습니다. 이 객체는 아래에 자식이 없으므로 사실상 그 객체 하나입니다.
 
 #### B.1.6 서버 OU 삭제 보호 (배포 계정만 예외)
 
-```yaml
-  - name: 서버 OU 객체 삭제 보호
-    action: block
-    match:
-      operations: [delete, modifydn]
-      dn: 'OU=Servers,DC=corp,DC=local'
-    except:
-      users: ['CORP\svc-deploy']
-      ips: [10.0.20.5]               # 배포 계정이 배포 서버에서 올 때만 면제 (AND)
+```json
+{
+  "name": "서버 OU 객체 삭제 보호",
+  "action": "block",
+  "match": { "operations": ["delete", "modifydn"], "dn": "OU=Servers,DC=corp,DC=local" },
+  "except": { "users": ["CORP\\svc-deploy"], "ips": ["10.0.20.5"] }
+}
 ```
 
-> `modifydn`(이름 변경·이동)은 **바꾸기 전** DN으로 판정하므로, 서버 OU 밖으로 객체를 옮기는 시도도 막힙니다.
+> `except`는 지정한 항목이 **모두 맞아야** 면제하므로(AND), 배포 계정이 배포 서버(10.0.20.5)에서 올 때만 면제됩니다. `modifydn`(이름 변경·이동)은 **바꾸기 전** DN으로 판정하므로, 서버 OU 밖으로 객체를 옮기는 시도도 막힙니다.
 
 #### B.1.7 일반 PC 대역의 쓰기 금지 (읽기 전용 강제)
 
-```yaml
-  - name: 사용자 PC 대역의 디렉터리 쓰기 차단
-    action: block
-    match:
-      operations: [add, delete, modify, modifydn]
-      ips: [10.20.0.0/16, 10.21.0.0/16]
+```json
+{
+  "name": "사용자 PC 대역의 디렉터리 쓰기 차단",
+  "action": "block",
+  "match": {
+    "operations": ["add", "delete", "modify", "modifydn"],
+    "ips": ["10.20.0.0/16", "10.21.0.0/16"]
+  }
+}
 ```
 
 > 관리 도구를 사용자 PC에서 쓰는 조직이라면 먼저 `audit`으로 관찰하세요. 비밀번호 변경 같은 정상 작업도 modify로 들어올 수 있습니다.
@@ -1693,331 +1720,268 @@ BloodHound는 평소 잘 안 쓰는 속성을 대량으로 검색합니다. 그 
 
 맞는 규칙이 없는 요청도 기록되지만 규칙 이름이 비어 있습니다. 특정 대상의 요청에 **이름표**를 붙여 포털에서 쉽게 찾고 싶을 때 allow + audit 규칙을 씁니다.
 
-```yaml
-  - name: 관찰 - 도메인 관리자 LDAP 활동
-    action: allow
-    audit: true
-    match:
-      groups: ['CORP\Domain Admins']
+```json
+{
+  "name": "관찰 - 도메인 관리자 LDAP 활동",
+  "action": "allow",
+  "audit": true,
+  "match": { "groups": ["CORP\\Domain Admins"] }
+}
 ```
 
 > **주의**: allow는 항상 이기므로, 이 규칙은 도메인 관리자 요청에 대한 **모든 block을 무력화**합니다. 관리자도 차단 대상이 되어야 한다면 이 방식 대신 이벤트의 사용자 필드로 검색하세요.
 
 #### B.1.9 기록 줄이기 (정상 소음 제거)
 
-```yaml
-  - name: 모니터링 서버 조회는 기록하지 않음
-    action: allow
-    audit: false
-    match:
-      operations: [search]
-      ips: [10.0.60.21]
-  - name: 모니터링 서버의 Who am I 확장 요청은 기록하지 않음
-    action: allow
-    audit: false
-    match:
-      operations: [extended]
-      oid: '1.3.6.1.4.1.4203.1.11.3'
-      ips: [10.0.60.21]
+```json
+{
+  "name": "모니터링 서버 조회는 기록하지 않음",
+  "action": "allow",
+  "audit": false,
+  "match": { "operations": ["search"], "ips": ["10.0.60.21"] }
+}
+```
+```json
+{
+  "name": "모니터링 서버의 Who am I 확장 요청은 기록하지 않음",
+  "action": "allow",
+  "audit": false,
+  "match": { "operations": ["extended"], "oid": "1.3.6.1.4.1.4203.1.11.3", "ips": ["10.0.60.21"] }
+}
 ```
 
-> 이 allow도 그 서버에서 오는 검색에 대한 block을 모두 무력화합니다. 대상을 최소로 좁히세요. 다만 block과 겹치면 Overrode가 되어 `audit: false`라도 기록됩니다.
+> 이 allow도 그 서버에서 오는 검색에 대한 block을 모두 무력화합니다. 대상을 최소로 좁히세요. 다만 block과 겹치면 Overrode가 되어 `"audit": false`라도 기록됩니다.
 
 #### B.1.10 조건 없는 block (쓰지 마세요, 형식 설명용)
 
-```yaml
-  - name: 기본 차단
-    action: block
-    # match 없음 = 모든 LDAP 요청
+```json
+{ "name": "기본 차단", "action": "block" }
 ```
 
-> 문법상 허용되지만 DC가 사실상 멈춥니다. LDAP에서는 쓰지 않습니다.
+> `match`가 없으면 모든 LDAP 요청에 맞습니다. 문법상 허용되지만 DC가 사실상 멈춥니다. LDAP에서는 쓰지 않습니다.
 
 ### B.2 RPC 예시
 
 #### B.2.1 전체 문서 예: DCSync 방지
 
-```yaml
-apiVersion: purplex/v1
-kind: RpcRuleSet
-metadata:
-  version: "2026.11.02-1"
-  description: 복제 요청은 도메인 컨트롤러끼리만
-rules:
-  - name: DRSUAPI 복제 허용 - 도메인 컨트롤러
-    action: allow
-    audit: false                     # 정상 복제는 기록하지 않음
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
-      opnum: 3                       # DsGetNCChanges
-      sid: 'DD'                      # Domain Controllers 그룹
-  - name: DCSync 차단
-    action: block
-    audit: true
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
-      opnum: 3
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "metadata": { "version": "2026.11.02-1", "description": "복제 요청은 도메인 컨트롤러끼리만" },
+  "rules": [
+    {
+      "name": "DRSUAPI 복제 허용 - 도메인 컨트롤러",
+      "action": "allow",
+      "audit": false,
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "opnum": 3, "sid": "DD" }
+    },
+    {
+      "name": "DCSync 차단",
+      "action": "block",
+      "audit": true,
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "opnum": 3 }
+    }
+  ]
+}
 ```
 
-> DC가 아닌 계정이 복제를 요청하면 두 번째 규칙만 맞아 차단·기록됩니다. DC끼리의 복제는 allow가 이기는데, 같은 요청에 block도 맞으므로 **Overrode로 기록**됩니다(`audit: false`여도). 복제 기록이 너무 많으면 block 규칙에 다른 조건을 더하는 대신 IP 기준 예시(B.2.2)를 검토하세요.
+> `opnum` 3은 DsGetNCChanges, `sid` `DD`는 Domain Controllers 그룹입니다. DC가 아닌 계정이 복제를 요청하면 두 번째 규칙만 맞아 차단·기록됩니다. DC끼리의 복제는 allow가 이기는데, 같은 요청에 block도 맞으므로 **Overrode로 기록**됩니다(`"audit": false`여도). 복제 기록이 너무 많으면 IP 기준 예시(B.2.2)를 검토하세요.
 
 #### B.2.2 DCSync 방지 (IP 기준)
 
-```yaml
-rules:
-  - name: DRSUAPI 허용 - DC1
-    action: allow
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
-      ip: 10.0.0.1
-  - name: DRSUAPI 허용 - DC2
-    action: allow
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
-      ip: 10.0.0.2
-  - name: DRSUAPI 차단 - 그 밖
-    action: block
-    match:
-      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'
+```json
+{
+  "rules": [
+    { "name": "DRSUAPI 허용 - DC1", "action": "allow",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "ip": "10.0.0.1" } },
+    { "name": "DRSUAPI 허용 - DC2", "action": "allow",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "ip": "10.0.0.2" } },
+    { "name": "DRSUAPI 차단 - 그 밖", "action": "block",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2" } }
+  ]
+}
 ```
 
 > RPC 조건은 값 하나이므로 DC마다 allow 규칙을 하나씩 씁니다. named pipe로 들어와 IP를 모르는 호출은 allow에 맞지 않고 block에 맞아 차단됩니다.
 
 #### B.2.3 PetitPotam (EFSRPC 강제 인증) 차단
 
-```yaml
-rules:
-  - name: EFSRPC 차단 - lsarpc 경유
-    action: block
-    match:
-      uuid: 'c681d488-d850-11d0-8c52-00c04fd90f7e'
-  - name: EFSRPC 차단 - efsrpc 파이프
-    action: block
-    match:
-      uuid: 'df1941c5-fe89-4e79-bf10-463657acf44d'
+```json
+{
+  "rules": [
+    { "name": "EFSRPC 차단 - lsarpc 경유", "action": "block",
+      "match": { "uuid": "c681d488-d850-11d0-8c52-00c04fd90f7e" } },
+    { "name": "EFSRPC 차단 - efsrpc 파이프", "action": "block",
+      "match": { "uuid": "df1941c5-fe89-4e79-bf10-463657acf44d" } }
+  ]
+}
 ```
 
 #### B.2.4 PrinterBug·PrintNightmare 차단
 
-```yaml
-rules:
-  - name: 원격 프린터 드라이버 설치 차단
-    action: block
-    match:
-      uuid: '12345678-1234-abcd-ef00-0123456789ab'
-      opnum: 89                      # RpcAddPrinterDriverEx
-  - name: 프린터 변경 알림 강제 인증 차단
-    action: block
-    match:
-      uuid: '12345678-1234-abcd-ef00-0123456789ab'
-      opnum: 65                      # RpcRemoteFindFirstPrinterChangeNotificationEx
-      protocol: ncacn_np             # named pipe 경유만
+```json
+{
+  "rules": [
+    { "name": "원격 프린터 드라이버 설치 차단", "action": "block",
+      "match": { "uuid": "12345678-1234-abcd-ef00-0123456789ab", "opnum": 89 } },
+    { "name": "프린터 변경 알림 강제 인증 차단", "action": "block",
+      "match": { "uuid": "12345678-1234-abcd-ef00-0123456789ab", "opnum": 65, "protocol": "ncacn_np" } }
+  ]
+}
 ```
+
+> `opnum` 89는 RpcAddPrinterDriverEx, 65는 RpcRemoteFindFirstPrinterChangeNotificationEx입니다. 두 번째 규칙은 named pipe 경유만 막습니다.
 
 #### B.2.5 원격 서비스 생성 차단 (관리 서버만 허용)
 
-```yaml
-rules:
-  - name: 원격 서비스 생성 허용 - 관리 서버
-    action: allow
-    match:
-      uuid: '367abb81-9844-35f1-ad32-98f038001003'
-      opnum: 12                      # RCreateServiceW
-      ip: 10.0.70.0/28
-  - name: 원격 서비스 생성 차단
-    action: block
-    match:
-      uuid: '367abb81-9844-35f1-ad32-98f038001003'
-      opnum: 12
+```json
+{
+  "rules": [
+    { "name": "원격 서비스 생성 허용 - 관리 서버", "action": "allow",
+      "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": 12, "ip": "10.0.70.0/28" } },
+    { "name": "원격 서비스 생성 차단", "action": "block",
+      "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": 12 } }
+  ]
+}
 ```
 
-> RPC 규칙에는 `except`가 없으므로, 예외는 대상을 좁힌 allow 규칙으로 만듭니다.
+> `opnum` 12는 RCreateServiceW입니다. RPC 규칙에는 `except`가 없으므로, 예외는 대상을 좁힌 allow 규칙으로 만듭니다.
 
 #### B.2.6 원격 레지스트리·원격 예약 작업 차단 (관리자 그룹만 허용)
 
-```yaml
-rules:
-  - name: 원격 레지스트리 허용 - 관리자
-    action: allow
-    match:
-      uuid: '338cd001-2244-31f1-aaaa-900038001003'
-      sid: 'DA'                      # Domain Admins
-  - name: 원격 레지스트리 차단
-    action: block
-    match:
-      uuid: '338cd001-2244-31f1-aaaa-900038001003'
-      protocol: ncacn_np
-  - name: 원격 예약 작업 등록 차단
-    action: block
-    match:
-      uuid: '86d35949-83c9-4044-b424-db363231fd0c'
-      opnum: 1                       # SchRpcRegisterTask
+```json
+{
+  "rules": [
+    { "name": "원격 레지스트리 허용 - 관리자", "action": "allow",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "sid": "DA" } },
+    { "name": "원격 레지스트리 차단", "action": "block",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "protocol": "ncacn_np" } },
+    { "name": "원격 예약 작업 등록 차단", "action": "block",
+      "match": { "uuid": "86d35949-83c9-4044-b424-db363231fd0c", "opnum": 1 } }
+  ]
+}
 ```
+
+> `sid` `DA`는 Domain Admins, `opnum` 1은 SchRpcRegisterTask입니다.
 
 #### B.2.7 ZeroLogon 관찰 (이름표)
 
-```yaml
-rules:
-  - name: 관찰 - Netlogon 인증 요청
-    action: allow
-    audit: true
-    verbose: true                    # 진단 중에만. DLL 디버그 출력이 늘어남
-    match:
-      uuid: '12345678-1234-abcd-ef00-01234567cffb'
-      opnum: 26                      # NetrServerAuthenticate3
-  - name: 관찰 - Netlogon 비밀번호 설정
-    action: allow
-    audit: true
-    match:
-      uuid: '12345678-1234-abcd-ef00-01234567cffb'
-      opnum: 30                      # NetrServerPasswordSet2
+```json
+{
+  "rules": [
+    { "name": "관찰 - Netlogon 인증 요청", "action": "allow", "audit": true, "verbose": true,
+      "match": { "uuid": "12345678-1234-abcd-ef00-01234567cffb", "opnum": 26 } },
+    { "name": "관찰 - Netlogon 비밀번호 설정", "action": "allow", "audit": true,
+      "match": { "uuid": "12345678-1234-abcd-ef00-01234567cffb", "opnum": 30 } }
+  ]
+}
 ```
 
-> Netlogon은 DC 운영에 필수라 차단하지 않고 관찰만 합니다. allow는 같은 opnum의 block을 모두 무력화한다는 점을 기억하세요.
+> `opnum` 26은 NetrServerAuthenticate3, 30은 NetrServerPasswordSet2입니다. `"verbose": true`는 진단 중에만 켜세요(DLL 디버그 출력이 늘어남). Netlogon은 DC 운영에 필수라 차단하지 않고 관찰만 합니다. allow는 같은 opnum의 block을 모두 무력화합니다.
 
 #### B.2.8 기록 줄이기: 로컬 RPC는 기록하지 않음
 
-```yaml
-rules:
-  - name: 로컬 RPC는 기록하지 않음
-    action: allow
-    audit: false
-    match:
-      protocol: ncalrpc
+```json
+{ "name": "로컬 RPC는 기록하지 않음", "action": "allow", "audit": false,
+  "match": { "protocol": "ncalrpc" } }
 ```
 
 > 같은 컴퓨터 안의 RPC는 양이 매우 많습니다. 이 규칙은 로컬 호출에 대한 모든 block을 무력화하므로, 로컬 호출을 막아야 하는 규칙이 있다면 쓰지 마세요.
 
 #### B.2.9 기본 차단 구성 (허용 목록 방식, 고급)
 
-```yaml
-rules:
-  - name: 로컬 RPC 허용
-    action: allow
-    audit: false
-    match:
-      protocol: ncalrpc
-  - name: DC 간 통신 허용
-    action: allow
-    audit: false
-    match:
-      sid: 'DD'
-  # … 업무에 필요한 원격 RPC allow 규칙을 모두 나열 …
-  - name: 기본 차단
-    action: block
-    audit: true
+```json
+{
+  "rules": [
+    { "name": "로컬 RPC 허용", "action": "allow", "audit": false,
+      "match": { "protocol": "ncalrpc" } },
+    { "name": "DC 간 통신 허용", "action": "allow", "audit": false,
+      "match": { "sid": "DD" } },
+    { "name": "기본 차단", "action": "block", "audit": true }
+  ]
+}
 ```
 
-> 조건 없는 block은 문법상 허용되지만 DC의 복제·로그온 RPC까지 막힐 수 있습니다. 시험 환경에서 충분히 관찰한 뒤, 필요한 allow를 **먼저** 모두 넣고 적용하세요.
+> 가운데에 업무에 필요한 원격 RPC allow 규칙을 모두 나열합니다. 조건 없는 block은 문법상 허용되지만 DC의 복제·로그온 RPC까지 막힐 수 있습니다. 시험 환경에서 충분히 관찰한 뒤, 필요한 allow를 **먼저** 모두 넣고 적용하세요.
 
 ### B.3 Windows 내장 RPC 필터 예시
 
-```yaml
-apiVersion: purplex/v1
-kind: RpcPlatformFilterSet
-metadata:
-  description: DLL 주입과 무관하게 Windows가 직접 막는 필터 (운영자 직접 관리)
-rules:
-  - name: EFSRPC 원격 호출 차단
-    action: block
-    match:
-      uuid: 'df1941c5-fe89-4e79-bf10-463657acf44d'
-      protocol: remote               # ncalrpc를 뺀 모든 원격 호출
-  - name: 원격 레지스트리 허용 - 관리 서버
-    action: allow
-    match:
-      uuid: '338cd001-2244-31f1-aaaa-900038001003'
-      ip: 10.0.70.5                  # named pipe 호출에는 IP가 없어 맞지 않음
-  - name: 원격 레지스트리 차단 - TCP
-    action: block
-    match:
-      uuid: '338cd001-2244-31f1-aaaa-900038001003'
-      protocol: ncacn_ip_tcp
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcPlatformFilterSet",
+  "metadata": { "description": "DLL 주입과 무관하게 Windows가 직접 막는 필터 (운영자 직접 관리)" },
+  "rules": [
+    { "name": "EFSRPC 원격 호출 차단", "action": "block",
+      "match": { "uuid": "df1941c5-fe89-4e79-bf10-463657acf44d", "protocol": "remote" } },
+    { "name": "원격 레지스트리 허용 - 관리 서버", "action": "allow",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "ip": "10.0.70.5" } },
+    { "name": "원격 레지스트리 차단 - TCP", "action": "block",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "protocol": "ncacn_ip_tcp" } }
+  ]
+}
 ```
 
-> Windows 내장 필터에서는 `protocol`이 **정확한 이름**이어야 하고, `ip` 조건은 named pipe 호출에 block·allow 모두 맞지 않습니다. 그래서 위 예에서 named pipe로 들어오는 원격 레지스트리 호출은 IP 기반 allow로 허용할 수 없습니다.
+> `protocol` `remote`는 ncalrpc를 뺀 모든 원격 호출입니다. Windows 내장 필터에서는 `protocol`이 **정확한 이름**이어야 하고, `ip` 조건은 named pipe 호출에 block·allow 모두 맞지 않습니다. 그래서 named pipe로 들어오는 원격 레지스트리 호출은 IP 기반 allow로 허용할 수 없습니다.
 
 ### B.4 거부되는 예시
 
 아래 문서들은 모두 **문서 전체가 거부**되고 기존 규칙이 유지됩니다.
 
-```yaml
-# (1) 조건 없는 allow
-rules:
-  - name: 나머지 모두 허용
-    action: allow
-# → rules[0]: 조건 없는 allow 규칙은 허용하지 않습니다
+```json
+// (1) 조건 없는 allow
+{ "rules": [ { "name": "나머지 모두 허용", "action": "allow" } ] }
+// → rules[0]: 조건 없는 allow 규칙은 허용하지 않습니다
 ```
 
-```yaml
-# (2) LDAP allow에 사용자·그룹·IP 조건이 없음
-kind: LdapRuleSet
-rules:
-  - name: 검색은 모두 허용
-    action: allow
-    match:
-      operations: [search]
-    except:
-      users: ['CORP\alice']            # except는 allow 조건으로 치지 않음
-# → rules[0]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다
+```json
+// (2) LDAP allow에 사용자·그룹·IP 조건이 없음 (except는 allow 조건으로 치지 않음)
+{ "kind": "LdapRuleSet",
+  "rules": [ { "name": "검색은 모두 허용", "action": "allow",
+    "match": { "operations": ["search"] }, "except": { "users": ["CORP\\alice"] } } ] }
+// → rules[0]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다
 ```
 
-```yaml
-# (3) 키 오타
-rules:
-  - name: 비밀번호 속성 차단
-    action: block
-    match:
-      operations: [search]
-      atributes: [unicodePwd]
-# → rules[0].match.atributes: 알 수 없는 키입니다
+```json
+// (3) 키 오타
+{ "rules": [ { "name": "비밀번호 속성 차단", "action": "block",
+    "match": { "operations": ["search"], "atributes": ["unicodePwd"] } } ] }
+// → rules[0].match.atributes: 알 수 없는 키입니다
 ```
 
-```yaml
-# (4) 목록 안의 빈 문자열, 잘못된 IP
-rules:
-  - name: 잘못된 값
-    action: block
-    match:
-      users: [""]
-      ips: [10.0.0.01]
-# → rules[0].match.users[0]: 빈 문자열은 사용할 수 없습니다
-# → rules[0].match.ips[0]: IPv4 주소에 앞자리 0을 쓸 수 없습니다 (10.0.0.01)
+```json
+// (4) 배열 안의 빈 문자열, 잘못된 IP
+{ "rules": [ { "name": "잘못된 값", "action": "block",
+    "match": { "users": [""], "ips": ["10.0.0.01"] } } ] }
+// → rules[0].match.users[0]: 빈 문자열은 사용할 수 없습니다
+// → rules[0].match.ips[0]: IPv4 주소에 앞자리 0을 쓸 수 없습니다 (10.0.0.01)
 ```
 
-```yaml
-# (5) RPC 값 형식 오류와 RPC에 없는 키
-kind: RpcRuleSet
-rules:
-  - name: 잘못된 RPC 규칙
-    action: block
-    match:
-      uuid: 'e3514235-4b06-11d1'
-      opnum: 70000
-    except:
-      users: ['CORP\alice']
-# → rules[0].match.uuid: UUID 형식이 아닙니다
-# → rules[0].match.opnum: 0~65535 범위를 벗어났습니다 (70000)
-# → rules[0].except: RpcRuleSet에서는 사용할 수 없는 키입니다
+```json
+// (5) RPC 값 형식 오류와 RPC에 없는 키
+{ "kind": "RpcRuleSet",
+  "rules": [ { "name": "잘못된 RPC 규칙", "action": "block",
+    "match": { "uuid": "e3514235-4b06-11d1", "opnum": 70000 },
+    "except": { "users": ["CORP\\alice"] } } ] }
+// → rules[0].match.uuid: UUID 형식이 아닙니다
+// → rules[0].match.opnum: 0~65535 범위를 벗어났습니다 (70000)
+// → rules[0].except: RpcRuleSet에서는 사용할 수 없는 키입니다
 ```
 
-```yaml
-# (6) YAML 문법 오류: 따옴표 없는 *
-rules:
-  - name: 모든 사용자
-    action: block
-    match:
-      users: [*]
-# → line 6, column 15: 별칭 기호(*)는 사용할 수 없습니다. "*"처럼 따옴표로 감싸세요
+```json
+// (6) JSON 문법 오류: 후행 쉼표
+{ "rules": [ { "name": "잘못된 문법", "action": "block", } ] }
+// → offset 48: 후행 쉼표는 사용할 수 없습니다
 ```
 
-```yaml
-# (7) 경로와 kind 불일치 (ldap_config_push로 보낸 경우)
-apiVersion: purplex/v1
-kind: RpcRuleSet
-rules: []
-# → kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)
+```json
+// (7) 경로와 kind 불일치 (ldap_config_push로 보낸 경우)
+{ "apiVersion": "purplex/v1", "kind": "RpcRuleSet", "rules": [] }
+// → kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)
 ```
+
+> 위 예시의 `//` 주석은 설명을 위한 것이며, 실제 규칙 파일에는 주석을 넣을 수 없습니다(주석이 있으면 1단계 문법에서 거부). 오류 메시지의 `offset`은 문서 처음부터의 바이트 위치로, 설명용 예시 값입니다.
 
 ### B.5 포털 메시지 예시
 
@@ -2027,7 +1991,7 @@ rules: []
 {
   "messageType": "rpc_config_push",
   "data": {
-    "document": "apiVersion: purplex/v1\nkind: RpcRuleSet\nmetadata:\n  version: \"7\"\nrules:\n  - name: DCSync 차단\n    action: block\n    match:\n      uuid: 'e3514235-4b06-11d1-ab04-00c04fc2dcd2'\n      opnum: 3\n"
+    "document": "{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcRuleSet\",\"metadata\":{\"version\":\"7\"},\"rules\":[{\"name\":\"DCSync 차단\",\"action\":\"block\",\"match\":{\"uuid\":\"e3514235-4b06-11d1-ab04-00c04fc2dcd2\",\"opnum\":3}}]}"
   }
 }
 ```
@@ -2071,7 +2035,7 @@ rules: []
   "agentIp": "192.168.1.10",
   "payload": {
     "header": { "success": true, "message": "" },
-    "document": "apiVersion: purplex/v1\nkind: LdapRuleSet\nmetadata:\n  version: \"2026.11.02-1\"\n  updatedAt: \"2026-11-02T09:00:00Z\"\nrules:\n  - name: LAPS 비밀번호 읽기 차단\n    action: block\n    ...\n",
+    "document": "{\"apiVersion\":\"purplex/v1\",\"kind\":\"LdapRuleSet\",\"metadata\":{\"version\":\"2026.11.02-1\",\"updatedAt\":\"2026-11-02T09:00:00Z\"},\"rules\":[{\"name\":\"LAPS 비밀번호 읽기 차단\",\"action\":\"block\",\"match\":{\"operations\":[\"search\"],\"attributes\":[\"ms-Mcs-AdmPwd\"]}}]}",
     "version": "2026.11.02-1",
     "updatedAt": "2026-11-02T09:00:00Z",
     "dllUpdated": true
