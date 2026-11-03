@@ -1,0 +1,151 @@
+﻿# run-gates 테스트(영향 영역 매핑, 담당 분류, git 상태 해석, 보고서). 실행:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-RunGates.ps1
+$ErrorActionPreference = 'Stop'
+$gatesDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'gates'
+. (Join-Path $gatesDir 'AffectedTargets.ps1')
+. (Join-Path $gatesDir 'GateOwners.ps1')
+. (Join-Path $gatesDir 'ChangedFiles.ps1')
+. (Join-Path $gatesDir 'GateReport.ps1')
+
+$script:Failed = 0
+$script:Passed = 0
+
+function Assert-True
+{
+	param([bool]$Condition, [string]$Name, [string]$Detail = '')
+	if ($Condition) { $script:Passed++; return }
+	$script:Failed++
+	Write-Host "  FAIL: $Name $Detail" -ForegroundColor Red
+}
+
+function Assert-Set
+{
+	param([object[]]$Actual, [object[]]$Expected, [string]$Name)
+	$a = @($Actual | Sort-Object) -join ','
+	$e = @($Expected | Sort-Object) -join ','
+	Assert-True ($a -eq $e) $Name "기대 [$e] 실제 [$a]"
+}
+
+function Targets { param([string[]]$Files, [switch]$All) Get-AffectedTargets @{ Root = (Get-Location).Path; Files = $Files; All = [bool]$All } }
+
+$cs = { param($n) "purplex-agent/tests/Purplex.Agent.$n.Tests" }
+$nonArch = 'Communication', 'Core', 'Injection', 'Service' | ForEach-Object { & $cs $_ }
+
+# ---- C# ----
+$t = Targets 'purplex-agent/src/Purplex.Agent.Core/Models/X.cs'
+Assert-Set $t.CsTests $nonArch 'Core 변경은 아키텍처 외 C# 테스트 전부'
+Assert-True $t.Architecture 'Core 변경은 아키텍처 테스트'
+Assert-Set $t.MetricFiles @('purplex-agent/src/Purplex.Agent.Core/Models/X.cs') 'C# 소스는 메트릭 대상'
+Assert-Set $t.CleanroomFiles @('purplex-agent/src/Purplex.Agent.Core/Models/X.cs') 'C# 소스는 clean-room 대상'
+$t = Targets 'purplex-agent/src/Purplex.Agent.Infrastructure/X.cs'
+Assert-Set $t.CsTests @(& $cs 'Core') 'Infrastructure 변경은 Core.Tests'
+Assert-True $t.Architecture 'Infrastructure 변경은 아키텍처 테스트'
+$t = Targets 'purplex-agent/src/Purplex.Agent.Service/X.cs'
+Assert-Set $t.CsTests @(& $cs 'Service') 'Service 변경은 Service.Tests'
+$t = Targets 'purplex-agent/tests/Purplex.Agent.Core.Tests/XTests.cs'
+Assert-Set $t.CsTests @(& $cs 'Core') '테스트 변경은 그 프로젝트'
+Assert-True $t.SpecTrace '테스트 변경은 스펙 추적 검사'
+Assert-True $t.TestIntegrity '테스트 변경은 테스트 무결성 검사'
+Assert-Set $t.MetricFiles @() '테스트는 메트릭 대상 아님'
+Assert-Set $t.CleanroomFiles @() '테스트는 clean-room 대상 아님'
+$t = Targets 'purplex-agent/tests/Purplex.Agent.Architecture.Tests/KnownDebt.cs'
+Assert-True ($t.Architecture -and $t.CsTests.Count -eq 0) '아키텍처 테스트 변경은 아키텍처 게이트로만'
+$t = Targets 'purplex-agent/Directory.Build.props'
+Assert-True ($t.CsTests.Count -eq 4 -and $t.Architecture) '공통 빌드 속성 변경은 C# 전부'
+Assert-Set (Targets 'purplex-agent/proto/collector.proto').CsTests @(& $cs 'Communication') 'proto 변경은 Communication.Tests'
+Assert-Set (Targets 'install/Purplex.Agent.CustomActions/X.cs').MetricFiles @('install/Purplex.Agent.CustomActions/X.cs') 'install C#도 메트릭 대상'
+
+# ---- 네이티브 ----
+$t = Targets 'purplex-rules/core/document_reader.cpp'
+Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') 'purplex-rules/core 변경은 자신과 링크하는 두 DLL 테스트'
+Assert-Set $t.ScriptChecks @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1') '네이티브 소스는 설계·의존·인코딩 검사'
+Assert-Set $t.CleanroomFiles @('purplex-rules/core/document_reader.cpp') '네이티브 소스는 clean-room 대상'
+$t = Targets 'purplex-hostkit/core/shared_rule_header.cpp'
+Assert-Set $t.NativeTests @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') 'purplex-hostkit/core 변경은 자신과 두 DLL 테스트'
+$t = Targets 'purplex-ldap/core/decision.cpp'
+Assert-Set $t.NativeTests @('purplex-ldap-tests') 'purplex-ldap/core 변경은 ldap 테스트'
+$t = Targets 'purplex-rpc/core/policy_index.cpp'
+Assert-Set $t.NativeTests @('purplex-rpc-tests') 'purplex-rpc/core 변경은 rpc 테스트'
+$t = Targets 'purplex-ldap/host/entry.cpp'
+Assert-Set $t.NativeBuilds @('purplex-ldap') 'host/ 만 바뀌면 라이브러리 빌드만(자동 테스트 없음)'
+Assert-Set $t.NativeTests @() 'host/ 만 바뀌면 테스트 대상 없음'
+$t = Targets 'purplex-ldap/tests/decision_tests.cpp'
+Assert-Set $t.NativeTests @('purplex-ldap-tests') '네이티브 테스트 변경은 그 모듈 테스트'
+Assert-True $t.SpecTrace '네이티브 테스트 변경은 스펙 추적 검사'
+$t = Targets 'purplex-ldap/third_party/x/y.h', 'purplex-agent/src/Purplex.Agent.Core/bin/Release/X.cs'
+Assert-True (Test-NoTargets $t) 'vendored·빌드 산출물은 무시'
+
+# ---- 하네스·문서 ----
+Assert-Set (Targets 'tools/check-spec-trace.ps1').ScriptChecks @('tools/tests/Test-CheckSpecTrace.ps1') '추적 검사 도구 변경은 자체 테스트'
+Assert-Set (Targets 'tools/gates/GateReport.ps1').ScriptChecks @('tools/tests/Test-RunGates.ps1') '게이트 모듈 변경은 자체 테스트'
+Assert-Set (Targets 'tools/run-gates.ps1').ScriptChecks @('tools/tests/Test-RunGates.ps1') '게이트 진입 스크립트 변경은 자체 테스트'
+Assert-Set (Targets 'tools/check-cleanroom.ps1').ScriptChecks @('tools/tests/Test-CheckCleanroom.ps1') 'clean-room 검사 도구 변경은 자체 테스트'
+Assert-Set (Targets 'tools/cleanroom/legacy-identifiers.txt').ScriptChecks @('tools/tests/Test-CheckCleanroom.ps1') 'clean-room 목록 변경은 자체 테스트'
+Assert-Set (Targets 'tools/metrics/Strip.ps1').ScriptChecks @('tools/tests/Test-CheckCodeMetrics.ps1', 'tools/tests/Test-CheckNativeDesign.ps1', 'tools/tests/Test-CheckTestIntegrity.ps1') 'Strip 변경은 이를 쓰는 세 도구 테스트'
+Assert-Set (Targets '.claude/hooks/guard-rules.ps1').ScriptChecks @('tools/tests/Test-GuardRules.ps1') '가드 규칙 변경은 가드 테스트'
+$t = Targets 'docs/specs/LDAP-014-x/spec.md'
+Assert-True ($t.SpecTrace -and $t.CsTests.Count -eq 0) '스펙 변경은 추적 검사만'
+Assert-True ((Targets 'docs/e2e-test-scenario.md').SpecTrace) 'E2E 문서 변경은 추적 검사'
+Assert-True (Test-NoTargets (Targets 'docs/harness-guide.md')) '일반 문서는 검사 없음'
+Assert-True (-not (Targets 'purplex-agent/src/Purplex.Agent.Core/X.cs').TestIntegrity) '소스 변경만으로는 무결성 검사 없음'
+Assert-Set (Targets 'tools/check-native-encoding.ps1').ScriptChecks @('tools/tests/Test-CheckNativeEncoding.ps1') '인코딩 검사 도구 변경은 자체 테스트'
+Assert-Set (Targets 'tools/check-test-integrity.ps1').ScriptChecks @('tools/tests/Test-CheckTestIntegrity.ps1') '무결성 검사 도구 변경은 자체 테스트'
+
+# ---- 경계 계약 fixture ----
+$t = Targets 'contracts/rpc-event/block.jsonl'
+Assert-Set $t.NativeTests @('purplex-rpc-tests') 'RPC 이벤트 fixture는 rpc 테스트'
+Assert-Set $t.CsTests @(& $cs 'Core') 'RPC 이벤트 fixture는 읽는 쪽 C# 테스트'
+$t = Targets 'contracts/rules/basic.json'
+Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') '규칙 fixture는 규칙·두 DLL 테스트'
+$t = Targets 'contracts/shared-rule-memory/layout.bin'
+Assert-Set $t.NativeTests @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') '공유 메모리 fixture는 hostkit·두 DLL 테스트'
+Assert-True ((Targets 'contracts/new-kind/x.txt').NativeTests.Count -eq 4) '모르는 fixture 폴더는 네이티브 테스트 전부'
+
+# ---- 전체 ----
+$t = Targets -All
+Assert-True ($t.CsTests.Count -eq 4 -and $t.Architecture -and $t.NativeTests.Count -eq 4 -and $t.SpecTrace -and $t.MetricsFull -and $t.TestIntegrity -and $t.CleanroomFull) '-All은 전 테스트·전 메트릭·추적·무결성·clean-room'
+Assert-True ($t.ScriptChecks -contains 'tools/check-native-design.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-RunGates.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckCleanroom.ps1') '-All은 네이티브 설계와 도구 테스트 포함'
+
+# ---- 담당 ----
+$owners = @{
+	'docs/specs/LDAP-014-x/spec.md'                               = 'spec-writer'
+	'purplex-agent/tests/Purplex.Agent.Core.Tests/X.cs'           = 'test-engineer'
+	'purplex-rpc/tests/policy_tests.cpp'                          = 'test-engineer'
+	'purplex-agent/tests/Purplex.Agent.Architecture.Tests/X.cs'   = '메인 세션(사람 승인)'
+	'purplex-agent/src/Purplex.Agent.Core/X.cs'                   = 'core-engineer'
+	'purplex-agent/src/Purplex.Agent.Service/X.cs'                = 'adapter-engineer'
+	'install/Purplex.Agent.CustomActions/X.cs'                    = 'adapter-engineer'
+	'purplex-rpc/host/entry.cpp'                                  = 'native-engineer'
+	'purplex-hostkit/core/shared_rule_header.cpp'                 = 'native-engineer'
+	'tools/check-spec-trace.ps1'                                  = '메인 세션(사람 승인)'
+	'README.md'                                                   = '-'
+}
+foreach ($path in $owners.Keys) { Assert-True ((Get-GateOwner $path) -eq $owners[$path]) "담당 $path" "실제 $(Get-GateOwner $path)" }
+Assert-True ((Get-TestProjectOwner 'purplex-agent/tests/Purplex.Agent.Core.Tests') -match '^core-engineer.+test-engineer') 'Core.Tests 실패는 core-engineer, 테스트 결함이면 test-engineer'
+Assert-True ((Get-TestProjectOwner 'purplex-agent/tests/Purplex.Agent.Service.Tests') -match '^adapter-engineer') '어댑터 테스트 실패는 adapter-engineer'
+Assert-True ((Get-TestProjectOwner 'purplex-rpc-tests') -match '^native-engineer') '네이티브 테스트 실패는 native-engineer'
+Assert-Set (Get-OwnersFromText -Text "[FAIL] R1 purplex-agent/src/Purplex.Agent.Core/A.cs 301`n[FAIL] R2 purplex-rpc/core/b.cpp::f 4") @('core-engineer', 'native-engineer') '메트릭 출력 줄에서 담당 추출'
+
+# ---- git 상태 해석 ----
+$porcelain = @(' M purplex-agent/a.cs', '?? docs/specs/x.md', 'R  old/b.cs -> new/b.cs', 'D  gone.cs', '?? newdir/', 'A  "with space/c.cs"')
+Assert-Set (ConvertFrom-GitPorcelain $porcelain) @('purplex-agent/a.cs', 'docs/specs/x.md', 'new/b.cs', 'gone.cs', 'with space/c.cs') 'porcelain 경로 해석(이름 변경은 새 경로, 디렉터리 줄 제외)'
+
+# ---- 보고서 ----
+$results = @(
+	@{ Gate = 'metrics'; Target = '2 files'; Status = 'pass'; Summary = 'ok'; Owner = '-'; Detail = '' },
+	@{ Gate = 'tests'; Target = 'purplex-agent/tests/Purplex.Agent.Core.Tests'; Status = 'fail'; Summary = '1 failed'; Owner = 'core-engineer'; Detail = 'Assert.Equal() Failure' }
+)
+$report = (Format-GateReport @{ Results = $results; Command = 'run-gates.ps1' }) -join "`n"
+Assert-True ($report -match '게이트 결과: FAIL \(1/2 통과\)') '실패가 있으면 FAIL과 통과 수' $report
+Assert-True ($report -match 'tests.+Purplex\.Agent\.Core\.Tests.+core-engineer') '실패 항목에 대상과 담당'
+Assert-True ($report -match 'Assert\.Equal\(\) Failure') '실패 상세 포함'
+Assert-True ((Get-GateExitCode $results) -eq 1) '실패가 있으면 종료 코드 1'
+$blocked = @(@{ Gate = 'tests'; Target = 'native'; Status = 'blocked'; Summary = 'cmake 없음'; Owner = '사람'; Detail = '' })
+Assert-True ((Format-GateReport @{ Results = $blocked; Command = 'x' }) -join "`n" -match '차단') '실행하지 못한 게이트는 차단으로 보고'
+Assert-True ((Get-GateExitCode $blocked) -eq 1) '차단도 통과가 아님'
+Assert-True ((Format-GateReport @{ Results = @($results[0]); Command = 'x' }) -join "`n" -match 'PASS \(1/1 통과\)') '전부 통과면 PASS'
+Assert-True ((Format-GateReport @{ Results = @(); Command = 'x' }) -join "`n" -match '검사할 변경 없음') '대상이 없으면 그렇게 보고'
+Assert-True ((Get-GateExitCode @()) -eq 0) '대상이 없으면 종료 코드 0'
+
+Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
+exit ([int]($script:Failed -gt 0))

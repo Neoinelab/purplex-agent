@@ -1,0 +1,56 @@
+{
+  // ── 공통 ──
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "editor.rulers": [110, 120],
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "build/": true
+  },
+  "search.exclude": {
+    "build/**": true,
+    "artifacts/**": true,
+    "**/bin/**": true,
+    "**/obj/**": true
+  },
+  "files.associations": {
+    "*.props": "xml",
+    "*.targets": "xml",
+    "*.wxs": "xml"
+  },
+
+  // ── C# (purplex-agent) ──
+  "dotnet.defaultSolution": "purplex-agent/Purplex.Agent.sln",
+  "dotnet.preferCSharpExtension": false,
+  "dotnet.server.useOmnisharp": false,
+  "dotnet.testWindow.useTestingPlatformProtocol": false,
+  "[csharp]": {
+    "editor.defaultFormatter": "ms-dotnettools.csharp",
+    "editor.formatOnSave": false
+  },
+
+  // ── C++ (purplex-rules, purplex-hostkit, purplex-ldap, purplex-rpc) ──
+  "cmake.useCMakePresets": "always",
+  "cmake.configureOnOpen": true,
+  "cmake.sourceDirectory": "${workspaceFolder}",
+  "cmake.ctest.testExplorerIntegrationEnabled": true,
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "C_Cpp.default.cppStandard": "c++20",
+  "C_Cpp.clang_format_style": "file",
+  "C_Cpp.codeAnalysis.clangTidy.enabled": true,
+  "C_Cpp.codeAnalysis.clangTidy.useBuildPath": true,
+  "[cpp]": {
+    "editor.defaultFormatter": "ms-vscode.cpptools",
+    "editor.formatOnSave": false
+  },
+
+  // ── PowerShell (tools/, .claude/hooks/) ──
+  // 하네스 스크립트는 Windows PowerShell 5.1 에서 돌아야 합니다(hook 이 powershell.exe 로 실행).
+  "powershell.powerShellDefaultVersion": "Windows PowerShell (x64)",
+  "[powershell]": {
+    "files.encoding": "utf8bom"
+  }
+}

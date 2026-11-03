@@ -1,0 +1,133 @@
+# .editorconfig — purplex-agent
+# C# 는 .NET 표준 레이아웃(Allman, file-scoped namespace), C++ 세부 형식은 .clang-format 이 정합니다.
+# end_of_line 은 .gitattributes 가 담당합니다.
+
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 외부(vendored) 코드는 건드리지 않습니다.
+[{**/third_party/**,**/packages/**,build/**}]
+charset = unset
+indent_style = unset
+indent_size = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+
+[*.{csproj,vcxproj,props,targets,wxs,wixproj,config,xml,resx,nuspec}]
+indent_size = 2
+
+[*.{json,yml,yaml,proto}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cmd,bat}]
+end_of_line = crlf
+
+[*.cs]
+# ── 레이아웃 (.NET 표준: Allman, file-scoped namespace) ──
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_preserve_single_line_blocks = true
+csharp_preserve_single_line_statements = false
+
+# ── 언어 규칙 ──
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+csharp_prefer_braces = true:suggestion
+csharp_style_prefer_pattern_matching = true:suggestion
+csharp_style_prefer_switch_expression = true:suggestion
+csharp_style_expression_bodied_methods = when_on_single_line:silent
+csharp_style_expression_bodied_properties = true:silent
+csharp_prefer_simple_using_statement = true:suggestion
+csharp_style_prefer_primary_constructors = false:silent
+dotnet_style_readonly_field = true:warning
+dotnet_style_prefer_auto_properties = true:suggestion
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# ── 이름 규칙 ──
+# private/internal 필드: _camelCase
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel
+dotnet_naming_rule.private_fields_underscore.severity = warning
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, private_protected
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+
+# const / static readonly: PascalCase (위 규칙보다 먼저 적용되도록 이름 순서 주의)
+dotnet_naming_rule.a_constants_pascal.symbols = constants
+dotnet_naming_rule.a_constants_pascal.style = pascal
+dotnet_naming_rule.a_constants_pascal.severity = warning
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_rule.a_static_readonly_pascal.symbols = static_readonly
+dotnet_naming_rule.a_static_readonly_pascal.style = pascal
+dotnet_naming_rule.a_static_readonly_pascal.severity = suggestion
+dotnet_naming_symbols.static_readonly.applicable_kinds = field
+dotnet_naming_symbols.static_readonly.required_modifiers = static, readonly
+
+# 인터페이스: I 접두사
+dotnet_naming_rule.interfaces_i.symbols = interfaces
+dotnet_naming_rule.interfaces_i.style = i_prefix
+dotnet_naming_rule.interfaces_i.severity = warning
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_style.i_prefix.required_prefix = I
+dotnet_naming_style.i_prefix.capitalization = pascal_case
+
+# 비동기 메서드: Async 접미사
+dotnet_naming_rule.async_suffix.symbols = async_methods
+dotnet_naming_rule.async_suffix.style = async_suffix
+dotnet_naming_rule.async_suffix.severity = suggestion
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.required_modifiers = async
+dotnet_naming_style.async_suffix.required_suffix = Async
+dotnet_naming_style.async_suffix.capitalization = pascal_case
+
+dotnet_naming_style.pascal.capitalization = pascal_case
+
+# ── 분석기 (정확성 위주; 새 경고는 점진적으로 warning 으로 올립니다) ──
+dotnet_diagnostic.CA2007.severity = none      # ConfigureAwait: 서비스 앱이라 불필요
+dotnet_diagnostic.CA1848.severity = none      # LoggerMessage 델리게이트: Serilog 혼용, 과도
+dotnet_diagnostic.CA2016.severity = warning   # CancellationToken 전달 누락
+dotnet_diagnostic.CA2000.severity = suggestion
+dotnet_diagnostic.CA1816.severity = warning   # Dispose 패턴
+dotnet_diagnostic.CA2213.severity = suggestion
+dotnet_diagnostic.CA1063.severity = suggestion
+dotnet_diagnostic.CA1031.severity = none      # 서비스 루프의 catch-all 은 의도된 설계
+dotnet_diagnostic.CA2254.severity = warning   # 로그 템플릿은 상수여야 함
+dotnet_diagnostic.IDE0161.severity = warning  # file-scoped namespace
+dotnet_diagnostic.IDE0044.severity = warning  # readonly 가능 필드
+dotnet_diagnostic.CA1502.severity = suggestion # 순환 복잡도 (임계값: purplex-agent/CodeMetricsConfig.txt)
+dotnet_diagnostic.CA1505.severity = suggestion # 유지보수성 지수
+dotnet_diagnostic.CA1506.severity = suggestion # 클래스/메서드 결합도
+
+# 테스트 코드: 메서드 이름에 밑줄 허용 (Method_Given_When_Then)
+[purplex-agent/tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA2007.severity = none
+
+# 생성 코드
+[**/{obj,bin}/**.cs]
+generated_code = true
+
+[*.{cpp,h,hpp,c,cc,cxx,inl}]
+indent_size = 4

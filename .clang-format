@@ -1,0 +1,50 @@
+# .clang-format — purplex 네이티브 코드 (purplex-rules, purplex-ldap, purplex-rpc, purplex-hostkit)
+# 새로 정한 스타일입니다. 여는 괄호는 모두 같은 줄(K&R), namespace 안은 들여쓰지 않습니다.
+# 이름 규칙(타입 PascalCase, 함수·변수 snake_case)은 .clang-tidy 의 readability-identifier-naming 이 검사합니다.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++20
+ColumnLimit: 110
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+LineEnding: LF
+InsertNewlineAtEOF: true
+
+BreakBeforeBraces: Attach
+NamespaceIndentation: None
+FixNamespaceComments: true
+AccessModifierOffset: -2
+IndentCaseLabels: false
+IndentPPDirectives: AfterHash
+
+PointerAlignment: Left
+ReferenceAlignment: Left
+DerivePointerAlignment: false
+
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Inline
+AllowShortEnumsOnASingleLine: false
+InsertBraces: true
+
+AlignAfterOpenBracket: BlockIndent
+ContinuationIndentWidth: 8
+BinPackArguments: false
+BinPackParameters: OnePerLine
+AlignTrailingComments:
+  Kind: Always
+SpacesBeforeTrailingComments: 1
+SpaceBeforeParens: ControlStatements
+Cpp11BracedListStyle: true
+BreakConstructorInitializers: AfterColon
+PackConstructorInitializers: CurrentLine
+QualifierAlignment: Left
+
+# Windows.h 는 include 순서에 의존하므로 블록 안에서만 정렬합니다(빈 줄로 나눈 블록은 그대로).
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+ReflowComments: false

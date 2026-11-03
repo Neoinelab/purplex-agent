@@ -1,0 +1,17 @@
+{
+  // 이 저장소는 Visual Studio IDE 없이 VS Code 로 개발합니다(컴파일러는 VS 2026 Build Tools 의 MSVC v145).
+  "recommendations": [
+    "ms-dotnettools.csdevkit",
+    "ms-dotnettools.csharp",
+    "ms-vscode.cpptools",
+    "ms-vscode.cmake-tools",
+    "ms-vscode.powershell",
+    "editorconfig.editorconfig",
+    "zxh404.vscode-proto3",
+    "redhat.vscode-xml"
+  ],
+  "unwantedRecommendations": [
+    "ms-vscode.cpptools-extension-pack",
+    "llvm-vs-code-extensions.vscode-clangd"
+  ]
+}

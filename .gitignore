@@ -1,0 +1,38 @@
+# CMake 빌드 트리 (CMakePresets.json 의 binaryDir)
+/build/
+/out/
+
+# .NET 빌드 산출물
+**/bin/
+**/obj/
+**/TestResults/
+
+# 설치 패키지 스테이징·산출물
+install/publish/
+install/**/bin/
+install/**/obj/
+
+# 편집기·IDE 개인 설정 (.vscode 의 공용 설정은 커밋합니다)
+.vs/
+*.user
+*.suo
+.vscode/*.log
+.vscode/ipch/
+
+# 로컬 설정
+.env
+*.local.json
+
+# 캐시
+test-results/
+*.swp
+*.zip
+
+# Claude Code hook 상태(세션별 수정 파일 목록)
+.claude/.state/
+.claude/settings.local.json
+
+# 하네스 실행 기록(게이트 결과, 인수인계). 스펙은 docs/specs/ 에 커밋합니다.
+artifacts/
+
+.DS_Store

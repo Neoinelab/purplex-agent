@@ -1,0 +1,189 @@
+﻿# 변경 파일 → 실행할 게이트 대상 매핑(루트 AGENTS.md 의 Tests 표). tools\run-gates.ps1 과 Stop hook 이 함께 씁니다.
+# 네이티브 대상은 CMake/ctest 이름입니다: 테스트 실행 타깃 <모듈>-tests, 빌드만 하는 라이브러리 타깃 <모듈>.
+
+$script:CsTestNames = @('Communication', 'Core', 'Injection', 'Service')
+$script:NativeModules = @('purplex-rules', 'purplex-hostkit', 'purplex-ldap', 'purplex-rpc')
+$script:NativeScriptChecks = @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1')
+$script:TestSources = '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|tools)/tests/'
+
+# 네이티브 모듈 → 그 모듈 코드가 바뀌면 다시 돌려야 하는 ctest 대상. purplex-rules·purplex-hostkit 은 두 hook DLL 이 링크합니다.
+$script:NativeTestTargets = @{
+	'purplex-rules'   = @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
+	'purplex-hostkit' = @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
+	'purplex-ldap'    = @('purplex-ldap-tests')
+	'purplex-rpc'     = @('purplex-rpc-tests')
+}
+# host/ 만 바뀐 모듈은 자동 테스트가 없는 hook 껍데기이므로 라이브러리 빌드만 합니다(@manual).
+$script:HostBuildTargets = @{ 'purplex-ldap' = 'purplex-ldap'; 'purplex-rpc' = 'purplex-rpc' }
+
+# 경계 계약 fixture(contracts/<종류>/) → 네이티브 ctest 대상. 모르는 종류는 네이티브 전부. C# 은 항상 Core.Tests.
+$script:ContractRules = @{
+	'rules'              = @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
+	'ldap-event'         = @('purplex-ldap-tests')
+	'rpc-event'          = @('purplex-rpc-tests')
+	'rpc-injection'      = @('purplex-rpc-tests')
+	'shared-rule-memory' = @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
+	'hook-config'        = @('purplex-ldap-tests')
+}
+$script:IgnoredPath = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
+$script:NativeSource = '^purplex-(rules|hostkit|ldap|rpc)/.+\.(cpp|cc|cxx|c|h|hpp|inl)$'
+# clean-room 이름 검사 대상(기존 제품과 식별자가 닮지 않았는지). 소스·계약·proto.
+$script:CleanroomSource = '\.(cs|cpp|cc|cxx|c|h|hpp|inl|proto)$'
+$script:SpecTraceInputs = '^docs/specs/|^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|tools)/tests/|^docs/e2e-test-scenario\.md$|^tools/check-spec-trace\.ps1$'
+
+# 하네스 도구 → 그 도구의 자체 테스트. Strip.ps1 은 메트릭·네이티브 설계·무결성 검사가 함께 씁니다.
+$script:ToolTestRules = @(
+	@('^tools/(check-code-metrics|metrics/|tests/Test-CheckCodeMetrics)', 'tools/tests/Test-CheckCodeMetrics.ps1'),
+	@('^tools/(check-native-deps|tests/Test-CheckNativeDeps)', 'tools/tests/Test-CheckNativeDeps.ps1'),
+	@('^tools/(check-native-design|metrics/Strip\.ps1|tests/Test-CheckNativeDesign)', 'tools/tests/Test-CheckNativeDesign.ps1'),
+	@('^tools/(check-native-encoding|tests/Test-CheckNativeEncoding)', 'tools/tests/Test-CheckNativeEncoding.ps1'),
+	@('^tools/(check-test-integrity|metrics/Strip\.ps1|tests/Test-CheckTestIntegrity)', 'tools/tests/Test-CheckTestIntegrity.ps1'),
+	@('^tools/(check-spec-trace|tests/Test-CheckSpecTrace)', 'tools/tests/Test-CheckSpecTrace.ps1'),
+	@('^tools/(check-cleanroom|cleanroom/|tests/Test-CheckCleanroom)', 'tools/tests/Test-CheckCleanroom.ps1'),
+	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
+	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1')
+)
+
+function New-TargetSets
+{
+	$sets = @{}
+	foreach ($name in 'CsTests', 'NativeTests', 'NativeBuilds', 'MetricFiles', 'ScriptChecks', 'CleanroomFiles')
+	{
+		$sets[$name] = New-Object 'System.Collections.Generic.SortedSet[string]'
+	}
+	$sets.Architecture = $false
+	$sets.SpecTrace = $false
+	$sets.TestIntegrity = $false
+	$sets.MetricsFull = $false
+	$sets
+}
+
+function Add-CsTargets
+{
+	param([hashtable]$Sets, [string]$File)
+	$all = $script:CsTestNames | ForEach-Object { "purplex-agent/tests/Purplex.Agent.$_.Tests" }
+	if ($File -match '^purplex-agent/[^/]+\.(props|sln|slnx)$' -or $File -eq '.editorconfig')
+	{
+		$all | ForEach-Object { [void]$Sets.CsTests.Add($_) }
+		$Sets.Architecture = $true
+	}
+	elseif ($File -match '^purplex-agent/src/Purplex\.Agent\.([^/]+)/')
+	{
+		$Sets.Architecture = $true
+		switch ($Matches[1])
+		{
+			'Core' { $all | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
+			'Infrastructure' { [void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Core.Tests') }
+			default { [void]$Sets.CsTests.Add("purplex-agent/tests/Purplex.Agent.$($Matches[1]).Tests") }
+		}
+	}
+	elseif ($File -match '^purplex-agent/tests/Purplex\.Agent\.Architecture\.Tests/') { $Sets.Architecture = $true }
+	elseif ($File -match '^(purplex-agent/tests/Purplex\.Agent\.[^/]+\.Tests)/') { [void]$Sets.CsTests.Add($Matches[1]) }
+	elseif ($File -match '^purplex-agent/proto/') { [void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Communication.Tests') }
+}
+
+function Add-NativeTargets
+{
+	param([hashtable]$Sets, [string]$File)
+	if ($File -in 'CMakeLists.txt', 'CMakePresets.json')
+	{
+		$script:NativeModules | ForEach-Object { [void]$Sets.NativeTests.Add("$_-tests") }
+		return
+	}
+	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/(core|host|tests)/')
+	{
+		$module = $Matches[1]
+		$sub = $Matches[3]
+		if ($sub -eq 'host' -and $script:HostBuildTargets.ContainsKey($module))
+		{
+			[void]$Sets.NativeBuilds.Add($script:HostBuildTargets[$module])
+		}
+		else
+		{
+			$script:NativeTestTargets[$module] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
+		}
+		return
+	}
+	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/CMakeLists\.txt$')
+	{
+		$script:NativeTestTargets[$Matches[1]] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
+		return
+	}
+	if ($File -match '^contracts/([^/]+)/')
+	{
+		$tests = if ($script:ContractRules.ContainsKey($Matches[1])) { $script:ContractRules[$Matches[1]] } else { $script:NativeModules | ForEach-Object { "$_-tests" } }
+		$tests | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
+		[void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Core.Tests')
+	}
+}
+
+function Add-OtherTargets
+{
+	param([hashtable]$Sets, [string]$File)
+	if ($File -match '\.(cs|cpp|cc|cxx|c|h|hpp)$' -and $File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install)/' -and $File -notmatch '(^|/)tests?/|\.Tests/')
+	{
+		[void]$Sets.MetricFiles.Add($File)
+	}
+	if ($File -match $script:CleanroomSource -and $File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install|contracts)/' -and $File -notmatch '(^|/)tests?/|\.Tests/')
+	{
+		[void]$Sets.CleanroomFiles.Add($File)
+	}
+	if ($File -match $script:NativeSource) { $script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) } }
+	foreach ($rule in $script:ToolTestRules) { if ($File -match $rule[0]) { [void]$Sets.ScriptChecks.Add($rule[1]) } }
+	if ($File -match $script:SpecTraceInputs) { $Sets.SpecTrace = $true }
+	if ($File -match $script:TestSources) { $Sets.TestIntegrity = $true }
+}
+
+function Add-AllTargets
+{
+	param([hashtable]$Sets)
+	$script:CsTestNames | ForEach-Object { [void]$Sets.CsTests.Add("purplex-agent/tests/Purplex.Agent.$_.Tests") }
+	$script:NativeModules | ForEach-Object { [void]$Sets.NativeTests.Add("$_-tests") }
+	$script:HostBuildTargets.Values | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
+	$script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) }
+	$script:ToolTestRules | ForEach-Object { [void]$Sets.ScriptChecks.Add($_[1]) }
+	$Sets.Architecture = $true
+	$Sets.SpecTrace = $true
+	$Sets.TestIntegrity = $true
+	$Sets.MetricsFull = $true
+	$Sets.CleanroomFull = $true
+}
+
+# Request: Root, Files(저장소 기준 상대 경로), All
+function Get-AffectedTargets
+{
+	param([hashtable]$Request)
+	$sets = New-TargetSets
+	$sets.CleanroomFull = $false
+	if ($Request.All) { Add-AllTargets $sets }
+	foreach ($raw in @($Request.Files))
+	{
+		if (-not $raw) { continue }
+		$file = $raw -replace '\\', '/'
+		if ($file -match $script:IgnoredPath) { continue }
+		Add-CsTargets $sets $file
+		Add-NativeTargets $sets $file
+		Add-OtherTargets $sets $file
+	}
+	@{
+		CsTests        = @($sets.CsTests)
+		Architecture   = $sets.Architecture
+		NativeTests    = @($sets.NativeTests)
+		NativeBuilds   = @($sets.NativeBuilds)
+		MetricFiles    = @($sets.MetricFiles)
+		MetricsFull    = $sets.MetricsFull
+		ScriptChecks   = @($sets.ScriptChecks)
+		SpecTrace      = $sets.SpecTrace
+		TestIntegrity  = $sets.TestIntegrity
+		CleanroomFiles = @($sets.CleanroomFiles)
+		CleanroomFull  = $sets.CleanroomFull
+	}
+}
+
+function Test-NoTargets
+{
+	param([hashtable]$Targets)
+	-not ($Targets.CsTests.Count -or $Targets.Architecture -or $Targets.NativeTests.Count -or $Targets.NativeBuilds.Count -or
+		$Targets.MetricFiles.Count -or $Targets.MetricsFull -or $Targets.ScriptChecks.Count -or $Targets.SpecTrace -or
+		$Targets.TestIntegrity -or $Targets.CleanroomFiles.Count -or $Targets.CleanroomFull)
+}

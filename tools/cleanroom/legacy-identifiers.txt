@@ -1,0 +1,35 @@
+# clean-room 금지 식별자·용어 (check-cleanroom.ps1 이 읽음, 대소문자 무시 정규식 한 줄씩).
+# 새 소스는 기존 제품(ldapfw-agent)·원본 오픈소스의 이름을 쓰지 않습니다. 근거: PRD 0.3절 원칙 1, 14장 이름 대응표, 사용자 clean-room 지시.
+# 예외(새 제품에서 정당하게 쓰는 토큰)는 tools/cleanroom/allowed-identifiers.txt 에 적습니다.
+
+# 금지 용어: "방화벽"과 그 약어
+firewall
+\bfw\b
+fwagent
+
+# 기존 제품 모듈·실행 파일·DLL 이름
+ldapfw
+rpcfw
+LdapFwAgent
+ldapFW
+rpcFireWall
+rpcFwManager
+ldapMessages
+rpcMessages
+ldapCommon
+
+# 기존 설정 키·공유 자원·파이프·이벤트 이름
+FirewallMode
+HookDllPath
+ConfigFilePath
+LdapfwGrpcUrls
+RpcfwGrpcUrls
+RpcFwRules
+LdapFwUninstalledEvent
+LDAPFW
+RpcFw\.conf
+LdapFwAgentPipe
+RpcFwAgentPipe
+
+# 원본 오픈소스
+zeronetworks

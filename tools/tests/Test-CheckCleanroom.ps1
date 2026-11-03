@@ -1,0 +1,60 @@
+﻿# check-cleanroom 테스트(기존 제품 이름 감지). 실행:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-CheckCleanroom.ps1
+$ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'check-cleanroom.ps1')
+
+$script:Failed = 0
+$script:Passed = 0
+
+function Assert-True
+{
+	param([bool]$Condition, [string]$Name, [string]$Detail = '')
+	if ($Condition) { $script:Passed++; return }
+	$script:Failed++
+	Write-Host "  FAIL: $Name $Detail" -ForegroundColor Red
+}
+
+function New-Fixture
+{
+	param([hashtable]$Files)
+	$root = Join-Path ([IO.Path]::GetTempPath()) ('cleanroom-' + [guid]::NewGuid().ToString('N'))
+	foreach ($rel in $Files.Keys)
+	{
+		$full = Join-Path $root $rel
+		New-Item -ItemType Directory -Force (Split-Path -Parent $full) | Out-Null
+		[IO.File]::WriteAllText($full, $Files[$rel])
+	}
+	$root
+}
+
+# 테스트용 금지어·허용 목록을 직접 넘겨 실제 목록과 분리합니다.
+$patterns = @('firewall', '\bfw\b', 'ldapfw', 'rpcfw', 'LdapFwAgent', 'rpcFireWall', 'RpcFwRules', 'zeronetworks')
+function Violations
+{
+	param([hashtable]$Files, [string[]]$Allowed = @())
+	$root = New-Fixture $Files
+	try { @(Test-Cleanroom -BaseDir $root -Patterns $patterns -Allowed $Allowed) } finally { Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue }
+}
+
+# ---- 금지어 감지 ----
+Assert-True ((Violations @{ 'purplex-rules/core/decision.cpp' = "class RuleDecision {};`n" }).Count -eq 0) '새 이름만 있으면 통과'
+Assert-True ((Violations @{ 'purplex-ldap/host/entry.cpp' = "void installFirewallHook() {}`n" }).Count -eq 1) 'firewall 은 위반'
+Assert-True ((Violations @{ 'purplex-rpc/core/x.cpp' = "int fw = 1;`n" }).Count -eq 1) '약어 fw 는 위반'
+$p = @(Violations @{ 'purplex-agent/src/Purplex.Agent.Core/X.cs' = "// LdapFwAgent 에서 가져옴`nclass X {}`n" })
+Assert-True ($p.Count -eq 1 -and $p[0] -match 'X\.cs:1' -and $p[0] -match 'LdapFwAgent') '주석 속 기존 이름도 경로:줄로 잡음' ($p -join '|')
+Assert-True ((Violations @{ 'purplex-rpc/core/p.cpp' = "// zeronetworks rpcFireWall 참고`n" }).Count -eq 2) '한 줄의 여러 금지어를 각각 보고'
+Assert-True ((Violations @{ 'contracts/shared-rule-memory/layout.h' = "struct RpcFwRules {};`n" }).Count -eq 1) 'contracts 의 코드 파일도 검사'
+Assert-True ((Violations @{ 'contracts/rules/sample.json' = "{ `"kind`": `"RpcFwRules`" }`n" }).Count -eq 0) 'contracts 의 데이터(.json)는 검사 대상 아님'
+
+# ---- 예외 목록 ----
+Assert-True ((Violations @{ 'purplex-rules/core/x.cpp' = "int software = 1;`n" }).Count -eq 0) 'firewall 을 포함하지 않는 단어는 통과'
+Assert-True ((Violations @{ 'purplex-ldap/host/x.cpp' = "int firewall = 1;`n" } @('firewall')).Count -eq 0) '허용 목록의 토큰은 무시'
+
+# ---- 대상 선택 ----
+Assert-True ((Violations @{ 'purplex-ldap/build/gen.cpp' = "int fw;`n" }).Count -eq 0) '빌드 산출물은 제외'
+Assert-True ((Violations @{ 'purplex-rpc/third_party/lib.h' = "int fw;`n" }).Count -eq 0) 'vendored 는 제외'
+Assert-True ((Violations @{ 'docs/notes.md' = "ldapfw 설명`n" }).Count -eq 0) '검사 대상 폴더·확장자가 아니면 제외'
+Assert-True ((Violations @{ 'purplex-agent/src/x.txt' = "ldapfw`n" }).Count -eq 0) '대상 확장자가 아니면 제외'
+
+Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
+exit ([int]($script:Failed -gt 0))

@@ -1,0 +1,36 @@
+{
+  // 개발 PC에서는 에이전트를 서비스 모드로 띄우지 않습니다(LSASS·RPC 프로세스에 DLL 을 넣음). 실제 DC 시험은 사람이 합니다.
+  // 여기의 구성은 네이티브 테스트 exe 와 읽기 전용 하위 명령(validate 등)만 다룹니다.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "native: 선택한 CMake 대상 디버그",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${command:cmake.launchTargetPath}",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "stopAtEntry": false,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "agent: validate <규칙 JSON>",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "agent: build",
+      "program": "${workspaceFolder}/purplex-agent/src/Purplex.Agent.Service/bin/Debug/net8.0-windows/win-x64/purplex-agent.dll",
+      "args": ["validate", "${input:rulesFile}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "rulesFile",
+      "type": "promptString",
+      "description": "검증할 규칙 JSON 경로",
+      "default": "contracts/rules/"
+    }
+  ]
+}

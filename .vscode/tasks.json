@@ -1,0 +1,106 @@
+{
+  // Ctrl+Shift+B: 기본 빌드(네이티브 Release + 에이전트). Ctrl+Shift+P → "Tasks: Run Task" 로 나머지를 고릅니다.
+  // 게이트 목록의 정본은 tools/run-gates.ps1 하나입니다(docs/harness-guide.md 13.2절).
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "native: configure",
+      "type": "cmake",
+      "command": "configure",
+      "preset": "msvc-x64",
+      "problemMatcher": []
+    },
+    {
+      "label": "native: build (Release)",
+      "type": "cmake",
+      "command": "build",
+      "preset": "release",
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "native: test (Release, ctest)",
+      "type": "cmake",
+      "command": "test",
+      "preset": "release",
+      "problemMatcher": []
+    },
+    {
+      "label": "agent: build",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/purplex-agent/Purplex.Agent.sln", "-nologo", "-v:m"],
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "agent: test",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/purplex-agent/Purplex.Agent.sln", "-nologo"],
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "build: all",
+      "dependsOrder": "sequence",
+      "dependsOn": ["native: build (Release)", "agent: build"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "gates: 작업 트리 변경",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/run-gates.ps1", "-Report", "artifacts/30-review/gate.md"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "gates: develop 대비",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/run-gates.ps1", "-Base", "develop", "-Report", "artifacts/30-review/gate.md"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "gates: 전체 (-All)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/run-gates.ps1", "-All"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "gates: 스펙 추적",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/check-spec-trace.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "gates: clean-room",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/check-cleanroom.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "harness: 도구 자체 테스트",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/run-gates.ps1", "-All", "-Only", "tools"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "harness: 결함 주입",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/fault-injection.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+# AGENTS.md
+
+## 프로젝트 개요
+
+Purplex Agent는 도메인 컨트롤러에서 LDAP·RPC를 보호하는 에이전트입니다. 요구사항은 `docs/purplex-agent-prd.md`(PRD)에 있습니다.
+**Visual Studio IDE 없이 VS Code로 개발**합니다. C++ 컴파일러는 Visual Studio 2026 Build Tools의 MSVC(v145), 빌드는 CMake, C#은 .NET 8입니다.
+
+최종 산출물(PRD 4.1절, 실행 파일 5개):
+
+```text
+purplex-agent.exe   에이전트 Windows 서비스 (C#)
+purplex-ldap.dll    LSASS 안 LDAP 보호 (C++)
+purplex-rpc.dll     RPC 프로세스 안 RPC 보호 (C++)
+purplex-rules.dll   규칙 JSON 해석·검증·정규화 (C++, 세 곳이 공유)
+symsrv.dll          Microsoft 심볼 연동 (재배포)
+```
+
+### 저장소 구성 (PRD 4.2절)
+
+```text
+purplex-agent/    C# (.NET 8) 에이전트 서비스. src/ 와 tests/ (xUnit)
+purplex-rules/    C++ 규칙 코어. core/(순수 로직) tests/
+purplex-hostkit/  C++ 공용 코어. core/(공유 메모리 머리말·이벤트 전송·예외 울타리) tests/ — LDAP·RPC가 함께 링크
+purplex-ldap/     C++ LDAP 보호. core/(순수 판정·해석) host/(hook 껍데기) tests/
+purplex-rpc/      C++ RPC 보호. core/ host/ tests/
+install/          WiX MSI 패키지, custom action, 빌드 스크립트
+contracts/        C#↔C++ 경계 형식 예시(fixture). 양쪽 테스트가 같은 파일을 읽음
+docs/             PRD, 하네스 가이드, 설계·운영 문서, docs/specs/(스펙)
+tools/            게이트와 검사 스크립트
+```
+
+- **네이티브 모듈의 하위 구조**: `core/` 는 Win32·Detours 의존이 없는 순수 로직(테스트 exe가 직접 링크), `host/` 는 LSASS·RPC 안에서 도는 hook 껍데기(자동 테스트 없음, 빌드+리뷰+실제 서버 시험으로 검증).
+- **의존 방향**: `purplex-ldap`·`purplex-rpc` → `purplex-rules`, `purplex-hostkit`(링크). `purplex-agent`(C#) → `purplex-rules.dll`(P/Invoke). 네이티브는 에이전트를 참조하지 않습니다.
+- **빌드 순서**: `purplex-rules` → `purplex-hostkit` → `purplex-ldap`·`purplex-rpc` → `purplex-agent` → `install`.
+
+## Clean-room 원칙 (이 저장소의 핵심 규칙)
+
+이 제품은 기존 제품을 **거꾸로 분석해 새로 구현**합니다. 기존 소스(ldapfw-agent)와 원본 오픈소스를 **참조는 하되, 변수·함수·클래스 이름과 소스 구조가 닮아서는 안 됩니다**.
+
+- 기존 식별자·용어("firewall"·"fw" 포함)를 새 코드에 쓰지 않습니다. 새 이름은 `purplex-` 접두어와 PRD 14장의 새 이름을 씁니다.
+- 기존 파일을 그대로 옮기거나 한 줄씩 바꿔 쓰지 않습니다. 같은 기능이라도 **경계와 책임을 다시 설계**해 구현합니다.
+- 네이티브 이름 규칙: 타입 `PascalCase`, 함수·변수·네임스페이스 `snake_case`, 상수 `kName`, 매크로 `PURPLEX_`(`.clang-tidy`가 검사).
+- 기계 검사: `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 이름·용어를, N2(쌍둥이 파일) 검사가 모듈 간 복사를 잡습니다. 이름·구조의 유사성 전반은 code-reviewer가 함께 봅니다.
+- 금지어 목록은 `tools/cleanroom/legacy-identifiers.txt`, 예외는 `tools/cleanroom/allowed-identifiers.txt`(둘 다 편집은 사람 승인 지점).
+
+## 빌드
+
+### 네이티브 (C++, CMake)
+
+VS Code의 CMake Tools, 또는 명령줄에서 CMake preset으로 빌드합니다(vcvars 불필요). 컴파일러는 VS 2026 Build Tools MSVC v145.
+
+```bash
+cmake --preset msvc-x64
+cmake --build --preset release
+ctest --preset release --output-on-failure
+```
+
+### 에이전트 (C#, .NET 8)
+
+```bash
+dotnet build purplex-agent/Purplex.Agent.sln
+dotnet test purplex-agent/Purplex.Agent.sln
+```
+
+### 설치 (MSI)
+
+`install/` 의 빌드 스크립트가 네이티브 → 에이전트 → MSI 순으로 한 번에 만듭니다(Phase 8에서 구현). 산출물은 `install/bin/Release/PurplexAgent.msi`.
+
+### VS Code
+
+- 권장 확장은 `.vscode/extensions.json`(C# Dev Kit, C/C++, CMake Tools, PowerShell).
+- 작업(`.vscode/tasks.json`): `build: all`(기본 빌드), `native: *`, `agent: *`, `gates: *`, `harness: *`.
+- 개발 PC에서 에이전트를 **서비스로 띄우지 않습니다**(LSASS·RPC 프로세스에 DLL 주입). 실제 DC 시험은 사람이 합니다. 읽기 전용 하위 명령(`validate` 등)만 디버그 구성에 둡니다.
+
+## Cross-boundary 계약
+
+C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 같은 변경에서** 바꿉니다. 한쪽만 바꾸면 빌드·단위 테스트는 통과하고 런타임에만 깨집니다. 절차와 표: `cross-boundary-contracts` Skill, 예시는 `contracts/`(`contracts/README.md`).
+
+| 계약 | 쓰는 쪽 → 읽는 쪽 |
+| --- | --- |
+| 규칙 JSON 문서 | 포털·운영자 → 에이전트 (`apiVersion: purplex/v1`, `kind: LdapRuleSet`/`RpcRuleSet`/`RpcPlatformFilterSet`; PRD 부록 A) |
+| LDAP 규칙 공유 메모리 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapRules` + `Global\PurplexLdapRulesChanged`, 내용 `kind: LdapHookConfig`) |
+| RPC 규칙 공유 메모리 | 에이전트 → purplex-rpc.dll (`Global\PurplexRpcRules` + `Global\PurplexRpcRulesChanged`, 정규화된 `rpc-rules.json`) |
+| 규칙 해석 DLL | purplex-rules.dll → 에이전트(P/Invoke)·두 후킹 DLL(링크). 같은 JSON에 같은 검증·정규화 결과 |
+| LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 (`\\.\pipe\PurplexLdapEvents`, NDJSON) |
+| RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 (`\\.\pipe\PurplexRpcEvents`, NDJSON) |
+| 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`) |
+| 주입 가시성 출력 | purplex-agent injection (purplex-rpc/core/injection_report → 에이전트 InjectionScanReader) |
+| DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`) |
+
+- 규칙 공유 메모리는 **SYSTEM만 쓰며 NULL DACL을 쓰지 않습니다**(PRD NFR-04·D-18).
+- 공유 메모리 머리말·이중 버퍼 형식은 `purplex-hostkit/core/shared_rule_header.*` 한 곳에서만 정의하고 LDAP·RPC가 같은 파일을 컴파일합니다.
+
+## 설계 원칙
+
+리뷰(code-reviewer)와 기계 검사가 같은 기준을 씁니다. 판단 기준은 `design-principles` Skill.
+
+| 원칙 | 위반 신호 | 검사 |
+|---|---|---|
+| 높은 응집도 | 한 타입이 변경 이유를 둘 이상 가짐, 같은 계산이 여러 곳에 | R1(300줄), N2(쌍둥이 파일), A12, 리뷰 |
+| 낮은 결합도 | 시그니처만으로 의존을 알 수 없음, 협력자 묶음 객체, 가변 static | A8·A11, 아키텍처 테스트, R2(파라미터 3개) |
+| 단일 책임(SRP) | 판정·정규화가 I/O와 한 메서드에 섞여 테스트 불가 | A9·A10, check-native-deps, 리뷰 |
+| 가독성 | 코드보다 주석이 많음, 제각각인 예외 경계 | R3(주석 70%), N1(fault_barrier 가드), 리뷰 |
+
+- 순수 결정 로직(판정·정규화·매핑·형식 파싱)은 I/O와 분리해 xUnit 또는 네이티브 테스트 exe에서 직접 호출할 수 있어야 합니다.
+- 주석은 "왜"만 씁니다. 배경 설명은 `docs/`에 둡니다.
+- 언어별 세부: `purplex-agent/AGENTS.md`(C#), `docs/dev/native-rules.md`(C++).
+
+## 구조 제한 (`tools/check-code-metrics.ps1`)
+
+- 소스 파일(`.cs`/`.cpp`/`.h`)은 **300줄 이하**(R1). 넘으면 새 파일/타입으로 분리합니다.
+- 주석만 있는 줄은 비어 있지 않은 줄의 **70% 이하**(R3, 30줄 이상 파일).
+- 함수·메서드·일반 생성자 파라미터는 **3개 이하**(R2). 4개 이상은 불변 파라미터 객체(record/struct)로 묶습니다.
+- OS 시그니처가 강제될 때만(P/Invoke, hook 함수) 선언 위 3줄 안에 `// metrics:allow-params <사유>`.
+- 기존 위반은 `tools/metrics-baseline.json`에 동결되며 줄어들기만 합니다. 직접 편집하지 않고 `-Mode Update`로 낮춥니다.
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-code-metrics.ps1
+```
+
+## 스펙과 게이트
+
+동작을 바꾸는 중·대 변경은 **스펙(SDD) → 시나리오(BDD) → 테스트(TDD)** 순서입니다(`docs/harness-guide.md` 4~7장).
+
+- 스펙은 `docs/specs/<ID>-<slug>/spec.md`, 시나리오는 같은 폴더 `scenarios.md`. 상태 `draft` → `approved`(사람) → `implemented` → `superseded`.
+- 테스트는 `approved`·`implemented` 스펙의 시나리오만 가리킵니다: C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`, PowerShell `# Scenario: <ID>/S-NN`.
+- 게이트 정본은 `tools/run-gates.ps1` 하나입니다: metrics(R1~R3) · cleanroom · native-deps · native-design(N1·N2) · native-encoding(N3) · spec-trace · test-integrity · tools(하네스 자체 테스트) · architecture(A1~A12) · tests(xUnit·ctest) · build.
+- 영향 영역 매핑은 `tools/gates/AffectedTargets.ps1`로, 아래 Tests 표와 같게 유지합니다.
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1                 # 작업 트리 변경
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -Base develop
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
+```
+
+## Tests 표 (영향 영역 → 테스트)
+
+| 바뀐 영역 | 테스트 |
+|---|---|
+| `purplex-agent/src/Purplex.Agent.Core` | `purplex-agent/tests/*` 전부 + Architecture |
+| `purplex-agent/src/Purplex.Agent.Infrastructure` | `Purplex.Agent.Core.Tests` + Architecture |
+| `purplex-agent/src/Purplex.Agent.Communication` | `Purplex.Agent.Communication.Tests` + Architecture |
+| `purplex-agent/src/Purplex.Agent.Injection` | `Purplex.Agent.Injection.Tests` + Architecture |
+| `purplex-agent/src/Purplex.Agent.Service` | `Purplex.Agent.Service.Tests` + Architecture |
+| C# 설계 변경(의존 방향·static·P/Invoke·인터페이스) | `Purplex.Agent.Architecture.Tests` — 부채는 `KnownDebt.cs`, 줄어들기만 |
+| `purplex-rules/core` | `purplex-rules-tests` + 이를 링크하는 `purplex-ldap-tests`·`purplex-rpc-tests` |
+| `purplex-hostkit/core` | `purplex-hostkit-tests` + `purplex-ldap-tests`·`purplex-rpc-tests` |
+| `purplex-ldap/core` | `purplex-ldap-tests` |
+| `purplex-rpc/core` | `purplex-rpc-tests` |
+| `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 라이브러리 빌드 + 리뷰 + `@manual` |
+| `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
+| `docs/specs/`, 테스트 파일, `docs/e2e-test-scenario.md` | `tools/check-spec-trace.ps1` |
+| `tools/*`, `.claude/hooks/guard*` | 그 도구의 `tools/tests/Test-*.ps1` |
+
+네이티브 테스트 실행:
+
+```bash
+cmake --build --preset release --target purplex-rules-tests
+ctest --preset release -R purplex-rules-tests --output-on-failure
+```
+
+## 편집 가이드
+
+- 생성 산출물은 소스 관리에서 제외: `build/`, `**/bin`, `**/obj`, `.vs`, `install/publish`.
+- vendored 의존성(`**/third_party/**`, `**/packages/**`)은 수정하지 않습니다(.claude/settings.json에서 막힘).
+- 네이티브 include 경로는 CMake target의 `target_include_directories`로 두고 `$(SolutionDir)` 같은 절대 참조를 쓰지 않습니다.
+- 경계 계약을 바꾸면 양쪽과 정본 문서(`docs/dev/*`, PRD 7·14장)를 같은 변경에서 고칩니다.
+- 포털 토큰: 설치 프로그램이 DPAPI로 숨긴 `C:\ProgramData\PurpleXAgent\.portal-token`에 저장하고 에이전트가 시작 때 한 번 읽습니다. 토큰 값은 로그·예외·이벤트에 넣지 않습니다(PRD NFR-04).
+- 언어별 규칙: `purplex-agent/AGENTS.md`(C#), `docs/dev/native-rules.md`(C++).
+
+## 검증
+
+빌드 파일을 바꾸면 아래 중 하나로 확인합니다.
+
+```bash
+cmake --preset msvc-x64 && cmake --build --preset release
+dotnet build purplex-agent/Purplex.Agent.sln
+```
+
+Phase마다 **독립 브랜치·독립 PR**로 진행하고 테스트 DC에서 확인한 뒤 합칩니다(PRD 16.1절). 안전 방향(fail-open/closed)을 바꾸는 변경은 사람이 승인합니다.

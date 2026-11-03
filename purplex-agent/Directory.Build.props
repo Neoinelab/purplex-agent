@@ -1,0 +1,31 @@
+<Project>
+  <!--
+    purplex-agent/ 아래 모든 C# 프로젝트(src, tests)에 공통 적용.
+    - 대상: .NET 8 (PRD 4.2절). SDK 는 더 새것이어도 됩니다.
+    - 분석기: .NET SDK 내장 NetAnalyzers, 규칙별 심각도는 루트 .editorconfig 에서 조정
+    - EnforceCodeStyleInBuild: .editorconfig 의 IDE 규칙(warning 이상)을 빌드에서 보고
+    - 새 저장소라 기존 경고가 없으므로 처음부터 경고를 오류로 다룹니다. 끄거나 낮추려면 사용자 확인이 필요합니다.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier Condition="'$(OutputType)' == 'Exe'">win-x64</RuntimeIdentifier>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" Link="CodeMetricsConfig.txt" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+</Project>

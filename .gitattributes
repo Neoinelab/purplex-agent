@@ -1,0 +1,20 @@
+# 줄 끝 정규화. 저장소 안은 LF, 체크아웃은 플랫폼 기본.
+* text=auto
+
+# 경계 계약 예시는 바이트 그대로 비교하므로 항상 LF 로 체크아웃합니다(contracts/README.md).
+contracts/** text eol=lf
+
+# 네이티브 소스는 LF 고정(.clang-format LineEnding: LF).
+*.cpp text eol=lf
+*.h   text eol=lf
+*.hpp text eol=lf
+
+# Windows 전용 스크립트
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 바이너리
+*.png binary
+*.ico binary
+*.snk binary
+*.pfx binary
