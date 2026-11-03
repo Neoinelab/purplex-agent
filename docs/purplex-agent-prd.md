@@ -749,7 +749,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 > **설정 파일과 규칙 파일은 다릅니다.** `appsettings*.json`은 에이전트 자체의 동작(주소, 주기, 경로)을 정하는 **설정**이고, `*-rules.json`은 무엇을 허용·차단할지 정하는 **규칙**입니다. 설정 파일(`appsettings*.json`)과 규칙 파일(`*-rules.json`)은 둘 다 JSON이지만 **역할과 스키마가 다릅니다**. 설정은 .NET 표준 설정 방식, 규칙은 부록 A의 스키마를 따릅니다.
 
-설정 키(`Agent` 구역):
+설정 키(`Agent` 구역). 아래 기본값의 `<ProgramFiles>`는 `C:\Program Files\PurpleXAgent`, `<ProgramData>`는 `C:\ProgramData\PurpleXAgent`를 뜻합니다.
 
 | 키 | 기본값 | 뜻 |
 | --- | --- | --- |
@@ -794,12 +794,12 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-INSTALL-01 | 하나의 64비트 MSI(WiX 도구로 제작)로 4.1절의 실행 파일 5개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`)와 설정 기본값, 인증서 샘플, 규칙 예시 파일을 설치한다. 별도 RPC 매니저 exe나 진단 스크립트는 없다(진단은 `purplex-agent.exe`의 하위 명령으로, FR-INSTALL-13). | M |
-| FR-INSTALL-02 | 설치 위치: `Program Files\Purplex\Agent`(5개 파일 전부, 설정, 도구)와 `ProgramData\Purplex\Agent`(규칙, 큐, 인증서, 로그, 토큰) 두 곳으로 **통일**한다. LSASS·RPC 프로세스가 로드하는 네이티브 DLL(`purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`)은 **설치 폴더에서** 전체 경로로 주입한다. `System32`에는 두지 않는다(제거 후 잔존·버전 혼선 방지, D-9). 네이티브 DLL은 C++ 런타임을 안에 포함해(정적 링크) VC++ 재배포 패키지를 따로 설치하지 않는다. | M |
+| FR-INSTALL-02 | 설치 위치는 두 곳으로 나눈다. **`C:\Program Files\PurpleXAgent`** 에는 바뀌지 않는 것만(5개 실행 파일, 설정 기본값, 도구), **`C:\ProgramData\PurpleXAgent`** 에는 실행 중 바뀌는 것만(규칙, 큐, 인증서, 로그, 토큰) 둔다. **로그·큐 같은 가변 파일을 Program Files에 두지 않는다**: Program Files는 불변 프로그램 파일 자리라 코드 디렉터리에 쓰기 파일을 섞으면 (1) 권한 상승·DLL 심기 위험이 커지고, (2) WDAC/무결성 감시와 충돌하며, (3) MSI 메이저 업그레이드가 그 폴더를 지웠다 깔아 로그가 사라지고, (4) 제거 후 잔존물·복구 프롬프트의 원인이 된다. 그래서 가변 데이터는 ProgramData에 둔다(원본 제품과 같음). LSASS·RPC 프로세스가 로드하는 네이티브 DLL은 **설치 폴더에서** 전체 경로로 주입하고 `System32`에는 두지 않는다(제거 후 잔존·버전 혼선 방지, D-9). 네이티브 DLL은 C++ 런타임을 안에 포함해(정적 링크) VC++ 재배포 패키지를 따로 설치하지 않는다. | M |
 | FR-INSTALL-03 | 설치 옵션(MSI 속성): `SERVER_PORTAL_URL`, `PROTECTION_MODE`(Ldap/Rpc/Both), `AGENT_PROFILE`(Local/Dev/Production 중 선택), `AGENT_ID`, `USE_TLS`(포털), `GRPC_TLS`(Collector), `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`(설치 중 함수 주소 계산 여부), `REBOOT`. 화면 설치와 `/qn` 무인 설치가 같은 옵션을 쓴다. Collector 주소 입력란은 없다. | M |
 | FR-INSTALL-04 | 설치 중 실행하는 추가 작업(Custom Action)과 순서: 파일 복사 → override 설정 파일 생성 → 포털 토큰 저장(고정 토큰을 DPAPI로 암호화, 설치·재설치·업그레이드마다 덮어씀) → 빈 규칙 파일 생성(`ldap-rules.json`, `rpc-rules.json`을 `rules: []`로, 없을 때만) → 함수 주소 계산(선택, 실패해도 설치는 계속) → 서비스 등록·시작. RPC 주입과 Windows 내장 필터는 서비스가 시작하며 스스로 하므로 별도 등록 작업이 없다. | M |
 | FR-INSTALL-05 | Windows 서비스 등록: 서비스 이름 `PurplexAgent`, 표시 이름 `Purplex Agent`, LocalSystem 계정, 자동(지연) 시작, 실패 시 1·2·3차 모두 재시작(5초 뒤, 실패 횟수는 하루 뒤 초기화). | M |
 | FR-INSTALL-06 | `REBOOT=ReallySuppress`로 **DC를 자동 재부팅하지 않는다.** LSASS가 잡고 있는 DLL은 다음 부팅 때 교체되도록 예약되고(Windows의 PendingFileRenameOperations 기능), MSI는 종료 코드 3010("성공, 재부팅 필요")을 돌려줄 수 있다. | M |
-| FR-INSTALL-07 | 재설치·업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\Purplex\Agent\Settings`에 저장)을 미리 채운다. 인증서 3종은 설치할 때마다 덮어쓴다. **[결정 필요: 고객이 바꾼 인증서를 보존할지. 기존 제품은 덮어씀]** | M |
+| FR-INSTALL-07 | 재설치·업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\PurpleXAgent\Settings`에 저장)을 미리 채운다. 인증서 3종은 설치할 때마다 덮어쓴다. **[결정 필요: 고객이 바꾼 인증서를 보존할지. 기존 제품은 덮어씀]** | M |
 | FR-INSTALL-08 | 제거: 서비스 하나 제거, LDAP 후킹 해제(제거 표시 파일 → DLL 빼기 신호), RPC 프로세스의 DLL은 해당 프로세스 종료·재시작 때 빠짐, **Windows 내장 RPC 필터와 하위 계층을 우리 공급자 GUID로 모두 삭제**(FR-RPC-06a), 포털에 `unregister`, 데이터 폴더·토큰 파일 삭제. ProgramData 데이터와 인증서는 정책에 따라 남을 수 있다. | M |
 | FR-INSTALL-09 | 업그레이드는 "옛 제품 제거 후 새 제품 설치"(MSI major upgrade) 방식. 릴리스마다 MSI 버전, .NET 버전, 어셈블리 버전, 파일 버전을 **의도적으로 올린다.** 같은 버전으로 다시 만든 MSI는 정식 업그레이드에 쓰지 않는다(파일이 교체되지 않을 수 있음). | M |
 | FR-INSTALL-10 | 빌드는 스크립트 하나가 처음부터 끝까지 한다: 규칙 해석 DLL(`purplex-rules.dll`) → LDAP 네이티브 → RPC 네이티브 → 에이전트 게시 → 설치 파일 모으기 → 코드 서명 → MSI 생성 → MSI 서명. | M |
@@ -888,10 +888,10 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | 위치 | 내용 |
 | --- | --- |
-| `C:\Program Files\Purplex\Agent\` | `purplex-agent.exe`, appsettings*.json, appsettings.override.json, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, symsrv.dll |
-| `C:\ProgramData\Purplex\Agent\rules\` | ldap-rules.json(+ .bak), rpc-rules.json(+ .bak), rpc-platform-filters.json, samples\(예시) |
-| `C:\ProgramData\Purplex\Agent\` | rule-apply-history.json(적용 이력), logs\, ldap-hook.log, recent-events.jsonl, ldap-queue\, rpc-queue\, sent-logs\, certs\(client.crt, client.key, collector-ca.crt), .portal-token(숨김) |
-| 레지스트리 | `HKLM\Software\Purplex\Agent\Settings`(설치 입력값), 시스템 환경 변수 `PURPLEX_PROFILE` |
+| `C:\Program Files\PurpleXAgent\` | `purplex-agent.exe`, appsettings*.json, appsettings.override.json, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, symsrv.dll |
+| `C:\ProgramData\PurpleXAgent\rules\` | ldap-rules.json(+ .bak), rpc-rules.json(+ .bak), rpc-platform-filters.json, samples\(예시) |
+| `C:\ProgramData\PurpleXAgent\` | rule-apply-history.json(적용 이력), logs\, ldap-hook.log, recent-events.jsonl, ldap-queue\, rpc-queue\, sent-logs\, certs\(client.crt, client.key, collector-ca.crt), .portal-token(숨김) |
+| 레지스트리 | `HKLM\Software\PurpleXAgent\Settings`(설치 입력값), 시스템 환경 변수 `PURPLEX_PROFILE` |
 | Named Pipe | `\\.\pipe\PurplexLdapEvents`(LDAP 이벤트), `\\.\pipe\PurplexRpcEvents`(RPC 이벤트) |
 | 커널 객체 | `Global\PurplexLdapUnload`(DLL 빼기 신호), `Global\PurplexLdapRules`·`Global\PurplexLdapRulesChanged`(LDAP 규칙 공유 메모리·변경 알림), `Global\PurplexRpcRules`·`Global\PurplexRpcRulesChanged`(RPC 규칙 공유 메모리·변경 알림) |
 
@@ -1142,7 +1142,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 구분 | 기존 이름 | 새 이름(제안) | 비고 |
 | --- | --- | --- | --- |
 | 기능 이름 | LDAP Firewall / RPC Firewall | LDAP 보호 / RPC 보호 | |
-| 제품·설치 폴더 | `LdapFwAgent` | `Purplex\Agent` | |
+| 제품·설치 폴더 | `LdapFwAgent` | `PurpleXAgent` | |
 | Windows 서비스 | `LdapFirewallAgent` / LDAP Firewall Agent | `PurplexAgent` / Purplex Agent | |
 | 서비스 exe | `LdapFwAgent.Service.exe` | `purplex-agent.exe` | 매니저 exe의 일을 흡수(D-16) |
 | LDAP 후킹+이벤트 DLL | `ldapFW.dll` + `ldapMessages.dll` | `purplex-ldap.dll` | 두 DLL을 하나로(D-19) |
@@ -1168,7 +1168,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 설정 키: 비상용 Collector | `LdapfwGrpcUrls` / `RpcfwGrpcUrls` | `LdapCollectorUrls` / `RpcCollectorUrls` | |
 | MSI 속성 | `FIREWALL_MODE` | `PROTECTION_MODE` | |
 | 프로필 환경 변수 | `LDAPFW_PROFILE` | `PURPLEX_PROFILE` | |
-| 레지스트리 | `HKLM\Software\Neoine\LdapFwAgent\Settings` | `HKLM\Software\Purplex\Agent\Settings` | 회사 키 포함 여부는 결정 필요 |
+| 레지스트리 | `HKLM\Software\Neoine\LdapFwAgent\Settings` | `HKLM\Software\PurpleXAgent\Settings` | 회사 키 포함 여부는 결정 필요 |
 | Prometheus 지표 | `ldapfw_queue_pending` 등 | `purplex_ldap_queue_pending` 등 | |
 | 이벤트 로그 출처 | `LdapFirewallAgent`, `RPCFW` | `PurplexAgent`, `PurplexRpc` | |
 | 상태 실패 사유 | `RPC firewall not injected: …` | `RPC protection not injected: …` | 함께 바꿔야 함(포털 화면) |
@@ -1522,7 +1522,7 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
 {
   "apiVersion": "purplex/v1",
   "kind": "LdapHookConfig",
-  "logPath": "C:\\ProgramData\\Purplex\\Agent\\ldap-hook.log",
+  "logPath": "C:\\ProgramData\\PurpleXAgent\\ldap-hook.log",
   "offsets": {
     "addRequest": 358560,
     "delRequest": 359120,
