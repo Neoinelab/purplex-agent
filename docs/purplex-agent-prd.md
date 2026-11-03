@@ -287,8 +287,8 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-LDAP-01 | 에이전트는 **서비스가 시작할 때마다** 지금 설치된 `ntdsai.dll` 파일에서 후킹할 함수 위치(오프셋)를 **로컬에서** 새로 계산한다. 순서는 둘이다. (1) DLL이 공개한 함수 목록(export)에서 찾고, (2) 거기 없는 내부 함수는 Microsoft 심볼(DbgHelp, `symsrv.dll`)로 보충한다. 포털 등 중앙 서버와 통신하지 않는다(오프셋 계산은 그 서버 로컬 작업이며, 외부 의존을 두면 안전에 직결되는 주입 경로에 새 위험면이 생긴다). 한 번 계산한 값은 서비스가 도는 동안 재사용한다. | M |
-| FR-LDAP-02 | 필요한 함수 16개 중 **하나라도 못 찾으면 주입하지 않는다**(fail-closed). 못 찾은 함수 이름을 로그에 남기고, 서비스 자체는 계속 돈다(포털 연결·상태 보고는 DLL 없이도 되어야 하므로). | M |
-| FR-LDAP-03 | 함수 중 둘(검색 요청, 확장 요청)은 Windows 버전에 따라 모양이 다르다. 실제로 찾은 함수 이름을 보고 어떤 모양인지(버전 번호) 판단해 DLL에 알려 준다. | M |
+| FR-LDAP-02 | 에이전트는 필요한 함수 16개 중 **하나라도 못 찾으면 주입하지 않는다**(fail-closed). 에이전트는 못 찾은 함수 이름을 로그에 남기고, 서비스 자체는 계속 돈다(포털 연결·상태 보고는 DLL 없이도 되어야 하므로). | M |
+| FR-LDAP-03 | 함수 중 둘(검색 요청, 확장 요청)은 Windows 버전에 따라 모양이 다르다. 에이전트는 실제로 찾은 함수 이름을 보고 어떤 모양인지(버전 번호) 판단해 DLL에 알려 준다. | M |
 
 > **왜 매번 계산하나**: Windows 업데이트가 `ntdsai.dll`을 바꾸면 함수 위치가 달라집니다. 옛 위치에 후킹하면 LSASS가 죽고 서버가 재부팅됩니다. 설치할 때 한 번 계산한 값을 믿으면 안 됩니다.
 >
@@ -316,12 +316,12 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-LDAP-10 | DLL은 **먼저 첫 규칙을 읽어 적용한 뒤에** 후킹을 건다(규칙 없이 집행·이벤트 전송을 시작하지 않는다). 순서: 주입 직후 공유 메모리에서 후킹 설정 문서를 읽어(없으면 변경 알림을 기다림) 함수 주소·규칙을 적용 → Microsoft Detours로 LDAP 요청 함수 7종(추가, 삭제, 수정, 이름 변경, 비교, 검색, 확장 작업)과 연결 관리 함수 3종(연결 생성, 연결 종료, 로그인 정보 설정)을 후킹(하나가 실패해도 나머지를 계속 걸고 마지막에 한꺼번에 확정) → 성공하면 **첫 이벤트로 "보호 시작됨(protection_added)"**(규칙 해시·규칙 수 포함)을 보낸다. 이 `protection_added` 전에는 판정·감사 이벤트를 보내지 않는다. 첫 규칙을 못 읽거나 함수 주소가 빠지면 후킹하지 않고 `protection_removed`를 보낸 뒤 빠진다(FR-LDAP-02와 같은 fail-closed). | M |
-| FR-LDAP-11 | 요청 한 건의 처리는 종류와 상관없이 같은 순서다: ① 정보 모으기(누가, 어디서, 무엇을) → ② 판정 → ③ 집행(허용이면 원래 함수 호출, 차단이면 막기) → ④ 감사(이벤트를 큐에 넣기만 하고 즉시 돌아옴). | M |
-| FR-LDAP-12 | 차단 방법은 요청 종류별로 다르다. **검색**은 검색 조건을 "아무것도 안 맞는 조건"으로 바꿔 원래 함수를 호출해 결과를 0건으로 만든다. **그 외(추가·삭제·수정·이름 변경·비교·확장)**는 원래 함수를 부르지 않고 "권한 부족"(LDAP 오류 코드 50)을 돌려준다. | M |
-| FR-LDAP-13 | 요청자 정보는 이렇게 얻는다. **IP·포트**는 연결 생성 함수를 후킹해 연결마다 기록해 둔 값. **사용자**는 로그인(bind) 시 기록한 이름, 없으면 요청 스레드의 토큰에서 얻은 SID(Windows가 계정마다 붙이는 고유 번호)를 `DOMAIN\user`로 바꾼 값, 그것도 안 되면 SID 문자열 그대로. **그룹**은 요청자의 토큰에서 켜진 그룹 SID 목록이며, 그룹 조건이 있는 규칙을 확인할 때만 요청당 최대 한 번 읽는다(비싸기 때문). | M |
-| FR-LDAP-14 | 규칙 묶음(정책)은 한 덩어리의 **불변 스냅샷**으로 만들어 원자적으로 교체한다. 스냅샷에는 원본 규칙, 그룹 이름을 SID로 바꿔 둔 사본, 규칙마다 미리 만든 JSON 한 줄 문자열(이벤트에 실을 "맞은 규칙 내용"), 빠른 판정용 색인, 규칙 묶음의 해시값이 들어 있다. 요청을 처리하는 경로에서는 **잠금도, 외부 조회도, 파일/네트워크 I/O도 하지 않는다.** | M |
-| FR-LDAP-15 | 모든 후킹 함수의 본문은 공용 **예외 울타리(hookGuard)** 안에서 실행한다. 규칙은 네 가지다. (1) 판정 전에 예외나 메모리 접근 오류가 나면 원래 함수를 그냥 호출한다(fail-open). (2) 판정 후(로그·이벤트 중)에 예외가 나면 이미 내린 판정을 유지한다. (3) 원래 함수 자신이 던진 예외는 그대로 통과시키고 다시 부르지 않는다. (4) 하드웨어 오류가 아닌 특수 예외(RPC가 차단을 알리는 신호 등)는 그대로 통과시킨다. | M |
-| FR-LDAP-16 | LSASS 내부 데이터를 읽을 때는 상한을 둔다. 문자열은 1MiB까지만 읽고, 검색 조건의 중첩 깊이에 상한을 둬 조작된 요청이 스택을 넘치게 하지 못하게 한다. 속성이 1,024개를 넘는 이벤트는 버린다. | M |
+| FR-LDAP-11 | DLL은 요청 한 건을 종류와 상관없이 같은 순서로 처리한다: ① 정보 모으기(누가, 어디서, 무엇을) → ② 판정 → ③ 집행(허용이면 원래 함수 호출, 차단이면 막기) → ④ 감사(이벤트를 큐에 넣기만 하고 즉시 돌아옴). | M |
+| FR-LDAP-12 | DLL의 차단 방법은 요청 종류별로 다르다. **검색**은 DLL이 검색 조건을 "아무것도 안 맞는 조건"으로 바꿔 원래 함수를 호출해 결과를 0건으로 만든다. **그 외(추가·삭제·수정·이름 변경·비교·확장)**는 DLL이 원래 함수를 부르지 않고 "권한 부족"(LDAP 오류 코드 50)을 돌려준다. | M |
+| FR-LDAP-13 | DLL은 요청자 정보를 이렇게 얻는다. **IP·포트**는 연결 생성 함수를 후킹해 연결마다 기록해 둔 값. **사용자**는 로그인(bind) 시 기록한 이름, 없으면 요청 스레드의 토큰에서 얻은 SID(Windows가 계정마다 붙이는 고유 번호)를 `DOMAIN\user`로 바꾼 값, 그것도 안 되면 SID 문자열 그대로. **그룹**은 요청자의 토큰에서 켜진 그룹 SID 목록이며, DLL은 그룹 조건이 있는 규칙을 확인할 때만 요청당 최대 한 번 읽는다(비싸기 때문). | M |
+| FR-LDAP-14 | DLL은 규칙 묶음(정책)을 한 덩어리의 **불변 스냅샷**으로 만들어 원자적으로 교체한다. 스냅샷에는 원본 규칙, 그룹 이름을 SID로 바꿔 둔 사본, 규칙마다 미리 만든 JSON 한 줄 문자열(이벤트에 실을 "맞은 규칙 내용"), 빠른 판정용 색인, 규칙 묶음의 해시값이 들어 있다. DLL은 요청을 처리하는 경로에서 **잠금도, 외부 조회도, 파일/네트워크 I/O도 하지 않는다.** | M |
+| FR-LDAP-15 | DLL은 모든 후킹 함수의 본문을 공용 **예외 울타리(hookGuard)** 안에서 실행한다. 규칙은 네 가지다. (1) 판정 전에 예외나 메모리 접근 오류가 나면 DLL은 원래 함수를 그냥 호출한다(fail-open). (2) 판정 후(로그·이벤트 중)에 예외가 나면 DLL은 이미 내린 판정을 유지한다. (3) 원래 함수 자신이 던진 예외는 그대로 통과시키고 다시 부르지 않는다. (4) 하드웨어 오류가 아닌 특수 예외(RPC가 차단을 알리는 신호 등)는 그대로 통과시킨다. | M |
+| FR-LDAP-16 | DLL은 LSASS 내부 데이터를 읽을 때 상한을 둔다. 문자열은 1MiB까지만 읽고, 검색 조건의 중첩 깊이에 상한을 둬 조작된 요청이 스택을 넘치게 하지 못하게 한다. 속성이 1,024개를 넘는 이벤트는 버린다. | M |
 
 #### DLL 빼기와 교체
 
@@ -353,7 +353,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | --- | --- | --- |
 | FR-RPC-05 | Windows 내장 RPC 필터는 **별도 JSON 파일 `rpc-platform-filters.json`**(5.3.5)에 적는다. 이 파일은 포털 배포 대상이 아니고 운영자가 직접 편집한다. 포털이 RPC 규칙을 배포해도 이 파일은 **바뀌지 않는다.** | M |
 | FR-RPC-06 | 이 파일의 규칙도 RPC 규칙과 같은 판정 원칙(허용 우선, 어느 규칙에도 안 맞는 원격 호출은 허용 + 기록)을 따른다. 에이전트가 Windows 필터를 그 결과가 나오도록 배치한다. 파일이 없거나 규칙이 비어 있으면 필터를 아예 만들지 않는다. 프로토콜 값은 정확한 이름만 쓰고(ncacn_ip_tcp, ncacn_np, ncacn_http, ncalrpc, remote), 함수 번호(opnum) 조건은 지원하는 Windows 버전에서만 필터가 만들어진다. | S |
-| FR-RPC-06a | 필터와 하위 계층(sublayer)은 **영구(PERSISTENT)**로 등록해 재부팅 뒤에도 남게 하되, 에이전트는 **자기만의 공급자(provider) GUID**로 등록하고 제거·재적용 때 그 GUID의 필터만 지운다(다른 제품의 WFP 필터를 건드리지 않기 위해). 제품을 제거하면 이 필터와 하위 계층을 모두 지운다(FR-INSTALL-08). | M |
+| FR-RPC-06a | 에이전트는 필터와 하위 계층(sublayer)을 **영구(PERSISTENT)**로 등록해 재부팅 뒤에도 남게 하되, **자기만의 공급자(provider) GUID**로 등록하고 제거·재적용 때 그 GUID의 필터만 지운다(다른 제품의 WFP 필터를 건드리지 않기 위해). 에이전트는 제품을 제거할 때 이 필터와 하위 계층을 모두 지운다(FR-INSTALL-08). | M |
 | FR-RPC-06b | Windows 내장 필터의 판정 결과는 우리 DLL을 거치지 않으므로 이벤트 파이프로 오지 않는다. 결과는 Windows 보안 로그(RPC 이벤트 5712)에만 남는다. 이를 Collector로 보내려면 에이전트가 보안 로그를 읽어 이벤트로 바꿔야 하며, 이 수집 여부는 **[결정 필요: Q-14]**. 또 opnum 조건 필터가 결과를 로그에 남기게 하려면 시스템 감사 정책(Detailed Tracking > RPC Events)을 켜야 하므로, 에이전트가 이를 켤지도 Q-14에서 함께 정한다. | S |
 
 #### 이벤트와 차단
@@ -381,15 +381,15 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-RULE-01 | **허용(allow)이 항상 이긴다.** 맞는 allow 규칙이 하나라도 있으면 목록에서 어디에 있든 허용한다. (옛 방식인 "위에서부터 처음 맞는 규칙" 방식이 아니다.) | M |
-| FR-RULE-02 | 맞는 allow가 없고 차단(block) 규칙이 맞으면 차단한다. | M |
-| FR-RULE-03 | 어떤 규칙에도 맞지 않으면 **허용하고 기록한다.** 그래서 "나머지는 모두 허용" 같은 규칙은 필요 없고, 규칙이 하나도 없으면 모든 요청이 허용 + 기록된다. | M |
-| FR-RULE-04 | 같은 쪽(allow끼리, 또는 block끼리)에서 여러 규칙이 맞으면 **목록에서 앞에 있는 규칙**을 대표로 이벤트에 적는다. 순서가 영향을 주는 곳은 이것뿐이다. | M |
+| FR-RULE-01 | **허용(allow)이 항상 이긴다.** 판정 엔진은 맞는 allow 규칙이 하나라도 있으면 목록에서 어디에 있든 허용한다. (옛 방식인 "위에서부터 처음 맞는 규칙" 방식이 아니다.) | M |
+| FR-RULE-02 | 판정 엔진은 맞는 allow가 없고 차단(block) 규칙이 맞으면 차단한다. | M |
+| FR-RULE-03 | 판정 엔진은 어떤 규칙에도 맞지 않으면 **허용하고 기록한다.** 그래서 "나머지는 모두 허용" 같은 규칙은 필요 없고, 규칙이 하나도 없으면 모든 요청이 허용 + 기록된다. | M |
+| FR-RULE-04 | 판정 엔진은 같은 쪽(allow끼리, 또는 block끼리)에서 여러 규칙이 맞으면 **목록에서 앞에 있는 규칙**을 대표로 이벤트에 적는다. 순서가 영향을 주는 곳은 이것뿐이다. | M |
 | FR-RULE-05 | 한 규칙 안에서 조건 종류끼리는 **모두 맞아야**(AND) 하고, 한 조건 안의 여러 값은 **하나만 맞으면**(OR) 된다. 예: `operations: [search]`, `users: [A, B]`는 "검색이면서 사용자가 A 또는 B". | M |
-| FR-RULE-06 | **기록(audit)은 허용/차단과 별개로 정한다.** block + `audit: false`면 기록 없이 조용히 차단한다. 단 두 경우는 설정과 상관없이 **항상 기록**한다. (1) allow가 같은 요청에 맞은 block을 이긴 경우(Overrode, "예외가 차단을 뒤집었다"). (2) 면제(except)로 규칙을 건너뛴 경우. 한 줄로 쓰면 `기록 = audit이 true || Overrode || 면제됨`. | M |
-| FR-RULE-07 | **조건이 없는 allow("모두 허용")는 둘 수 없다.** allow가 항상 이기므로 이 규칙 하나가 모든 block을 무력화하기 때문이다. 이런 규칙이 들어 있으면 **문서 전체를 거부**하고 기존 규칙을 유지한다. allow로 인정되는 최소 조건: LDAP은 users·groups·ips 중 하나 이상에 실제 값이 있어야 하고, RPC는 uuid·opnum·ip·protocol·sid 중 하나만 있으면 된다. action을 안 쓴 규칙은 allow로 본다. | M |
-| FR-RULE-08 | 조건이 없는 block("명시적으로 허용한 것만 통과")은 허용한다. 단 DC의 복제·로그온 RPC까지 막히므로 필요한 allow를 먼저 넣고 적용해야 한다. | M |
-| FR-RULE-09 | 규칙 하나만 잘못돼도 그 문서 전체를 적용하지 않는다(일부만 적용하는 일은 없다). | M |
+| FR-RULE-06 | **기록(audit)은 허용/차단과 별개로 정한다.** 판정 엔진은 block + `audit: false`면 기록 없이 조용히 차단한다. 단 두 경우는 설정과 상관없이 **항상 기록**한다. (1) allow가 같은 요청에 맞은 block을 이긴 경우(Overrode, "예외가 차단을 뒤집었다"). (2) 면제(except)로 규칙을 건너뛴 경우. 한 줄로 쓰면 `기록 = audit이 true || Overrode || 면제됨`. | M |
+| FR-RULE-07 | **조건이 없는 allow("모두 허용")는 둘 수 없다.** allow가 항상 이기므로 이 규칙 하나가 모든 block을 무력화하기 때문이다. 검증기는 이런 규칙이 들어 있으면 **문서 전체를 거부**하고 기존 규칙을 유지한다. allow로 인정되는 최소 조건: LDAP은 users·groups·ips 중 하나 이상에 실제 값이 있어야 하고, RPC는 uuid·opnum·ip·protocol·sid 중 하나만 있으면 된다. 검증기는 action을 안 쓴 규칙을 allow로 본다. | M |
+| FR-RULE-08 | 판정 엔진은 조건이 없는 block("명시적으로 허용한 것만 통과")을 허용한다. 단 DC의 복제·로그온 RPC까지 막히므로 운영자는 필요한 allow를 먼저 넣고 적용해야 한다. | M |
+| FR-RULE-09 | 검증기는 규칙 하나만 잘못돼도 그 문서 전체를 적용하지 않는다(일부만 적용하는 일은 없다). | M |
 | FR-RULE-10 | 판정 엔진은 Windows API나 후킹 라이브러리에 의존하지 않는 **순수 로직**으로 분리한다. 그래야 LSASS 없이 일반 테스트 프로그램에서 직접 호출해 검증할 수 있다. | M |
 
 > **예시로 이해하기**
@@ -445,16 +445,16 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | --- | --- | --- |
 | FR-RULE-11 | LDAP 규칙, RPC 규칙, Windows 내장 RPC 필터는 모두 위의 **같은 문서 구조**(`apiVersion`, `kind`, `metadata`, `settings`, `rules`)로 정의한다. 규칙 항목의 공통 키(`name`, `description`, `action`, `audit`, `match`)도 같다. 종류마다 다른 것은 `match` 안의 조건 키와 `kind`별 추가 키(`except`, `verbose`, `settings.debug`)뿐이다. | M |
 | FR-RULE-12 | 파일은 UTF-8(BOM 허용)이고 **표준 JSON(RFC 8259)** 문법을 따른다. 주석·후행 쉼표(trailing comma)·`NaN`·`Infinity` 같은 확장은 허용하지 않는다. 문서 하나만 담고, 문서 크기 상한은 1MB다. | M |
-| FR-RULE-13 | **엄격하게 읽는다.** 다음은 모두 문서 전체를 거부한다: 모르는 키(예: `atributes` 오타. 그냥 무시하면 조건이 빠져 규칙이 조용히 넓어지므로), 같은 객체 안의 중복 키, 타입 불일치(문자열 자리에 숫자 등), 값 형식 오류, 주석·후행 쉼표. | M |
-| FR-RULE-14 | 값 형식: `action`은 `allow`/`block`(대소문자 무관, 소문자로 통일. `deny`는 `block`으로 바꾸고 경고), 생략 시 `allow`. `audit`는 불리언 `true`/`false`이며 익숙함을 위해 문자열 `"on"`/`"off"`도 받는다. 생략 시 `true`. 그 밖의 값은 거부한다. | M |
-| FR-RULE-15 | `kind`는 받은 경로와 맞아야 한다. LDAP 배포에 `RpcRuleSet`을 보내거나, 모르는 `apiVersion`이면 거부한다. | M |
-| FR-RULE-16 | 검증 오류는 **위치 경로와 이유**를 함께 돌려준다. 형식: `rules[2].match.opnum: 0~65535 범위를 벗어났습니다 (70000)`. 포털은 이 목록(`validation_errors`)을 그대로 보여 줄 수 있다. JSON 문법 오류는 바이트 위치(또는 줄·열)를 담는다. | M |
+| FR-RULE-13 | 검증기는 문서를 **엄격하게 읽는다.** 검증기는 다음을 만나면 문서 전체를 거부한다: 모르는 키(예: `atributes` 오타. 그냥 무시하면 조건이 빠져 규칙이 조용히 넓어지므로), 같은 객체 안의 중복 키, 타입 불일치(문자열 자리에 숫자 등), 값 형식 오류, 주석·후행 쉼표. | M |
+| FR-RULE-14 | 값 형식: `action`은 `allow`/`block`(대소문자 무관, 소문자로 통일. `deny`는 `block`으로 바꾸고 경고), 생략 시 `allow`. `audit`는 불리언 `true`/`false`이며 익숙함을 위해 문자열 `"on"`/`"off"`도 받는다. 생략 시 `true`. 검증기는 그 밖의 값을 거부한다. | M |
+| FR-RULE-15 | `kind`는 받은 경로와 맞아야 한다. 검증기는 LDAP 배포에 `RpcRuleSet`을 보내거나 모르는 `apiVersion`이면 거부한다. | M |
+| FR-RULE-16 | 검증기는 검증 오류를 **위치 경로와 이유**와 함께 돌려준다. 형식: `rules[2].match.opnum: 0~65535 범위를 벗어났습니다 (70000)`. 포털은 이 목록(`validation_errors`)을 그대로 보여 줄 수 있다. JSON 문법 오류는 바이트 위치(또는 줄·열)를 담는다. | M |
 | FR-RULE-17 | 규칙 JSON은 **에이전트와 네이티브가 모두 직접 읽는다.** 에이전트는 받은 문서를 검증·정규화해 저장하고, 공유 메모리로 LDAP DLL(FR-LDAP-07)과 RPC DLL(FR-RPC-02)에 **정규화된 JSON 그대로** 넘긴다. 규칙을 다른 형식으로 바꾸는 단계는 없다. 정규화(5.3.8절)는 **에이전트가 먼저** 하고, DLL은 정규화된 형태만 다시 읽는다. "조건 없음" 표기 통일, `action` 소문자화, SDDL 별칭을 SID로 바꾸기도 정규화에 포함된다. | M |
-| FR-RULE-18 | 포털 배포로 받은 문서는 `metadata.updatedAt`이 없으면 받은 시각(UTC)을 채우고, `metadata.version`이 없으면 비운 상태(null)로 둔다. 저장할 때는 에이전트가 정규화한 JSON(키 순서 고정, 사람이 읽을 수 있게 들여쓴 형태)으로 다시 쓴다. 서비스 재시작 때의 재적용은 새 배포가 아니므로 파일을 다시 쓰지 않는다. | M |
-| FR-RULE-19 | 규칙 파일 세 개를 **모두 감시**한다. 운영자가 직접 고치면 자동으로 다시 읽어 **포털 배포와 같은 검증**을 하고, 통과하면 적용, 실패하면 이전 규칙을 유지하고 경고 로그에 오류 목록을 남긴다. 운영자가 직접 고친 파일은, 포털이 다시 배포하기 전까지는 에이전트가 함부로 다시 쓰지 않는다. | M |
-| FR-RULE-20 | 문서를 저장하기 전에 기존 파일을 `.bak`으로 남기고, 임시 파일에 다 쓴 뒤 이름을 바꿔(원자적 저장) 반만 써진 파일이 생기지 않게 한다. | M |
-| FR-RULE-21 | 규칙 이름(`name`)은 한 줄 문자열이다(줄바꿈 거부). 이름은 판정에 쓰지 않고 이벤트의 `matched_rule_name`에 그대로 실린다. 같은 문서 안에서 이름이 겹치면 거부하지 않고 경고만 남긴다(이벤트에서 구분이 어려워지므로 겹치지 않게 쓰기를 권장). | M |
-| FR-RULE-22 | 설치 시 예시 규칙 파일(부록 B의 예시)을 `rules\samples\` 폴더에 함께 넣는다. 예시는 적용되지 않는다. | S |
+| FR-RULE-18 | 에이전트는 포털 배포로 받은 문서에 `metadata.updatedAt`이 없으면 받은 시각(UTC)을 채우고, `metadata.version`이 없으면 비운 상태(null)로 둔다. 에이전트는 저장할 때 정규화한 JSON(키 순서 고정, 사람이 읽을 수 있게 들여쓴 형태)으로 다시 쓴다. 서비스 재시작 때의 재적용은 새 배포가 아니므로 파일을 다시 쓰지 않는다. | M |
+| FR-RULE-19 | 에이전트는 규칙 파일 세 개를 **모두 감시**한다. 운영자가 직접 고치면 에이전트가 자동으로 다시 읽어 **포털 배포와 같은 검증**을 하고, 통과하면 적용, 실패하면 이전 규칙을 유지하고 경고 로그에 오류 목록을 남긴다. 운영자가 직접 고친 파일은, 포털이 다시 배포하기 전까지는 에이전트가 함부로 다시 쓰지 않는다. | M |
+| FR-RULE-20 | 에이전트는 문서를 저장하기 전에 기존 파일을 `.bak`으로 남기고, 임시 파일에 다 쓴 뒤 이름을 바꿔(원자적 저장) 반만 써진 파일이 생기지 않게 한다. | M |
+| FR-RULE-21 | 규칙 이름(`name`)은 한 줄 문자열이다(줄바꿈 거부). 이름은 판정에 쓰지 않고 이벤트의 `matched_rule_name`에 그대로 실린다. 검증기는 같은 문서 안에서 이름이 겹치면 거부하지 않고 경고만 남긴다(이벤트에서 구분이 어려워지므로 겹치지 않게 쓰기를 권장). | M |
+| FR-RULE-22 | 설치 프로그램은 예시 규칙 파일(부록 B의 예시)을 `rules\samples\` 폴더에 함께 넣는다. 예시는 적용되지 않는다. | S |
 | FR-RULE-27 | JSON을 읽고 검사하는 코드는 **규칙 해석 DLL 하나**(`purplex-rules.dll`, C++)에 둔다. `purplex-ldap.dll`과 `purplex-rpc.dll`은 이를 링크해 쓰고, 에이전트(C#)는 같은 DLL을 **P/Invoke**로 부른다. 그래서 "에이전트는 통과시켰는데 DLL은 거부하는" 어긋남이 생기지 않는다. 역할 분담(에이전트=정책 검증+정규화, DLL=안전한 재읽기+적용)은 5.3.8절에 있다. **[결정 필요: D-11]** | M |
 | FR-RULE-28 | LSASS·RPC 프로세스 안의 JSON 해석은 안전 규칙을 지킨다: (1) 후킹 스레드가 아니라 규칙 수신 스레드에서만 해석, (2) 문서 1MB·중첩 깊이 32·규칙 수 상한, (3) 예외가 스레드 밖으로 나가지 않음(모두 잡아 오류 코드로 바꿈), (4) 해석·검증 실패 시 이전 정책 유지, (5) C++ 런타임 정적 링크. 해석기에는 깨진 입력·거대 입력·깊은 중첩을 넣는 퍼징(fuzzing) 시험을 한다. | M |
 | FR-RULE-29 | 네이티브 JSON 라이브러리 조건: 표준 JSON(RFC 8259) 엄격 모드(주석·후행 쉼표 거부), 중복 키 감지(라이브러리가 못 하면 `purplex-rules.dll`이 직접 검사), 오류 위치 제공, 예외 없이 오류를 돌려주거나 그렇게 감쌀 수 있음, 중첩 깊이 상한 설정 가능, 정적 링크 가능, 사용 허가(라이선스)가 상용 배포에 맞음. 후보: RapidJSON, nlohmann/json, simdjson. **[결정 필요]** | M |
@@ -532,10 +532,10 @@ Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows 
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-RULE-23 | 규칙이 바뀔 때 한 번 색인을 만든다. 규칙을 allow 그룹과 block 그룹으로 나누고, 값 하나로 찾을 수 있는 조건(LDAP: 작업·사용자·oid·범위·속성·그룹·IP, RPC: uuid·opnum·단일 IP)마다 "값 → 규칙 번호 집합" 표와 "이 조건을 안 쓴 규칙 집합"을 만든다. dn·filter·CIDR 대역은 값 하나로 못 찾으므로 꼼꼼 비교 단계에서만 본다. | M |
-| FR-RULE-24 | 요청마다 조건을 "잘 걸러내는 순서"로 적용해 후보를 줄이고, 후보가 8개 이하가 되면 꼼꼼 비교로 넘어간다. 그룹 조건은 토큰을 읽어야 해서 비싸므로 맨 마지막에 둔다. **꼼꼼 비교가 최종 판단**이고 색인은 속도를 위한 보조일 뿐이다(모든 조건을 다시 확인한다). | M |
-| FR-RULE-25 | 규칙 256개까지는 규칙 번호 집합(비트 묶음)을 메모리 할당 없이 다룬다. 목표: 규칙 8,192개에서 LDAP 판정 10µs 이하, RPC 1µs 이하. | S |
-| FR-RULE-26 | 요청마다 비싼 값(요청자 그룹 SID 목록, 검색 조건식 분석 결과)은 처음 필요할 때 한 번만 계산해 재사용한다. | M |
+| FR-RULE-23 | DLL은 규칙이 바뀔 때 한 번 색인을 만든다. 규칙을 allow 그룹과 block 그룹으로 나누고, 값 하나로 찾을 수 있는 조건(LDAP: 작업·사용자·oid·범위·속성·그룹·IP, RPC: uuid·opnum·단일 IP)마다 "값 → 규칙 번호 집합" 표와 "이 조건을 안 쓴 규칙 집합"을 만든다. dn·filter·CIDR 대역은 값 하나로 못 찾으므로 꼼꼼 비교 단계에서만 본다. | M |
+| FR-RULE-24 | 판정 엔진은 요청마다 조건을 "잘 걸러내는 순서"로 적용해 후보를 줄이고, 후보가 8개 이하가 되면 꼼꼼 비교로 넘어간다. 그룹 조건은 토큰을 읽어야 해서 비싸므로 맨 마지막에 둔다. **꼼꼼 비교가 최종 판단**이고 색인은 속도를 위한 보조일 뿐이다(모든 조건을 다시 확인한다). | M |
+| FR-RULE-25 | 판정 엔진은 규칙 256개까지는 규칙 번호 집합(비트 묶음)을 메모리 할당 없이 다룬다. 목표: 규칙 8,192개에서 LDAP 판정 10µs 이하, RPC 1µs 이하. | S |
+| FR-RULE-26 | 판정 엔진은 요청마다 비싼 값(요청자 그룹 SID 목록, 검색 조건식 분석 결과)을 처음 필요할 때 한 번만 계산해 재사용한다. | M |
 
 #### 5.3.7 기존 제품과 무엇이 같고 무엇이 달라지나
 
@@ -638,7 +638,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-PORTAL-11 | 로그 제어 메시지: `log_level_change`(실행 중 로그 수준 변경), `log_runtime`(최근 로그 줄을 돌려주고 실시간 전송 시작, 이후 새 줄은 `log_runtime_appended`로 보냄), `log_runtime_stop`, `log_file_list`(로그 파일 목록), `log_file_download`(파일 전송, 나눠 보낼 수 있음). 모두 `header{success, message}`로 응답한다. | M |
-| FR-PORTAL-12 | 시작할 때 REST(일반 HTTP 요청)로 LDAP 규칙을 미리 받는다: `GET <포털>/api/rule/config/export?agent_id=<id>&kind=LdapRuleSet`, 응답 본문은 JSON(`Content-Type: application/json`). 받은 문서는 push와 같은 검증을 거친다. 실패하면 5초 간격 3번 재시도한 뒤 디스크의 `ldap-rules.json`로 진행한다. 검증에 실패한 문서는 거부하고 디스크 규칙을 유지한다. RPC 규칙도 같은 방식으로 받을지는 **[결정 필요]**(기존 제품은 LDAP만 미리 받음). | M |
+| FR-PORTAL-12 | 에이전트는 시작할 때 REST(일반 HTTP 요청)로 LDAP 규칙을 미리 받는다: `GET <포털>/api/rule/config/export?agent_id=<id>&kind=LdapRuleSet`, 응답 본문은 JSON(`Content-Type: application/json`). 받은 문서는 push와 같은 검증을 거친다. 실패하면 5초 간격 3번 재시도한 뒤 디스크의 `ldap-rules.json`로 진행한다. 검증에 실패한 문서는 거부하고 디스크 규칙을 유지한다. RPC 규칙도 같은 방식으로 받을지는 **[결정 필요]**(기존 제품은 LDAP만 미리 받음). | M |
 | FR-PORTAL-13 | Collector 서버 목록 조회: `GET <포털>/api/cluster/collectors/running`. 이 호출은 **포털 TLS 설정**(`PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath`)을 따른다(Collector용 gRPC TLS 설정과 다름). 실행 중(RUNNING) 노드가 없거나 상태 값이 빠져 있으면 경고를 남긴다. | M |
 | FR-PORTAL-14 | 상태 보고(HealthInfo)에 필드를 더할 때는 "포털은 모르는 필드를 무시한다"고 가정한다. 필드 이름, 실패 사유 문구, 순서는 한 번 정하면 바꾸지 않는다(포털 화면이 그대로 보여 주므로). | M |
 
@@ -657,16 +657,16 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-COLLECT-03 | LDAP 이벤트는 `LdapEventCollector.IngestEvents`, RPC 이벤트는 `RpcEventCollector.IngestRpcEvents`로 보낸다. 둘 다 **클라이언트 스트리밍**(연결을 한 번 열고 이벤트를 계속 밀어 넣는 방식)이고, 같은 연결(포트)을 나눠 쓴다. 스트림을 닫으면 서버가 받은 수/실패한 수를 돌려준다. 서비스 이름은 Collector와 함께 정한다(14장). | M |
-| FR-COLLECT-04 | 여러 Collector에 **돌아가며**(라운드 로빈) 보내고, 한 노드가 실패하면 다음 노드로 넘어간다(failover). 노드 프로세스가 죽은 경우(연결 끊김)와 응답이 없는 경우(시간 초과) 모두 다른 노드로 넘어가야 한다. 3번 연속 연결 실패는 상태 fail 사유 `Collector disconnected after 3 consecutive attempts: <LDAP/RPC gRPC> - <오류>`가 된다. | M |
-| FR-COLLECT-05 | 스트림은 오래 쓰지 않는다. `GrpcStreamMaxMessages`(기본 10,000건) 또는 `GrpcStreamMaxAgeMinutes`(기본 60분)에 이르면 새 스트림을 연다. gRPC 오류가 나면 그 스트림은 버리고 다음 전송 때 새로 연다. | M |
+| FR-COLLECT-03 | 에이전트는 LDAP 이벤트를 `LdapEventCollector.IngestEvents`로, RPC 이벤트를 `RpcEventCollector.IngestRpcEvents`로 보낸다. 둘 다 **클라이언트 스트리밍**(연결을 한 번 열고 이벤트를 계속 밀어 넣는 방식)이고, 같은 연결(포트)을 나눠 쓴다. 스트림을 닫으면 서버가 받은 수/실패한 수를 돌려준다. 서비스 이름은 Collector와 함께 정한다(14장). | M |
+| FR-COLLECT-04 | 에이전트는 여러 Collector에 **돌아가며**(라운드 로빈) 보내고, 한 노드가 실패하면 다음 노드로 넘어간다(failover). 노드 프로세스가 죽은 경우(연결 끊김)와 응답이 없는 경우(시간 초과) 모두 다른 노드로 넘어가야 한다. 3번 연속 연결 실패는 상태 fail 사유 `Collector disconnected after 3 consecutive attempts: <LDAP/RPC gRPC> - <오류>`가 된다. | M |
+| FR-COLLECT-05 | 에이전트는 스트림을 오래 쓰지 않는다. `GrpcStreamMaxMessages`(기본 10,000건) 또는 `GrpcStreamMaxAgeMinutes`(기본 60분)에 이르면 새 스트림을 연다. gRPC 오류가 나면 그 스트림은 버리고 다음 전송 때 새로 연다. | M |
 | FR-COLLECT-06 | 암호화: `GrpcTls`가 true면 TLS(mTLS, 서버와 클라이언트가 서로 인증서로 신원을 확인하는 방식)를 쓴다. 클라이언트 인증서·개인키·서버 검증용 CA 경로(`GrpcTlsCertPath/KeyPath/CaCertPath`, 기본 `<ProgramData>\certs\client.crt / client.key / collector-ca.crt`)를 쓰고, 검증 생략(`GrpcInsecureSkipVerify`)은 기본 false. 인증서가 없으면 "mTLS 클라이언트 인증서가 설정되지 않았습니다…"처럼 원인이 분명한 오류를 남긴다. 검증을 우회하지 않고 재연결한다. | M |
 
 #### 이벤트 내용
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-COLLECT-07 | LDAP 이벤트 변환(`GrpcOutputMode`): `enriched`(기본)는 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp) + DLL이 보낸 원본 12개 + 맞은 규칙 정보(matched_rule_json, matched_rule_name)를 채운다. `raw`는 DLL 원본만 채운다(디버깅용). source_ip는 IPv4 형식으로 통일한다. | M |
+| FR-COLLECT-07 | 에이전트는 LDAP 이벤트를 변환한다(`GrpcOutputMode`): `enriched`(기본)는 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp) + DLL이 보낸 원본 12개 + 맞은 규칙 정보(matched_rule_json, matched_rule_name)를 채운다. `raw`는 DLL 원본만 채운다(디버깅용). source_ip는 IPv4 형식으로 통일한다. | M |
 | FR-COLLECT-08 | `matched_rule_name`(LDAP·RPC)과 `matched_rule_json`(LDAP만, 맞은 규칙을 JSON 한 줄로 적은 것. 예: `{"name":"LAPS 차단","action":"block","match":{"operations":["search"]}}`)은 맞은 규칙이 있으면 **허용이든 차단이든** DLL이 보낸 값 그대로 채우고, 아무 규칙도 안 맞았으면 빈 문자열이다. 에이전트가 다시 계산하지 않는다. | M |
 | FR-COLLECT-09 | event_type 값(LDAP): search→`LDAP_SEARCH_CALL`, add→`LDAP_ADD_CALL`, delete→`LDAP_DELETE_CALL`, modify→`LDAP_MODIFY_CALL`, modifydn→`LDAP_MODIFYDN_CALL`, compare→`LDAP_COMPARE_CALL`, extended→`LDAP_EXTENDED_CALL`, 규칙 갱신→`CONFIG_UPDATED`, 보호 시작/해제→`PROTECTION_ADDED`/`PROTECTION_REMOVED`(내부 번호 257~266). RPC는 `RPC_CALL` 등. | M |
 | FR-COLLECT-10 | 심각도(`level`): 차단이면 Warning, 허용이면 Information(LDAP·RPC 동일). | M |
@@ -691,27 +691,27 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-PIPE-01 | 이벤트 전송이 후킹 스레드를 **절대 막지 않는다.** 후킹 스레드는 상한 있는 큐(기본 **65,536줄 또는 64MB 중 먼저 닿는 쪽**)에 넣기만 하고 돌아온다. 별도 전송 스레드가 파이프에 쓰고(한 번에 500ms 제한), **성공해야** 큐에서 뺀다. 실패하면 100ms → 200ms → … **최대 3초** 간격으로 한도 없이 계속 재시도한다. 큐가 한도에 닿으면 **새로 들어오는 이벤트를 버리고(drop-newest)** 유실 수를 세며, 요청 처리는 영향받지 않는다(이미 판정·집행이 끝난 뒤이므로). 줄 수 상한은 설정(`NativeEventQueueMaxLines`, 기본 65,536)으로 조절하되 64MB 바이트 상한은 LSASS 메모리 보호를 위해 유지한다. | M |
-| FR-PIPE-02 | 이벤트 번호(`NativeEventId`)와 발생 시각(`Timestamp`, 밀리초)은 큐에 넣기 전에 찍어서, 재전송해도 값이 같다. | M |
+| FR-PIPE-02 | DLL은 이벤트 번호(`NativeEventId`)와 발생 시각(`Timestamp`, 밀리초)을 큐에 넣기 전에 찍어서, 재전송해도 값이 같다. | M |
 | FR-PIPE-03 | 전송 스레드는 자기 DLL이 "스레드가 도는 중에 메모리에서 내려가는" 일이 없도록 시작할 때 DLL 참조를 잡고 끝날 때 놓는다. 종료 요청은 플래그와 이벤트만 바꿔 DLL 로더가 잠겨 있는 상황에서도 안전하다. | M |
 
 #### 에이전트 쪽
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PIPE-04 | 파이프 읽기와 처리를 **크기가 정해진 버퍼**(`PipeEventBufferCapacity` 8,192 / `RpcEventBufferCapacity` 10,000)로 분리한다. 처리가 느려져도 파이프 읽기가 막히지 않는다. 버퍼가 가득 차면 이벤트를 버리고 실패로 세며 상태를 "Queue full"로 바꾼다. 일정 비율 아래로 내려가면 정상으로 돌아온다. | M |
-| FR-PIPE-05 | LDAP 이벤트 처리 단계: ① 정규화(에이전트 ID, 이벤트 번호, `"Blocked"/"Allowed"` → `"block"/"allow"`) → ② 초당 처리량 제한(`MaxEventsPerSecond`, 기본 0=무제한, 넘치면 실패로 셈) → ③ 관리 이벤트 처리(규칙 갱신은 적용 이력에 기록, 보호 시작/해제는 상태 첨부) → ④ 규칙 묶음 해시 확인(DLL이 판정에 쓴 규칙이 최근 보낸 3개 중 하나인지, 아니면 경고만) → ⑤ AD 정보 보강(삭제 이벤트에 객체 종류·하위 개수, 수정류에 객체 종류를 AD에서 조회해 붙임; 검색은 너무 많아 생략; 실패해도 통과) → ⑥ 출력(큐 → Windows 이벤트 로그 → 최근 이벤트 파일). | M |
+| FR-PIPE-04 | 에이전트는 파이프 읽기와 처리를 **크기가 정해진 버퍼**(`PipeEventBufferCapacity` 8,192 / `RpcEventBufferCapacity` 10,000)로 분리한다. 처리가 느려져도 파이프 읽기가 막히지 않는다. 버퍼가 가득 차면 에이전트는 이벤트를 버리고 실패로 세며 상태를 "Queue full"로 바꾼다. 일정 비율 아래로 내려가면 정상으로 돌아온다. | M |
+| FR-PIPE-05 | 에이전트는 LDAP 이벤트를 다음 단계로 처리한다: ① 정규화(에이전트 ID, 이벤트 번호, `"Blocked"/"Allowed"` → `"block"/"allow"`) → ② 초당 처리량 제한(`MaxEventsPerSecond`, 기본 0=무제한, 넘치면 실패로 셈) → ③ 관리 이벤트 처리(규칙 갱신은 적용 이력에 기록, 보호 시작/해제는 상태 첨부) → ④ 규칙 묶음 해시 확인(DLL이 판정에 쓴 규칙이 최근 보낸 3개 중 하나인지, 아니면 경고만) → ⑤ AD 정보 보강(삭제 이벤트에 객체 종류·하위 개수, 수정류에 객체 종류를 AD에서 조회해 붙임; 검색은 너무 많아 생략; 실패해도 통과) → ⑥ 출력(큐 → Windows 이벤트 로그 → 최근 이벤트 파일). | M |
 
 #### 메모리 큐와 WAL
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PIPE-06 | **메모리 우선 + 실패분만 WAL**(LDAP·RPC 공용). 메모리 큐(`MaxQueueItems` 100,000)는 가득 차면 가장 오래된 것을 버리고(DropOldest) 넣는 쪽은 절대 기다리지 않는다. 전용 전송 작업이 큐에서 꺼내 바로 보내고, **실패한 이벤트만** WAL에 쓴다. WAL은 첫 실패 때 처음 초기화한다(정상일 때는 만들지도 않음). WAL에 쓰는 것도 3번 실패하면 유실로 센다. WAL에서 다시 보낼 때는 **성공한 것만** 지운다. 이전 실행이 남긴 WAL은 시작하자마자 열어 다시 보내고, 파일이 깨져 있어도 읽을 수 있는 부분부터 계속 처리한다. | M |
-| FR-PIPE-07 | 전송 순서는 지키지 않는다. 이벤트마다 발생 시각이 있어 받는 쪽이 정렬할 수 있기 때문이다. 바로 보낼 수 있으면 WAL에 쌓인 것을 기다리지 않는다. | M |
-| FR-PIPE-08 | WAL 한 레코드의 상한은 `FasterLogMaxRecordBytes`(500바이트). 큰 이벤트(2,000자 넘는 검색 조건 등)는 여러 레코드로 나눠 쓰고 읽을 때 합친다. 나눠 쓰는 도중의 레코드를 유실로 처리하면 안 된다. | M |
-| FR-PIPE-09 | WAL에 아직 못 보낸 레코드가 `FasterLogFailurePendingThreshold`(10,000)를 넘으면 상태를 fail로 바꾸고 사유 `agent-fail: unconsumed WAL records N exceed T`를 보고한다. 아래로 내려가면 자동으로 running으로 돌아온다. | M |
-| FR-PIPE-10 | 디스크 보호: 쓰고 난 뒤 사용률이 `MaxDiskUsagePercent`(95%)에 이를 것 같으면 새 WAL 쓰기를 막는다. 이 상태에서 Collector까지 꺼져 있으면 3번 확인한 뒤 실패로 세고 Critical 로그를 남긴다. | M |
-| FR-PIPE-11 | 정상 종료 때는 메모리 큐에 남은 이벤트를 WAL로 옮기고, 정해진 시간 안에 포털에 종료 상태를 보낸다. 재시작하면 큐가 이어진다. | M |
-| FR-PIPE-12 | 최근 LDAP 이벤트를 `recent-events.jsonl`에 남긴다(2,000줄쯤 되면 최근 1,000줄만 유지). | S |
+| FR-PIPE-06 | 에이전트는 **메모리 우선 + 실패분만 WAL** 방식을 쓴다(LDAP·RPC 공용). 메모리 큐(`MaxQueueItems` 100,000)는 가득 차면 가장 오래된 것을 버리고(DropOldest) 넣는 쪽은 절대 기다리지 않는다. 전용 전송 작업이 큐에서 꺼내 바로 보내고, **실패한 이벤트만** WAL에 쓴다. 에이전트는 WAL을 첫 실패 때 처음 초기화한다(정상일 때는 만들지도 않음). WAL에 쓰는 것도 3번 실패하면 유실로 센다. WAL에서 다시 보낼 때는 **성공한 것만** 지운다. 이전 실행이 남긴 WAL은 시작하자마자 열어 다시 보내고, 파일이 깨져 있어도 읽을 수 있는 부분부터 계속 처리한다. | M |
+| FR-PIPE-07 | 에이전트는 전송 순서를 지키지 않는다. 이벤트마다 발생 시각이 있어 받는 쪽이 정렬할 수 있기 때문이다. 바로 보낼 수 있으면 WAL에 쌓인 것을 기다리지 않는다. | M |
+| FR-PIPE-08 | WAL 한 레코드의 상한은 `FasterLogMaxRecordBytes`(500바이트). 에이전트는 큰 이벤트(2,000자 넘는 검색 조건 등)를 여러 레코드로 나눠 쓰고 읽을 때 합친다. 나눠 쓰는 도중의 레코드를 유실로 처리하면 안 된다. | M |
+| FR-PIPE-09 | 에이전트는 WAL에 아직 못 보낸 레코드가 `FasterLogFailurePendingThreshold`(10,000)를 넘으면 상태를 fail로 바꾸고 사유 `agent-fail: unconsumed WAL records N exceed T`를 보고한다. 아래로 내려가면 자동으로 running으로 돌아온다. | M |
+| FR-PIPE-10 | 디스크 보호: 에이전트는 쓰고 난 뒤 사용률이 `MaxDiskUsagePercent`(95%)에 이를 것 같으면 새 WAL 쓰기를 막는다. 이 상태에서 Collector까지 꺼져 있으면 3번 확인한 뒤 실패로 세고 Critical 로그를 남긴다. | M |
+| FR-PIPE-11 | 에이전트는 정상 종료 때 메모리 큐에 남은 이벤트를 WAL로 옮기고, 정해진 시간 안에 포털에 종료 상태를 보낸다. 재시작하면 큐가 이어진다. | M |
+| FR-PIPE-12 | 에이전트는 최근 LDAP 이벤트를 `recent-events.jsonl`에 남긴다(2,000줄쯤 되면 최근 1,000줄만 유지). | S |
 | FR-PIPE-13 | `WriteToEventLog`(기본 false)를 켜면 에이전트의 경고 이상 로그를 Windows Application 이벤트 로그에도 기록한다. | S |
 
 ### 5.7 상태·지표 (FR-HEALTH)
@@ -720,29 +720,29 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-HEALTH-01 | `HealthCheckIntervalSec`(30초)마다 상태를 수집해 판정한다. 실패 사유가 하나라도 있으면 `fail`, 없으면 `running`. 사유 여러 개는 `; `로 이어 붙인다. | M |
+| FR-HEALTH-01 | 에이전트는 `HealthCheckIntervalSec`(30초)마다 상태를 수집해 판정한다. 실패 사유가 하나라도 있으면 `fail`, 없으면 `running`. 사유 여러 개는 `; `로 이어 붙인다. | M |
 | FR-HEALTH-02 | 실패 사유 문구와 순서: `AD server down: LSASS process not found` / `AD server down: port 445 unreachable` / `DLL not injected into LSASS` / `LDAP rules not applied by hook: …` / `RPC rules not applied by hook: …` / `Collector disconnected after 3 consecutive attempts: <채널>[ - <오류>]` / `Collector disconnected: WebSocket` / `LDAP queue failure: …` / `RPC queue failure: …` / `agent-fail: unconsumed WAL records N exceed T` / `[RPC ]Queue full 상태로 데이터 전송 불가` / `RPC injection status unknown: …` / `RPC protection not injected: …`. | M |
 | FR-HEALTH-03 | 상태 정보(HealthInfo) 필드: 대기 큐 수, 큐 크기(MB), 활성 규칙 수, 규칙 버전, 메모리·CPU·디스크 사용률, 디버그 모드 여부, 초/분/시간당 이벤트 수, 허용/차단 수, 총 처리 수, 하루 수락 수, 실패 수(최근 24시간을 1시간 단위로 세며 재시작하면 0), 마지막 규칙 배포 시각, 마지막 이벤트 시각, 상태, 상태 메시지, 에이전트 ID, 시각, 가동 시간, DLL 주입 여부, gRPC 연결 여부, 포털 연결 여부, RPC 주입된/빠진 프로세스 수. | M |
 | FR-HEALTH-04 | RPC 처리 건수는 처리량 제한을 통과한 이벤트만 센다(LDAP과 같은 시점). | M |
-| FR-HEALTH-05 | Prometheus(널리 쓰이는 모니터링 도구)가 읽을 수 있는 HTTP 주소를 연다(`MetricsPort`, Local/Dev 프로필 9101, Production은 0=끔). 지표: `purplex_ldap_queue_pending`, `purplex_ldap_queue_size_mb`, `purplex_ldap_queue_write_errors_total`, `purplex_rpc_queue_pending`. 핵심 처리에는 영향을 주지 않는다. | S |
+| FR-HEALTH-05 | 에이전트는 Prometheus(널리 쓰이는 모니터링 도구)가 읽을 수 있는 HTTP 주소를 연다(`MetricsPort`, Local/Dev 프로필 9101, Production은 0=끔). 지표: `purplex_ldap_queue_pending`, `purplex_ldap_queue_size_mb`, `purplex_ldap_queue_write_errors_total`, `purplex_rpc_queue_pending`. 핵심 처리에는 영향을 주지 않는다. | S |
 | FR-HEALTH-06 | 문제가 해결되면 fail 상태가 자동으로 running으로 돌아온다(사람이 손대지 않아도). | M |
 
 ### 5.8 로그와 로그 정리 (FR-LOG)
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-LOG-01 | 주 로그는 날짜별 파일(`LogPath`, 예 `agent-20261102.log`)로 남긴다(Serilog 라이브러리 사용). 수준은 `LogLevel`(Debug/Information/Warning/Error)이며, 포털의 `log_level_change`로 실행 중에 바꿀 수 있다. | M |
-| FR-LOG-02 | 보관: `LogRetentionDays`(30일) 지나면 삭제, `LogCompressAfterDays`(7일) 지나면 gzip 압축. 로그 드라이브 사용률이 `LogDiskThresholdPercent`(95%)에 이르면 압축·삭제를 더 적극적으로 하고, 삭제 뒤 사용률을 다시 확인한다. | M |
-| FR-LOG-03 | LDAP 후킹 상세 로그는 `settings.debug: true`일 때만 `<ProgramData>\ldap-hook.log`에 남긴다(민감한 검색 내용이 들어갈 수 있음). | S |
+| FR-LOG-01 | 에이전트는 주 로그를 날짜별 파일(`LogPath`, 예 `agent-20261102.log`)로 남긴다(Serilog 라이브러리 사용). 수준은 `LogLevel`(Debug/Information/Warning/Error)이며, 포털의 `log_level_change`로 실행 중에 바꿀 수 있다. | M |
+| FR-LOG-02 | 에이전트는 로그를 보관·정리한다: `LogRetentionDays`(30일) 지나면 삭제, `LogCompressAfterDays`(7일) 지나면 gzip 압축. 로그 드라이브 사용률이 `LogDiskThresholdPercent`(95%)에 이르면 압축·삭제를 더 적극적으로 하고, 삭제 뒤 사용률을 다시 확인한다. | M |
+| FR-LOG-03 | DLL은 LDAP 후킹 상세 로그를 `settings.debug: true`일 때만 `<ProgramData>\ldap-hook.log`에 남긴다(민감한 검색 내용이 들어갈 수 있음). | S |
 | FR-LOG-04 | 사람이 읽는 로그·문서·주석은 한국어로 쓴다. 코드 식별자와 커밋 제목의 기술 용어는 영어를 허용한다. | S |
-| FR-LOG-05 | 토큰, 개인키, 큐 안의 이벤트 내용은 로그나 진단 수집에 절대 포함하지 않는다. | M |
-| FR-LOG-06 | 규칙 문서를 거부했을 때는 `validation_errors` 전체를 경고 로그에 남긴다(직접 편집 때 운영자가 원인을 찾을 수 있도록). | M |
+| FR-LOG-05 | 에이전트와 DLL은 토큰, 개인키, 큐 안의 이벤트 내용을 로그나 진단 수집에 절대 포함하지 않는다. | M |
+| FR-LOG-06 | 에이전트는 규칙 문서를 거부했을 때 `validation_errors` 전체를 경고 로그에 남긴다(직접 편집 때 운영자가 원인을 찾을 수 있도록). | M |
 
 ### 5.9 설정 (FR-CONFIG)
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-CONFIG-01 | 설정은 여러 파일을 겹쳐 읽고 **뒤의 것이 앞의 것을 덮는다**: `appsettings.json` → `appsettings.{프로필}.json` → `appsettings.override.json`(설치 프로그램이 만듦) → 환경 변수 → 명령줄. 프로필을 정하는 환경 변수는 `PURPLEX_PROFILE`(기본 Local)이다. | M |
+| FR-CONFIG-01 | 에이전트는 설정을 여러 파일로 겹쳐 읽고 **뒤의 것이 앞의 것을 덮는다**: `appsettings.json` → `appsettings.{프로필}.json` → `appsettings.override.json`(설치 프로그램이 만듦) → 환경 변수 → 명령줄. 프로필을 정하는 환경 변수는 `PURPLEX_PROFILE`(기본 Local)이다. | M |
 | FR-CONFIG-02 | 프로필(Local/Dev/Production)은 `MetricsPort`만 바꾼다(Local/Dev 9101, Production 0). 서버 주소·TLS·모드·경로는 설치 프로그램이 만든 override 파일에서 관리한다. | M |
 | FR-CONFIG-03 | 기본 `appsettings.json`에 특정 고객의 URL이나 인증서를 넣지 않는다. 환경별 값은 override와 설치 옵션으로만 다룬다. | M |
 | FR-CONFIG-04 | 설정 키와 기본값은 아래 표를 따른다. 키를 더하거나 기본값을 바꾸면 운영 가이드의 설정 표와 기본값 테스트를 함께 고친다. | M |
@@ -793,14 +793,14 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-INSTALL-01 | 하나의 64비트 MSI(WiX 도구로 제작)로 4.1절의 실행 파일 5개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`)와 설정 기본값, 인증서 샘플, 규칙 예시 파일을 설치한다. 별도 RPC 매니저 exe나 진단 스크립트는 없다(진단은 `purplex-agent.exe`의 하위 명령으로, FR-INSTALL-13). | M |
+| FR-INSTALL-01 | 설치 프로그램은 하나의 64비트 MSI(WiX 도구로 제작)로 4.1절의 실행 파일 5개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`)와 설정 기본값, 인증서 샘플, 규칙 예시 파일을 설치한다. 별도 RPC 매니저 exe나 진단 스크립트는 없다(진단은 `purplex-agent.exe`의 하위 명령으로, FR-INSTALL-13). | M |
 | FR-INSTALL-02 | 설치 위치는 두 곳으로 나눈다. **`C:\Program Files\PurpleXAgent`** 에는 바뀌지 않는 것만(5개 실행 파일, 설정 기본값, 도구), **`C:\ProgramData\PurpleXAgent`** 에는 실행 중 바뀌는 것만(규칙, 큐, 인증서, 로그, 토큰) 둔다. **로그·큐 같은 가변 파일을 Program Files에 두지 않는다**: Program Files는 불변 프로그램 파일 자리라 코드 디렉터리에 쓰기 파일을 섞으면 (1) 권한 상승·DLL 심기 위험이 커지고, (2) WDAC/무결성 감시와 충돌하며, (3) MSI 메이저 업그레이드가 그 폴더를 지웠다 깔아 로그가 사라지고, (4) 제거 후 잔존물·복구 프롬프트의 원인이 된다. 그래서 가변 데이터는 ProgramData에 둔다(원본 제품과 같음). LSASS·RPC 프로세스가 로드하는 네이티브 DLL은 **설치 폴더에서** 전체 경로로 주입하고 `System32`에는 두지 않는다(제거 후 잔존·버전 혼선 방지, D-9). 네이티브 DLL은 C++ 런타임을 안에 포함해(정적 링크) VC++ 재배포 패키지를 따로 설치하지 않는다. | M |
 | FR-INSTALL-03 | 설치 옵션(MSI 속성): `SERVER_PORTAL_URL`, `PROTECTION_MODE`(Ldap/Rpc/Both), `AGENT_PROFILE`(Local/Dev/Production 중 선택), `AGENT_ID`, `USE_TLS`(포털), `GRPC_TLS`(Collector), `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`(설치 중 함수 주소 계산 여부), `REBOOT`. 화면 설치와 `/qn` 무인 설치가 같은 옵션을 쓴다. Collector 주소 입력란은 없다. | M |
 | FR-INSTALL-04 | 설치 중 실행하는 추가 작업(Custom Action)과 순서: 파일 복사 → override 설정 파일 생성 → 포털 토큰 저장(고정 토큰을 DPAPI로 암호화, 설치·재설치·업그레이드마다 덮어씀) → 빈 규칙 파일 생성(`ldap-rules.json`, `rpc-rules.json`을 `rules: []`로, 없을 때만) → 함수 주소 계산(선택, 실패해도 설치는 계속) → 서비스 등록·시작. RPC 주입과 Windows 내장 필터는 서비스가 시작하며 스스로 하므로 별도 등록 작업이 없다. | M |
 | FR-INSTALL-05 | Windows 서비스 등록: 서비스 이름 `PurplexAgent`, 표시 이름 `Purplex Agent`, LocalSystem 계정, 자동(지연) 시작, 실패 시 1·2·3차 모두 재시작(5초 뒤, 실패 횟수는 하루 뒤 초기화). | M |
-| FR-INSTALL-06 | `REBOOT=ReallySuppress`로 **DC를 자동 재부팅하지 않는다.** LSASS가 잡고 있는 DLL은 다음 부팅 때 교체되도록 예약되고(Windows의 PendingFileRenameOperations 기능), MSI는 종료 코드 3010("성공, 재부팅 필요")을 돌려줄 수 있다. | M |
-| FR-INSTALL-07 | 재설치·업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\PurpleXAgent\Settings`에 저장)을 미리 채운다. 인증서 3종은 설치할 때마다 덮어쓴다. **[결정 필요: 고객이 바꾼 인증서를 보존할지. 기존 제품은 덮어씀]** | M |
-| FR-INSTALL-08 | 제거: 서비스 하나 제거, LDAP 후킹 해제(제거 표시 파일 → DLL 빼기 신호), RPC 프로세스의 DLL은 해당 프로세스 종료·재시작 때 빠짐, **Windows 내장 RPC 필터와 하위 계층을 우리 공급자 GUID로 모두 삭제**(FR-RPC-06a), 포털에 `unregister`, 데이터 폴더·토큰 파일 삭제. ProgramData 데이터와 인증서는 정책에 따라 남을 수 있다. | M |
+| FR-INSTALL-06 | 설치 프로그램은 `REBOOT=ReallySuppress`로 **DC를 자동 재부팅하지 않는다.** LSASS가 잡고 있는 DLL은 다음 부팅 때 교체되도록 예약되고(Windows의 PendingFileRenameOperations 기능), MSI는 종료 코드 3010("성공, 재부팅 필요")을 돌려줄 수 있다. | M |
+| FR-INSTALL-07 | 설치 프로그램은 재설치·업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\PurpleXAgent\Settings`에 저장)을 미리 채운다. 인증서 3종은 설치할 때마다 덮어쓴다. **[결정 필요: 고객이 바꾼 인증서를 보존할지. 기존 제품은 덮어씀]** | M |
+| FR-INSTALL-08 | 제거 시 설치 프로그램은 다음을 한다: 서비스 하나 제거, LDAP 후킹 해제(제거 표시 파일 → DLL 빼기 신호), RPC 프로세스의 DLL은 해당 프로세스 종료·재시작 때 빠짐, **Windows 내장 RPC 필터와 하위 계층을 우리 공급자 GUID로 모두 삭제**(FR-RPC-06a), 포털에 `unregister`, 데이터 폴더·토큰 파일 삭제. ProgramData 데이터와 인증서는 정책에 따라 남을 수 있다. | M |
 | FR-INSTALL-09 | 업그레이드는 "옛 제품 제거 후 새 제품 설치"(MSI major upgrade) 방식. 릴리스마다 MSI 버전, .NET 버전, 어셈블리 버전, 파일 버전을 **의도적으로 올린다.** 같은 버전으로 다시 만든 MSI는 정식 업그레이드에 쓰지 않는다(파일이 교체되지 않을 수 있음). | M |
 | FR-INSTALL-10 | 빌드는 스크립트 하나가 처음부터 끝까지 한다: 규칙 해석 DLL(`purplex-rules.dll`) → LDAP 네이티브 → RPC 네이티브 → 에이전트 게시 → 설치 파일 모으기 → 코드 서명 → MSI 생성 → MSI 서명. | M |
 | FR-INSTALL-11 | 코드 서명은 **원본 제품과 같은 방식**인 일반 Authenticode를 쓴다(ELAM·PPL 특수 서명은 쓰지 않음. 근거는 10장 9항). 실행 파일 5개 중 우리가 만든 4개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`; symsrv.dll은 Microsoft 서명)와 MSI에 서명한다. 서명 명령은 `signtool sign /fd SHA256 /tr <타임스탬프 URL> /td SHA256 <인증서> <파일>` 형태이고, 인증서는 저장소 인증서 지문(`/sha1`)이나 PFX 파일(`/f`, 비밀번호 `/p`) 중 하나를 빌드 인수로 받는다. 서명 인수가 없으면 경고만 내고 서명 없이 빌드한다. WDAC가 켜진 서버에서는 서명자나 파일 해시를 허용 목록에 넣어야 한다. 이 서명은 WDAC/Code Integrity 로드 허용에만 쓰이고, RunAsPPL LSASS 주입과는 무관하다(10장 9항). | M |
