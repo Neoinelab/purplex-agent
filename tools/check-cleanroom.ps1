@@ -19,8 +19,8 @@ $ErrorActionPreference = 'Stop'
 $Files = @($Files | ForEach-Object { $_ -split '[,;]' } | Where-Object { $_ })
 $ScanRoots = @('purplex-agent', 'purplex-rules', 'purplex-hostkit', 'purplex-ldap', 'purplex-rpc', 'install', 'contracts')
 $Extensions = @('.cs', '.cpp', '.cc', '.cxx', '.c', '.h', '.hpp', '.inl', '.proto')
-# 이전(migration) 테스트는 옛 형식·이름을 데이터로 다룰 수 있으므로 tests/ 는 검사하지 않습니다.
-$ExcludedDirs = '(^|/)(bin|obj|build|TestResults|third_party|packages)/|(^|/)tests?/|\.Tests/'
+# 테스트도 검사합니다. 배포 전 재작성이라 옛 형식 이전 테스트가 없고, 검사기·지원 코드 이름이 옮겨 오기 쉬운 곳이기 때문입니다.
+$ExcludedDirs = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
 
 function Read-Patterns
 {
@@ -59,11 +59,21 @@ function Get-TargetFiles
 	}
 }
 
-# 한 매칭이 허용 토큰을 포함하면 무시합니다(대소문자 무시).
+# 한 매칭이 허용 토큰을 포함하거나, 줄 안의 허용 토큰 위치가 매칭을 감싸면 무시합니다(대소문자 무시).
+# 뒤 경우는 금지어가 더 긴 새 이름의 일부일 때입니다(예: 금지어 HookDllPath, 새 키 LdapHookDllPath).
 function Test-Allowed
 {
-	param([string]$Match, [string[]]$Allowed)
-	foreach ($a in $Allowed) { if ($Match.ToLowerInvariant().Contains($a.ToLowerInvariant())) { return $true } }
+	param([hashtable]$Hit, [string]$Line, [string[]]$Allowed)
+	$lower = $Line.ToLowerInvariant()
+	foreach ($a in $Allowed)
+	{
+		$token = $a.ToLowerInvariant()
+		if ($Hit.Value.ToLowerInvariant().Contains($token)) { return $true }
+		for ($i = $lower.IndexOf($token); $i -ge 0; $i = $lower.IndexOf($token, $i + 1))
+		{
+			if ($i -le $Hit.Start -and $i + $token.Length -ge $Hit.End) { return $true }
+		}
+	}
 	$false
 }
 
@@ -82,7 +92,7 @@ function Get-CleanroomViolations
 			$hits = @($hits)
 			foreach ($h in $hits)
 			{
-				if (Test-Allowed $h.Value $Allowed) { continue }
+				if (Test-Allowed $h $line $Allowed) { continue }
 				$contained = $false
 				foreach ($o in $hits)
 				{

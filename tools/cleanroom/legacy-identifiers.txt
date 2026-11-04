@@ -31,5 +31,17 @@ RpcFw\.conf
 LdapFwAgentPipe
 RpcFwAgentPipe
 
+# 기존 제품의 조립·테스트 지원 이름 (Phase 0 리뷰 2026-11-04에서 발견, 하네스 문서가 옮겨 온 이름)
+ServiceRegistrationExtensions
+AgentStageRegistration
+AddAgentStages
+ContractFixture
+contract_?fixture
+FindContractsDirectory
+IsCollaborator
+IsToolGenerated
+IsCompilerGenerated
+LdapEventRecord
+
 # 원본 오픈소스
 zeronetworks

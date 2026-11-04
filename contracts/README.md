@@ -15,6 +15,6 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 규칙
 
 - 파일 하나 = 예시 하나. UTF-8(BOM 없음), 줄 끝 LF. 읽는 쪽은 CRLF를 LF로 바꾸고 끝의 줄바꿈을 지운 뒤 비교합니다.
-- 테스트는 실행 위치에서 위로 올라가며 이 폴더를 찾습니다(C# `ContractFixture`, C++ `purplex-hostkit/core/contract_fixture.h`).
+- 테스트는 실행 위치에서 위로 올라가며 이 폴더를 찾습니다(C# `ContractSamples`, C++ `purplex-hostkit/core/contract_samples.h`).
 - 이 폴더를 바꾸면 `tools/run-gates.ps1`이 양쪽 테스트(ctest 대상 + `Purplex.Agent.Core.Tests`)를 함께 돌립니다(`tools/gates/AffectedTargets.ps1`).
 - 폴더와 fixture는 각 Phase에서 그 계약을 구현할 때 추가합니다.

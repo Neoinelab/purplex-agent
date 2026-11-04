@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core + Infrastructure(P/Invoke 래퍼) 테스트. 래퍼 테스트는 실제 purplex-rules.dll을 쓰므로 CMake 출력에서 복사합니다. -->
+  <PropertyGroup>
+    <NativeOutputDirectory>$(MSBuildThisFileDirectory)..\..\..\build\msvc-x64\bin\Release\</NativeOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
+    <ProjectReference Include="..\..\src\Purplex.Agent.Infrastructure\Purplex.Agent.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- DLL이 없으면 복사하지 않고, 필요한 테스트가 "불러올 수 없습니다" 메시지로 실패합니다(건너뛰지 않음). -->
+  <ItemGroup Condition="Exists('$(NativeOutputDirectory)purplex-rules.dll')">
+    <None Include="$(NativeOutputDirectory)purplex-rules.dll" Link="purplex-rules.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

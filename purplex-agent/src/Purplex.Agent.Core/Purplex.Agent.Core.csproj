@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 순수 로직과 포트만 둡니다. 런타임 NuGet 패키지와 다른 agent 프로젝트 참조 없음. 플랫폼 중립이라 -windows를 쓰지 않습니다. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

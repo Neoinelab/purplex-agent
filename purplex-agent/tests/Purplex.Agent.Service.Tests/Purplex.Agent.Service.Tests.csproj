@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 명령 실행·설정 계층·호스트 시작/종료 테스트. Service를 프로세스 안에서 호출하며 실제 purplex-agent.exe를 띄우지 않습니다. -->
+  <PropertyGroup>
+    <NativeOutputDirectory>$(MSBuildThisFileDirectory)..\..\..\build\msvc-x64\bin\Release\</NativeOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Purplex.Agent.Service\Purplex.Agent.Service.csproj" />
+  </ItemGroup>
+
+  <!-- Core.Tests와 같은 fixture 리더·임시 폴더를 쓰기 위해 소스를 링크합니다(테스트 프로젝트끼리 참조하지 않음). -->
+  <ItemGroup>
+    <Compile Include="..\Purplex.Agent.Core.Tests\Contracts\ContractSamples.cs" Link="Linked\ContractSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\TempFolder.cs" Link="Linked\TempFolder.cs" />
+  </ItemGroup>
+
+  <!-- DLL이 없으면 복사하지 않고, 필요한 테스트가 "불러올 수 없습니다" 메시지로 실패합니다(건너뛰지 않음). -->
+  <ItemGroup Condition="Exists('$(NativeOutputDirectory)purplex-rules.dll')">
+    <None Include="$(NativeOutputDirectory)purplex-rules.dll" Link="purplex-rules.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

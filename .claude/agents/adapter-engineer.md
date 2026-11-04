@@ -10,7 +10,7 @@ model: sonnet
 ## 책임
 
 - 수정 범위: `purplex-agent/src/Purplex.Agent.{Infrastructure,Communication,Injection,Service}/**`, `install/**/*.cs`.
-- Core 포트를 구현하고 `Service/Bootstrap/`(`ServiceRegistrationExtensions`, `AgentStageRegistration`)에서만 등록합니다.
+- Core 포트를 구현하고 `Service/Bootstrap/`(`AdapterWiring`, `StageWiring`)에서만 등록합니다.
 - 어댑터 안에는 I/O만 두고, 판정·해석이 필요하면 Core의 순수 타입을 부릅니다(없으면 core-engineer에게 요청).
 - 경계 형식 변환(이벤트 NDJSON ↔ `*EventRecord`, 규칙 공유 메모리 쓰기, `injection` 출력 읽기)은 각 한 곳에서만 합니다.
 

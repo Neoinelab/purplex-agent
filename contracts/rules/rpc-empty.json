@@ -1,0 +1,5 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": []
+}

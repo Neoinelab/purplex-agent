@@ -1,0 +1,16 @@
+namespace Purplex.Agent.Service.Bootstrap;
+
+/// <summary>
+/// 프로세스 환경 중 에이전트가 읽는 것. 테스트가 프로세스 전역 상태를 바꾸지 않고 대체할 수 있도록 값으로 받는다.
+/// 환경 변수는 전체 사본이며 PURPLEX_ 접두어 걸러내기는 설정 계층이 한다.
+/// </summary>
+public sealed record ExecutionEnvironment
+{
+    public required IReadOnlyDictionary<string, string> EnvironmentVariables { get; init; }
+
+    public required string ApplicationDirectory { get; init; }
+
+    public required string MachineName { get; init; }
+
+    public required string ProgramDataDirectory { get; init; }
+}

@@ -22,6 +22,8 @@ install/**/obj/
 # 로컬 설정
 .env
 *.local.json
+# Windows 는 대소문자를 가리지 않아 위 규칙이 배포용 프로필 파일까지 가립니다(AGT-001).
+!purplex-agent/src/Purplex.Agent.Service/appsettings.Local.json
 
 # 캐시
 test-results/

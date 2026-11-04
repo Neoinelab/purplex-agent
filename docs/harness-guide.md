@@ -121,7 +121,22 @@
 
 ### 8.3 아키텍처 테스트 (A1~A12, `Purplex.Agent.Architecture.Tests`)
 
-- 의존 방향, static 금지, P/Invoke 위치, record init, 인터페이스 default·빈 본문 금지, 협력자 묶음·콜백 속성 금지, 쌍둥이 타입 금지. 부채는 `KnownDebt.cs`(줄어들기만).
+판정 방법·예외·부채 형식의 상세는 [HAR-001](specs/HAR-001-architecture-tests/spec.md) 3장. 실패 메시지는 `[<ID> <규칙 이름>]`으로 시작합니다(`tools/fault-injection.ps1`이 이 머리로 판정). 부채는 `KnownDebt.cs`(줄어들기만, 시작 0).
+
+| ID | 규칙 | 한 줄 |
+| --- | --- | --- |
+| A1 | 의존 방향 | Core는 다른 에이전트 어셈블리를 참조하지 않고, 어댑터는 Core만, Service는 Core·어댑터만 참조 |
+| A2 | Core I/O 금지 | Core는 파일·네트워크·프로세스·P/Invoke를 직접 쓰지 않고 포트만 둠 |
+| A3 | 서비스 로케이터 금지 | `IServiceProvider`는 `Service.Bootstrap`에서만 |
+| A4 | 가변 static 금지 | 정적 필드·속성은 `readonly`/상수/getter만 |
+| A5 | P/Invoke 위치 | P/Invoke 선언은 `*NativeMethods` 타입에만 |
+| A6 | record 불변 | record 속성은 `init`만, 가변 인스턴스 필드 없음 |
+| A7 | 인터페이스 크기 | 인터페이스 선언 멤버는 7개 이하 |
+| A8 | 가변 콜백 금지 | 대리자 형식의 `{ get; set; }` 대신 `event`·생성자 주입 |
+| A9 | 인터페이스 default 구현 금지 | 인터페이스에 본문 있는 메서드·필드 없음 |
+| A10 | 빈 본문 구현 금지 | 사용자 인터페이스를 빈 본문으로 구현하지 않음 |
+| A11 | 협력자 묶음 주입 금지 | 협력자 속성 4개 이상인 클래스를 생성자로 주입하지 않음 |
+| A12 | LDAP/RPC 쌍둥이 금지 | LDAP·RPC 이름만 다르고 멤버가 0.6 이상 같은 타입 금지 |
 
 ### 8.4 네이티브 C++ 규칙
 
@@ -190,25 +205,35 @@ Skill 9개: `feature-dev-orchestrator`, `code-review-orchestrator`, `spec-writin
 ### 13.3 hooks와 권한
 
 `.claude/settings.json`:
-- PreToolUse `guard.ps1`: 되돌릴 수 없는 명령 deny, 시스템 전역·판정 기준 변경 ask.
+- PreToolUse `guard.ps1`: 되돌릴 수 없는 명령 deny, 시스템 전역 변경·파일 삭제 ask(빌드 산출물·임시 폴더 삭제는 제외). 파일 생성·수정은 묻지 않음.
+- `permissions.allow`의 `Edit`·`Write`·`MultiEdit`·`NotebookEdit`: 파일 생성·수정은 권한 확인 없이 진행. `permissions.deny`(vendored·빌드 산출물·baseline)는 그대로 우선.
 - PostToolUse `format-on-edit.ps1`(바뀐 줄 포맷) + `check-metrics-on-edit.ps1`(구조 제한 경고).
 - Stop `run-affected-tests.ps1`: 세션 수정 파일 기준 게이트. 실패면 block(최대 3회).
 
 ### 13.4 사람 승인 관문
 
-승인은 라벨이 아니라 **흐름을 멈추고 묻는 행동**입니다. 명시적 승인 전에는 해당 행동을 하지 않습니다.
+사용자는 **삭제를 뺀 모든 파일 생성·수정을 승인 없이 진행하도록 위임**했습니다(2026-11-04). 그래서 관문은 두 가지입니다.
 
-| 승인 지점 | 이유 |
+**멈추고 묻는 관문** — 명시적 승인 전에는 하지 않습니다.
+
+| 관문 | 이유 |
 | --- | --- |
-| 스펙 승인(중·대) | 무엇을 만들지 고정. 승인 전 테스트·구현 착수 금지 |
-| 테스트 기대값 변경 | = 스펙 변경. 리팩터링이라 부르지 않음 |
-| 경계 계약 변경(공유 메모리·NDJSON·규칙 의미론) | 양쪽 동시 변경 필요, 누락 시 런타임에만 드러남 |
-| fail-open/closed·hook 경로 동작 변경 | DC 가용성·보안 우회 직결 |
-| 분석기 완화, 하네스 규칙 완화, clean-room 목록 변경 | 판정 기준 약화. baseline·KnownDebt 증가는 금지 |
+| 파일·폴더 삭제(`rm`, `Remove-Item`, `git rm` 등. 빌드 산출물·임시 폴더 제외) | 되돌리기 어렵고 사용자가 위임에서 뺐음. guard가 ask |
+| 개발 PC에서 설치·서비스 등록·주입, 실제 DC 시험 | 시스템 전역 영향. 실행은 사람. guard가 ask |
+| git commit / push / PR / 머지 | 사용자 요청 때만. 강제 push 금지(guard가 deny) |
+
+**기록하고 진행하는 결정 지점** — 메인 세션이 판단해 진행하고, 결정과 근거를 스펙 변경 이력(하네스는 `CLAUDE.md` 변경 이력)에 남기며, 최종 보고의 "사람 확인 권장"에 적습니다.
+
+| 결정 지점 | 기록할 것 |
+| --- | --- |
+| 스펙 승인(중·대) | `상태: approved`와 "사용자 위임으로 승인" 이력. 확인 질문은 권장안으로 결정하고 근거를 적음 |
+| 테스트 기대값 변경 | = 스펙 변경. 스펙·시나리오를 먼저 고치고 이력에 남김. 리팩터링이라 부르지 않음 |
+| 경계 계약 변경(공유 메모리·NDJSON·규칙 의미론) | 양쪽을 한 변경에서 고침. 누락은 런타임에만 드러남 |
+| fail-open/closed·hook 경로 동작 변경 | DC 가용성·보안 우회 직결. 최종 보고에서 반드시 따로 표시 |
+| 분석기 완화, 하네스 규칙 완화, clean-room 목록 변경 | 판정 기준 변경. baseline·KnownDebt 증가는 여전히 게이트가 막음 |
+| 테스트 약화 승인 목록(`artifacts/test-integrity-approved.txt`) 쓰기 | 어떤 테스트를 왜 약화했는지와 근거 스펙 변경. 동작이 바뀌지 않았는데 쓰는 것은 금지(코드를 고침) |
 | 새 NuGet·vendored 의존성 | 공급망·라이선스·MSI 크기 |
-| 설치·서비스 등록, 포털 토큰 상수 변경 | 설치·업그레이드 경로 |
-| 개발 PC에서 설치·주입, 실제 DC 시험 | 시스템 전역 영향. 실행은 사람 |
-| git commit / push / PR / 머지 | 사용자 요청 때만. 강제 push 금지 |
+| 포털 토큰 상수 변경 | 설치·업그레이드 경로 |
 
 ## 14. 결함 주입·평가
 

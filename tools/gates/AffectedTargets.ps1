@@ -9,12 +9,14 @@ $script:TestSources = '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-lda
 # 네이티브 모듈 → 그 모듈 코드가 바뀌면 다시 돌려야 하는 ctest 대상. purplex-rules·purplex-hostkit 은 두 hook DLL 이 링크합니다.
 $script:NativeTestTargets = @{
 	'purplex-rules'   = @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
-	'purplex-hostkit' = @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
+	'purplex-hostkit' = @('purplex-hostkit-tests', 'purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
 	'purplex-ldap'    = @('purplex-ldap-tests')
 	'purplex-rpc'     = @('purplex-rpc-tests')
 }
 # host/ 만 바뀐 모듈은 자동 테스트가 없는 hook 껍데기이므로 라이브러리 빌드만 합니다(@manual).
 $script:HostBuildTargets = @{ 'purplex-ldap' = 'purplex-ldap'; 'purplex-rpc' = 'purplex-rpc' }
+# purplex-rules.dll 을 P/Invoke 로 부르는 C# 테스트. 규칙 코어가 바뀌면 함께 돌리고, 돌리기 전에 DLL 을 빌드합니다(csproj 가 빌드 출력에서 복사).
+$script:RulesConsumerCsTests = @('purplex-agent/tests/Purplex.Agent.Core.Tests', 'purplex-agent/tests/Purplex.Agent.Service.Tests')
 
 # 경계 계약 fixture(contracts/<종류>/) → 네이티브 ctest 대상. 모르는 종류는 네이티브 전부. C# 은 항상 Core.Tests.
 $script:ContractRules = @{
@@ -41,7 +43,8 @@ $script:ToolTestRules = @(
 	@('^tools/(check-spec-trace|tests/Test-CheckSpecTrace)', 'tools/tests/Test-CheckSpecTrace.ps1'),
 	@('^tools/(check-cleanroom|cleanroom/|tests/Test-CheckCleanroom)', 'tools/tests/Test-CheckCleanroom.ps1'),
 	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
-	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1')
+	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1'),
+	@('^(install/[^/]+\.ps1$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1')
 )
 
 function New-TargetSets
@@ -102,11 +105,13 @@ function Add-NativeTargets
 		{
 			$script:NativeTestTargets[$module] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
 		}
+		if ($module -eq 'purplex-rules' -and $sub -eq 'core') { $script:RulesConsumerCsTests | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
 		return
 	}
 	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/CMakeLists\.txt$')
 	{
 		$script:NativeTestTargets[$Matches[1]] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
+		if ($Matches[1] -eq 'purplex-rules') { $script:RulesConsumerCsTests | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
 		return
 	}
 	if ($File -match '^contracts/([^/]+)/')
@@ -165,8 +170,10 @@ function Get-AffectedTargets
 		Add-NativeTargets $sets $file
 		Add-OtherTargets $sets $file
 	}
+	$prerequisites = @(if (@($sets.CsTests | Where-Object { $script:RulesConsumerCsTests -contains $_ }).Count -gt 0) { 'purplex-rules' })
 	@{
 		CsTests        = @($sets.CsTests)
+		NativePrerequisites = $prerequisites
 		Architecture   = $sets.Architecture
 		NativeTests    = @($sets.NativeTests)
 		NativeBuilds   = @($sets.NativeBuilds)

@@ -41,7 +41,7 @@ tools/            게이트와 검사 스크립트
 - 기존 파일을 그대로 옮기거나 한 줄씩 바꿔 쓰지 않습니다. 같은 기능이라도 **경계와 책임을 다시 설계**해 구현합니다.
 - 네이티브 이름 규칙: 타입 `PascalCase`, 함수·변수·네임스페이스 `snake_case`, 상수 `kName`, 매크로 `PURPLEX_`(`.clang-tidy`가 검사).
 - 기계 검사: `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 이름·용어를, N2(쌍둥이 파일) 검사가 모듈 간 복사를 잡습니다. 이름·구조의 유사성 전반은 code-reviewer가 함께 봅니다.
-- 금지어 목록은 `tools/cleanroom/legacy-identifiers.txt`, 예외는 `tools/cleanroom/allowed-identifiers.txt`(둘 다 편집은 사람 승인 지점).
+- 금지어 목록은 `tools/cleanroom/legacy-identifiers.txt`, 예외는 `tools/cleanroom/allowed-identifiers.txt`(둘 다 편집 사유를 스펙 변경 이력에 남깁니다. 허용 토큰은 금지어를 감싼 더 긴 새 이름도 인정합니다).
 
 ## 빌드
 
@@ -143,14 +143,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `purplex-agent/src/Purplex.Agent.Injection` | `Purplex.Agent.Injection.Tests` + Architecture |
 | `purplex-agent/src/Purplex.Agent.Service` | `Purplex.Agent.Service.Tests` + Architecture |
 | C# 설계 변경(의존 방향·static·P/Invoke·인터페이스) | `Purplex.Agent.Architecture.Tests` — 부채는 `KnownDebt.cs`, 줄어들기만 |
-| `purplex-rules/core` | `purplex-rules-tests` + 이를 링크하는 `purplex-ldap-tests`·`purplex-rpc-tests` |
-| `purplex-hostkit/core` | `purplex-hostkit-tests` + `purplex-ldap-tests`·`purplex-rpc-tests` |
+| `purplex-rules/core` | `purplex-rules-tests` + 이를 링크하는 `purplex-ldap-tests`·`purplex-rpc-tests` + P/Invoke로 부르는 `Purplex.Agent.Core.Tests`·`Service.Tests`(게이트가 `purplex-rules`를 먼저 빌드) |
+| `purplex-hostkit/core` | `purplex-hostkit-tests` + 테스트 헤더를 함께 쓰는 `purplex-rules-tests` + `purplex-ldap-tests`·`purplex-rpc-tests` |
 | `purplex-ldap/core` | `purplex-ldap-tests` |
 | `purplex-rpc/core` | `purplex-rpc-tests` |
 | `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 라이브러리 빌드 + 리뷰 + `@manual` |
 | `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
 | `docs/specs/`, 테스트 파일, `docs/e2e-test-scenario.md` | `tools/check-spec-trace.ps1` |
 | `tools/*`, `.claude/hooks/guard*` | 그 도구의 `tools/tests/Test-*.ps1` |
+| `install/*.ps1` (빌드 스크립트) | `tools/tests/Test-InstallBuild.ps1` |
 
 네이티브 테스트 실행:
 

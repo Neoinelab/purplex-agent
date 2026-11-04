@@ -1,0 +1,36 @@
+namespace Purplex.Agent.Core.Settings;
+
+/// <summary>평탄화한 구성 값(키 "Agent:LogLevel")을 검증해 AgentSettings로 만든다. 키가 없으면 기본값.</summary>
+public static class AgentSettingsFactory
+{
+    public static AgentSettingsResult Create(IReadOnlyDictionary<string, string?> values, SettingsContext context)
+    {
+        var defaults = AgentSettingDefaults.For(context);
+        var reader = new SettingValueReader(values);
+
+        var settings = new AgentSettings
+        {
+            AgentId = reader.AgentId(defaults.AgentId),
+            ProtectionMode = reader.Enumeration(SettingKeys.ProtectionMode, defaults.ProtectionMode),
+            LdapRulesPath = reader.FullPath(SettingKeys.LdapRulesPath, defaults.LdapRulesPath),
+            RpcRulesPath = reader.FullPath(SettingKeys.RpcRulesPath, defaults.RpcRulesPath),
+            RpcPlatformFiltersPath = reader.FullPath(SettingKeys.RpcPlatformFiltersPath, defaults.RpcPlatformFiltersPath),
+            LdapHookDllPath = reader.FullPath(SettingKeys.LdapHookDllPath, defaults.LdapHookDllPath),
+            RpcHookDllPath = reader.FullPath(SettingKeys.RpcHookDllPath, defaults.RpcHookDllPath),
+            LogLevel = reader.Enumeration(SettingKeys.LogLevel, defaults.LogLevel),
+            LogPath = reader.FullPath(SettingKeys.LogPath, defaults.LogPath),
+            MetricsPort = reader.Port(SettingKeys.MetricsPort, defaults.MetricsPort),
+        };
+
+        var unknownKeys = UnknownKeyFinder.Find(values);
+        return new AgentSettingsResult(reader.Errors.Count == 0 ? settings : null, reader.Errors, unknownKeys);
+    }
+
+    /// <summary>다른 키가 잘못돼도 오류를 로그 파일에 남기려고 LogPath만 따로 확인한다. LogPath가 잘못됐으면 null.</summary>
+    public static string? ResolveLogPath(IReadOnlyDictionary<string, string?> values, SettingsContext context)
+    {
+        var reader = new SettingValueReader(values);
+        var logPath = reader.FullPath(SettingKeys.LogPath, AgentSettingDefaults.For(context).LogPath);
+        return reader.Errors.Count == 0 ? logPath : null;
+    }
+}

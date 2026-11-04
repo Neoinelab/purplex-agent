@@ -27,7 +27,7 @@ model: sonnet
 1. `design-principles` Skill로 배치를 확인합니다. 새 로직은 기존 큰 타입에 덧붙이지 않고 새 타입으로 둡니다.
 2. 실패하는 테스트를 통과시키는 최소 구현(Green) → 테스트를 그대로 둔 채 정리(Refactor).
 3. 확인: `dotnet test purplex-agent\tests\Purplex.Agent.Core.Tests`, 그다음 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-gates.ps1`(Core 변경은 C# 테스트 전부 + 아키텍처 테스트).
-4. 테스트 기대값이 틀렸다고 판단되면 구현을 멈추고 근거를 보고합니다(스펙 변경은 사용자 확인).
+4. 테스트 기대값이 틀렸다고 판단되면 구현을 멈추고 근거를 보고합니다(스펙 변경은 메인 세션이 결정).
 
 ## 하지 말아야 할 일
 

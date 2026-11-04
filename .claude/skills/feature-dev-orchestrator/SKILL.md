@@ -11,7 +11,7 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 ## 0. 실행 구분과 크기 판정
 
 1. `artifacts/README.md`와 `artifacts/00-input.md`가 있으면 읽고 구분합니다: **새 실행**(이전 결과를 `artifacts/archive/<날짜>/`로 옮김) / **이어서** / **부분 재실행**(지정한 단계부터). 불분명하면 묻습니다.
-2. 크기: 소(경계 하나, 수십 줄) → 이 Skill 대신 `/tdd`로 단일 흐름. 중(경계 둘 이상) → 아래 순서. 대(C#↔C++ 계약, hook 경로, 설치) → 아래 순서 + 승인 지점마다 멈춤.
+2. 크기: 소(경계 하나, 수십 줄) → 이 Skill 대신 `/tdd`로 단일 흐름. 중(경계 둘 이상) → 아래 순서. 대(C#↔C++ 계약, hook 경로, 설치) → 아래 순서 + 결정 지점마다 이력 기록. 사용자 위임(2026-11-04)으로 스펙 승인은 메인 세션이 권장안으로 결정하고 멈추지 않습니다. 멈추는 관문은 삭제·설치·커밋뿐입니다(`docs/harness-guide.md` 13.4절).
 3. `artifacts/00-input.md`: 요청, 크기와 근거, 제약, 승인 지점, 확인 질문, 관련 스펙 ID.
 
 ## 1. 진행표
@@ -19,7 +19,7 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 | Task | 담당(subagent_type) | 입력 | 출력 | 완료 기준 |
 | --- | --- | --- | --- | --- |
 | T01-spec | `spec-writer` | 00-input | `docs/specs/<ID>/spec.md`, `scenarios.md` | AC↔시나리오 연결, 승인 지점, 확인 질문 |
-| ⏸ 승인 | **사용자** | 스펙 요약 | `상태: approved` | 중·대 필수. 답을 받기 전에는 다음으로 가지 않음 |
+| 승인 | 메인 세션(사용자 위임) | 스펙 | `상태: approved` + 변경 이력 | 중·대 필수. 확인 질문을 권장안으로 결정하고 근거를 이력에 남긴 뒤 진행 |
 | T02-tests | `test-engineer` | 스펙(approved) | 테스트 + `20-agent-outputs/tests.md` | 올바른 이유의 red, 시나리오 ID, spec-trace 통과 |
 | T03a-core | `core-engineer` | 스펙, tests.md | `core.md` | Core 테스트 green |
 | T03b-native | `native-engineer` | 스펙, tests.md | `native.md` | 네이티브 테스트 green (T03a와 병렬 가능) |
@@ -57,7 +57,7 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 ```text
 # 실행: <제목>  (시작 <날짜>, 스펙 <ID>)
 | 파일 | 만든 역할 | 상태(current/stale/needs-review) |
-승인 상태: 사용 가능 | 사람 승인 필요 | 미검증 영역 있음
+승인 상태: 사용 가능 | 사람 확인 권장 | 미검증 영역 있음
 다음에 읽을 파일: ...
 ```
 
@@ -65,7 +65,7 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 
 ## 5. 마무리 (T07)
 
-- `final/summary.md`: 변경 요약, 통과 증거(게이트 보고서, red→green 기록), 미검증(`@manual` 시나리오, 빌드만 한 hook), 사람 승인 필요(커밋, 계약 변경, 설치 확인).
+- `final/summary.md`: 변경 요약, 통과 증거(게이트 보고서, red→green 기록), 미검증(`@manual` 시나리오, 빌드만 한 hook), 사람 확인 권장(위임으로 결정한 항목·계약 변경·fail-open/closed, 사람이 할 일: 삭제·커밋·설치 확인).
 - 스펙을 `implemented`로 바꾸고 정본 문서 갱신 여부를 확인합니다.
 - 반복된 실패·지적은 `artifacts/improvement-log.md`에 적습니다(3회 이상이면 Skill·hook·테스트로 승격 제안).
 - 커밋·push는 사용자가 요청할 때만 합니다.

@@ -32,7 +32,7 @@ Win32·Detours·EasyHook이 필요한 코드는 링크하지 않습니다(`tools
 ## 3. 계약 (`@contract`)
 
 C#이 읽는 형식(이벤트 JSON 한 줄, `/injection` 출력)은 네이티브 테스트가 만든 **문자열 전체**를 `contracts/`의 fixture와 비교합니다:
-`#include "../../../purplex-hostkit/core/contract_fixture.h"` → `Expect(json == contract_fixture::read("rpc-event/allow-full.jsonl"), "...")`.
+`#include "../../../purplex-hostkit/core/contract_samples.h"` → `Expect(json == contract_samples::read_text("rpc-event/allow-full.jsonl"), "...")`.
 같은 파일을 C# 테스트가 파싱합니다(`bdd-csharp.md` 3절). 필드 이름·순서를 바꾸면 양쪽 테스트가 같이 실패합니다.
 
 ## 4. 인코딩 주의 (중요)

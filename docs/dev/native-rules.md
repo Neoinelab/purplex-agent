@@ -9,7 +9,7 @@
 여기서 일어나는 크래시·교착·누수는 도메인 컨트롤러 전체 장애입니다. 그래서 스타일보다 아래 규칙이 우선입니다.
 
 1. **hook/export 경계 밖으로 예외를 던지지 않는다.** 가로채는 함수, `extern "C"` export, 스레드 진입점은 본문 전체를 예외 울타리로 감쌉니다.
-2. **실패 시 기본 동작을 명시한다.** 판정·전송 실패 시 허용(fail-open)인지 차단(fail-closed)인지 코드와 주석에 분명히 남깁니다. 바꿀 때는 사용자 확인이 필요합니다.
+2. **실패 시 기본 동작을 명시한다.** 판정·전송 실패 시 허용(fail-open)인지 차단(fail-closed)인지 코드와 주석에 분명히 남깁니다. 바꿀 때는 스펙에 먼저 적고 최종 보고에 따로 표시합니다(`docs/harness-guide.md` 13.4절).
 3. **hook 경로에서 블로킹하지 않는다.** 이벤트 전송은 백그라운드 스레드 + 상한 있는 재시도 큐로만 합니다. hook 함수 안에서 파일/네트워크 I/O, 무한 대기, 무거운 할당을 하지 않습니다.
 4. **`DllMain`에서는 스레드 하나만 만들고 바로 반환한다**(loader lock). 초기화는 그 스레드에서 합니다.
 5. **큐와 버퍼는 항상 상한을 둔다.** 이벤트 수에 비례해 자라면 상한과 넘침 정책(드롭 + 카운터)을 함께 둡니다.
@@ -40,7 +40,7 @@
 
 - 순수 로직(규칙 매칭, 설정 파싱, JSON 직렬화)은 `core/`에 Win32/Detours 의존 없이 두어 테스트 exe에서 직접 링크할 수 있게 합니다. `host/` hook 코드는 얇게 유지하고 `core/`를 부르기만 합니다.
 - 판정 의미론을 바꾸면 `docs/dev/rule-semantics.md`와 해당 모듈 테스트를 같은 변경에서 갱신합니다.
-- 공유 메모리·이벤트 NDJSON을 바꾸면 C# 쪽(`LdapEventRecord`/`RpcEventRecord`/리더)과 함께 바꿉니다(`cross-boundary-contracts` Skill).
+- 공유 메모리·이벤트 NDJSON을 바꾸면 C# 쪽(`LdapEventEntry`/`RpcEventEntry`/리더)과 함께 바꿉니다(`cross-boundary-contracts` Skill).
 - 새 코드는 C++20 표준 라이브러리를 우선 씁니다(`std::string_view`, `std::span`, `std::format`, `constexpr`).
 
 ## 판정 규칙 (LDAP·RPC 공통, PRD 5.3절)

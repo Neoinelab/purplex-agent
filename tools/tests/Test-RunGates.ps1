@@ -61,7 +61,12 @@ Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests', 'purple
 Assert-Set $t.ScriptChecks @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1') '네이티브 소스는 설계·의존·인코딩 검사'
 Assert-Set $t.CleanroomFiles @('purplex-rules/core/document_reader.cpp') '네이티브 소스는 clean-room 대상'
 $t = Targets 'purplex-hostkit/core/shared_rule_header.cpp'
-Assert-Set $t.NativeTests @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') 'purplex-hostkit/core 변경은 자신과 두 DLL 테스트'
+Assert-Set $t.NativeTests @('purplex-hostkit-tests', 'purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') 'purplex-hostkit/core 변경은 자신·규칙(테스트 헤더 공유)·두 DLL 테스트'
+$t = Targets 'purplex-rules/core/purplex_rules.h'
+Assert-Set $t.CsTests @((& $cs 'Core'), (& $cs 'Service')) 'purplex-rules/core 변경은 P/Invoke 래퍼를 쓰는 C# 테스트도'
+Assert-Set $t.NativePrerequisites @('purplex-rules') 'C# 래퍼 테스트 전에 purplex-rules.dll 빌드'
+Assert-Set (Targets 'purplex-agent/src/Purplex.Agent.Service/X.cs').NativePrerequisites @('purplex-rules') 'Service.Tests 전에도 purplex-rules.dll 빌드'
+Assert-Set (Targets 'purplex-agent/proto/collector.proto').NativePrerequisites @() 'DLL을 쓰지 않는 C# 테스트만이면 선행 빌드 없음'
 $t = Targets 'purplex-ldap/core/decision.cpp'
 Assert-Set $t.NativeTests @('purplex-ldap-tests') 'purplex-ldap/core 변경은 ldap 테스트'
 $t = Targets 'purplex-rpc/core/policy_index.cpp'
@@ -89,6 +94,8 @@ Assert-True ((Targets 'docs/e2e-test-scenario.md').SpecTrace) 'E2E 문서 변경
 Assert-True (Test-NoTargets (Targets 'docs/harness-guide.md')) '일반 문서는 검사 없음'
 Assert-True (-not (Targets 'purplex-agent/src/Purplex.Agent.Core/X.cs').TestIntegrity) '소스 변경만으로는 무결성 검사 없음'
 Assert-Set (Targets 'tools/check-native-encoding.ps1').ScriptChecks @('tools/tests/Test-CheckNativeEncoding.ps1') '인코딩 검사 도구 변경은 자체 테스트'
+Assert-Set (Targets 'install/build.ps1').ScriptChecks @('tools/tests/Test-InstallBuild.ps1') '빌드 스크립트 변경은 그 테스트'
+Assert-Set (Targets 'tools/tests/Test-InstallBuild.ps1').ScriptChecks @('tools/tests/Test-InstallBuild.ps1') '빌드 스크립트 테스트 변경은 그 테스트'
 Assert-Set (Targets 'tools/check-test-integrity.ps1').ScriptChecks @('tools/tests/Test-CheckTestIntegrity.ps1') '무결성 검사 도구 변경은 자체 테스트'
 
 # ---- 경계 계약 fixture ----

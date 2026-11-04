@@ -13,7 +13,7 @@ model: opus
 - 요청을 동작 규칙(BR)과 관찰 가능한 수락 기준(AC)으로 바꿉니다. 모호하면 정하지 말고 "확인 필요 질문"에 둡니다.
 - 경계 계약(규칙 공유 메모리 `Global\PurplexLdapRules`·`Global\PurplexRpcRules`, 이벤트 파이프 NDJSON, `purplex-rules.dll` C 내보내기, `injection` 출력, 설정 키)은 쓰는 쪽·읽는 쪽 파일을 모두 적습니다.
 - 각 경계의 담당(core-engineer, adapter-engineer, native-engineer)과 테스트 프로젝트(루트 `AGENTS.md` Tests 표)를 정합니다.
-- 사람 승인 지점(`docs/harness-guide.md` 13.4절)을 빠짐없이 표시합니다.
+- 승인 지점(`docs/harness-guide.md` 13.4절의 관문·결정 지점)을 빠짐없이 표시합니다.
 
 ## 입력
 

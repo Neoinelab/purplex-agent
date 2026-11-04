@@ -116,6 +116,25 @@ function Invoke-NativeGates
 	}
 }
 
+# C# 테스트가 P/Invoke 로 부를 네이티브 DLL 을 먼저 빌드합니다. 깨끗한 트리에서 래퍼 테스트가 DLL 없음으로 실패하지 않게 합니다.
+function Invoke-NativePrerequisites
+{
+	param([string]$Root, [string[]]$Libraries)
+	if (@($Libraries).Count -eq 0) { return }
+	$cmake = Find-CMake
+	if (-not $cmake) { return New-GateResult @{ Gate = 'build'; Target = 'native-prerequisite'; Status = 'blocked'; Summary = 'cmake.exe 를 찾지 못해 C# 테스트가 쓸 네이티브 DLL 을 빌드하지 못함'; Owner = '사람' } }
+	$state = Initialize-CMake $cmake $Root
+	if ($state -eq 'no-project') { return }
+	if ($state -eq 'configure-failed') { return New-GateResult @{ Gate = 'build'; Target = 'native-prerequisite'; Status = 'fail'; Summary = 'CMake 구성 실패'; Owner = 'native-engineer' } }
+	$buildDir = Join-Path $Root "build\$script:ConfigurePreset"
+	foreach ($lib in $Libraries)
+	{
+		$build = & $cmake --build $buildDir --config $script:BuildConfig --target $lib 2>&1 | ForEach-Object { "$_" }
+		if ($LASTEXITCODE -eq 0 -or (Test-TargetMissing $build)) { continue }
+		New-GateResult @{ Gate = 'build'; Target = $lib; Status = 'fail'; Summary = 'C# 테스트 선행 빌드 실패'; Owner = 'native-engineer'; Detail = (Get-Tail ($build | Where-Object { $_ -match 'error|Error' }) 30) }
+	}
+}
+
 function Invoke-MetricsGate
 {
 	param([string]$Root, [hashtable]$Targets)
@@ -188,6 +207,7 @@ function Invoke-Gates
 			$base = if ($Request.Base) { $Request.Base } else { 'HEAD' }
 			Invoke-ScriptGate $root 'tools/check-test-integrity.ps1' @('-Base', $base)
 		}
+		if (& $want 'tests') { Invoke-NativePrerequisites $root @($t.NativePrerequisites) }
 		if ((& $want 'architecture') -and $t.Architecture) { Invoke-CsTestGate $root 'purplex-agent/tests/Purplex.Agent.Architecture.Tests' 'architecture' }
 		if (& $want 'tests') { foreach ($p in $t.CsTests) { Invoke-CsTestGate $root $p 'tests' } }
 		if ((& $want 'tests') -or (& $want 'build')) { Invoke-NativeGates $root $t }
