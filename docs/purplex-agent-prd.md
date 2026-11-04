@@ -287,7 +287,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-LDAP-01 | 에이전트는 **서비스가 시작할 때마다** 지금 설치된 `ntdsai.dll` 파일에서 후킹할 함수 위치(오프셋)를 **로컬에서** 새로 계산한다. 순서는 둘이다. (1) DLL이 공개한 함수 목록(export)에서 찾고, (2) 거기 없는 내부 함수는 Microsoft 심볼(DbgHelp, `symsrv.dll`)로 보충한다. 포털 등 중앙 서버와 통신하지 않는다(오프셋 계산은 그 서버 로컬 작업이며, 외부 의존을 두면 안전에 직결되는 주입 경로에 새 위험면이 생긴다). 한 번 계산한 값은 서비스가 도는 동안 재사용한다. | M |
-| FR-LDAP-02 | 에이전트는 필요한 함수 16개 중 **하나라도 못 찾으면 주입하지 않는다**(fail-closed). 에이전트는 못 찾은 함수 이름을 로그에 남기고, 서비스 자체는 계속 돈다(포털 연결·상태 보고는 DLL 없이도 되어야 하므로). | M |
+| FR-LDAP-02 | 에이전트는 필요한 함수 14개(오프셋 키로는 16개, 부록 B.3) 중 **하나라도 못 찾으면 주입하지 않는다**(fail-closed). 14개는 후킹 대상 10개(요청 7 + 연결 관리 3)와 요청자 신원 확인용 보조 함수 4개이며, 나머지 키 2개(`searchRequestVersion`·`extendedRequestVersion`)는 함수가 아니라 FR-LDAP-03에서 정하는 버전 표시다. 에이전트는 못 찾은 함수 이름을 로그에 남기고, 서비스 자체는 계속 돈다(포털 연결·상태 보고는 DLL 없이도 되어야 하므로). | M |
 | FR-LDAP-03 | 함수 중 둘(검색 요청, 확장 요청)은 Windows 버전에 따라 모양이 다르다. 에이전트는 실제로 찾은 함수 이름을 보고 어떤 모양인지(버전 번호) 판단해 DLL에 알려 준다. | M |
 
 > **왜 매번 계산하나**: Windows 업데이트가 `ntdsai.dll`을 바꾸면 함수 위치가 달라집니다. 옛 위치에 후킹하면 LSASS가 죽고 서버가 재부팅됩니다. 설치할 때 한 번 계산한 값을 믿으면 안 됩니다.
@@ -1558,7 +1558,7 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
 ```
 
 - `offsets`는 `ntdsai.dll` 기준 함수 위치(10진수)이며 서비스 시작마다 새로 계산합니다. `searchRequestVersion`은 1 또는 2, `extendedRequestVersion`은 4 또는 5입니다. `ruleSet`은 `ldap-rules.json` 문서 내용 그대로입니다.
-- `offsets`의 16개 키가 모두 있어야 합니다. 하나라도 없으면 DLL은 후킹하지 않고 `protection_removed`를 보낸 뒤 빠집니다(FR-LDAP-02와 같은 fail-closed).
+- `offsets`의 16개 키가 모두 있어야 합니다. 이 중 함수 주소는 14개(`addRequest`~`unImpersonateAnyClient`)이고, `searchRequestVersion`·`extendedRequestVersion`은 함수가 아니라 버전 표시입니다. 함수 14개 중 하나라도 없으면 DLL은 후킹하지 않고 `protection_removed`를 보낸 뒤 빠집니다(FR-LDAP-02와 같은 fail-closed).
 - 첫 수신 뒤에는 `offsets`를 다시 적용하지 않고 `ruleSet`과 `ruleSet.settings.debug`만 바꿉니다.
 - `ruleSet`은 `ldap-rules.json`과 같은 검증(5.3.2)을 받습니다. 위 숫자는 형식 설명용 예시입니다.
 
