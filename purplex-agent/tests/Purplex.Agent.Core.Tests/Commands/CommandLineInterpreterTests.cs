@@ -4,6 +4,7 @@ namespace Purplex.Agent.Core.Tests.Commands;
 
 public sealed class CommandLineInterpreterTests
 {
+    // Scenario: AGT-001/S-13 인수로 실행 형태를 정한다
     [Theory]
     [Trait("Scenario", "AGT-001/S-13")]
     [InlineData("", ExecutionKind.Host, 0, null, null)]
@@ -35,6 +36,7 @@ public sealed class CommandLineInterpreterTests
         Assert.Equal(expectedUnknownCommand, plan.UnknownCommand);
     }
 
+    // Scenario: AGT-001/S-13 인수로 실행 형태를 정한다
     [Fact]
     [Trait("Scenario", "AGT-001/S-13")]
     public void Interpret_HostArguments_KeepsSettingsArgumentsAsGiven()

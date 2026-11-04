@@ -1,19 +1,21 @@
 # purplex-rules.dll C ABI (정본)
 
-`purplex-rules.dll`이 C로 내보내는 함수·구조체·상수의 이진 약속입니다. 스펙 `docs/specs/AGT-001-phase0-skeleton`(4.1절)에서 옮겼고, 이 문서가 ABI 정본입니다.
-쓰는 쪽은 `purplex-rules/core/purplex_rules.h`와 같은 폴더의 내보내기 구현(`rules_exports.cpp`), 읽는 쪽은 에이전트 `purplex-agent/src/Purplex.Agent.Infrastructure/`의 `*NativeMethods.cs`와 래퍼입니다.
+`purplex-rules.dll`이 C로 내보내는 함수·구조체·상수의 이진 약속입니다. 스펙 `docs/specs/AGT-001-phase0-skeleton`(4.1절), `docs/specs/RULE-001-rule-document`(4.1절), `docs/specs/RULE-002-rule-evaluation`(4.1절)에서 옮겼고, 이 문서가 ABI 정본입니다.
+쓰는 쪽은 `purplex-rules/core/purplex_rules.h`와 같은 폴더의 내보내기 구현(`rules_exports.cpp` 등), 읽는 쪽은 에이전트 `purplex-agent/src/Purplex.Agent.Infrastructure/Rules/`의 `*NativeMethods.cs`와 래퍼입니다.
 Phase 2·3부터는 `purplex-ldap/host`·`purplex-rpc/host`가 가져오기 라이브러리로 링크해 같은 함수를 부릅니다.
 
-시그니처나 의미를 바꾸면 헤더, C# 선언, 이 문서, 두 후킹 DLL 호출부를 **한 변경에서** 고치고 ABI 버전을 올립니다(`cross-boundary-contracts` Skill). 여러 버전을 받아 주는 분기는 두지 않습니다.
+시그니처나 의미를 바꾸면 헤더, C# 선언, 이 문서, 두 후킹 DLL 호출부를 **한 변경에서** 고치고 ABI 버전을 올립니다(`cross-boundary-contracts` Skill). 여러 버전을 받아 주는 분기는 두지 않습니다. 문서 형식·오류 문구는 `docs/dev/rule-format.md`, 판정 규칙은 `docs/dev/rule-semantics.md`입니다.
 
 ## 설계 결정
 
 | 결정 | 선택 | 이유 |
 | --- | --- | --- |
-| 결과 메모리 소유권 | DLL이 결과 개체를 할당하고 호출자는 `purplex_rules_result_free`로만 해제 | CRT가 정적이라 DLL과 호출자의 힙이 다릅니다. 해제 함수를 DLL에 두면 힙이 섞이지 않습니다. 길이가 변하는 결과를 한 번 호출로 받습니다 |
+| 결과 메모리 소유권 | DLL이 결과 개체·정책을 할당하고 호출자는 `purplex_rules_result_free`·`purplex_rules_policy_free`로만 해제 | CRT가 정적이라 DLL과 호출자의 힙이 다릅니다. 해제 함수를 DLL에 두면 힙이 섞이지 않습니다. 길이가 변하는 결과를 한 번 호출로 받습니다 |
 | 오류 표현 | 상태 코드(호출 실패) + 결과 개체 안의 판정·오류 문자열(문서 거부) | 문서 거부는 호출 실패가 아닙니다. 결과를 JSON 문자열 하나로 돌려주면 양쪽에 파서가 하나 더 생깁니다 |
 | 입력 전달 | 입력 구조체 포인터 하나 | 파라미터 3개 제한. 구조체 배치가 ABI의 일부입니다 |
-| ABI 버전 | `purplex_rules_abi_version()` = 1, 에이전트는 같음만 확인 | 설치 폴더에 다른 빌드의 DLL이 남은 경우를 바로 드러냅니다 |
+| ABI 버전 | `purplex_rules_abi_version()` = 1, 에이전트는 같음만 확인 | 설치 폴더에 다른 빌드의 DLL이 남은 경우를 바로 드러냅니다. Phase 1은 함수만 **추가**하고 기존 6개 시그니처를 바꾸지 않아 1을 유지했습니다(RULE-001 Q13). 새 함수가 없는 옛 DLL은 C#이 내보내기를 찾을 때 드러납니다 |
+| SID 변환 | DLL은 OS 조회를 하지 않음. 검증 결과의 조회 목록 → 에이전트가 OS 조회 → 정규화 호출에 SID 표 | 규칙 해석 DLL을 순수 로직으로 유지(FR-RULE-10·34, D-25). 콜백보다 경계가 단순합니다 |
+| 판정 위치 | 판정은 이 DLL의 C ABI로 내보내고 후킹 DLL이 부름. 에이전트는 판정 함수를 바인딩하지 않음 | 판정 코드가 한 바이너리에만 있어 버전 어긋남이 없음(D-1·D-11, RULE-002 Q1) |
 
 ## 상수
 
@@ -29,53 +31,199 @@ Phase 2·3부터는 `purplex-ldap/host`·`purplex-rpc/host`가 가져오기 라�
 | `PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET` | 3 | `RpcPlatformFilterSet` |
 | `PURPLEX_RULES_VERDICT_REJECTED` | 0 | 거부 |
 | `PURPLEX_RULES_VERDICT_ACCEPTED` | 1 | 통과 |
+| `PURPLEX_RULES_LOOKUP_ACCOUNT_NAME` | 1 | 조회 목록 원소: LDAP `groups`·`except.groups`의 계정 이름 |
+| `PURPLEX_RULES_LOOKUP_SDDL_ALIAS` | 2 | 조회 목록 원소: RPC·내장 필터 `sid`의 SDDL 별칭 |
+| `PURPLEX_RULES_ACTION_ALLOW` / `_BLOCK` | 1 / 2 | 판정 값 |
+| `PURPLEX_RULES_LDAP_ADD` … `_EXTENDED` | 1~7 | LDAP 작업: add 1, delete 2, modify 3, modifydn 4, search 5, compare 6, extended 7 |
+| `PURPLEX_RULES_SCOPE_NONE` … `_SUBTREE` | 0~3 | 검색 범위: 없음 0, base 1, one 2, subtree 3 |
 
-## 구조체와 함수
+## 구조체
+
+배치·크기(x64)가 ABI의 일부이며 테스트가 `offsetof`·`sizeof`로 확인합니다.
 
 ```c
-typedef struct PurplexRulesInput {
-    const uint8_t* bytes;   /* UTF-8 문서. NUL 종료 불필요. */
-    size_t length;          /* 바이트 수. */
-    int32_t expected_kind;  /* PURPLEX_RULES_KIND_*. */
-} PurplexRulesInput;        /* x64: 24바이트(끝 4바이트 채움). */
+typedef struct PurplexRulesInput {          /* 24바이트(끝 4바이트 채움) */
+    const uint8_t* bytes;                   /* 0  UTF-8 문서. NUL 종료 불필요 */
+    size_t length;                          /* 8  바이트 수 */
+    int32_t expected_kind;                  /* 16 PURPLEX_RULES_KIND_* */
+} PurplexRulesInput;
 
-typedef struct PurplexRulesResult PurplexRulesResult;   /* 불투명. */
+typedef struct PurplexRulesResult PurplexRulesResult;   /* 불투명 결과 개체 */
+typedef struct PurplexRulesPolicy PurplexRulesPolicy;   /* 불투명, 만든 뒤 바뀌지 않음 */
 
-uint32_t    purplex_rules_abi_version(void);
-int32_t     purplex_rules_validate(const PurplexRulesInput* input, PurplexRulesResult** result);
-int32_t     purplex_rules_result_verdict(const PurplexRulesResult* result);
-size_t      purplex_rules_result_error_count(const PurplexRulesResult* result);
-const char* purplex_rules_result_error(const PurplexRulesResult* result, size_t index);
-void        purplex_rules_result_free(PurplexRulesResult* result);
+/* ---- 정규화 입력 (RULE-001) ---- */
+typedef struct PurplexRulesSidEntry {       /* 16바이트 */
+    const char* name;                       /* 0  UTF-8, NUL 종료. 조회 목록 값과 바이트가 같아야 쓰임 */
+    const char* sid;                        /* 8  UTF-8, NUL 종료 SID 문자열 */
+} PurplexRulesSidEntry;
+
+typedef struct PurplexRulesNormalizeInput { /* 48바이트 */
+    PurplexRulesInput document;             /* 0 */
+    int64_t default_updated_at;             /* 24 Unix 초(UTC). metadata.updatedAt이 없을 때 */
+    const PurplexRulesSidEntry* sid_entries;/* 32 */
+    size_t sid_entry_count;                 /* 40 */
+} PurplexRulesNormalizeInput;
+
+/* ---- 판정 입력·출력 (RULE-002) ---- */
+typedef struct PurplexRulesText {           /* 16바이트 */
+    const char* data;                       /* UTF-8, NUL 종료 불필요. 값 없음 = length 0 */
+    size_t length;
+} PurplexRulesText;
+
+typedef struct PurplexRulesSid {            /* 24바이트 */
+    const uint8_t* bytes;                   /* SID 이진값 */
+    size_t length;
+    uint32_t attributes;                    /* 토큰 그룹 속성(SE_GROUP_*). 사용자 SID는 무시 */
+    uint32_t reserved;                      /* 0 */
+} PurplexRulesSid;
+
+typedef struct PurplexRulesSidSet {         /* 40바이트 */
+    PurplexRulesSid user;                   /* 0  없으면 bytes NULL, length 0 */
+    const PurplexRulesSid* groups;          /* 24 */
+    size_t group_count;                     /* 32 */
+} PurplexRulesSidSet;
+
+/* 0이면 성공. *out이 가리키는 메모리는 판정 함수가 돌아올 때까지 유효해야 함 */
+typedef int32_t (PURPLEX_RULES_CALL* PurplexRulesSidSupplier)(void* context, PurplexRulesSidSet* out);
+
+typedef struct PurplexRulesIdentity {       /* 16바이트 */
+    PurplexRulesSidSupplier supply;         /* NULL이면 요청자 SID 없음 */
+    void* context;
+} PurplexRulesIdentity;
+
+typedef struct PurplexRulesLdapRequest {    /* 120바이트 */
+    int32_t operation;                      /* 0   PURPLEX_RULES_LDAP_* */
+    int32_t scope;                          /* 4   PURPLEX_RULES_SCOPE_* */
+    PurplexRulesText client_address;        /* 8   포트·괄호를 뗀 IP 글자 */
+    PurplexRulesText user;                  /* 24 */
+    PurplexRulesText dn;                    /* 40  modifydn은 바꾸기 전 DN */
+    PurplexRulesText filter;                /* 56  RFC 4515 글자 */
+    PurplexRulesText oid;                   /* 72 */
+    const PurplexRulesText* attributes;     /* 88 */
+    size_t attribute_count;                 /* 96 */
+    PurplexRulesIdentity identity;          /* 104 */
+} PurplexRulesLdapRequest;
+
+typedef struct PurplexRulesRpcCall {        /* 72바이트 */
+    uint8_t interface_uuid[16];             /* 0   GUID 메모리 배치(Data1·2·3 little-endian) */
+    uint32_t opnum;                         /* 16 */
+    uint32_t reserved;                      /* 20  0 */
+    PurplexRulesText client_address;        /* 24 */
+    PurplexRulesText protocol;              /* 40  예: ncacn_ip_tcp */
+    PurplexRulesIdentity identity;          /* 56 */
+} PurplexRulesRpcCall;
+
+typedef struct PurplexRulesDecision {       /* 24바이트 */
+    int32_t action;                         /* 0   PURPLEX_RULES_ACTION_* */
+    int32_t audit;                          /* 4   0 또는 1 */
+    int32_t overrode;                       /* 8   0 또는 1 */
+    int32_t matched_rule;                   /* 12  대표 규칙 번호, 없으면 -1 */
+    int32_t exempted_rule;                  /* 16  면제 대표 번호, 없으면 -1 */
+    int32_t reserved;                       /* 20  언제나 0 */
+} PurplexRulesDecision;
 ```
 
-- 모든 함수에 `PURPLEX_RULES_API`(빌드할 때 `__declspec(dllexport)`, 링크하는 쪽 `dllimport`)와 `PURPLEX_RULES_CALL`(`__cdecl`)이 붙습니다. C#은 `CallingConvention.Cdecl`이며 포인터·정수만 주고받습니다(`bool`·문자열 마샬링 없음, 문자열은 UTF-8 바이트를 직접 읽음).
-- 입력·출력 모두 UTF-8이고 출력 문자열은 NUL 종료입니다. BOM 처리는 Phase 1(FR-RULE-12)입니다.
+## 함수 (내보내기 29개)
+
+모든 함수에 `PURPLEX_RULES_API`(빌드할 때 `__declspec(dllexport)`, 링크하는 쪽 `dllimport`)와 `PURPLEX_RULES_CALL`(`__cdecl`)이 붙습니다. C#은 `CallingConvention.Cdecl`이며 포인터·정수만 주고받습니다(`bool`·문자열 마샬링 없음, 문자열은 UTF-8 바이트를 직접 읽음).
+
+```c
+/* 기본 (AGT-001, 6개) */
+uint32_t       purplex_rules_abi_version(void);
+int32_t        purplex_rules_validate(const PurplexRulesInput* input, PurplexRulesResult** result);
+int32_t        purplex_rules_result_verdict(const PurplexRulesResult* result);
+size_t         purplex_rules_result_error_count(const PurplexRulesResult* result);
+const char*    purplex_rules_result_error(const PurplexRulesResult* result, size_t index);
+void           purplex_rules_result_free(PurplexRulesResult* result);
+
+/* 정규화·경고·요약·조회 목록·정규화 바이트·해시 (RULE-001, 12개) */
+int32_t        purplex_rules_normalize(const PurplexRulesNormalizeInput* input, PurplexRulesResult** result);
+size_t         purplex_rules_result_warning_count(const PurplexRulesResult* result);
+const char*    purplex_rules_result_warning(const PurplexRulesResult* result, size_t index);
+int32_t        purplex_rules_result_kind(const PurplexRulesResult* result);          /* 거부·NULL이면 0 */
+const char*    purplex_rules_result_version(const PurplexRulesResult* result);       /* 없으면 NULL */
+size_t         purplex_rules_result_rule_count(const PurplexRulesResult* result);
+size_t         purplex_rules_result_lookup_count(const PurplexRulesResult* result);
+const char*    purplex_rules_result_lookup_name(const PurplexRulesResult* result, size_t index);
+int32_t        purplex_rules_result_lookup_kind(const PurplexRulesResult* result, size_t index); /* 범위 밖 0 */
+const uint8_t* purplex_rules_result_canonical_bytes(const PurplexRulesResult* result); /* NUL 종료 아님 */
+size_t         purplex_rules_result_canonical_length(const PurplexRulesResult* result);
+uint64_t       purplex_rules_result_hash(const PurplexRulesResult* result);
+
+/* 정책 컴파일·판정 (RULE-002, 11개) */
+int32_t        purplex_rules_policy_compile(const PurplexRulesInput* input, PurplexRulesResult** result, PurplexRulesPolicy** policy);
+void           purplex_rules_policy_free(PurplexRulesPolicy* policy);
+uint64_t       purplex_rules_policy_hash(const PurplexRulesPolicy* policy);
+size_t         purplex_rules_policy_rule_count(const PurplexRulesPolicy* policy);
+int32_t        purplex_rules_policy_kind(const PurplexRulesPolicy* policy);
+int32_t        purplex_rules_policy_debug(const PurplexRulesPolicy* policy);                     /* LDAP settings.debug, 그 밖 0 */
+const char*    purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index);   /* 이름 없으면 "", 범위 밖 NULL */
+const char*    purplex_rules_policy_rule_json(const PurplexRulesPolicy* policy, size_t index);   /* 범위 밖 NULL */
+int32_t        purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index);/* RPC verbose, 그 밖·범위 밖 0 */
+int32_t        purplex_rules_evaluate_ldap(const PurplexRulesPolicy* policy, const PurplexRulesLdapRequest* request, PurplexRulesDecision* decision);
+int32_t        purplex_rules_evaluate_rpc(const PurplexRulesPolicy* policy, const PurplexRulesRpcCall* call, PurplexRulesDecision* decision);
+```
+
+| 쓰는 곳 | 바인딩하는 함수 |
+| --- | --- |
+| 에이전트(C#, P/Invoke) | 기본 6개 + RULE-001 12개 = 18개. 판정 함수는 부르지 않음(D-1) |
+| 후킹 DLL(Phase 2·3, 링크) | 정책 컴파일·판정 11개와 결과 조회·해제 |
 
 ## 동작
 
+### 공통
+
 - **버전**: `purplex_rules_abi_version()`은 1을 돌려줍니다.
-- **validate 인수 오류**: `input`이 NULL, `result`가 NULL, `bytes`가 NULL인데 `length`가 0보다 큼, `expected_kind`가 0~3 밖이면 `-1`을 돌려주고 `result`가 NULL이 아니면 `*result`를 NULL로 둡니다. `bytes`가 NULL이고 `length`가 0인 입력은 정상 호출입니다.
-- **정상 호출**: 상태 `0`, `*result`에 결과 개체. 문서가 거부돼도 `0`입니다(문서 판정과 호출 실패를 구분).
-- **크기 규칙**: `length`가 0이면 거부이고 오류는 `offset 0: 문서가 비어 있습니다` 하나입니다. 1,048,576바이트(1MB)를 넘으면 거부이고 오류는 `offset 1048576: 문서 크기가 상한 1048576바이트를 넘었습니다 (<length>바이트)` 하나입니다. 1,048,576바이트 이하에는 이 오류가 없습니다.
-- **Phase 0 임시 규칙**: 위 둘에 걸리지 않은 문서는 내용과 `expected_kind`에 관계없이 통과(오류 0개)입니다. Phase 1 RULE 스펙이 대체합니다. Phase 0 테스트는 `contracts/rules/`의 빈 규칙 문서만 "통과"로 단언합니다.
-- **NULL·범위 밖 조회**: NULL 결과 개체에 판정은 `0`(거부), 오류 수 `0`, 오류 문자열 NULL입니다. 범위 밖 오류 번호도 NULL입니다. `purplex_rules_result_free(NULL)`은 아무 일도 하지 않습니다.
-- **오류 형식**: `<위치>: <이유>`(FR-RULE-16).
+- **정상 호출**: 검증·정규화·컴파일은 어떤 문서든 상태 `0`과 결과 개체를 돌려줍니다. 문서가 거부돼도 `0`이며(문서 판정과 호출 실패를 구분), 거부된 결과는 오류가 1개 이상, 통과한 결과는 0개입니다.
+- **입력**: UTF-8(BOM 허용)이고 출력 문자열은 UTF-8 NUL 종료입니다. 오류·경고 형식은 `<위치>: <이유>`(FR-RULE-16, 문구는 `docs/dev/rule-format.md` 7절).
+- **NULL·범위 밖 조회**: NULL 결과 개체에 판정 `0`(거부), 개수 `0`, 문자열 NULL, kind `0`, 해시 `0`, 정규화 바이트 NULL·길이 0입니다. 범위 밖 번호도 NULL·0입니다. 정책 조회 함수는 NULL 정책에 0·NULL입니다. `purplex_rules_result_free(NULL)`·`purplex_rules_policy_free(NULL)`은 아무 일도 하지 않습니다.
+
+### 검증 `purplex_rules_validate`
+
+- **인수 오류**(-1, `result`가 NULL이 아니면 `*result` = NULL): `input`·`result` NULL, `bytes`가 NULL인데 `length` > 0, `expected_kind`가 0~3 밖. `bytes` NULL·`length` 0은 정상 호출(빈 문서 거부)입니다.
+- 검증 1~5단계(`docs/dev/rule-format.md` 5절)를 합니다. 길이 0은 `offset 0: 문서가 비어 있습니다`, 1MB 초과는 `offset 1048576: 문서 크기가 상한 1048576바이트를 넘었습니다 (<length>바이트)` 하나입니다.
+- 결과에는 판정·오류·경고·요약(kind·version·규칙 수)·조회 목록이 있고, 정규화 바이트·해시는 NULL·0입니다.
+- Phase 0의 임시 규칙(AGT-001 BR-6, 크기만 보고 통과)은 RULE-001이 대체했습니다.
+
+### 정규화 `purplex_rules_normalize`
+
+- **인수 오류**(-1, `*result` = NULL): `input`·`result` NULL, `document`가 위 검증 인수 오류, `sid_entry_count` > 0인데 `sid_entries` NULL, 원소의 `name`·`sid` NULL, `sid`가 SID 문자열이 아님, 표 안에 바이트가 같은 `name` 둘, `default_updated_at`이 −62135596800~253402300799(0001-01-01T00:00:00Z~9999-12-31T23:59:59Z) 밖.
+- **SID 표**: 조회 목록 값과 바이트가 같은 이름에만 쓰입니다. LDAP 그룹 이름이 표에 없으면 이름을 그대로 두고 경고, RPC SDDL 별칭이 표에 없으면 문서 거부입니다.
+- **기본 시각**: `metadata.updatedAt`이 없을 때 정규화 문서에 적을 시각입니다. 에이전트 래퍼는 시각 값(오프셋 포함)을 받아 UTC Unix 초로 넘기며 1초 미만은 내림입니다(1969-12-31T23:59:59.5Z → −1).
+- 통과하면 정규화 바이트(`docs/dev/rule-format.md` 6절)와 해시(FNV-1a 64)가 있습니다.
+- **흐름**: ① `validate`(또는 빈 표로 `normalize`) → 조회 목록 → ② 에이전트가 OS로 조회(조회 실패한 이름은 표에서 뺌) → ③ SID 표를 넣어 `normalize` → 정규화 바이트·해시를 공유 메모리에 씀.
+
+### 정책 컴파일 `purplex_rules_policy_compile`
+
+- **인수 오류**(-1, `*result`·`*policy` = NULL): `input`·`result`·`policy` NULL, `input`이 검증 인수 오류, `expected_kind`가 1·2가 아님(`RpcPlatformFilterSet`은 컴파일하지 않음).
+- 입력이 정규화 문서인지 먼저 재읽기로 확인합니다: 빈 SID 표·기본 시각 0으로 다시 정규화해 거부되거나 한 바이트라도 다르면 정책을 만들지 않고 그 이유를 결과 오류로 둡니다(`문서: 정규화 문서가 아닙니다 (offset <n>에서 다름)` 등).
+- 상태 0이면 `*result`는 언제나 있고 `*policy`는 통과일 때만 NULL이 아닙니다. 둘은 따로 해제합니다. 통과 결과의 경고·요약·해시는 정규화 결과와 같고, 정규화 바이트는 NULL·0입니다.
+- 정책 해시는 입력 바이트 전체의 FNV-1a 64로, 에이전트가 정규화 결과에서 받은 해시와 같습니다.
+- 정책은 입력 버퍼·결과 개체를 가리키지 않습니다. 컴파일 뒤 둘을 해제해도 정책은 그대로 쓸 수 있고, 정책끼리도 독립입니다.
+- `purplex_rules_policy_rule_json`은 정규화 문서의 그 규칙 객체 바이트 그대로(한 줄, `name`이 있으면 맨 앞, NUL 종료)이며, 이벤트 `matched_rule_json`에 그대로 실립니다(FR-COLLECT-08).
+
+### 판정 `purplex_rules_evaluate_ldap`·`purplex_rules_evaluate_rpc`
+
+- **인수 오류**(-1): 정책·요청·결과 포인터 NULL, 정책 kind와 함수 종류가 다름, LDAP 작업 종류가 1~7 밖, 범위가 0~3 밖, `length` > 0인데 `data` NULL인 글자, `attribute_count` > 0인데 `attributes` NULL, 예약 칸이 0이 아님.
+- 상태가 0이 아니면(-1, -3) `decision`이 NULL이 아닐 때 **allow, 기록 1, Overrode 0, 대표 -1, 면제 대표 -1**로 채웁니다(fail-open, 기록으로 드러냄).
+- 요청 글자 값에는 길이 상한이 없습니다(호출자가 FR-LDAP-16의 1MiB 상한을 지킴).
+- 판정 규칙은 `docs/dev/rule-semantics.md`입니다.
 
 ## 안전 규칙
 
-- **예외**: 모든 내보낸 함수는 본문 전체를 예외 울타리(`purplex-rules/core/export_fence.h`)로 감쌉니다. `std::bad_alloc`은 상태 `-2`, 그 밖의 C++ 예외는 `-3`이며 `*result`는 NULL이고 할당한 것은 해제됩니다. 상태를 돌려주지 않는 함수는 위의 안전한 값(거부/0/NULL)을 돌려줍니다. SEH(접근 위반 등)는 잡지 않습니다(`/EHsc`). LSASS 안에서 메모리 손상을 삼키고 계속 도는 것보다 멈추는 쪽을 택한 결정이며, FR-RULE-28의 "모두 잡아"가 SEH를 포함하는지는 Phase 1 퍼징 결과와 함께 다시 정합니다.
-- **수명**: 오류 문자열 포인터는 같은 결과 개체를 해제할 때까지 유효합니다. 해제한 뒤 접근은 정의하지 않습니다.
-- **전역 상태**: 바꿀 수 있는 전역 상태를 두지 않습니다(같은 DLL을 에이전트·LSASS·RPC 프로세스가 함께 씀). 서로 다른 결과 개체는 서로 다른 스레드에서 써도 됩니다. 한 결과 개체를 동시에 해제·조회하지 않는 것은 호출자 책임입니다.
-- **할당 위치**: LSASS·RPC 프로세스 안에서는 규칙 수신 스레드에서만 부릅니다(hook 경로에서 부르지 않음, FR-RULE-28).
-- **해제**: 결과 개체는 `delete`·`free`가 아니라 반드시 `purplex_rules_result_free`로 해제합니다.
+- **예외**: 모든 내보낸 함수는 본문 전체를 예외 울타리(`purplex-rules/core/export_fence.h`)로 감쌉니다. `std::bad_alloc`은 상태 `-2`, 그 밖의 C++ 예외는 `-3`이며 `*result`·`*policy`는 NULL이고 할당한 것은 해제됩니다. 상태를 돌려주지 않는 함수는 위의 안전한 값(거부/0/NULL)을 돌려줍니다.
+- **SEH**: 잡지 않습니다(`/EHsc`). LSASS 안에서 접근 위반을 삼키면 손상된 힙으로 계속 돌 수 있어 멈추는 쪽을 택했습니다(RULE-001 Q8). 접근 위반이 없다는 것은 고정 시드 퍼징과 최악 입력 테스트로 보입니다.
+- **상한**: 문서 1MB, 중첩 깊이 32, 규칙 8,192개, 검색 조건식 깊이 32·항목 512. 재귀 깊이는 입력 크기와 관계없이 32로 묶입니다.
+- **수명**: 결과 개체의 문자열·바이트 포인터는 그 결과 개체를 해제할 때까지, 정책의 이름·JSON 포인터는 그 정책을 해제할 때까지 유효합니다. 해제한 뒤 접근은 정의하지 않습니다.
+- **전역 상태**: 바꿀 수 있는 전역 상태를 두지 않습니다(같은 DLL을 에이전트·LSASS·RPC 프로세스가 함께 씀).
+- **스레드**: 서로 다른 결과 개체는 서로 다른 스레드에서 써도 됩니다. 한 결과 개체를 동시에 해제·조회하지 않는 것은 호출자 책임입니다. 정책은 불변이라 여러 스레드가 한 정책으로 동시에 판정해도 각 판정은 혼자 부른 것과 같습니다. 판정 중인 정책을 해제하지 않는 것(교체 뒤 해제 시점)은 호출자(Phase 2·3) 책임입니다.
+- **부르는 스레드**: LSASS·RPC 프로세스 안에서 검증·정규화·컴파일은 규칙 수신 스레드에서만 부릅니다. 요청 스레드(hook 경로)에서는 판정 함수만 부릅니다.
+- **판정 경로**: 판정 함수는 정책을 바꾸지 않고 잠금·파일·네트워크·OS 조회·힙 할당을 하지 않습니다(FR-LDAP-14). 스택은 판정 한 번에 64KiB 이하입니다. 요청자 SID 공급 함수는 요청당 최대 한 번, 필요할 때만 부릅니다.
+- **공급 함수 예외 계약**(RULE-002 BR-42): 공급 함수는 C++ 예외나 `longjmp`로 판정 함수 밖으로 빠져나가면 안 됩니다. hook 쪽은 공급 함수를 예외가 나가지 않는 경계로 감쌉니다. 그래도 C++ 예외가 나오면 판정 함수가 밖으로 내보내지 않고 상태 `-3`(`std::bad_alloc`은 `-2`)과 BR-40 결과(allow, 기록 1, 대표·면제 규칙 -1)를 돌려주며 공급 함수를 다시 부르지 않습니다. SEH는 잡지 않습니다.
+- **해제**: 결과 개체·정책은 `delete`·`free`가 아니라 반드시 `purplex_rules_result_free`·`purplex_rules_policy_free`로 해제합니다.
 - **CRT**: 정적 링크입니다. 빌드 스크립트가 VC++ 런타임 DLL을 가져오지 않는지 검사합니다(NFR-05).
-
-## Phase 1 예고
-
-같은 결과 개체에 경고 목록, 정규화 JSON(`const uint8_t*` + 길이), 요약(kind·`metadata.version`·규칙 수) 조회 함수를 **추가**합니다. 기존 함수의 시그니처와 의미는 바꾸지 않고, 바꿔야 하면 ABI 버전을 올리고 세 쪽을 한 변경에서 고칩니다.
 
 ## 테스트
 
-- 네이티브: `purplex-rules/tests/`(`purplex-rules-tests`). 예외 울타리는 `export_fence_tests.cpp`.
-- fixture: `contracts/rules/ldap-empty.json`, `contracts/rules/rpc-empty.json`을 네이티브와 C# 래퍼가 같은 방식으로 검증합니다.
+- 네이티브: `purplex-rules/tests/`(`purplex-rules-tests`). 예외 울타리는 `export_fence_tests.cpp`. 판정 성능은 `purplex-rules-perf-tests`(라벨 `perf`, 게이트·기본 test preset 제외, Release에서 `ctest --preset perf`로 손으로 실행).
+- fixture: `contracts/rules/`(빈 문서, 부록 B 예시, `extra/`, `normalize-context.tsv`)를 네이티브와 C# 래퍼가 같은 방식으로 검증·정규화해 같은 바이트·해시·오류를 확인합니다(`contracts/rules/README.md`).

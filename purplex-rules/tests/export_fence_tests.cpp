@@ -22,7 +22,7 @@ template <typename Body> int32_t run_and_expect_no_escape(Body&& body) {
 
 } // namespace
 
-// Scenario: AGT-001/S-08
+// Scenario: AGT-001/S-08 내보내기 울타리는 C++ 예외를 상태 코드로 바꾼다.
 PURPLEX_TEST(fence_turns_bad_alloc_into_out_of_memory) {
     // Given
     // When
@@ -31,19 +31,19 @@ PURPLEX_TEST(fence_turns_bad_alloc_into_out_of_memory) {
     check_that(status == PURPLEX_RULES_OUT_OF_MEMORY);
 }
 
-// Scenario: AGT-001/S-08
+// Scenario: AGT-001/S-08 내보내기 울타리는 C++ 예외를 상태 코드로 바꾼다.
 PURPLEX_TEST(fence_turns_runtime_error_into_internal_error) {
     const int32_t status = run_and_expect_no_escape([] { throw std::runtime_error("boom"); });
     check_that(status == PURPLEX_RULES_INTERNAL_ERROR);
 }
 
-// Scenario: AGT-001/S-08
+// Scenario: AGT-001/S-08 내보내기 울타리는 C++ 예외를 상태 코드로 바꾼다.
 PURPLEX_TEST(fence_turns_a_non_standard_exception_into_internal_error) {
     const int32_t status = run_and_expect_no_escape([] { throw 7; });
     check_that(status == PURPLEX_RULES_INTERNAL_ERROR);
 }
 
-// Scenario: AGT-001/S-08
+// Scenario: AGT-001/S-08 내보내기 울타리는 C++ 예외를 상태 코드로 바꾼다.
 PURPLEX_TEST(fence_returns_ok_when_the_body_does_not_throw) {
     bool ran = false;
     const int32_t status = run_and_expect_no_escape([&ran] { ran = true; });

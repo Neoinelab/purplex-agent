@@ -8,6 +8,7 @@ public sealed class StaticStateRuleTests
 {
     private const string Samples = "Purplex.Agent.Architecture.Tests.Samples.StaticState";
 
+    // Scenario: HAR-001/S-17 쓰기 가능한 정적 필드·속성과 가변 컬렉션을 잡는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-17")]
     public void Check_WritableStaticsAndMutableCollections_ReportsEachMember()
@@ -28,6 +29,7 @@ public sealed class StaticStateRuleTests
             Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-18 불변 정적 멤버는 허용된다
     [Fact]
     [Trait("Scenario", "HAR-001/S-18")]
     public void Check_ConstantsReadOnlyImmutableAndGetterOnly_ReportsNothing()

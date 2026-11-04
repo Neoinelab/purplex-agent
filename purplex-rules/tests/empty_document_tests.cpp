@@ -3,7 +3,7 @@
 #include "native_test.h"
 #include "rules_call.h"
 
-// Scenario: AGT-001/S-03
+// Scenario: AGT-001/S-03 길이 0 문서는 거부되고 오류 하나를 낸다.
 PURPLEX_TEST(zero_length_document_is_rejected_with_one_error) {
     // Given
     const PurplexRulesInput input{nullptr, 0, PURPLEX_RULES_KIND_ANY};

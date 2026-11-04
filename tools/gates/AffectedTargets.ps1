@@ -29,8 +29,6 @@ $script:ContractRules = @{
 }
 $script:IgnoredPath = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
 $script:NativeSource = '^purplex-(rules|hostkit|ldap|rpc)/.+\.(cpp|cc|cxx|c|h|hpp|inl)$'
-# clean-room 이름 검사 대상(기존 제품과 식별자가 닮지 않았는지). 소스·계약·proto.
-$script:CleanroomSource = '\.(cs|cpp|cc|cxx|c|h|hpp|inl|proto)$'
 $script:SpecTraceInputs = '^docs/specs/|^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|tools)/tests/|^docs/e2e-test-scenario\.md$|^tools/check-spec-trace\.ps1$'
 
 # 하네스 도구 → 그 도구의 자체 테스트. Strip.ps1 은 메트릭·네이티브 설계·무결성 검사가 함께 씁니다.
@@ -129,7 +127,8 @@ function Add-OtherTargets
 	{
 		[void]$Sets.MetricFiles.Add($File)
 	}
-	if ($File -match $script:CleanroomSource -and $File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install|contracts)/' -and $File -notmatch '(^|/)tests?/|\.Tests/')
+	# check-cleanroom 은 대상 폴더의 모든 파일 경로(테스트 포함)와 코드·CMake 내용을 보므로 확장자·tests 로 거르지 않습니다.
+	if (($File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install|contracts)/' -or $File -match '^(CMakeLists\.txt|CMakePresets\.json)$') -and $File -notmatch $script:IgnoredPath -and $File -notmatch '^install/publish/')
 	{
 		[void]$Sets.CleanroomFiles.Add($File)
 	}

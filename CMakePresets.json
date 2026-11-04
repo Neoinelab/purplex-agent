@@ -21,13 +21,23 @@
       "name": "debug",
       "configurePreset": "msvc-x64",
       "configuration": "Debug",
-      "output": { "outputOnFailure": true }
+      "output": { "outputOnFailure": true },
+      "filter": { "exclude": { "label": "perf" } }
     },
     {
       "name": "release",
       "configurePreset": "msvc-x64",
       "configuration": "Release",
-      "output": { "outputOnFailure": true }
+      "output": { "outputOnFailure": true },
+      "filter": { "exclude": { "label": "perf" } }
+    },
+    {
+      "name": "perf",
+      "displayName": "성능 측정(Release, 라벨 perf만)",
+      "configurePreset": "msvc-x64",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "filter": { "include": { "label": "perf" } }
     }
   ]
 }

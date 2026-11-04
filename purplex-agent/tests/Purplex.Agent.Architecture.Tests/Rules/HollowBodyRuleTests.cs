@@ -9,6 +9,7 @@ public sealed class HollowBodyRuleTests
 {
     private const string Samples = "Purplex.Agent.Architecture.Tests.Samples.HollowBodies";
 
+    // Scenario: HAR-001/S-27 사용자 인터페이스의 빈 구현을 잡는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-27")]
     public void Check_EmptyCompletedTaskAndNotImplementedBodies_ReportsInterfaceMembers()
@@ -27,6 +28,7 @@ public sealed class HollowBodyRuleTests
             Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-28 프레임워크 인터페이스와 실제 문장이 있는 구현은 허용된다
     [Fact]
     [Trait("Scenario", "HAR-001/S-28")]
     public void Check_FrameworkInterfaceRealBodyAndAbstractClass_ReportsNothing()
@@ -38,6 +40,7 @@ public sealed class HollowBodyRuleTests
         Assert.Empty(violations);
     }
 
+    // Scenario: HAR-001/S-27 사용자 인터페이스의 빈 구현을 잡는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-27")]
     public void Check_BlockBodiedHollowMembers_ReportsThemInDebugAndRelease()

@@ -59,7 +59,8 @@
 
 - 테스트는 `purplex-*/tests/`의 콘솔 exe이며 CMake에서 `<모듈>-tests` 타깃으로 빌드하고 ctest로 돌립니다(종료 코드 0 = 통과). 실패 케이스를 먼저 추가하고(Red) 구현합니다.
 - 표기: 테스트는 `PURPLEX_TEST(이름)`, 단언은 `check_that(조건)`, 건너뜀은 `PURPLEX_SKIP(이름)`(테스트 무결성 검사가 이 수를 셉니다).
-- 스펙 시나리오에서 온 테스트는 함수 바로 위에 `// Scenario: <ID>/S-NN`을 둡니다. 이 줄과 `// Given`/`// When`/`// Then`은 영어·ID만 씁니다.
+- 스펙 시나리오에서 온 테스트는 함수 바로 위에 `// Scenario: <ID>/S-NN <시나리오 설명>.`을 둡니다. 설명은 `scenarios.md`의 `Scenario:`/`Scenario Outline:` 문장을 그대로 옮깁니다. 시나리오가 둘이면 줄도 둘입니다.
+- 테스트 코드의 주석은 모두 한국어로 씁니다. `Scenario:`·`Given`·`When`·`Then`·`And`는 표지어라 그대로 두고 뒤 문장을 한국어로 씁니다(`// Given 빈 LDAP 문서가 있다.`).
 - `host/` hook 본체는 자동 테스트가 없습니다. 로직을 추가해야 하면 먼저 `core/`의 테스트 가능한 단위로 빼냅니다. hook 동작 자체는 `@manual` 시나리오입니다.
 
 ## 형식·인코딩

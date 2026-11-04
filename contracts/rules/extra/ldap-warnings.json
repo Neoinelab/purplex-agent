@@ -1,0 +1,9 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    { "name": "옛 표기", "action": "deny", "match": { "operations": ["search"], "filter": "(cn=a" } },
+    { "name": "x", "action": "block" },
+    { "name": "x", "action": "block" }
+  ]
+}

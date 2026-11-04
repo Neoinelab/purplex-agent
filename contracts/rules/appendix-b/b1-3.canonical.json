@@ -1,0 +1,1 @@
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[{"name":"SPN 열거 차단","description":"서비스 계정 목록을 훑는 검색을 막는다","action":"block","audit":true,"match":{"operations":["search"],"filter":"(servicePrincipalName=*)"},"except":{"groups":["S-1-5-21-1111111111-2222222222-3333333333-1106"]}}]}

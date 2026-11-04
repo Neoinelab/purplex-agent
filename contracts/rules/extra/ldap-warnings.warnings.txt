@@ -1,0 +1,3 @@
+rules[0].action: deny를 block으로 바꿔 적용합니다
+rules[0].match.filter: 검색 조건식을 해석하지 못해 글자 포함 비교로 대신합니다
+rules[2].name: 'x' 이름이 rules[1]과 겹칩니다

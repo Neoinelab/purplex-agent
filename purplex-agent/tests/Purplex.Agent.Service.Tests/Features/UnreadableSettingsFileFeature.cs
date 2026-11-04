@@ -20,6 +20,7 @@ public sealed class UnreadableSettingsFileFeature : IDisposable
     private readonly AgentHarness _harness = AgentHarness.WithEmptyApplicationFolder();
     private string? _securedPath;
 
+    // Scenario: AGT-001/S-38 읽을 수 없는 설정 파일은 경로만 담은 설정 오류다
     [Theory]
     [Trait("Scenario", "AGT-001/S-38")]
     [InlineData(UnreadableState.BrokenJson)]

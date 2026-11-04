@@ -8,6 +8,7 @@ public sealed class InterfaceDefaultRuleTests
 {
     private const string Samples = "Purplex.Agent.Architecture.Tests.Samples.InterfaceDefaults";
 
+    // Scenario: HAR-001/S-25 default 구현과 정적 비추상 멤버를 잡는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-25")]
     public void Check_DefaultBodiesAndStaticNonAbstract_ReportsMemberNames()
@@ -21,6 +22,7 @@ public sealed class InterfaceDefaultRuleTests
             Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-26 추상 멤버·static abstract·const는 허용된다
     [Fact]
     [Trait("Scenario", "HAR-001/S-26")]
     public void Check_AbstractStaticAbstractAndConst_ReportsNothing()

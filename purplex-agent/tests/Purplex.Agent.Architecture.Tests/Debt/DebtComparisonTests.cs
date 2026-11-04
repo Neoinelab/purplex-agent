@@ -6,6 +6,7 @@ public sealed class DebtComparisonTests
 {
     private static readonly DesignRule StaticRule = DesignRules.Get("A4");
 
+    // Scenario: HAR-001/S-04 위반 집합과 부채 목록이 같으면 통과한다
     [Theory]
     [Trait("Scenario", "HAR-001/S-04")]
     [InlineData(new string[0], new string[0])]
@@ -17,6 +18,7 @@ public sealed class DebtComparisonTests
         Assert.Equal("", report);
     }
 
+    // Scenario: HAR-001/S-05 새 위반은 규칙 머리와 함께 실패한다
     [Fact]
     [Trait("Scenario", "HAR-001/S-05")]
     public void Report_NewViolations_ListsSortedKeysWithDetailUnderRuleHead()
@@ -32,6 +34,7 @@ public sealed class DebtComparisonTests
             report);
     }
 
+    // Scenario: HAR-001/S-06 해소된 부채가 목록에 남아 있으면 실패한다
     [Fact]
     [Trait("Scenario", "HAR-001/S-06")]
     public void Report_DebtNoLongerViolated_AsksToRemoveIt()
@@ -44,6 +47,7 @@ public sealed class DebtComparisonTests
         Assert.Equal(2, lines.Length);
     }
 
+    // Scenario: HAR-001/S-07 새 위반·해소·중복이 함께 있으면 세 블록을 정해진 순서로 쓴다
     [Fact]
     [Trait("Scenario", "HAR-001/S-07")]
     public void Report_NewResolvedAndDuplicate_WritesThreeBlocksInOrder()
@@ -62,6 +66,7 @@ public sealed class DebtComparisonTests
             report);
     }
 
+    // Scenario: HAR-001/S-08 한 블록이 30건을 넘으면 나머지를 한 줄로 줄인다
     [Fact]
     [Trait("Scenario", "HAR-001/S-08")]
     public void Report_MoreThanThirtyInBlock_SummarizesRemainder()

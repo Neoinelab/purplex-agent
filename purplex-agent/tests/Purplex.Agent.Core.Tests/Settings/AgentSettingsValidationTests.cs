@@ -11,6 +11,7 @@ public sealed class AgentSettingsValidationTests
         MachineName = "DC01",
     };
 
+    // Scenario: AGT-001/S-22 잘못된 값은 정해진 메시지의 설정 오류다
     [Theory]
     [Trait("Scenario", "AGT-001/S-22")]
     [InlineData("ProtectionMode", "All", "Ldap, Rpc, Both")]
@@ -30,6 +31,7 @@ public sealed class AgentSettingsValidationTests
         Assert.Equal($"설정 오류: Agent:{key} 값 '{value}'이(가) 올바르지 않습니다 (허용: {allowed})", message);
     }
 
+    // Scenario: AGT-001/S-22 잘못된 값은 정해진 메시지의 설정 오류다
     [Theory]
     [Trait("Scenario", "AGT-001/S-22")]
     [InlineData("0")]
@@ -44,6 +46,7 @@ public sealed class AgentSettingsValidationTests
         Assert.NotNull(result.Settings);
     }
 
+    // Scenario: AGT-001/S-22 잘못된 값은 정해진 메시지의 설정 오류다
     [Fact]
     [Trait("Scenario", "AGT-001/S-22")]
     public void Create_EnumValuesInOtherCase_AreAcceptedAndNormalized()

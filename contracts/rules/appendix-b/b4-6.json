@@ -1,0 +1,1 @@
+{ "rules": [ { "name": "잘못된 문법", "action": "block", } ] }

@@ -1,0 +1,13 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    {
+      "name": "SPN 열거 차단",
+      "description": "서비스 계정 목록을 훑는 검색을 막는다",
+      "action": "block",
+      "match": { "operations": ["search"], "filter": "(servicePrincipalName=*)" },
+      "except": { "groups": ["CORP\\SPN Admins"] }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ public sealed class RecordMutabilityRuleTests
 {
     private const string Samples = "Purplex.Agent.Architecture.Tests.Samples.RecordMutability";
 
+    // Scenario: HAR-001/S-20 record의 init 아닌 setter와 가변 필드를 잡는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-20")]
     public void Check_RecordSettersAndFields_ReportsEachMutableMember()
@@ -26,6 +27,7 @@ public sealed class RecordMutabilityRuleTests
             Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-21 불변 record와 일반 클래스는 허용된다
     [Fact]
     [Trait("Scenario", "HAR-001/S-21")]
     public void Check_ImmutableRecordsAndPlainClass_ReportsNothing()

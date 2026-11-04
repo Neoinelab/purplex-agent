@@ -23,7 +23,7 @@ internal sealed class NativeModuleHandle : SafeHandleZeroOrMinusOneIsInvalid
         }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or FileNotFoundException)
         {
-            throw new RulesLibraryException($"purplex-rules.dll을 불러올 수 없습니다: {fullPath} ({ex.Message})", ex);
+            throw RulesLibraryLoadError.Create(fullPath, ex);
         }
     }
 

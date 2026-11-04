@@ -13,6 +13,7 @@ public sealed class DeployedSettingsFilesTests
         AllowTrailingCommas = true,
     };
 
+    // Scenario: AGT-001/S-25 배포하는 설정 파일에는 고객 값이 없고 프로필 파일은 MetricsPort만 바꾼다
     [Theory]
     [Trait("Scenario", "AGT-001/S-25")]
     [InlineData("appsettings.json")]
@@ -26,6 +27,7 @@ public sealed class DeployedSettingsFilesTests
         Assert.All(ForbiddenFragments, fragment => Assert.DoesNotContain(fragment, text, StringComparison.OrdinalIgnoreCase));
     }
 
+    // Scenario: AGT-001/S-25 배포하는 설정 파일에는 고객 값이 없고 프로필 파일은 MetricsPort만 바꾼다
     [Fact]
     [Trait("Scenario", "AGT-001/S-25")]
     public void BaseFile_HasOnlyAnAgentSectionWithoutValues()
@@ -38,6 +40,7 @@ public sealed class DeployedSettingsFilesTests
         Assert.Empty(ScalarValues(document.RootElement));
     }
 
+    // Scenario: AGT-001/S-25 배포하는 설정 파일에는 고객 값이 없고 프로필 파일은 MetricsPort만 바꾼다
     [Theory]
     [Trait("Scenario", "AGT-001/S-25")]
     [InlineData("appsettings.Local.json", "9101")]

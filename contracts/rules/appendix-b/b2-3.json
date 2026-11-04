@@ -1,0 +1,10 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "name": "EFSRPC 차단 - lsarpc 경유", "action": "block",
+      "match": { "uuid": "c681d488-d850-11d0-8c52-00c04fd90f7e" } },
+    { "name": "EFSRPC 차단 - efsrpc 파이프", "action": "block",
+      "match": { "uuid": "df1941c5-fe89-4e79-bf10-463657acf44d" } }
+  ]
+}

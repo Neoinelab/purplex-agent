@@ -1,0 +1,24 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    {
+      "name": "정찰 속성 검색 차단",
+      "action": "block",
+      "match": {
+        "operations": ["search"],
+        "attributes": ["adminCount", "msDS-AllowedToDelegateTo",
+                       "msDS-AllowedToActOnBehalfOfOtherIdentity", "userPassword", "unixUserPassword"]
+      }
+    },
+    {
+      "name": "정찰 속성 검색 허용 - 보안팀 점검 서버",
+      "action": "allow",
+      "match": {
+        "operations": ["search"],
+        "attributes": ["adminCount", "msDS-AllowedToDelegateTo", "msDS-AllowedToActOnBehalfOfOtherIdentity"],
+        "ips": ["10.0.50.10", "10.0.50.11"]
+      }
+    }
+  ]
+}

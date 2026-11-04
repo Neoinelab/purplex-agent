@@ -1,0 +1,12 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "name": "DRSUAPI 허용 - DC1", "action": "allow",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "ip": "10.0.0.1" } },
+    { "name": "DRSUAPI 허용 - DC2", "action": "allow",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "ip": "10.0.0.2" } },
+    { "name": "DRSUAPI 차단 - 그 밖", "action": "block",
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2" } }
+  ]
+}

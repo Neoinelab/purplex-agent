@@ -18,6 +18,7 @@ public sealed class SettingsLayeringFeature : IDisposable
 {
     private readonly AgentHarness _harness = AgentHarness.WithEmptyApplicationFolder();
 
+    // Scenario: AGT-001/S-19 뒤 계층이 앞 계층을 덮는다
     [Theory]
     [Trait("Scenario", "AGT-001/S-19")]
     [InlineData(SettingsLayer.BaseFile, 1001)]
@@ -36,6 +37,7 @@ public sealed class SettingsLayeringFeature : IDisposable
         ThenMetricsPortIs(expectedPort, loaded);
     }
 
+    // Scenario: AGT-001/S-20 정해진 다섯 출처 밖의 설정은 반영되지 않는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-20")]
     public void SourcesOutsideTheFiveLayers_AreNotApplied()
@@ -50,6 +52,7 @@ public sealed class SettingsLayeringFeature : IDisposable
         ThenMetricsPortIs(9101, loaded);
     }
 
+    // Scenario: AGT-001/S-21 프로필이 MetricsPort를 정한다
     [Theory]
     [Trait("Scenario", "AGT-001/S-21")]
     [InlineData(null, AgentProfile.Local, 9101)]
@@ -70,6 +73,7 @@ public sealed class SettingsLayeringFeature : IDisposable
         ThenMetricsPortIs(expectedPort, loaded);
     }
 
+    // Scenario: AGT-001/S-21 프로필이 MetricsPort를 정한다
     [Fact]
     [Trait("Scenario", "AGT-001/S-21")]
     public void UnknownProfile_IsASettingsError()

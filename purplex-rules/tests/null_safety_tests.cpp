@@ -3,7 +3,7 @@
 #include "native_test.h"
 #include "rules_call.h"
 
-// Scenario: AGT-001/S-07
+// Scenario: AGT-001/S-07 결과 조회 함수는 NULL과 범위 밖에 안전하다.
 PURPLEX_TEST(accessors_on_a_null_result_return_safe_values) {
     // Given 널 결과 객체.
     PurplexRulesResult* none = nullptr;
@@ -17,7 +17,7 @@ PURPLEX_TEST(accessors_on_a_null_result_return_safe_values) {
     check_that(error == nullptr);
 }
 
-// Scenario: AGT-001/S-07
+// Scenario: AGT-001/S-07 결과 조회 함수는 NULL과 범위 밖에 안전하다.
 PURPLEX_TEST(error_lookup_outside_the_range_returns_null) {
     // Given 오류가 정확히 하나인 실제 결과.
     const PurplexRulesInput input{nullptr, 0, PURPLEX_RULES_KIND_ANY};
@@ -34,7 +34,7 @@ PURPLEX_TEST(error_lookup_outside_the_range_returns_null) {
     check_that(far_outside == nullptr);
 }
 
-// Scenario: AGT-001/S-07
+// Scenario: AGT-001/S-07 결과 조회 함수는 NULL과 범위 밖에 안전하다.
 PURPLEX_TEST(freeing_a_null_result_does_nothing) {
     // Given
     PurplexRulesResult* none = nullptr;

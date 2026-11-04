@@ -9,6 +9,7 @@ public sealed class UsageAndHelpFeature : IDisposable
 
     private readonly AgentHarness _harness = AgentHarness.WithRulesLibrary();
 
+    // Scenario: AGT-001/S-16 사용 오류와 읽을 수 없는 파일은 종료 코드 2다
     [Theory]
     [Trait("Scenario", "AGT-001/S-16")]
     [InlineData("validate")]
@@ -24,6 +25,7 @@ public sealed class UsageAndHelpFeature : IDisposable
         Assert.Contains("사용법: purplex-agent validate <파일>", _harness.Captured.ErrorText, StringComparison.Ordinal);
     }
 
+    // Scenario: AGT-001/S-16 사용 오류와 읽을 수 없는 파일은 종료 코드 2다
     [Fact]
     [Trait("Scenario", "AGT-001/S-16")]
     public async Task ValidateWithMissingFile_ExitsWithCodeTwoAndReadFailureLine()
@@ -37,6 +39,7 @@ public sealed class UsageAndHelpFeature : IDisposable
         Assert.Contains($"파일을 읽을 수 없습니다: {missing} (", _harness.Captured.ErrorText, StringComparison.Ordinal);
     }
 
+    // Scenario: AGT-001/S-17 도움말과 알 수 없는 명령
     [Theory]
     [Trait("Scenario", "AGT-001/S-17")]
     [InlineData("--help")]
@@ -53,6 +56,7 @@ public sealed class UsageAndHelpFeature : IDisposable
         ThenNoLaterPhaseCommandIsMentioned();
     }
 
+    // Scenario: AGT-001/S-17 도움말과 알 수 없는 명령
     [Fact]
     [Trait("Scenario", "AGT-001/S-17")]
     public async Task UnknownCommand_ExitsWithCodeTwoAndNamesTheCommand()

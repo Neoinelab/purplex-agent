@@ -1,0 +1,17 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "metadata": { "version": "v1" },
+  "rules": [
+    {
+      "name": "속성 차단",
+      "action": "block",
+      "match": {
+        "operations": ["search"],
+        "ips": ["10.0.0.5/24"],
+        "attributes": ["unicodePwd"]
+      },
+      "except": { "users": ["CORP\\svc-backup"] }
+    }
+  ]
+}

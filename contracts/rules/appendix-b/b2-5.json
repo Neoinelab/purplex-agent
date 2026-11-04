@@ -1,0 +1,10 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "name": "원격 서비스 생성 허용 - 관리 서버", "action": "allow",
+      "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": 12, "ip": "10.0.70.0/28" } },
+    { "name": "원격 서비스 생성 차단", "action": "block",
+      "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": 12 } }
+  ]
+}

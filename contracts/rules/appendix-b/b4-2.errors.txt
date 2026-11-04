@@ -1,0 +1,1 @@
+rules[0]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다

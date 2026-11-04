@@ -60,5 +60,19 @@ Assert-True ((Violations @{ 'purplex-rpc/third_party/lib.h' = "int fw;`n" }).Cou
 Assert-True ((Violations @{ 'docs/notes.md' = "ldapfw 설명`n" }).Count -eq 0) '검사 대상 폴더·확장자가 아니면 제외'
 Assert-True ((Violations @{ 'purplex-agent/src/x.txt' = "ldapfw`n" }).Count -eq 0) '대상 확장자가 아니면 제외'
 
+# ---- 파일 경로·CMake ----
+$p = @(Violations @{ 'purplex-rules/tests/rpcfw_samples_tests.cpp' = "int ok = 1;`n" })
+Assert-True ($p.Count -eq 1 -and $p[0] -match 'rpcfw_samples_tests\.cpp' -and $p[0] -match '경로') '파일 이름의 금지어는 경로로 보고' ($p -join '|')
+Assert-True ((Violations @{ 'purplex-ldap/fw/x.cpp' = "int ok = 1;`n" }).Count -eq 1) '폴더 이름의 금지어도 위반'
+Assert-True ((Violations @{ 'contracts/rules/ldapfw-sample.json' = "{}`n" }).Count -eq 1) '내용을 보지 않는 확장자도 경로는 검사'
+Assert-True ((Violations @{ 'purplex-rules/tests/CMakeLists.txt' = "add_executable(t ldapfw_tests.cpp)`n" }).Count -eq 1) 'CMakeLists.txt 내용도 검사'
+Assert-True ((Violations @{ 'purplex-rpc/cmake/deps.cmake' = "set(RPCFW_ROOT x)`n" }).Count -eq 1) '.cmake 파일 내용도 검사'
+Assert-True ((Violations @{ 'purplex-ldap/build/ldapfw.cpp' = "int ok;`n" }).Count -eq 0) '빌드 산출물 경로는 제외'
+Assert-True ((Violations @{ 'purplex-agent/src/LdapFwAgentPath.cs' = "class X {}`n" } @('LdapFwAgentPath')).Count -eq 0) '경로에도 허용 목록 적용'
+Assert-True ((Violations @{ 'CMakeLists.txt' = "add_subdirectory(ldapfw)`n" }).Count -eq 1) '최상위 CMakeLists.txt 내용도 검사'
+Assert-True ((Violations @{ 'CMakePresets.json' = "{ `"name`": `"rpcfw`" }`n" }).Count -eq 1) '최상위 CMakePresets.json 내용도 검사'
+Assert-True ((Violations @{ 'README.md' = "ldapfw`n" }).Count -eq 0) '최상위의 다른 파일은 검사 대상 아님'
+Assert-True ((Violations @{ 'install/publish/ldapfw.dll' = "x" }).Count -eq 0) 'install/publish 산출물은 제외'
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

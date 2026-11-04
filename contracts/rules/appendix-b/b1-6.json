@@ -1,0 +1,12 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    {
+      "name": "서버 OU 객체 삭제 보호",
+      "action": "block",
+      "match": { "operations": ["delete", "modifydn"], "dn": "OU=Servers,DC=corp,DC=local" },
+      "except": { "users": ["CORP\\svc-deploy"], "ips": ["10.0.20.5"] }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    {
+      "name": "SPN 변경 차단",
+      "action": "block",
+      "match": { "operations": ["modify"], "attributes": ["servicePrincipalName"] },
+      "except": { "groups": ["CORP\\Domain Admins"] }
+    },
+    {
+      "name": "리소스 기반 위임(RBCD) 설정 차단",
+      "action": "block",
+      "match": { "operations": ["modify"], "attributes": ["msDS-AllowedToActOnBehalfOfOtherIdentity"] },
+      "except": { "groups": ["CORP\\Domain Admins"] }
+    }
+  ]
+}

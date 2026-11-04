@@ -42,7 +42,7 @@ void check_oversize_is_rejected_with_one_error(size_t length) {
 
 } // namespace
 
-// Scenario: AGT-001/S-05
+// Scenario: AGT-001/S-05 1MB 상한의 경계.
 PURPLEX_TEST(document_of_exactly_one_mebibyte_has_no_size_error) {
     // Given
     // When
@@ -52,12 +52,12 @@ PURPLEX_TEST(document_of_exactly_one_mebibyte_has_no_size_error) {
     check_that(!has_size_error(outcome));
 }
 
-// Scenario: AGT-001/S-05
+// Scenario: AGT-001/S-05 1MB 상한의 경계.
 PURPLEX_TEST(document_one_byte_over_the_limit_is_rejected_with_size_error) {
     check_oversize_is_rejected_with_one_error(1048577);
 }
 
-// Scenario: AGT-001/S-05
+// Scenario: AGT-001/S-05 1MB 상한의 경계.
 PURPLEX_TEST(document_of_two_mebibytes_is_rejected_with_size_error) {
     check_oversize_is_rejected_with_one_error(2097152);
 }

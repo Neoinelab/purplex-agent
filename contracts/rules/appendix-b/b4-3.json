@@ -1,0 +1,8 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    { "name": "비밀번호 속성 차단", "action": "block",
+      "match": { "operations": ["search"], "atributes": ["unicodePwd"] } }
+  ]
+}

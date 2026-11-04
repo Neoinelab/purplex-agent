@@ -20,12 +20,12 @@ void check_fixture_is_accepted(const char* relative_path, const char* expected_k
 
 } // namespace
 
-// Scenario: AGT-001/S-02
+// Scenario: AGT-001/S-02 빈 규칙 문서 fixture는 네이티브와 C#에서 똑같이 통과한다.
 PURPLEX_TEST(ldap_empty_rule_fixture_is_accepted) {
     check_fixture_is_accepted("rules/ldap-empty.json", "\"kind\": \"LdapRuleSet\"");
 }
 
-// Scenario: AGT-001/S-02
+// Scenario: AGT-001/S-02 빈 규칙 문서 fixture는 네이티브와 C#에서 똑같이 통과한다.
 PURPLEX_TEST(rpc_empty_rule_fixture_is_accepted) {
     check_fixture_is_accepted("rules/rpc-empty.json", "\"kind\": \"RpcRuleSet\"");
 }

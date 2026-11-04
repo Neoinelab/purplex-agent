@@ -10,6 +10,7 @@ public sealed class ValidateCommandFeature : IDisposable
 
     public ValidateCommandFeature() => _harness = AgentHarness.WithRulesLibrary();
 
+    // Scenario: AGT-001/S-14 빈 규칙 fixture를 validate하면 통과하고 로그 파일을 만들지 않는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-14")]
     public async Task EmptyRuleFixture_IsAcceptedAndCreatesNoLogFile()
@@ -25,6 +26,7 @@ public sealed class ValidateCommandFeature : IDisposable
         ThenWorkspaceHasNoFiles();
     }
 
+    // Scenario: AGT-001/S-15 빈 파일을 validate하면 거부와 오류 목록을 낸다
     [Fact]
     [Trait("Scenario", "AGT-001/S-15")]
     public async Task ZeroByteFile_IsRejectedWithErrorList()
@@ -38,6 +40,7 @@ public sealed class ValidateCommandFeature : IDisposable
         ThenOutputLinesAre($"거부: {path}", "  - offset 0: 문서가 비어 있습니다");
     }
 
+    // Scenario: AGT-001/S-12 실행 파일 폴더에 DLL이 없으면 다른 곳의 DLL을 쓰지 않는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-12")]
     public async Task RulesLibraryMissingFromApplicationFolder_ExitsWithCodeThree()

@@ -569,6 +569,7 @@ Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows 
 | 저장하는 규칙 파일 | 에이전트가 다시 쓴 형태(LDAP: 읽은 모델을 다시 직렬화, RPC: 한 줄 텍스트로 변환) | 받은 문서 그대로(`"*"` 유지). DLL에는 "조건 없음" 조건을 뺀 정규화 문서 **(D-23)** |
 | 속성 목록 없는(또는 `*`) search와 `attributes` 조건 | 맞지 않음(속성 block 규칙을 "모든 속성 검색"으로 피할 수 있었음) | 항상 맞음(보호 쪽) **(D-26)** |
 | IP 비교 | LDAP: 단일 IP는 글자 비교, CIDR만 범위 비교. RPC: 숫자 비교 | 둘 다 숫자 비교(표기가 달라도 같은 주소면 맞음) **(D-24)** |
+| LDAP에서 IP를 모르는 요청 | `ips` 조건이 어느 규칙에도 맞지 않음 | RPC와 같게 차단 쪽: `ips`가 있는 block에는 맞고 allow·`except.ips`에는 안 맞음(FR-RULE-33) |
 | 그룹 이름·SDDL 별칭 → SID | LDAP·RPC DLL이 LSASS·RPC 프로세스 안에서 변환 | 에이전트가 정규화할 때 변환해 SID로 보냄. DLL은 조회하지 않음 **(D-25)** |
 | 직접 편집 감지 | LDAP: 자동 감지, RPC: 감지 없음(수동 반영 필요) | 둘 다 자동 감지 |
 | 직접 편집한 잘못된 규칙 | LDAP: 일부 경고 후 적용, RPC: DLL이 그 줄만 버림 | 둘 다 문서 전체 거부, 이전 규칙 유지 **[결정 필요: D-13]** |
@@ -608,7 +609,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FR-RULE-30 | 에이전트는 검증을 마친 뒤 사람이 쓴 원본이 아니라 **정규화된(canonical) JSON**을 공유 메모리에 올린다. 정규화 규칙: 키 순서 고정, 불필요한 공백 정리(또는 일정한 들여쓰기), 중복 키 제거, 숫자·불리언·문자열 표기 통일(UTF-8, 유니코드 이스케이프 정규화), "조건 없음" 조건과 비게 된 `match`·`except` 빼기, 값 표기 통일(FR-RULE-17), IP 표준 표기(FR-RULE-33), SID 변환(FR-RULE-34). 원본 파일은 정규화하지 않고 받은 그대로 둔다(FR-RULE-18). 문서 해시는 이 정규화된 바이트로 계산한다. DLL은 같은 정규화 함수(`purplex-rules.dll`)를 거친 바이트를 받으므로 해시가 일치한다. | M |
 | FR-RULE-31 | 에이전트와 DLL은 같은 `purplex-rules.dll`을 쓰되, 저장소의 **공용 예시 파일**(부록 B)을 양쪽 테스트가 함께 읽어 "같은 문서 → 같은 규칙·같은 정규화·같은 해시"를 확인한다. 한쪽만 바꾸면 양쪽 테스트가 같이 실패하게 한다(NFR-08). | M |
 | FR-RULE-32 | DLL은 적용·거부 결과를 이벤트 파이프로 보고한다(FR-LDAP-09a). 에이전트는 자기가 쓴 일련번호·해시와 DLL이 보고한 값이 **다르거나**, 정해진 시간 안에 `config_updated`가 오지 않으면 상태를 fail(사유 `LDAP/RPC rules not applied by hook: …`)로 바꾸고 포털에 알린다. 그래서 두 파서가 어긋나도 조용히 지나가지 않는다. | M |
-| FR-RULE-33 | 판정 엔진은 IP 조건(LDAP `ips`·`except.ips`, RPC `ip`)을 **모두 숫자로 비교**한다. 규칙 값과 요청 주소를 둘 다 IPv4(32비트)·IPv6(128비트) 숫자로 바꾼 뒤, 단일 IP는 같은 숫자인지, CIDR은 범위 안인지 본다. 그래서 `2001:db8::1`과 `2001:DB8:0:0:0:0:0:1`처럼 표기만 다른 주소도 같다. 요청 주소가 IPv4 대응 IPv6(`::ffff:10.0.0.5`)이면 IPv4(`10.0.0.5`)로 보고 비교한다. 그 밖에 IPv4 규칙과 IPv6 요청은 서로 맞지 않는다. 정규화 문서에는 IP를 표준 표기(IPv4는 점 표기, IPv6는 RFC 5952 소문자 축약형)로 적는다. 요청 주소를 숫자로 바꿀 수 없으면 "IP를 모르는 호출"로 다룬다(5.3.4). | M |
+| FR-RULE-33 | 판정 엔진은 IP 조건(LDAP `ips`·`except.ips`, RPC `ip`)을 **모두 숫자로 비교**한다. 규칙 값과 요청 주소를 둘 다 IPv4(32비트)·IPv6(128비트) 숫자로 바꾼 뒤, 단일 IP는 같은 숫자인지, CIDR은 범위 안인지 본다. 그래서 `2001:db8::1`과 `2001:DB8:0:0:0:0:0:1`처럼 표기만 다른 주소도 같다. 요청 주소가 IPv4 대응 IPv6(`::ffff:10.0.0.5`)이면 IPv4(`10.0.0.5`)로 보고 비교한다. 그 밖에 IPv4 규칙과 IPv6 요청은 서로 맞지 않는다. 정규화 문서에는 IP를 표준 표기(IPv4는 점 표기, IPv6는 RFC 5952 소문자 축약형)로 적는다. 요청 주소를 숫자로 바꿀 수 없으면 "IP를 모르는 호출"로 다룬다(5.3.4). LDAP도 같아서 IP를 모르는 요청은 `ips`가 있는 block에는 맞고 allow에는 안 맞으며, `except.ips`로 면제되지 않는다(차단 쪽). | M |
 | FR-RULE-34 | 규칙 쪽 SID 변환은 **에이전트가 정규화할 때** 한다: LDAP `groups`·`except.groups`의 그룹 이름은 그 그룹의 SID로, RPC `sid`의 SDDL 별칭은 실제 SID로, SID 문자열은 표준형(`S-1-…` 대문자 `S`)으로 바꿔 정규화 문서에 적는다. 이 값들은 SID가 바뀌지 않는 값이라 미리 바꿔 둘 수 있다(그룹 SID는 그룹 객체가 있는 동안 바뀌지 않고, 이름을 바꿔도 같다). 요청마다 달라지는 값(요청자 토큰의 사용자·그룹 SID)만 DLL이 요청 때 구한다. OS 조회(이름→SID)는 에이전트가 하고 그 결과를 `purplex-rules.dll` 정규화에 입력으로 넘기므로, 규칙 해석 DLL은 OS 조회를 하지 않는 순수 로직으로 남는다(FR-RULE-10). DLL은 그룹 이름·별칭을 조회하지 않는다. 변환은 적용할 때마다(포털 배포, 파일 변경, 서비스 시작) 새로 한다. 그래서 그룹을 지우고 같은 이름으로 다시 만들면 다음 적용 때 새 SID가 반영된다. LDAP 그룹 이름을 SID로 바꾸지 못하면 정규화 문서에 원래 이름을 그대로 두고 경고를 남긴다. DLL은 SID 형식이 아닌 값을 조회하지 않고 "아무에게도 안 맞음"으로 다룬다. RPC `sid`가 SID 문자열도 알려진 별칭도 아니거나 바꾸지 못하면 값 오류로 문서 전체를 거부한다. | M |
 | FR-RULE-35 | 판정 엔진은 **속성 목록이 비어 있거나 `*`가 든 search 요청**을 "모든 사용자 속성을 요청함"으로 본다(RFC 4511: 빈 목록과 `*`는 모든 사용자 속성). 이런 요청은 `attributes` 조건이 있는 규칙에 **목록 내용과 상관없이 맞는다**. block과 allow 모두 같다. 원본은 이런 요청을 `attributes` 조건이 있는 규칙에 맞지 않게 다뤄, `ms-Mcs-AdmPwd` 같은 속성 block 규칙을 "모든 속성 검색"으로 피할 수 있었다. 이 판정은 그 구멍을 막는 보호 쪽 결정이다(D-26). 그 밖의 특수 이름은 일반 속성 이름처럼 비교한다: `+`(모든 운영 속성, RFC 3673)와 `1.1`(속성 없음)은 "모든 사용자 속성"으로 보지 않는다. search가 아닌 요청(add·modify·compare)은 요청에 실린 속성만 본다. 색인(FR-RULE-23)은 이런 요청을 `attributes` 축으로 거르지 않는다(꼼꼼 비교가 최종 판단). **운영 영향**: 속성 목록 없이 검색하는 일반 도구·앱도 속성 block 규칙에 걸려 **검색 전체가 차단**된다. 그래서 속성 block 규칙은 `audit`으로 먼저 관찰하고, 필요한 계정은 allow나 `except`로 뺀 뒤 차단으로 바꾼다. | M |
 
@@ -679,7 +680,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-COLLECT-07 | 에이전트는 LDAP 이벤트를 변환한다(`GrpcOutputMode`): `enriched`(기본)는 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp) + DLL이 보낸 원본 12개 + 맞은 규칙 정보(matched_rule_json, matched_rule_name)를 채운다. `raw`는 DLL 원본만 채운다(디버깅용). source_ip는 IPv4 형식으로 통일한다. | M |
-| FR-COLLECT-08 | `matched_rule_name`(LDAP·RPC)과 `matched_rule_json`(LDAP만, 맞은 규칙을 JSON 한 줄로 적은 것. 예: `{"name":"LAPS 차단","action":"block","match":{"operations":["search"]}}`)은 맞은 규칙이 있으면 **허용이든 차단이든** DLL이 보낸 값 그대로 채우고, 아무 규칙도 안 맞았으면 빈 문자열이다. 에이전트가 다시 계산하지 않는다. | M |
+| FR-COLLECT-08 | `matched_rule_name`(LDAP·RPC)과 `matched_rule_json`(LDAP만, 맞은 규칙을 JSON 한 줄로 적은 것. 정규화된 규칙 객체 그대로. 예: `{"name":"LAPS 차단","action":"block","audit":true,"match":{"operations":["search"]}}`)은 맞은 규칙이 있으면 **허용이든 차단이든** DLL이 보낸 값 그대로 채우고, 아무 규칙도 안 맞았으면 빈 문자열이다. 에이전트가 다시 계산하지 않는다. | M |
 | FR-COLLECT-09 | event_type 값(LDAP): search→`LDAP_SEARCH_CALL`, add→`LDAP_ADD_CALL`, delete→`LDAP_DELETE_CALL`, modify→`LDAP_MODIFY_CALL`, modifydn→`LDAP_MODIFYDN_CALL`, compare→`LDAP_COMPARE_CALL`, extended→`LDAP_EXTENDED_CALL`, 규칙 갱신→`CONFIG_UPDATED`, 보호 시작/해제→`PROTECTION_ADDED`/`PROTECTION_REMOVED`(내부 번호 257~266). RPC는 `RPC_CALL` 등. | M |
 | FR-COLLECT-10 | 심각도(`level`): 차단이면 Warning, 허용이면 Information(LDAP·RPC 동일). | M |
 | FR-COLLECT-11 | 통신 규격(protobuf, 구글이 만든 메시지 형식 정의 언어)을 바꿀 때 기존 필드 번호를 재사용하거나 바꾸지 않는다. 없애는 필드는 "예약(reserved)" 처리한다. 규격 변경은 Collector·포털과 함께 호환 시험을 해야 끝난다. | M |
@@ -883,7 +884,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 규칙 JSON 문서 | 포털·운영자 → 에이전트 | `apiVersion: purplex/v1`, `kind: LdapRuleSet / RpcRuleSet / RpcPlatformFilterSet`. 스키마는 부록 A. **포털은 RPC 규칙도 JSON 문서로 만들어 보내야 한다** |
 | LDAP 규칙 공유 메모리 | 에이전트 → purplex-ldap.dll | `Global\PurplexLdapRules` + 변경 알림 `Global\PurplexLdapRulesChanged`. 머리말(일련번호·칸 번호·길이·해시) + 이중 버퍼. 내용은 후킹 설정 JSON 문서(`kind: LdapHookConfig`: `offsets`, `logPath`, `ruleSet`). 부록 A.10 |
 | RPC 규칙 공유 메모리 | 에이전트 → purplex-rpc.dll | `Global\PurplexRpcRules` + 변경 알림 `Global\PurplexRpcRulesChanged`. 머리말 + 이중 버퍼 사이에 `rpc-rules.json`을 정규화한 문서(파일은 받은 그대로, FR-RULE-18) |
-| 규칙 해석 DLL | purplex-rules.dll → 에이전트·두 후킹 DLL | 같은 JSON에 같은 검증·정규화 결과. 함수: 검증(오류 목록 반환), 정규화(canonical JSON 반환), 요약(kind, version, 규칙 수). 에이전트(C#)는 P/Invoke로 호출. C ABI v1(AGT-001, `docs/dev/rules-abi.md`): `purplex_rules_abi_version`, `purplex_rules_validate`, `purplex_rules_result_verdict`·`_error_count`·`_error`, `purplex_rules_result_free`. 결과는 DLL이 할당하고 DLL 함수로만 해제. 상태 코드 0 성공·-1 잘못된 인수·-2 메모리 부족·-3 내부 오류. 정규화·요약 함수는 뒤 Phase에서 추가 |
+| 규칙 해석 DLL | purplex-rules.dll → 에이전트·두 후킹 DLL | 같은 JSON에 같은 검증·정규화 결과. 함수: 검증(오류 목록 반환), 정규화(canonical JSON 반환), 요약(kind, version, 규칙 수). C ABI v1(`docs/dev/rules-abi.md`), 내보내기 29개: 기본 `purplex_rules_abi_version`·`_validate`·`_result_verdict`·`_result_error_count`·`_result_error`·`_result_free`(AGT-001) / 정규화·결과 조회 `purplex_rules_normalize`, `purplex_rules_result_warning_count`·`_warning`·`_kind`·`_version`·`_rule_count`·`_lookup_count`·`_lookup_name`·`_lookup_kind`·`_canonical_bytes`·`_canonical_length`·`_hash`(RULE-001) / 정책·판정 `purplex_rules_policy_compile`·`_free`·`_hash`·`_rule_count`·`_kind`·`_debug`·`_rule_name`·`_rule_json`·`_rule_verbose`, `purplex_rules_evaluate_ldap`·`_rpc`(RULE-002). 에이전트(C#)는 기본·정규화 18개만 P/Invoke로 호출하고 판정 함수는 후킹 DLL만 부름(D-1). 결과·정책은 DLL이 할당하고 DLL 함수로만 해제. 상태 코드 0 성공·-1 잘못된 인수·-2 메모리 부족·-3 내부 오류 |
 | LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 | JSON 한 줄씩(NDJSON): Operation, SourceIp, SourcePort, User, Dn, Filter, Scope, Oid, Attributes[], Action("Allowed"/"Blocked"), MatchedRuleName, Overrode, RulesetHash, MatchedRuleJson, ExemptedRuleIndex, ExemptedRuleName, NativeEventId, Timestamp(밀리초). 관리 이벤트(보호 시작/해제, 규칙 적용·거부) 포함 |
 | RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 | JSON 한 줄씩: FunctionName, ProcessID, ProcessName, Protocol, Endpoint, SourceAddress, UuidString, OpNum, ClientName, AuthnLevel, AuthnSvc, SrcPort, DestAddress, DstPort, ClientSID, Action, MatchedRuleName, NativeEventId, Timestamp |
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 | 이벤트 파이프의 관리 이벤트: `config_updated`(일련번호, 문서 해시, 규칙 수) / `config_rejected`(일련번호, 문서 해시, 이유). FR-RULE-32 |
@@ -1345,7 +1346,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | search | 검색 시작 DN(base DN) | 반환 요청 속성(비었거나 `*`면 모든 속성 → `attributes` 조건에 항상 맞음) | filter, scope |
 | add | 새 객체 DN | 추가하는 속성 | |
 | modify | 대상 DN | 바꾸는 속성 | |
-| modifydn | **바꾸기 전** DN | (없음) | |
+| modifydn | **바꾸기 전** DN | (없음, 속성 조건 통과) | |
 | delete | 대상 DN | (없음, 속성 조건 통과) | |
 | compare | 대상 DN | 비교하는 속성 | |
 | extended | (없음) | (없음, 속성 조건 통과) | oid |
@@ -1438,9 +1439,9 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 단계 | 검사 | 오류 예 |
 | --- | --- | --- |
 | 1. 문법 | 표준 JSON(RFC 8259) 문법, 주석·후행 쉼표 금지, 문서 하나, 1MB 상한 | `offset 142: 후행 쉼표는 사용할 수 없습니다` |
-| 2. 구조 | `apiVersion`, `kind`, 모르는 키, 중복 키, 타입(배열/문자열/정수/불리언) | `rules[1].match.atributes: 알 수 없는 키입니다` |
-| 3. 값 | IP·CIDR 형식, UUID 형식, opnum 범위, action·audit 값, scope·operations 값, 빈 문자열, `"*"`와 실제 값을 섞은 배열, RPC `sid` 형식(SID 또는 알려진 SDDL 별칭), 이름의 줄바꿈 | `rules[4].match.opnum: 0~65535 범위를 벗어났습니다 (70000)` |
-| 4. 의미 | 조건 없는 allow, 대상 없는 LDAP allow, `kind`에 없는 키(`except`를 RPC에) | `rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다` |
+| 2. 문서 머리 | 최상위가 객체, `apiVersion`·`kind`·`rules`의 존재·타입·값, 기대 kind 일치, 규칙 수 상한(8,192개) | `kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)` |
+| 3. 구조·값 | 모르는 키, `kind`에 없는 키(`except`를 RPC에), 중복 키, 타입(배열/문자열/정수/불리언), IP·CIDR 형식, UUID 형식, opnum 범위, action·audit 값, scope·operations 값, 빈 문자열, `"*"`와 실제 값을 섞은 배열, RPC `sid` 형식(SID 또는 알려진 SDDL 별칭), 이름의 줄바꿈 | `rules[1].match.atributes: 알 수 없는 키입니다`, `rules[4].match.opnum: 0~65535 범위를 벗어났습니다 (70000)` |
+| 4. 의미 | 조건 없는 allow, 대상 없는 LDAP allow | `rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다` |
 | 5. 경고(거부 아님) | 이름 중복, `deny` 사용, filter 문법 오류(글자 비교로 대체됨), SID로 바꾸지 못한 LDAP 그룹 이름(아무에게도 안 맞음) | `rules[3].name: 'LAPS 차단' 이름이 rules[1]과 겹칩니다` |
 
 IP·CIDR 값 형식(포털과 같게): IPv4는 점으로 구분한 숫자 넷이며 앞자리 0은 안 됩니다(`10.0.0.01` 불가). IPv6는 그룹당 16진수 1~4자리이며 `%` 존 표기는 안 됩니다. CIDR 접두 길이는 IPv4 32, IPv6 128 이하입니다. 호스트 이름은 쓸 수 없습니다.
@@ -1954,7 +1955,7 @@ BloodHound는 평소 잘 안 쓰는 속성을 대량으로 검색합니다. 그 
 ```json
 // (1) 조건 없는 allow
 { "rules": [ { "name": "나머지 모두 허용", "action": "allow" } ] }
-// → rules[0]: 조건 없는 allow 규칙은 허용하지 않습니다
+// → rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다
 ```
 
 ```json
@@ -2003,7 +2004,7 @@ BloodHound는 평소 잘 안 쓰는 속성을 대량으로 검색합니다. 그 
 ```json
 // (6) JSON 문법 오류: 후행 쉼표
 { "rules": [ { "name": "잘못된 문법", "action": "block", } ] }
-// → offset 48: 후행 쉼표는 사용할 수 없습니다
+// → offset 60: 후행 쉼표는 사용할 수 없습니다
 ```
 
 ```json
@@ -2012,7 +2013,7 @@ BloodHound는 평소 잘 안 쓰는 속성을 대량으로 검색합니다. 그 
 // → kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)
 ```
 
-> 위 예시의 `//` 주석은 설명을 위한 것이며, 실제 규칙 파일에는 주석을 넣을 수 없습니다(주석이 있으면 1단계 문법에서 거부). 오류 메시지의 `offset`은 문서 처음부터의 바이트 위치로, 설명용 예시 값입니다.
+> 위 예시의 `//` 주석은 설명을 위한 것이며, 실제 규칙 파일에는 주석을 넣을 수 없습니다(주석이 있으면 1단계 문법에서 거부). 오류 메시지의 `offset`은 문서 처음부터의 바이트 위치로, UTF-8 바이트 기준입니다. (1)·(3)·(4)·(6)은 설명에 필요한 부분만 적어 `apiVersion`·`kind`를, (2)·(4-1)·(5)는 `apiVersion`을 생략했습니다. 시험용 fixture는 이를 보충합니다(RULE-001 4.5절).
 
 ### B.5 포털 메시지 예시
 

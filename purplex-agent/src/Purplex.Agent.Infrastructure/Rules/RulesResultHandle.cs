@@ -1,4 +1,5 @@
 using Microsoft.Win32.SafeHandles;
+using Purplex.Agent.Core.Rules;
 
 namespace Purplex.Agent.Infrastructure.Rules;
 
@@ -18,6 +19,16 @@ internal sealed class RulesResultHandle : SafeHandleZeroOrMinusOneIsInvalid
     public bool IsAccepted() => !IsInvalid && _native.IsAccepted(handle);
 
     public IReadOnlyList<string> ReadErrors() => IsInvalid ? Array.Empty<string>() : _native.ReadErrors(handle);
+
+    public IReadOnlyList<string> ReadWarnings() => IsInvalid ? [] : _native.Results.ReadWarnings(handle);
+
+    public RuleSummary ReadSummary() => IsInvalid ? RuleSummary.Empty : _native.Results.ReadSummary(handle);
+
+    public IReadOnlyList<RuleLookup> ReadLookups() => IsInvalid ? [] : _native.Results.ReadLookups(handle);
+
+    public byte[] ReadCanonical() => IsInvalid ? [] : _native.Results.ReadCanonical(handle);
+
+    public ulong ReadHash() => IsInvalid ? 0UL : _native.Results.ReadHash(handle);
 
     protected override bool ReleaseHandle()
     {

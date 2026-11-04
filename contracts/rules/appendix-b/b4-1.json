@@ -1,0 +1,7 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    { "name": "나머지 모두 허용", "action": "allow" }
+  ]
+}

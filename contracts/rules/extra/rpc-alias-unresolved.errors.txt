@@ -1,0 +1,1 @@
+rules[0].match.sid: SID로 바꾸지 못했습니다 (CA)

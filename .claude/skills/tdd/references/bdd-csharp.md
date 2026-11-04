@@ -6,8 +6,11 @@
 
 - 기존 규칙 그대로: 이름 `Method_Scenario_ExpectedResult`, Arrange / Act / Assert를 빈 줄로 구분, 표 케이스는 `[Theory]` + `[InlineData]`, 수작업 Fake(`Fakes/`).
 - 시나리오에서 왔으면 `[Trait("Scenario", "<ID>/S-NN")]`을 붙입니다. 한 테스트가 시나리오 둘을 확인하면 Trait을 둘 붙입니다.
+- 첫 특성(`[Fact]`/`[Theory]`) 바로 위에 Trait마다 `// Scenario: <ID>/S-NN <시나리오 설명>` 한 줄을 둡니다. 설명은 `scenarios.md`의 `Scenario:`/`Scenario Outline:` 문장 그대로입니다.
+- 테스트 코드의 주석은 모두 한국어입니다. `Scenario:`·`Given`·`When`·`Then`·`And`는 표지어로 두고 뒤 문장을 한국어로 씁니다.
 
 ```csharp
+// Scenario: RPC-014/S-01 조건 없는 allow 규칙은 오류다
 [Theory]
 [Trait("Scenario", "RPC-014/S-01")]
 [InlineData("allow")]
@@ -41,6 +44,7 @@ feature 하나를 자동화 가능한 가장 깊은 경계까지 확인합니다
 /// <summary>Feature: 에이전트는 RPC 규칙 push를 받으면 rpc-rules.json를 다시 쓰고 매니저에 반영을 요청한다. 대체: purplex-agent.exe</summary>
 public sealed class RpcConfigPushFeature : IDisposable
 {
+    // Scenario: RPC-020/S-01 올바른 push는 규칙 파일을 다시 쓰고 반영을 요청한다
     [Fact]
     [Trait("Scenario", "RPC-020/S-01")]
     public async Task ValidPush_RewritesConfAndRequestsUpdate()

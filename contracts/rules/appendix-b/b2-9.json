@@ -1,0 +1,11 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "name": "로컬 RPC 허용", "action": "allow", "audit": false,
+      "match": { "protocol": "ncalrpc" } },
+    { "name": "DC 간 통신 허용", "action": "allow", "audit": false,
+      "match": { "sid": "DD" } },
+    { "name": "기본 차단", "action": "block", "audit": true }
+  ]
+}
