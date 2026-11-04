@@ -15,8 +15,8 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 | 규칙 JSON 문서(정규화·검증) | `purplex-rules/core`(canonical JSON·오류 목록) | 에이전트 P/Invoke 래퍼, 두 후킹 DLL 링크 | `purplex-rules-tests` + `Purplex.Agent.Core.Tests` | `contracts/rules/` |
 | LDAP 규칙 공유 메모리 `Global\PurplexLdapRules` + 알림 `Global\PurplexLdapRulesChanged` (머리말 `seq`/`slot`/`len`/`hash` + 이중 버퍼, 내용은 `kind: LdapHookConfig`) | 에이전트 `SharedRuleWriter`(C#) | `purplex-ldap/host/shared_rules.cpp` → `purplex-hostkit/core/shared_rule_header.*` | `purplex-hostkit-tests`, `purplex-ldap-tests` | `contracts/shared-rule-memory/`, `contracts/hook-config/` |
 | RPC 규칙 공유 메모리 `Global\PurplexRpcRules` + 알림 `Global\PurplexRpcRulesChanged` (같은 머리말, 내용은 정규화된 `rpc-rules.json`) | 에이전트 `SharedRuleWriter`(C#) | `purplex-rpc/host/shared_rules.cpp` → 같은 `shared_rule_header.*` | `purplex-hostkit-tests`, `purplex-rpc-tests` | `contracts/shared-rule-memory/` |
-| LDAP 이벤트 파이프 `\\.\pipe\PurplexLdapEvents` (NDJSON 한 줄) | `purplex-ldap/host/event_line.cpp` | `LdapEventLineReader` → `LdapEventRecord`(Core) | `purplex-ldap-tests` + `Purplex.Agent.Core.Tests` | `contracts/ldap-event/` |
-| RPC 이벤트 파이프 `\\.\pipe\PurplexRpcEvents` (NDJSON 한 줄) | `purplex-rpc/host/event_line.cpp` | `RpcEventLineReader` → `RpcEventRecord`(Core) | `purplex-rpc-tests` + `Purplex.Agent.Core.Tests` | `contracts/rpc-event/` |
+| LDAP 이벤트 파이프 `\\.\pipe\PurplexLdapEvents` (NDJSON 한 줄) | `purplex-ldap/host/event_line.cpp` | `LdapEventLineReader` → `LdapEventEntry`(Core) | `purplex-ldap-tests` + `Purplex.Agent.Core.Tests` | `contracts/ldap-event/` |
+| RPC 이벤트 파이프 `\\.\pipe\PurplexRpcEvents` (NDJSON 한 줄) | `purplex-rpc/host/event_line.cpp` | `RpcEventLineReader` → `RpcEventEntry`(Core) | `purplex-rpc-tests` + `Purplex.Agent.Core.Tests` | `contracts/rpc-event/` |
 | 규칙 적용 보고 `config_updated`/`config_rejected` (이벤트 파이프의 관리 이벤트) | `purplex-ldap/host`, `purplex-rpc/host` | 에이전트 이벤트 수신기 | 해당 모듈 `*-tests` + `Purplex.Agent.Core.Tests` | `contracts/ldap-event/`, `contracts/rpc-event/` |
 | 주입 가시성 `purplex-agent injection` 출력 | `purplex-rpc/core/injection_report.*` | `InjectionScanReader`(Core) | `purplex-rpc-tests` + `Purplex.Agent.Core.Tests` | `contracts/rpc-injection/` |
 | DLL 빼기 신호 이벤트 `Global\PurplexLdapUnload` | 에이전트(C#) | `purplex-ldap/host` | `Purplex.Agent.Injection.Tests`(@manual 보강) | — |
@@ -26,7 +26,7 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 
 ## 바꿀 때 순서
 
-1. 스펙의 "4. 경계 계약" 표에 쓰는 쪽·읽는 쪽·변경을 적고, `@contract` 시나리오를 둡니다(사람 승인 지점).
+1. 스펙의 "4. 경계 계약" 표에 쓰는 쪽·읽는 쪽·변경을 적고, `@contract` 시나리오를 둡니다(결정 지점, `docs/harness-guide.md` 13.4절).
 2. fixture가 있는 계약은 **fixture 파일을 먼저** 바꿉니다(test-engineer). 양쪽 테스트가 같은 파일을 읽으므로 양쪽이 함께 red가 됩니다.
 3. 네이티브(native-engineer)와 C#(core/adapter-engineer)을 같은 변경에서 고칩니다. 한쪽만 고친 상태로 끝내지 않습니다.
 4. 정본 문서를 갱신합니다: 규칙 의미론 `docs/dev/rule-semantics.md`, 규칙 형식 `docs/dev/rule-format.md`, 설정 표 `docs/operations.md`, 주입 가시성 `docs/dev/rpc-injection.md`, 그리고 PRD 7·14장.
@@ -36,9 +36,9 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 
 - 파일 하나 = 예시 하나. 형식 그대로의 바이트(줄 끝 LF, UTF-8 BOM 없음)를 둡니다. 설명은 같은 폴더 `README.md`에.
 - 네이티브 테스트는 **쓰는 쪽이 fixture와 같은 문자열·바이트를 만드는지**, C# 테스트는 **fixture를 읽어 기대 필드를 얻는지** 확인합니다(또는 반대 방향).
-- 테스트는 실행 위치에서 위로 올라가며 `contracts/` 폴더를 찾습니다(C# `ContractFixture`, C++ `contract_fixture.h`).
+- 테스트는 실행 위치에서 위로 올라가며 `contracts/` 폴더를 찾습니다(C# `ContractSamples`, C++ `contract_samples.h`).
 - 부록 B의 규칙 JSON 예시는 `contracts/rules/`에 그대로 두고, 에이전트(P/Invoke)와 두 DLL이 **같은 정규화·판정 결과**를 내는지 확인합니다(PRD FR-RULE-31, NFR-08).
 
 ## 하지 않는 것
 
-- 버전 필드·호환 분기 추가(배포 전 재작성이라 이전 형식 호환이 필요 없음), 한쪽만 바꾸고 "다음 변경에서" 미루기, fixture를 구현 출력에 맞춰 고치기(= 계약 변경, 사람 승인), 규칙 공유 메모리에 SYSTEM 밖 쓰기 권한 주기(PRD NFR-04·D-18).
+- 버전 필드·호환 분기 추가(배포 전 재작성이라 이전 형식 호환이 필요 없음), 한쪽만 바꾸고 "다음 변경에서" 미루기, fixture를 구현 출력에 맞춰 고치기(= 계약 변경, 스펙부터 고침), 규칙 공유 메모리에 SYSTEM 밖 쓰기 권한 주기(PRD NFR-04·D-18).

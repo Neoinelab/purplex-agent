@@ -9,7 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup Label="Runtime">
-    <!-- Phase 0 이후 스펙 승인과 함께 추가합니다(PRD D-20: gRPC, WebSocket, FASTER, DPAPI, Serilog 후보). -->
+    <!-- AGT-001 승인(2026-11-04): 일반 호스트·SCM 연동·Serilog 날짜별 파일 로그. Service 프로젝트만 씁니다. -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+    <PackageVersion Include="Serilog.Extensions.Hosting" Version="8.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="6.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Test">

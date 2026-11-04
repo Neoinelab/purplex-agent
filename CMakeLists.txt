@@ -19,6 +19,9 @@ if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
+# DLL 과 테스트 exe 를 build/msvc-x64/bin/<구성>/ 한 곳에 둡니다(C# 테스트·빌드 스크립트가 여기서 가져감, 스펙 AGT-001 BR-46).
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
+
 enable_testing()
 
 # 테스트가 contracts/ fixture 를 찾을 때 쓰는 저장소 루트.

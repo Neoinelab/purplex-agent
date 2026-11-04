@@ -49,8 +49,12 @@ Assert-True ((Violations @{ 'contracts/rules/sample.json' = "{ `"kind`": `"RpcFw
 # ---- 예외 목록 ----
 Assert-True ((Violations @{ 'purplex-rules/core/x.cpp' = "int software = 1;`n" }).Count -eq 0) 'firewall 을 포함하지 않는 단어는 통과'
 Assert-True ((Violations @{ 'purplex-ldap/host/x.cpp' = "int firewall = 1;`n" } @('firewall')).Count -eq 0) '허용 목록의 토큰은 무시'
+Assert-True ((Violations @{ 'purplex-agent/src/X.cs' = "var p = RpcFwRulesPath + RpcFwRules;`n" } @('RpcFwRulesPath')).Count -eq 1) '금지어를 감싼 허용 이름만 무시하고 같은 줄의 다른 매칭은 보고'
+Assert-True ((Violations @{ 'purplex-agent/src/X.cs' = "string LdapFwAgentPath;`n" } @('LdapFwAgentPath')).Count -eq 0) '금지어가 더 긴 허용 이름 안에 있으면 무시'
 
 # ---- 대상 선택 ----
+Assert-True ((Violations @{ 'purplex-agent/tests/Purplex.Agent.Core.Tests/X.cs' = "class LdapFwAgentTests {}`n" }).Count -eq 1) 'C# 테스트 코드도 검사'
+Assert-True ((Violations @{ 'purplex-rules/tests/x_tests.cpp' = "int rpcfw = 1;`n" }).Count -eq 1) '네이티브 테스트 코드도 검사'
 Assert-True ((Violations @{ 'purplex-ldap/build/gen.cpp' = "int fw;`n" }).Count -eq 0) '빌드 산출물은 제외'
 Assert-True ((Violations @{ 'purplex-rpc/third_party/lib.h' = "int fw;`n" }).Count -eq 0) 'vendored 는 제외'
 Assert-True ((Violations @{ 'docs/notes.md' = "ldapfw 설명`n" }).Count -eq 0) '검사 대상 폴더·확장자가 아니면 제외'

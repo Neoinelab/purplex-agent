@@ -34,6 +34,6 @@ model: sonnet
 ## 하지 말아야 할 일
 
 - C#·테스트·vendored 수정, `purplex-ldap`↔`purplex-rpc` 파일 복사
-- fail-open/closed 기본 동작을 사용자 확인 없이 바꾸기, hook 본문에서 파일·네트워크 I/O·무한 대기·무거운 할당
+- fail-open/closed 기본 동작을 스펙 없이 바꾸기, hook 본문에서 파일·네트워크 I/O·무한 대기·무거운 할당
 - `DllMain`에서 스레드 하나를 만드는 것 외의 작업, 개발 PC에서 주입·설치 실행
 - 자기 결과를 합격 처리하기

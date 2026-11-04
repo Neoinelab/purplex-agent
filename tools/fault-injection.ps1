@@ -31,11 +31,19 @@ $Cases = @(
 	@{ Name = 'native-deps'; Gate = 'native-deps'; Expect = 'fault_deps'; Create = @{ 'purplex-rules/core/fault_deps.cpp' = "#include <windows.h>`nint fault_deps() { return 0; }`n" } },
 	@{ Name = 'N3'; Gate = 'native-encoding'; Expect = 'N3'; Create = @{ 'purplex-rpc/core/fault_encoding.cpp' = "int a;`n// 설명 다`nint b;`n" } },
 	@{ Name = 'spec-trace'; Gate = 'spec-trace'; Expect = 'HAR-900/S-01'; Create = @{ 'docs/specs/HAR-900-fault/spec.md' = "# HAR-900 fault`n`n상태: approved`n"; 'docs/specs/HAR-900-fault/scenarios.md' = "  @HAR-900/S-01 @unit`n  Scenario: x`n" } },
-	@{ Name = 'test-integrity'; Gate = 'test-integrity'; Expect = 'TI '; NeedsFile = $true; Edit = @{ 'purplex-agent/tests/Purplex.Agent.Core.Tests/RuleDocumentValidatorTests.cs' = { param($t) [regex]::new('(?m)^[ \t]*Assert\.[^\n]*\n').Replace($t, '', 1) } } },
-	@{ Name = 'A4'; Gate = 'architecture'; Expect = 'NoMutableStaticFields'; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultStatic.cs' = "namespace Purplex.Agent.Core;`n`npublic static class FaultStatic`n{`n    public static int Counter;`n}`n" } },
-	@{ Name = 'A8'; Gate = 'architecture'; Expect = 'NoSettableDelegateProperties'; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultCallback.cs' = "namespace Purplex.Agent.Core;`n`npublic sealed class FaultCallback`n{`n    public System.Action? OnChanged { get; set; }`n}`n" } },
-	@{ Name = 'A9'; Gate = 'architecture'; Expect = 'Interfaces_HaveNoDefaultImplementations'; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/IFaultDefault.cs' = "namespace Purplex.Agent.Core;`n`npublic interface IFaultDefault`n{`n    int F() => 1;`n}`n" } },
-	@{ Name = 'contract'; Gate = 'tests'; Expect = 'contract fixture|ContractFixture'; Full = $true; NeedsFile = $true; Edit = @{ 'contracts/rpc-event/allow-full.jsonl' = { param($t) $t.Replace('"action"', '"verdict"') } } }
+	# test-integrity 는 HEAD 와 비교하므로 대상은 HEAD 에 있고 작업 트리에서 바뀌지 않은 테스트 파일이어야 합니다(새 파일은 기준선이 없음).
+	@{ Name = 'test-integrity'; Gate = 'test-integrity'; Expect = 'TI '; NeedsFile = $true; Edit = @{ 'tools/tests/Test-CheckNativeDeps.ps1' = { param($t) [regex]::new('(?m)^[ \t]*Assert-\w+[^\n]*\n').Replace($t, '', 1) } } },
+	# 아키텍처 사례는 테스트 메서드 이름이 아니라 실패 메시지의 규칙 머리("[A4 " 등)로 판정합니다(HAR-001 BR-7·BR-48).
+	# 결함 표본은 TreatWarningsAsErrors 빌드에서 분석기 경고 없이 컴파일돼야 합니다(빌드가 먼저 실패하면 규칙 머리가 나오지 않아 "놓침").
+	@{ Name = 'A2'; Gate = 'architecture'; Expect = '\[A2 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultFileRead.cs' = "namespace Purplex.Agent.Core;`n`ninternal static class FaultFileRead`n{`n    internal static string Read(string path) => System.IO.File.ReadAllText(path);`n}`n" } },
+	@{ Name = 'A4'; Gate = 'architecture'; Expect = '\[A4 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultStatic.cs' = "namespace Purplex.Agent.Core;`n`ninternal static class FaultStatic`n{`n    private static int _counter;`n`n    internal static int Next() => ++_counter;`n}`n" } },
+	@{ Name = 'A5'; Gate = 'architecture'; Expect = '\[A5 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultInterop.cs' = "using System.Runtime.InteropServices;`n`nnamespace Purplex.Agent.Core;`n`ninternal static class FaultInterop`n{`n    [DllImport(`"purplex-fault.dll`")]`n    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]`n    internal static extern int Ping();`n}`n" } },
+	@{ Name = 'A6'; Gate = 'architecture'; Expect = '\[A6 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultRecord.cs' = "namespace Purplex.Agent.Core;`n`ninternal sealed record FaultRecord`n{`n    internal int Value { get; set; }`n}`n" } },
+	@{ Name = 'A8'; Gate = 'architecture'; Expect = '\[A8 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultCallback.cs' = "namespace Purplex.Agent.Core;`n`npublic sealed class FaultCallback`n{`n    public System.Action? OnChanged { get; set; }`n}`n" } },
+	@{ Name = 'A9'; Gate = 'architecture'; Expect = '\[A9 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/IFaultDefault.cs' = "namespace Purplex.Agent.Core;`n`npublic interface IFaultDefault`n{`n    int F() => 1;`n}`n" } },
+	@{ Name = 'A10'; Gate = 'architecture'; Expect = '\[A10 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultStopper.cs' = "namespace Purplex.Agent.Core;`n`ninternal interface IFaultStop`n{`n    void Stop();`n}`n`ninternal sealed class FaultStopper : IFaultStop`n{`n    public void Stop()`n    {`n    }`n}`n" } },
+	# 공용 예시를 한쪽에 맞춰 바꾸면 C#·C++ 양쪽 계약 테스트가 함께 실패해야 합니다(AGT-001/S-02).
+	@{ Name = 'contract'; Gate = 'tests'; Expect = 'EmptyRuleFixtureContractTests|ldap_empty_rule_fixture_is_accepted'; Full = $true; NeedsFile = $true; Edit = @{ 'contracts/rules/ldap-empty.json' = { param($t) $t.Replace('"LdapRuleSet"', '"LdapRuleSetChanged"') } } }
 )
 
 function New-FaultWorktree

@@ -1,0 +1,33 @@
+namespace Purplex.Agent.Core.Settings;
+
+/// <summary>Agent 구역의 설정 키 이름. 평탄화한 구성 이름은 "Agent:" 접두어를 붙인다.</summary>
+public static class SettingKeys
+{
+    public const string Section = "Agent";
+    public const string Prefix = "Agent:";
+
+    public const string AgentId = "AgentId";
+    public const string ProtectionMode = "ProtectionMode";
+    public const string LdapRulesPath = "LdapRulesPath";
+    public const string RpcRulesPath = "RpcRulesPath";
+    public const string RpcPlatformFiltersPath = "RpcPlatformFiltersPath";
+    public const string LdapHookDllPath = "LdapHookDllPath";
+    public const string RpcHookDllPath = "RpcHookDllPath";
+    public const string LogLevel = "LogLevel";
+    public const string LogPath = "LogPath";
+    public const string MetricsPort = "MetricsPort";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        AgentId,
+        ProtectionMode,
+        LdapRulesPath,
+        RpcRulesPath,
+        RpcPlatformFiltersPath,
+        LdapHookDllPath,
+        RpcHookDllPath,
+        LogLevel,
+        LogPath,
+        MetricsPort,
+    ];
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core 포트의 구현. 참조는 Core뿐입니다. 함수 포인터로 네이티브 내보내기를 부르려고 unsafe를 허용합니다. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
+  </ItemGroup>
+
+</Project>

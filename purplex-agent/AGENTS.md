@@ -24,7 +24,7 @@ Purplex.Agent.Service         컴포지션 루트. DI 등록은 Bootstrap/ 에�
 - **DIP**: 생성자 주입만 씁니다. `IServiceProvider`를 서비스 로케이터로 쓰지 않고, 가변 static 상태를 만들지 않습니다.
 - 인터페이스는 소비자가 필요한 만큼 작게 만듭니다(ISP). 구현 하나뿐이어도 테스트 경계라면 인터페이스를 둡니다.
 
-## 결합도 · 응집도 (아키텍처 테스트 A8~A12가 강제, 기존 위반은 `KnownDebt.cs`)
+## 결합도 · 응집도 (아키텍처 테스트 A1~A12(HAR-001)가 강제, 기존 위반은 `KnownDebt.cs`)
 
 - **협력자 묶음 객체를 주입하지 않습니다 (A11).** 필요한 포트만 생성자로 받고, 4개 이상이면 **역할별** record로 받습니다.
 - **Service의 단계 클래스는 DI로 조립합니다.** `Bootstrap/`에 등록하고 `new`로 만들지 않습니다(값 객체·순수 계산기는 예외).
@@ -64,7 +64,7 @@ Purplex.Agent.Service         컴포지션 루트. DI 등록은 Bootstrap/ 에�
 ## 패키지
 
 - 버전은 `purplex-agent/Directory.Packages.props`에서만 관리합니다. csproj에는 `<PackageReference Include="..." />`만 씁니다.
-- 새 패키지는 사람 승인 지점입니다(스펙에 이유를 적고 승인 후 추가).
+- 새 패키지는 결정 지점입니다(스펙에 이유를 적고 추가, `docs/harness-guide.md` 13.4절).
 
 ## 테스트 (xUnit)
 

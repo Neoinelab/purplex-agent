@@ -47,9 +47,58 @@ Cmd 'Bash' 'rm -rf ./purplex-ldap/' 'deny' 'rm -rf ./purplex-ldap/'
 Cmd 'Bash' 'rm -rf contracts' 'deny' 'rm -rf contracts'
 Cmd 'Bash' 'rm -rf purplex-agent/tests/Purplex.Agent.Core.Tests/bin' 'allow' '하위 산출물 폴더 삭제는 허용'
 Cmd 'Bash' 'rm -rf build/msvc-x64' 'allow' 'CMake 빌드 트리 삭제는 허용'
-Cmd 'Bash' 'rm purplex-agent' 'allow' '재귀 아님'
 Cmd 'PowerShell' 'Remove-Item -Recurse -Force .\purplex-rpc' 'deny' 'Remove-Item -Recurse 최상위 폴더'
 Cmd 'PowerShell' 'Remove-Item -Recurse -Force $tmp' 'allow' '임시 폴더 Remove-Item'
+
+# ---- 일반 삭제 (확인). 빌드 산출물·임시 폴더만 확인 없이 지웁니다 ----
+Cmd 'Bash' 'rm purplex-agent' 'ask' '재귀가 아닌 소스 삭제'
+Cmd 'Bash' 'rm -f docs/specs/README.md' 'ask' 'rm 으로 문서 삭제'
+Cmd 'PowerShell' 'Remove-Item purplex-agent\src\Purplex.Agent.Core\X.cs' 'ask' 'Remove-Item 으로 소스 삭제'
+Cmd 'PowerShell' 'Remove-Item -Path tools\tests\Test-X.ps1 -Force' 'ask' 'Remove-Item -Path 로 삭제'
+Cmd 'PowerShell' 'del tools\x.ps1' 'ask' 'del 로 삭제'
+Cmd 'Bash' 'git rm docs/x.md' 'ask' 'git rm'
+Cmd 'Bash' 'git status && rm contracts/rules/README.md' 'ask' '이어진 명령 속 삭제'
+Cmd 'PowerShell' 'Remove-Item -Recurse -Force purplex-agent\src\Purplex.Agent.Core\obj' 'allow' 'obj 산출물 삭제는 허용'
+Cmd 'Bash' 'rm -f "C:/Users/x/AppData/Local/Temp/claude/scratchpad/a.txt"' 'allow' '임시 폴더 파일 삭제는 허용'
+Cmd 'PowerShell' 'Remove-Item $env:TEMP\x.log' 'allow' 'TEMP 변수 경로 삭제는 허용'
+Cmd 'Bash' 'git rm --cached build/x.txt' 'allow' '산출물 추적 해제는 허용'
+Cmd 'Bash' 'grep -rn "Remove-Item" tools' 'allow' '삭제 명령 이름 검색은 허용'
+
+# ---- 삭제 우회 형태 (리뷰 지적: 경로 정규화·감싼 명령) ----
+Cmd 'Bash' 'rm -rf build/..' 'deny' '산출물 폴더 뒤 .. 로 루트 재귀 삭제'
+Cmd 'Bash' 'rm -rf bin/../docs' 'deny' '.. 로 최상위 폴더 재귀 삭제'
+Cmd 'Bash' 'rm -rf "$TMP/../.."' 'deny' '임시 변수 뒤 .. 재귀 삭제'
+Cmd 'PowerShell' 'Remove-Item -Recurse -Force obj\..\..\purplex-rpc' 'deny' 'Remove-Item 경로의 .. 재귀 삭제'
+Cmd 'Bash' 'rm bin/../docs/x.md' 'ask' '.. 로 산출물 밖 파일 삭제'
+Cmd 'Bash' '/usr/bin/rm docs/x.md' 'ask' '경로를 붙인 rm'
+Cmd 'PowerShell' 'rm.exe docs\x.md' 'ask' 'rm.exe'
+Cmd 'PowerShell' 'cmd /c del docs\x.md' 'ask' 'cmd /c del'
+Cmd 'PowerShell' 'powershell -NoProfile -Command "Remove-Item docs\x.md"' 'ask' 'powershell -Command 안의 Remove-Item'
+Cmd 'Bash' 'git ls-files docs | xargs rm' 'ask' 'xargs rm'
+Cmd 'Bash' 'find docs -name "*.md" -delete' 'ask' 'find -delete'
+Cmd 'Bash' 'find docs -name "*.md" -exec rm {} \;' 'ask' 'find -exec rm'
+Cmd 'Bash' 'find build -name "*.obj"' 'allow' 'find 조회는 허용'
+
+# ---- 산출물 예외의 범위 (리뷰 2회차: 경로 중간의 temp·build 는 산출물이 아님) ----
+Cmd 'Bash' 'rm docs/temp/rule-upgrade.md' 'ask' 'docs/temp 아래 문서 삭제'
+Cmd 'PowerShell' 'Remove-Item docs\build\notes.md' 'ask' 'docs/build 아래 문서 삭제'
+Cmd 'Bash' 'rm -rf ./build/msvc-x64' 'allow' './build 산출물 삭제는 허용'
+Cmd 'PowerShell' 'Remove-Item C:\Users\x\AppData\Local\Temp\purplex-tests-1\a.txt' 'allow' '사용자 임시 폴더 파일 삭제는 허용'
+Cmd 'Bash' 'rm /tmp/purplex-x.log' 'allow' '/tmp 파일 삭제는 허용'
+Cmd 'PowerShell' '[IO.File]::Delete(''docs\x.md'')' 'ask' '.NET File.Delete'
+Cmd 'PowerShell' '[System.IO.Directory]::Delete(''docs'', $true)' 'ask' '.NET Directory.Delete'
+Cmd 'Bash' 'python -c "import shutil; shutil.rmtree(''docs'')"' 'ask' 'shutil.rmtree'
+Cmd 'Bash' "rm -rf $((Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -replace '\\', '/')" 'deny' '절대 경로로 쓴 저장소 루트 재귀 삭제'
+Cmd 'PowerShell' "Remove-Item -Recurse -Force '$(Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'docs')'" 'deny' '절대 경로로 쓴 최상위 폴더 재귀 삭제'
+
+# ---- Git Bash 표기와 프로젝트 변수 (리뷰 재확인 2회차) ----
+$gitBashRoot = [regex]::Replace(((Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -replace '\\', '/'), '^([A-Za-z]):', { param($m) '/' + $m.Groups[1].Value.ToLower() })
+Cmd 'Bash' "rm -rf $gitBashRoot" 'deny' 'Git Bash 표기 저장소 루트 재귀 삭제'
+Cmd 'Bash' "rm -rf $gitBashRoot/docs" 'deny' 'Git Bash 표기 최상위 폴더 재귀 삭제'
+Cmd 'Bash' 'rm -rf $CLAUDE_PROJECT_DIR/docs' 'deny' '프로젝트 변수 아래 최상위 폴더 재귀 삭제'
+Cmd 'Bash' 'rm -rf "$CLAUDE_PROJECT_DIR/tools/"' 'deny' '따옴표 친 프로젝트 변수 아래 최상위 폴더 재귀 삭제'
+Cmd 'Bash' 'rm -rf $CLAUDE_PROJECT_DIR/build' 'allow' '프로젝트 변수 아래 build 산출물 삭제는 허용'
+Cmd 'Bash' "rm -rf $gitBashRoot/docs/specs" 'ask' 'Git Bash 표기 하위 폴더 재귀 삭제는 확인'
 
 # ---- 설치·서비스·주입 (확인) ----
 Cmd 'PowerShell' 'msiexec /i install\bin\Release\PurplexAgent.msi /qn' 'ask' 'msiexec 설치'
@@ -64,20 +113,18 @@ Cmd 'PowerShell' '.\purplex-agent.exe validate rules\ldap-rules.json' 'allow' 'v
 Cmd 'Bash' 'dotnet run --project purplex-agent/src/Purplex.Agent.Service' 'ask' 'dotnet run 으로 에이전트 실행'
 Cmd 'Bash' 'dotnet test purplex-agent/tests/Purplex.Agent.Core.Tests' 'allow' 'dotnet test 는 허용'
 
-# ---- 판정 기준 파일 편집 (확인) ----
-Assert-Decision 'Edit' @{ file_path = 'C:\repo\purplex-agent\tests\Purplex.Agent.Architecture.Tests\KnownDebt.cs' } 'ask' 'KnownDebt 편집'
-Assert-Decision 'Write' @{ file_path = 'C:\repo\purplex-agent\Directory.Build.props' } 'ask' 'Directory.Build.props 편집'
-Assert-Decision 'Edit' @{ file_path = 'C:\repo\purplex-agent\Directory.Packages.props' } 'ask' '패키지 버전 편집'
-Assert-Decision 'Edit' @{ file_path = 'C:\repo\.editorconfig' } 'ask' '.editorconfig 편집'
-Assert-Decision 'MultiEdit' @{ file_path = 'C:\repo\.clang-tidy' } 'ask' '.clang-tidy 편집'
-Assert-Decision 'Edit' @{ file_path = 'C:\repo\tools\cleanroom\allowed-identifiers.txt' } 'ask' 'clean-room 허용 목록 편집'
-Assert-Decision 'Write' @{ file_path = 'C:\repo\tools\cleanroom\legacy-identifiers.txt' } 'ask' 'clean-room 기존 이름 목록 편집'
+# ---- 파일 생성·수정은 확인 없이 진행 (사용자 위임 2026-11-04) ----
+Assert-Decision 'Edit' @{ file_path = 'C:\repo\purplex-agent\tests\Purplex.Agent.Architecture.Tests\KnownDebt.cs' } 'allow' 'KnownDebt 편집'
+Assert-Decision 'Write' @{ file_path = 'C:\repo\purplex-agent\Directory.Build.props' } 'allow' 'Directory.Build.props 편집'
+Assert-Decision 'Edit' @{ file_path = 'C:\repo\purplex-agent\Directory.Packages.props' } 'allow' '패키지 버전 편집'
+Assert-Decision 'Edit' @{ file_path = 'C:\repo\.editorconfig' } 'allow' '.editorconfig 편집'
+Assert-Decision 'MultiEdit' @{ file_path = 'C:\repo\.clang-tidy' } 'allow' '.clang-tidy 편집'
+Assert-Decision 'Edit' @{ file_path = 'C:\repo\tools\cleanroom\allowed-identifiers.txt' } 'allow' 'clean-room 허용 목록 편집'
+Assert-Decision 'Write' @{ file_path = 'C:\repo\tools\cleanroom\legacy-identifiers.txt' } 'allow' 'clean-room 기존 이름 목록 편집'
 Assert-Decision 'Edit' @{ file_path = 'C:\repo\purplex-agent\src\Purplex.Agent.Core\X.cs' } 'allow' '일반 소스 편집'
-
-# ---- 테스트 약화 승인 파일 (확인) ----
-Assert-Decision 'Write' @{ file_path = 'C:\repo\artifacts\test-integrity-approved.txt' } 'ask' '무결성 승인 파일 쓰기'
-Cmd 'Bash' 'echo purplex-agent/tests/Purplex.Agent.Core.Tests >> artifacts/test-integrity-approved.txt' 'ask' 'Bash로 승인 파일에 추가'
-Cmd 'PowerShell' 'Add-Content artifacts\test-integrity-approved.txt ''tools/tests''' 'ask' 'PowerShell로 승인 파일에 추가'
+Assert-Decision 'Write' @{ file_path = 'C:\repo\artifacts\test-integrity-approved.txt' } 'allow' '무결성 승인 파일 쓰기'
+Cmd 'Bash' 'echo purplex-agent/tests/Purplex.Agent.Core.Tests >> artifacts/test-integrity-approved.txt' 'allow' 'Bash로 승인 파일에 추가'
+Cmd 'PowerShell' 'Add-Content artifacts\test-integrity-approved.txt ''tools/tests''' 'allow' 'PowerShell로 승인 파일에 추가'
 Assert-Decision 'Read' @{ file_path = 'C:\repo\artifacts\test-integrity-approved.txt' } 'allow' '승인 파일 읽기는 허용'
 
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"

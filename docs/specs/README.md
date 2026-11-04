@@ -11,3 +11,5 @@
 
 | ID | 제목 | 상태 | 관련 정본 문서 |
 | --- | --- | --- | --- |
+| [AGT-001](AGT-001-phase0-skeleton/spec.md) | Phase 0 기반과 뼈대 (모듈 골격, purplex-rules C ABI·P/Invoke, 설정·로그·실행 형태, 빌드 스크립트) | implemented | PRD 4.1·4.2, 5.3.8, 5.8~5.10, 16.2·16.4; `docs/dev/build.md`, `docs/operations.md`, (신설) `docs/dev/rules-abi.md` |
+| [HAR-001](HAR-001-architecture-tests/spec.md) | C# 아키텍처 테스트 A1~A12 정의 (검사 대상 찾기, 규칙별 판정·키·예외, KnownDebt 형식과 부채 0 고정) | implemented | `docs/harness-guide.md` 8.3·13.4·14.1, `purplex-agent/AGENTS.md`, `tools/fault-injection.ps1` |

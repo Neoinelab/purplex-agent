@@ -59,7 +59,7 @@ public sealed class RpcConfigPushFeature : IDisposable
 ## 3. 계약 (`@contract`)
 
 C#↔C++ 형식(파이프 JSON, `rpc-rules.json` 줄, `/injection` 출력)은 양쪽 테스트가 저장소 루트 `contracts/`의 **같은 fixture 파일**을 읽습니다.
-C# 쪽은 `ContractFixture.Read("rpc-event/allow-full.jsonl")`(Core.Tests의 `Contracts/`)로 읽어 기대 필드를 확인합니다.
+C# 쪽은 `ContractSamples.ReadText("rpc-event/allow-full.jsonl")`(Core.Tests의 `Contracts/`)로 읽어 기대 필드를 확인합니다.
 fixture를 바꾸는 것은 계약 변경입니다(`cross-boundary-contracts` Skill, 사람 승인).
 
 ## 4. 체크리스트

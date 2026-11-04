@@ -1,0 +1,22 @@
+namespace Purplex.Agent.Core.Settings;
+
+/// <summary>설정 키 기본값의 정본. 배포 파일에는 값을 두지 않으므로 기본값은 여기 한 곳에서만 정한다.</summary>
+public static class AgentSettingDefaults
+{
+    /// <summary>MetricsPort 기본값. Production 프로필은 배포 프로필 파일이 0으로 덮는다.</summary>
+    public const int MetricsPort = 9101;
+
+    public static AgentSettings For(SettingsContext context) => new()
+    {
+        AgentId = context.MachineName,
+        ProtectionMode = ProtectionMode.Both,
+        LdapRulesPath = Path.Combine(context.ProgramDataDirectory, "rules", "ldap-rules.json"),
+        RpcRulesPath = Path.Combine(context.ProgramDataDirectory, "rules", "rpc-rules.json"),
+        RpcPlatformFiltersPath = Path.Combine(context.ProgramDataDirectory, "rules", "rpc-platform-filters.json"),
+        LdapHookDllPath = Path.Combine(context.ProgramFilesDirectory, "purplex-ldap.dll"),
+        RpcHookDllPath = Path.Combine(context.ProgramFilesDirectory, "purplex-rpc.dll"),
+        LogLevel = AgentLogLevel.Information,
+        LogPath = Path.Combine(context.ProgramDataDirectory, "logs", "agent-.log"),
+        MetricsPort = MetricsPort,
+    };
+}

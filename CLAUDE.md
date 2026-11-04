@@ -15,18 +15,18 @@
 이 저장소는 **BDD·TDD를 반드시 따릅니다.** 각 feature는 **테스트케이스를 먼저** 만들고 구현합니다.
 
 - 동작을 바꾸는 **중·대 변경**(경계 둘 이상, C#↔C++ 계약, hook 경로, 설치)은 코드 전에 `spec-writing`으로
-  `docs/specs/<ID>/spec.md`(SDD)와 `scenarios.md`(BDD)를 쓰고 **사용자 승인을 받은 뒤** `/tdd`로 진행합니다.
-  승인 전에는 테스트도 구현도 시작하지 않습니다.
+  `docs/specs/<ID>/spec.md`(SDD)와 `scenarios.md`(BDD)를 쓰고 **승인(`상태: approved`)한 뒤** `/tdd`로 진행합니다.
+  사용자가 승인을 위임했으므로(2026-11-04) 메인 세션이 스펙을 검토해 확인 질문을 권장안으로 결정하고, 근거를 스펙 변경 이력에 남긴 뒤 진행합니다. 승인 전에는 테스트도 구현도 시작하지 않습니다.
 - **소 변경**(경계 하나, 수십 줄)은 수락 기준 1~3문장 → `/tdd`(실패하는 테스트 → 최소 구현 → 리팩터링). 오타·질문·한 줄 수정은 바로 처리합니다.
-- 테스트에는 시나리오 ID를 붙입니다(C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ `// Scenario: <ID>/S-NN`). 테스트 기대값 변경은 스펙 변경이므로 사용자에게 먼저 확인합니다.
-- 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 승인 필요를 구분합니다.
-- 순수 리팩터링은 기존 테스트가 그대로 통과하는지로 검증합니다. 기대값을 바꿔야 한다면 리팩터링이 아니므로 사용자에게 먼저 확인합니다.
+- 테스트에는 시나리오 ID를 붙입니다(C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ `// Scenario: <ID>/S-NN`). 테스트 기대값 변경은 스펙 변경이므로 스펙·시나리오를 먼저 고치고 변경 이력에 남깁니다.
+- 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 확인 권장(위임으로 결정한 항목, 삭제·커밋·설치처럼 사람이 할 일)을 구분합니다.
+- 순수 리팩터링은 기존 테스트가 그대로 통과하는지로 검증합니다. 기대값을 바꿔야 한다면 리팩터링이 아니므로 스펙 변경으로 다룹니다.
 - C#·C++ 경계(공유 메모리, 이벤트 NDJSON, 규칙 의미론)를 건드리면 양쪽을 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill, 예시는 `contracts/`).
 
 ## 역할과 라우팅 (`docs/harness-guide.md` 9·11장)
 
 - **중·대 변경**("기능 추가/구현/동작 바꿔줘", "이어서", "native만 다시")은 `feature-dev-orchestrator` Skill로 진행합니다. 메인 세션은 조율만 하고 아래 Agent에게 맡깁니다:
-  `spec-writer`(스펙·시나리오) → 사용자 승인 → `test-engineer`(red) → `core-engineer`(C# Core) / `native-engineer`(C++) → `adapter-engineer`(C# I/O·조립) → `quality-gate` → `code-reviewer`.
+  `spec-writer`(스펙·시나리오) → 승인(위임, 이력 기록) → `test-engineer`(red) → `core-engineer`(C# Core) / `native-engineer`(C++) → `adapter-engineer`(C# I/O·조립) → `quality-gate` → `code-reviewer`.
   위임할 때는 목표·입력 파일·출력 파일·수정 가능 경로를 모두 적습니다. 각 Agent는 자기 범위 밖을 고치지 않고 자기 결과를 합격 처리하지 않습니다.
 - **리뷰**("리뷰해줘", "PR 검토")는 `code-review-orchestrator`(게이트 먼저 → `code-reviewer`). 코드를 고치지 않습니다.
 - **소 변경·오타·질문·순수 리팩터링**은 Agent 없이 바로 처리합니다(게이트는 그대로 돕니다).
@@ -37,7 +37,7 @@
   - C++: HEAD 대비 바뀐 줄만 `clang-format`.
   - C#: 새 파일, 또는 HEAD 버전이 이미 규칙을 만족하는 파일만 `dotnet format whitespace`.
   - 레거시가 없는 새 저장소이므로 새 파일은 처음부터 `.clang-format`·`.editorconfig`를 지킵니다.
-- **가드**: 도구 호출 직전 `.claude/hooks/guard.ps1`이 포털 토큰 파일 읽기, 강제 push, `git reset --hard`, `git clean -f`, 저장소 최상위 재귀 삭제를 막고, MSI·서비스 설치/제어, `purplex-agent.exe`를 서비스 모드로 실행, 분석기·`KnownDebt`·패키지 버전·clean-room 목록 편집, 테스트 약화 승인 목록 쓰기는 확인을 받습니다. 막히면 우회하지 말고 사유를 사용자에게 알립니다.
+- **가드**: 도구 호출 직전 `.claude/hooks/guard.ps1`이 포털 토큰 파일 읽기, 강제 push, `git reset --hard`, `git clean -f`, 저장소 최상위 재귀 삭제를 막고, MSI·서비스 설치/제어, `purplex-agent.exe`를 서비스 모드로 실행, 파일·폴더 삭제(빌드 산출물·임시 폴더 제외)는 확인을 받습니다. 파일 생성·수정은 묻지 않습니다(`permissions.allow`의 `Edit`·`Write`). 막히면 우회하지 말고 사유를 사용자에게 알립니다.
 - **게이트**: 응답을 마칠 때 `.claude/hooks/run-affected-tests.ps1`이 이번 세션에서 수정한 파일 기준으로 `tools/run-gates.ps1`과 같은 게이트를 실행합니다. 테스트를 약화·삭제해서 통과시키지 말고 코드를 고치세요. 3회 연속 실패하면 hook이 더 이상 막지 않으니 실패 내용을 사용자에게 그대로 보고합니다.
 - **설계 원칙·구조 제한**: 4원칙과 금지 패턴은 `AGENTS.md`의 Design Principles. 아키텍처 테스트 A1~A12(`KnownDebt.cs`)와 `tools/check-native-design.ps1`(N1 fault_barrier 가드, N2 쌍둥이 파일)이 신규 위반을 막습니다. 파일 수정 시 `.claude/hooks/check-metrics-on-edit.ps1`이 구조 제한 위반을 알려 줍니다(차단하지 않음).
 - **clean-room**: `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 제품 이름·"firewall"·"fw"를 잡습니다.
@@ -49,7 +49,7 @@
 
 ## 코드 품질 기준
 
-- C# 분석기 설정은 `purplex-agent/Directory.Build.props`와 `.editorconfig`에 있습니다. 새 저장소라 경고를 오류로 다룹니다(`TreatWarningsAsErrors`). 경고를 끄거나 낮추기 전에 사용자에게 확인합니다.
+- C# 분석기 설정은 `purplex-agent/Directory.Build.props`와 `.editorconfig`에 있습니다. 새 저장소라 경고를 오류로 다룹니다(`TreatWarningsAsErrors`). 경고를 끄거나 낮추면 이유를 스펙 변경 이력에 남기고 최종 보고의 "사람 확인 권장"에 적습니다.
 - 새 코드는 새 경고를 만들지 않습니다.
 
 ## 커뮤니케이션
@@ -61,3 +61,8 @@
 | 날짜 | 변경 | 사유 |
 | --- | --- | --- |
 | 2026-11-03 | 기존 `ldapfw-agent` 하네스를 purplex 구조(C# `purplex-agent` + C++ `purplex-rules`/`hostkit`/`ldap`/`rpc`, CMake, VS Code)로 이식. 게이트를 CMake·ctest로 전환, clean-room 게이트(`check-cleanroom.ps1`) 신설, 이름·경로를 새 제품으로 교체 | 새 저장소에서 BDD·TDD·clean-room 하네스 도입(PRD D-10, NFR-09, 사용자 지시) |
+| 2026-11-04 | 게이트가 C# 래퍼 테스트 전에 `purplex-rules`를 빌드, `purplex-rules/core`→Core·Service.Tests, `purplex-hostkit`→`purplex-rules-tests`, `install/*.ps1`→`Test-InstallBuild.ps1` 매핑 추가, `.gitignore`에 `appsettings.Local.json` 예외, test-engineer 수정 범위에 `purplex-rules/tests`·`purplex-hostkit/tests`·`Test-InstallBuild.ps1` 추가 | AGT-001 승인(Q12 하네스 후속) |
+| 2026-11-04 | 승인 위임: 파일 생성·수정은 묻지 않음(guard의 판정 기준 파일·승인 목록 ask 제거, `permissions.allow`에 `Edit`·`Write`·`MultiEdit`·`NotebookEdit`), 파일 삭제 ask 신설(산출물·임시 폴더 제외), 스펙 승인 등 결정 지점은 "기록하고 진행"(harness-guide 13.4). `check-cleanroom.ps1` 허용 목록이 금지어를 감싼 더 긴 이름도 인정, `LdapHookDllPath`·`RpcHookDllPath` 허용 | 사용자 지시("삭제를 제외한 모든 파일생성 및 수정은 내 승인 없이"), AGT-001 설정 키 |
+| 2026-11-04 | guard 삭제 판정 보강(`..` 경로는 산출물 예외 아님·재귀면 deny, 경로·`.exe`가 붙은 삭제 명령, `cmd /c`·`powershell -Command`·`xargs`·`find -delete` 안의 삭제는 ask), `check-cleanroom.ps1`이 `tests/`도 검사, 기존 제품의 조립·테스트 지원 이름 10개를 금지어로 등록, 하네스 문서가 지시하던 기존 이름을 새 이름으로 교체, 결함 주입 test-integrity·contract 사례를 실제 파일로 재지정, 13.4에 테스트 약화 승인 목록 행 | Phase 0 code-reviewer Major 1·2, Minor |
+| 2026-11-04 | guard 산출물 예외를 좁힘(임시 폴더는 경로 맨 앞만, `build`는 저장소 최상위만), `[IO.File]::Delete`·`shutil.rmtree`·`os.remove` 삭제 ask, 절대 경로로 쓴 저장소 루트·최상위 폴더 재귀 삭제 deny. 결함 주입 test-integrity 사례는 HEAD 기준선이 있는 `tools/tests/Test-CheckNativeDeps.ps1`로 | code-reviewer 재확인 Minor 2, quality-gate 놓침 1 |
+| 2026-11-04 | guard가 Git Bash 표기(`/c/...`)와 `$CLAUDE_PROJECT_DIR/...`를 Windows 절대 경로로 바꿔 판정(루트·최상위 폴더 재귀 삭제 deny, 그 아래 `build`는 산출물로 허용) | code-reviewer 재확인 2회차 Minor |

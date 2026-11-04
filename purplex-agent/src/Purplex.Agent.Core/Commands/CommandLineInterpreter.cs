@@ -1,0 +1,36 @@
+namespace Purplex.Agent.Core.Commands;
+
+/// <summary>인수를 실행 형태로 해석한다. 대소문자를 구분하며 파일·콘솔을 건드리지 않는다.</summary>
+public static class CommandLineInterpreter
+{
+    private const string ValidateCommand = "validate";
+
+    public static ExecutionPlan Interpret(IReadOnlyList<string> arguments)
+    {
+        if (arguments.All(IsSettingArgument))
+        {
+            return ExecutionPlan.Host(arguments);
+        }
+
+        var first = arguments[0];
+        if (first is "-h" or "--help")
+        {
+            return ExecutionPlan.Help();
+        }
+
+        if (first == ValidateCommand)
+        {
+            return arguments.Count == 2 ? ExecutionPlan.Validate(arguments[1]) : ExecutionPlan.UsageError();
+        }
+
+        // 설정 인수·명령 혼합이나 '=' 없는 옵션은 잘못된 사용이고, 옵션이 아닌 첫 단어만 모르는 명령이다.
+        return first.StartsWith('-') ? ExecutionPlan.UsageError() : ExecutionPlan.Unknown(first);
+    }
+
+    /// <summary>"--키=값" 형태. 키가 비어 있으면 설정 인수가 아니다.</summary>
+    private static bool IsSettingArgument(string argument)
+    {
+        var separator = argument.IndexOf('=', StringComparison.Ordinal);
+        return argument.StartsWith("--", StringComparison.Ordinal) && separator > 2;
+    }
+}
