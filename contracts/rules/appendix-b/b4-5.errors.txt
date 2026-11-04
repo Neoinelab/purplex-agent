@@ -1,0 +1,3 @@
+rules[0].match.uuid: UUID 형식이 아닙니다
+rules[0].match.opnum: 0~65535 범위를 벗어났습니다 (70000)
+rules[0].except: RpcRuleSet에서는 사용할 수 없는 키입니다

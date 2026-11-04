@@ -5,19 +5,19 @@
 ## 1. 단위 테스트 (`@unit`)
 
 - 동작을 서술하는 함수명(`ConditionlessAllowIsSkippedButConditionlessBlockIsKept`), `main`에서 호출, `Expect(조건, "이름")`.
-- 시나리오에서 왔으면 함수 **바로 위 줄**에 `// Scenario: <ID>/S-NN`. `Expect` 이름에도 ID를 앞에 붙이면 실패 출력에서 바로 찾을 수 있습니다.
+- 시나리오에서 왔으면 함수 **바로 위 줄**에 `// Scenario: <ID>/S-NN <시나리오 설명>.`. 설명은 `scenarios.md`의 `Scenario:`/`Scenario Outline:` 문장 그대로이고, 시나리오가 둘이면 줄도 둘입니다. 단언 이름에도 ID를 앞에 붙이면 실패 출력에서 바로 찾을 수 있습니다.
+- 주석은 모두 한국어로 씁니다. `Scenario:`·`Given`·`When`·`Then`·`And`는 표지어로 두고 뒤 문장을 한국어로 씁니다.
 
 ```cpp
-// Scenario: RPC-014/S-03
-void ConditionlessAllowIsSkippedButConditionlessBlockIsKept()
+// Scenario: RPC-014/S-03 조건 없는 allow 규칙은 건너뛰고 조건 없는 block 규칙은 남긴다.
+PURPLEX_TEST(conditionless_allow_is_skipped_but_conditionless_block_is_kept)
 {
-    // Given
-    const char* conf = "fw:action:allow audit:true\n"
-                       "fw:action:block audit:true\n";
-    // When
-    auto parsed = purplex-rpc/core::parseRules(conf);
-    // Then
-    Expect(parsed.Rules.size() == 1, "RPC-014/S-03 only the block rule is kept");
+    // Given 조건 없는 allow 규칙과 block 규칙이 하나씩 있다.
+    const auto document = rpc_rules({"allow", "block"});
+    // When 정책으로 컴파일한다.
+    const auto policy = compile(document);
+    // Then block 규칙 하나만 남는다.
+    check_that(policy.rule_count() == 1);
 }
 ```
 
@@ -37,10 +37,10 @@ C#이 읽는 형식(이벤트 JSON 한 줄, `/injection` 출력)은 네이티브
 
 ## 4. 인코딩 주의 (중요)
 
-네이티브 프로젝트는 `/utf-8` 없이 컴파일되어 BOM 없는 UTF-8을 CP949로 읽습니다. 한국어로 끝나는 `//` 줄이 **다음 줄을 삼켜** 코드가 조용히 사라질 수 있습니다.
+CMake가 `/utf-8`로 컴파일하지만, 옵션이 빠진 대상이나 외부 도구는 BOM 없는 UTF-8을 CP949로 읽습니다. 그때 한국어로 끝나는 `//` 줄이 **다음 줄을 삼켜** 코드가 조용히 사라질 수 있습니다(N3 `check-native-encoding.ps1`가 잡습니다).
 
-- `// Scenario:`, `// Given` / `// When` / `// Then` 줄은 영어·ID만 씁니다. 시나리오 설명은 `scenarios.md`에 둡니다.
-- 한국어 주석을 쓰거나 고쳤다면 줄 끝을 ASCII 문장부호(`.`, `)`)로 끝내고, 반드시 빌드 + 테스트 exe를 실행합니다.
+- 한국어 주석 줄은 모두 ASCII 문장부호(`.`, `)`)로 끝냅니다. `// Scenario:` 줄도 설명 끝에 `.`을 붙입니다.
+- 주석을 쓰거나 고쳤다면 반드시 빌드 + 테스트 exe를 실행합니다.
 
 ## 5. hook 본체
 

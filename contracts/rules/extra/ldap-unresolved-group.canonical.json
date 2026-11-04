@@ -1,0 +1,1 @@
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[{"name":"유령 그룹","action":"block","audit":true,"match":{"operations":["search"],"groups":["CORP\\Ghost Group"]}}]}

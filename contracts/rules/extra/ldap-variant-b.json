@@ -1,0 +1,1 @@
+{"rules":[{"except":{"groups":["*"],"users":["CORP\\svc-backup"]},"match":{"scope":"*","dn":"*","users":[],"attributes":["unicodePwd"],"ips":["10.0.0.7/24"],"operations":["SEARCH"]},"audit":"on","action":"BLOCK","name":"속성 차단"}],"metadata":{"updatedAt":"2026-11-04T09:00:00+09:00","version":"v1"},"settings":{"debug":false},"kind":"LdapRuleSet","apiVersion":"purplex/v1"}

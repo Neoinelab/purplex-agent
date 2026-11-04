@@ -12,6 +12,7 @@ public sealed class GeneratedCodeExclusionTests
         "Purplex.Agent.Architecture.Tests.Samples.Generated",
         "System.Text.RegularExpressions.Generated");
 
+    // Scenario: HAR-001/S-09 컴파일러·도구 생성 코드는 규칙 대상이 아니다
     [Fact]
     [Trait("Scenario", "HAR-001/S-09")]
     public void Scope_GeneratedSamples_ContainsCompilerAndToolGeneratedTypes()
@@ -33,6 +34,7 @@ public sealed class GeneratedCodeExclusionTests
     private static bool IsOpenDelegateField(FieldInfo field) =>
         !field.IsInitOnly && !field.IsPrivate && typeof(Delegate).IsAssignableFrom(field.FieldType);
 
+    // Scenario: HAR-001/S-09 컴파일러·도구 생성 코드는 규칙 대상이 아니다
     [Fact]
     [Trait("Scenario", "HAR-001/S-09")]
     public void CheckStaticAndCallbacks_GeneratedCode_ReportsNothing()

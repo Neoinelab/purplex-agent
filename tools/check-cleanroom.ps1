@@ -6,7 +6,8 @@
   (설계: docs/harness-guide.md 8.4절, 근거: PRD 0.3절·14장, 사용자 지시). 소스 구조·이름의 유사성 전반은
   code-reviewer 와 N2(쌍둥이 파일) 검사가 함께 봅니다. 이 검사는 알려진 기존 이름만 잡는 방어선입니다.
   - 금지어: tools/cleanroom/legacy-identifiers.txt (대소문자 무시 정규식). 예외: tools/cleanroom/allowed-identifiers.txt.
-  - 대상: purplex-*, install, contracts 아래 .cs/.cpp/.h/.proto 등. -Files 로 일부만. 주석 줄도 검사합니다(이름이 주석에 남으면 안 됨).
+  - 대상: purplex-*, install, contracts 아래 모든 파일의 경로, 그리고 .cs/.cpp/.h/.proto 등과 CMakeLists.txt·.cmake 의 내용.
+    -Files 로 일부만. 주석 줄도 검사합니다(이름이 주석에 남으면 안 됨).
   종료 코드: 0 통과, 1 위반
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-cleanroom.ps1
@@ -20,7 +21,9 @@ $Files = @($Files | ForEach-Object { $_ -split '[,;]' } | Where-Object { $_ })
 $ScanRoots = @('purplex-agent', 'purplex-rules', 'purplex-hostkit', 'purplex-ldap', 'purplex-rpc', 'install', 'contracts')
 $Extensions = @('.cs', '.cpp', '.cc', '.cxx', '.c', '.h', '.hpp', '.inl', '.proto')
 # 테스트도 검사합니다. 배포 전 재작성이라 옛 형식 이전 테스트가 없고, 검사기·지원 코드 이름이 옮겨 오기 쉬운 곳이기 때문입니다.
-$ExcludedDirs = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
+$ExcludedDirs = '(^|/)(bin|obj|build|TestResults|third_party|packages)/|^install/publish/'
+# 저장소 최상위에서 검사하는 파일(빌드 구성에 대상·preset 이름이 적힘).
+$RootFiles = @('CMakeLists.txt', 'CMakePresets.json')
 
 function Read-Patterns
 {
@@ -29,6 +32,16 @@ function Read-Patterns
 	@(Get-Content -LiteralPath $Path -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
 }
 
+# 내용까지 읽는 파일: 코드 확장자와 CMake(대상·소스 이름이 적히는 곳).
+function Test-ContentTarget
+{
+	param([string]$Rel)
+	$name = [IO.Path]::GetFileName($Rel).ToLowerInvariant()
+	$ext = [IO.Path]::GetExtension($Rel).ToLowerInvariant()
+	($Extensions -contains $ext) -or $name -eq 'cmakelists.txt' -or $ext -eq '.cmake' -or $Rel -eq 'CMakePresets.json'
+}
+
+# 경로는 모든 파일을 봅니다. 파일 이름에 기존 이름이 남는 경우(예: 테스트 파일 이름)를 내용 검사가 놓치기 때문입니다.
 function Get-TargetFiles
 {
 	param([string]$BaseDir, [string[]]$Only)
@@ -37,13 +50,16 @@ function Get-TargetFiles
 		foreach ($rel in $Only)
 		{
 			$r = $rel -replace '\\', '/'
-			if ($Extensions -contains [IO.Path]::GetExtension($r).ToLowerInvariant() -and $r -notmatch $ExcludedDirs)
-			{
-				$full = Join-Path $BaseDir $r
-				if (Test-Path -LiteralPath $full) { @{ Path = $r; Full = $full } }
-			}
+			if ($r -match $ExcludedDirs) { continue }
+			$full = Join-Path $BaseDir $r
+			if (Test-Path -LiteralPath $full -PathType Leaf) { @{ Path = $r; Full = $full; Content = (Test-ContentTarget $r) } }
 		}
 		return
+	}
+	foreach ($name in $RootFiles)
+	{
+		$full = Join-Path $BaseDir $name
+		if (Test-Path -LiteralPath $full -PathType Leaf) { @{ Path = $name; Full = $full; Content = $true } }
 	}
 	foreach ($top in $ScanRoots)
 	{
@@ -51,10 +67,9 @@ function Get-TargetFiles
 		if (-not (Test-Path -LiteralPath $dir)) { continue }
 		foreach ($file in (Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue))
 		{
-			if ($Extensions -notcontains $file.Extension.ToLowerInvariant()) { continue }
 			$rel = $file.FullName.Substring($BaseDir.Length).TrimStart('\', '/') -replace '\\', '/'
 			if ($rel -match $ExcludedDirs) { continue }
-			@{ Path = $rel; Full = $file.FullName }
+			@{ Path = $rel; Full = $file.FullName; Content = (Test-ContentTarget $rel) }
 		}
 	}
 }
@@ -77,29 +92,36 @@ function Test-Allowed
 	$false
 }
 
+# 한 줄(또는 경로)의 모든 매칭을 모으고, 허용된 것과 다른(더 긴) 매칭에 완전히 포함된 것은 버립니다.
+function Get-LineHits
+{
+	param([string]$Line, [regex[]]$Regexes, [string[]]$Allowed)
+	$hits = @(foreach ($re in $Regexes) { foreach ($m in $re.Matches($Line)) { @{ Start = $m.Index; End = $m.Index + $m.Length; Value = $m.Value } } })
+	foreach ($h in $hits)
+	{
+		if (Test-Allowed $h $Line $Allowed) { continue }
+		$contained = $false
+		foreach ($o in $hits)
+		{
+			if ($o -ne $h -and $o.Start -le $h.Start -and $o.End -ge $h.End -and ($o.End - $o.Start) -gt ($h.End - $h.Start)) { $contained = $true; break }
+		}
+		if (-not $contained) { $h.Value }
+	}
+}
+
 function Get-CleanroomViolations
 {
 	param([string]$BaseDir, [string[]]$Only, [string[]]$Patterns, [string[]]$Allowed)
 	$regexes = @($Patterns | ForEach-Object { [regex]::new($_, 'IgnoreCase') })
 	foreach ($file in (Get-TargetFiles $BaseDir $Only))
 	{
+		foreach ($v in (Get-LineHits $file.Path $regexes $Allowed)) { "[FAIL] cleanroom $($file.Path)  파일 경로에 기존 제품 이름/용어 '$v' — 새 이름으로 바꾸세요" }
+		if (-not $file.Content) { continue }
 		$lineNo = 0
 		foreach ($line in [IO.File]::ReadAllLines($file.Full))
 		{
 			$lineNo++
-			# 한 줄의 모든 매칭을 모으고, 다른(더 긴) 매칭에 완전히 포함된 것은 버립니다(겹치는 패턴 중복 제거).
-			$hits = foreach ($re in $regexes) { foreach ($m in $re.Matches($line)) { @{ Start = $m.Index; End = $m.Index + $m.Length; Value = $m.Value } } }
-			$hits = @($hits)
-			foreach ($h in $hits)
-			{
-				if (Test-Allowed $h $line $Allowed) { continue }
-				$contained = $false
-				foreach ($o in $hits)
-				{
-					if ($o -ne $h -and $o.Start -le $h.Start -and $o.End -ge $h.End -and ($o.End - $o.Start) -gt ($h.End - $h.Start)) { $contained = $true; break }
-				}
-				if (-not $contained) { "[FAIL] cleanroom $($file.Path):$lineNo  기존 제품 이름/용어 '$($h.Value)' — 새 이름으로 바꾸세요" }
-			}
+			foreach ($v in (Get-LineHits $line $regexes $Allowed)) { "[FAIL] cleanroom $($file.Path):$lineNo  기존 제품 이름/용어 '$v' — 새 이름으로 바꾸세요" }
 		}
 	}
 }

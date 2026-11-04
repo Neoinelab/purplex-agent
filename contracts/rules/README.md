@@ -1,13 +1,25 @@
 # contracts/rules
 
-규칙 JSON 문서 예시입니다(스펙 AGT-001 4.2절). 쓰는 쪽과 읽는 쪽 테스트가 같은 파일을 읽습니다.
+규칙 JSON 문서 예시와 검증·정규화 기대값입니다(스펙 AGT-001 4.2절, RULE-001 4.5절). 쓰는 쪽과 읽는 쪽 테스트가 같은 파일을 읽습니다. 형식 정본은 `docs/dev/rule-format.md`입니다.
 
 | 파일 | 내용 | 쓰는 쪽(ctest) | 읽는 쪽(C#) |
 | --- | --- | --- | --- |
 | `ldap-empty.json` | 규칙이 없는 `LdapRuleSet` | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
 | `rpc-empty.json` | 규칙이 없는 `RpcRuleSet` | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
+| `ldap-empty.canonical.json`, `rpc-empty.canonical.json`, `*.hash` | 위 두 문서의 정규화 바이트(스펙 RULE-001 4.3절)와 FNV-1a 64 해시(16자리 소문자 16진수) | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
+| `normalize-context.tsv` | 정규화 입력. 첫 줄 `updatedAt<TAB><Unix 초>`, 그 뒤 `sid<TAB><이름><TAB><SID>` 줄 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
+| `appendix-b/manifest.tsv` | 한 줄에 `<id><TAB><기대 kind 0~3><TAB>accepted\|rejected` | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
+| `appendix-b/<id>.json` | PRD 부록 B 예시 입력(`b1-1`~`b1-10`, `b2-1`~`b2-9`, `b3`, `b4-1`~`b4-7`, `b4-4a`) | 같음 | 같음 |
+| `appendix-b/<id>.canonical.json`, `.hash`, `.summary.txt`, `.lookups.txt`, `.warnings.txt` | 통과 예시의 기대값. `.summary.txt`는 `kind=<이름>`·`version=<값 또는 null>`·`rules=<n>` 세 줄, `.lookups.txt`는 `<1\|2><TAB><값>` 줄(비면 빈 파일) | 같음 | 같음 |
+| `appendix-b/<id>.errors.txt` | 거부 예시의 기대 오류(한 줄에 하나, 순서대로) | 같음 | 같음 |
+| `extra/ldap-variant-a.json`, `ldap-variant-b.json`, `ldap-variant.canonical.json`, `ldap-variant.hash` | 표기만 다른 두 문서와 둘이 같아야 할 정규화 바이트·해시 | 같음 | 같음 |
+| `extra/ldap-unresolved-group.*`, `extra/ldap-warnings.*` | SID 표에 없는 그룹(경고, 이름이 남은 정규화 문서), `deny`·이름 중복·검색 조건식 경고 | 같음 | 같음 |
+| `extra/rpc-alias-unresolved.json`, `.errors.txt` | 표에 없는 RPC 별칭 `CA`(정규화 거부) | 같음 | 같음 |
 
 - 형식: UTF-8(BOM 없음), 줄 끝 LF, 마지막 줄바꿈 하나. 읽는 쪽은 CRLF를 LF로 바꾸고 끝의 줄바꿈을 지운 뒤 씁니다.
 - 두 파일은 설치 때 만드는 빈 규칙 파일(FR-INSTALL-04)과 같은 모양입니다.
-- Phase 0의 검증은 빈 문서(0바이트)와 1MB 초과만 거부합니다(BR-6). 이 두 파일은 "통과해야 하는 입력"의 유일한 예시이며, Phase 1에서 정규화 결과 fixture가 따로 생겨도 입력 예시로 남습니다.
+- 기대값 파일(`.canonical.json`, `.hash`)의 내용은 끝 줄바꿈을 뺀 바이트입니다. `.hash`는 `.canonical.json` 바이트에서 독립 계산(예: PowerShell)한 값입니다.
+- 정규화 기대값은 `normalize-context.tsv`의 기본 시각 `1793750400`(= `2026-11-04T00:00:00Z`)과 SID 표(`CORP\LAPS Readers`·`CORP\SPN Admins`·`CORP\Domain Admins`·`DA`·`DD`)로 만든 것입니다.
+- `appendix-b/`는 B.4 (7)만 기대 kind 1로, 나머지는 기대 kind 0으로 검증합니다(`manifest.tsv`). 규칙 조각뿐인 PRD 예시는 `apiVersion`·`kind`·`rules`로 감싸 만들었습니다(RULE-001 4.5절).
+- Phase 0의 임시 규칙(AGT-001 BR-6, 빈 문서·1MB 초과만 거부하고 나머지 통과)은 RULE-001이 대체했습니다. 이제 빈 객체·JSON이 아닌 문서도 거부합니다. `ldap-empty.json`·`rpc-empty.json`은 입력 예시로 그대로 남습니다.
 - 파일을 바꾸는 것은 계약 변경입니다(스펙과 사람 승인).

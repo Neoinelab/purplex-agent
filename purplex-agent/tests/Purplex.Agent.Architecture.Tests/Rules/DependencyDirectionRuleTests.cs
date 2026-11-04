@@ -15,6 +15,7 @@ public sealed class DependencyDirectionRuleTests
         new("Purplex.Agent.Service", "purplex-agent"),
     ];
 
+    // Scenario: HAR-001/S-10 허용표대로 참조를 판정한다
     [Theory]
     [Trait("Scenario", "HAR-001/S-10")]
     [InlineData("Purplex.Agent.Infrastructure", "Purplex.Agent.Core", null)]
@@ -34,6 +35,7 @@ public sealed class DependencyDirectionRuleTests
         Assert.Equal(expected is null ? [] : [expected], Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-11 역할을 정할 수 없는 제품 어셈블리는 위반이다
     [Fact]
     [Trait("Scenario", "HAR-001/S-11")]
     public void Check_ProjectOutsideRoleTable_IsItselfViolation()

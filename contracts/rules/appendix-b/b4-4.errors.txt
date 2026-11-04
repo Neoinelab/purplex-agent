@@ -1,0 +1,2 @@
+rules[0].match.users[0]: 빈 문자열은 사용할 수 없습니다
+rules[0].match.ips[0]: IPv4 주소에 앞자리 0을 쓸 수 없습니다 (10.0.0.01)

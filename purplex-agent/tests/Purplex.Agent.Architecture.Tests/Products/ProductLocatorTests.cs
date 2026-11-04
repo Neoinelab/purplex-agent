@@ -6,6 +6,7 @@ public sealed class ProductLocatorTests : IDisposable
 {
     private readonly ScratchTree _tree = new();
 
+    // Scenario: HAR-001/S-01 csproj에서 제품 어셈블리 이름을 만든다
     [Fact]
     [Trait("Scenario", "HAR-001/S-01")]
     public void Locate_SourceFoldersWithProjects_ListsAssemblyNamesPreferringAssemblyNameElement()
@@ -26,6 +27,7 @@ public sealed class ProductLocatorTests : IDisposable
             projects.Select(p => p.Folder));
     }
 
+    // Scenario: HAR-001/S-02 폴더는 있는데 불러올 수 없는 어셈블리는 실패한다
     [Fact]
     [Trait("Scenario", "HAR-001/S-02")]
     public void Load_ProjectWithoutTestReference_FailsWithProjectReferenceHint()
@@ -39,6 +41,7 @@ public sealed class ProductLocatorTests : IDisposable
             error.Message);
     }
 
+    // Scenario: HAR-001/S-03 대상을 찾지 못하면 아무것도 검사하지 않고 통과하지 않는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-03")]
     public void Locate_NoSourceFolderAbove_FailsNamingStartFolder()
@@ -50,6 +53,7 @@ public sealed class ProductLocatorTests : IDisposable
         Assert.Equal($"purplex-agent/src 폴더를 찾지 못했습니다 (시작: {start})", error.Message);
     }
 
+    // Scenario: HAR-001/S-03 대상을 찾지 못하면 아무것도 검사하지 않고 통과하지 않는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-03")]
     public void Locate_SourceFolderWithoutProjects_FailsInsteadOfPassingEmpty()

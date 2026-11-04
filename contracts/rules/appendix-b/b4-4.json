@@ -1,0 +1,8 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    { "name": "잘못된 값", "action": "block",
+      "match": { "users": [""], "ips": ["10.0.0.01"] } }
+  ]
+}

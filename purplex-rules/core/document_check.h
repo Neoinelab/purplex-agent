@@ -1,23 +1,52 @@
-// 문서 판정(순수 로직). Win32 에 의존하지 않습니다.
+// 규칙 문서의 검증과 정규화(RULE-001 3.1): 다섯 단계를 순서대로, 여섯째는
+// 정규화용이며 호출자가 결과에서 읽을 수 있는 모든 것을 담는다. OS 호출 없는 순수 함수다.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "canonical_writer.h"
+#include "document_policy.h"
+
 namespace purplex_rules {
 
-// 규칙 문서 크기 상한 1MB(PRD FR-RULE-12).
-inline constexpr std::size_t kMaxDocumentBytes = 1048576;
-
-struct DocumentVerdict {
+struct DocumentReport {
     bool accepted = false;
     std::vector<std::string> errors;
+    std::vector<std::string> warnings;
+    std::int32_t kind = 0; // 요약(BR-50): 거부되면 0 값이다.
+    std::optional<std::string> version;
+    std::size_t rule_count = 0;
+    std::vector<LookupEntry> lookups;
+    bool has_canonical = false; // 정규화가 받아들여졌을 때만 참이다.
+    std::string canonical;
+    std::uint64_t hash = 0;
 };
 
-// Phase 0 임시 규칙: 빈 문서와 상한 초과만 거부하고 나머지는 통과시킵니다. Phase 1 이 대체합니다.
-DocumentVerdict check_document(std::span<const std::uint8_t> document);
+// 1 ~ 5단계이며 정규 바이트는 없다.
+DocumentReport validate_document(std::span<const std::uint8_t> document, std::int32_t expected_kind);
+
+struct NormalizeRequest {
+    std::span<const std::uint8_t> document;
+    std::int32_t expected_kind = 0;
+    const NormalizeContext& context;
+};
+
+// 1 ~ 4단계와 6단계. 5단계와 6단계의 경고를 문서 순서로 합친다(BR-2).
+DocumentReport normalize_document(const NormalizeRequest& request);
+
+// 같은 정규화에 RULE-002 정책 컴파일러가 읽는 모델과 각 규칙 객체가 정규 바이트의
+// 어디에 있는지를 더한 것이다. 보고서가 거부이면 둘 다 비어 있다.
+struct NormalizedDocument {
+    DocumentReport report;
+    RuleDocument document;
+    std::vector<TextSpan> rule_spans;
+};
+
+NormalizedDocument normalize_keeping_model(const NormalizeRequest& request);
 
 } // namespace purplex_rules

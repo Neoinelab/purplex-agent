@@ -11,6 +11,7 @@ public sealed class AgentIdTests
         MachineName = "DC01",
     };
 
+    // Scenario: AGT-001/S-26 AgentId auto는 컴퓨터 이름이 된다
     [Theory]
     [Trait("Scenario", "AGT-001/S-26")]
     [InlineData("auto", "DC01")]

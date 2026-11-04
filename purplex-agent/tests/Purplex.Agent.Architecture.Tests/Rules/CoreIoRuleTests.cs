@@ -7,6 +7,7 @@ namespace Purplex.Agent.Architecture.Tests.Rules;
 
 public sealed class CoreIoRuleTests
 {
+    // Scenario: HAR-001/S-12 Core는 공유 프레임워크 밖 어셈블리를 참조하지 않는다
     [Fact]
     [Trait("Scenario", "HAR-001/S-12")]
     public void CheckReferences_NonFrameworkReference_IsReportedButAgentReferenceIsLeftToA1()
@@ -22,6 +23,7 @@ public sealed class CoreIoRuleTests
         Assert.Equal(["Purplex.Agent.Core -> Serilog"], Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-13 금지 API 사용을 감싼 사용자 타입 키로 잡는다
     [Theory]
     [Trait("Scenario", "HAR-001/S-13")]
     [InlineData(typeof(FileUser), " -> System.IO.File::ReadAllText")]
@@ -41,6 +43,7 @@ public sealed class CoreIoRuleTests
         Assert.Equal([Keys.Of(sample, suffix)], Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-14 순수 API는 Core에서 허용된다
     [Fact]
     [Trait("Scenario", "HAR-001/S-14")]
     public void CheckUsage_PureApisAndInjectedClock_ReportsNothing()

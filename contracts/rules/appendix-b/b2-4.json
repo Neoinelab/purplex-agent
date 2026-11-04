@@ -1,0 +1,10 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "name": "원격 프린터 드라이버 설치 차단", "action": "block",
+      "match": { "uuid": "12345678-1234-abcd-ef00-0123456789ab", "opnum": 89 } },
+    { "name": "프린터 변경 알림 강제 인증 차단", "action": "block",
+      "match": { "uuid": "12345678-1234-abcd-ef00-0123456789ab", "opnum": 65, "protocol": "ncacn_np" } }
+  ]
+}

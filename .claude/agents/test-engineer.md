@@ -12,7 +12,8 @@ model: sonnet
 - 수정 범위: `purplex-agent/tests/**`(Architecture.Tests 제외), `purplex-rules/tests/**`, `purplex-hostkit/tests/**`, `purplex-ldap/tests/**`, `purplex-rpc/tests/**`, `contracts/**`, 운영 스크립트의 테스트 `tools/tests/Test-InstallBuild.ps1`, `docs/e2e-test-scenario.md`(`@manual` 항목 초안). 그 밖은 수정하지 않습니다.
 - 시나리오 태그대로 만듭니다(`tdd` Skill 1절):
   `@unit` → 단위, `@functional` → `Features/<Feature>Feature.cs` / `<feature>Scenarios.cpp`, `@contract` → `contracts/` fixture를 양쪽 테스트가 읽음, `@manual` → `docs/e2e-test-scenario.md`에 같은 ID의 항목 초안(실행은 사람).
-- 모든 테스트에 시나리오 ID: C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`.
+- 모든 테스트에 시나리오 ID와 설명: C# `[Trait("Scenario", "<ID>/S-NN")]` + 특성 위 `// Scenario: <ID>/S-NN <설명>`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN <설명>.`, PowerShell `# Scenario: <ID>/S-NN <설명>`. 설명은 `scenarios.md`의 `Scenario:` 문장 그대로입니다.
+- 테스트 코드의 주석은 모두 한국어로 씁니다(표지어 `Scenario:`·`Given`·`When`·`Then`·`And`는 그대로). 네이티브 한국어 주석 줄은 ASCII 문장부호로 끝냅니다(N3).
 - 새 테스트가 **올바른 이유로 실패(red)** 하는지 실행해 확인합니다.
 
 ## 입력

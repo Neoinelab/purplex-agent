@@ -97,6 +97,7 @@
 ### 7.1 테스트 종류·표기
 
 - C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`, PowerShell `# Scenario: <ID>/S-NN`.
+- 시나리오 표지 주석에는 ID 뒤에 `scenarios.md`의 시나리오 설명(`Scenario:` 문장)을 함께 적습니다(C#은 특성 위 `// Scenario: <ID>/S-NN <설명>`). 테스트 코드의 주석은 모두 한국어입니다(표지어 `Scenario:`·`Given`·`When`·`Then`·`And` 제외). 세부는 `.claude/skills/tdd/references/`.
 - 네이티브 표기: `PURPLEX_TEST(이름)` / `check_that(조건)` / `PURPLEX_SKIP(이름)`.
 
 ### 7.3 Red·Green·Refactor
@@ -148,7 +149,10 @@
 
 ### 8.5 clean-room 검사
 
-- `tools/check-cleanroom.ps1`(게이트 `cleanroom`): 기존 제품 이름·"firewall"·"fw"를 소스·계약·proto에서 잡는다. 금지어 `tools/cleanroom/legacy-identifiers.txt`, 예외 `allowed-identifiers.txt`.
+- `tools/check-cleanroom.ps1`(게이트 `cleanroom`): 기존 제품 이름·"firewall"·"fw"를 잡는다. 금지어 `tools/cleanroom/legacy-identifiers.txt`, 예외 `allowed-identifiers.txt`.
+  - 경로: `purplex-*`·`install`·`contracts` 아래 모든 파일(테스트 포함)과 저장소 최상위 `CMakeLists.txt`·`CMakePresets.json`의 경로. 파일 이름으로 기존 이름이 들어오는 것을 막는다.
+  - 내용: 코드(`.cs`/`.cpp`/`.h`/`.proto` 등)와 `CMakeLists.txt`·`.cmake`·`CMakePresets.json`.
+  - 제외: 빌드 산출물(`bin`/`obj`/`build`/`TestResults`), vendored(`third_party`/`packages`), `install/publish`.
 
 ## 9. 역할(Agent)과 파일 소유권
 

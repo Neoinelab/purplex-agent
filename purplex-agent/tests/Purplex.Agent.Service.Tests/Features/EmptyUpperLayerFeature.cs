@@ -17,6 +17,7 @@ public sealed class EmptyUpperLayerFeature : IDisposable
 
     private readonly AgentHarness _harness = AgentHarness.WithEmptyApplicationFolder();
 
+    // Scenario: AGT-001/S-39 위 파일 계층의 빈 값·null은 아래 계층 값을 덮고 설정 오류가 된다
     [Theory]
     [Trait("Scenario", "AGT-001/S-39")]
     [InlineData("AgentId")]

@@ -1,0 +1,16 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    {
+      "name": "AdminSDHolder 권한 변경 차단",
+      "description": "보호 그룹의 권한 원본을 바꾸는 시도를 막는다",
+      "action": "block",
+      "match": {
+        "operations": ["modify"],
+        "dn": "CN=AdminSDHolder,CN=System,DC=corp,DC=local",
+        "attributes": ["nTSecurityDescriptor"]
+      }
+    }
+  ]
+}

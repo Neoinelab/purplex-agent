@@ -6,6 +6,7 @@ namespace Purplex.Agent.Architecture.Tests.Rules;
 
 public sealed class InterfaceSizeRuleTests
 {
+    // Scenario: HAR-001/S-22 선언 멤버가 7개를 넘으면 위반이다
     [Fact]
     [Trait("Scenario", "HAR-001/S-22")]
     public void Check_DeclaredMembersOverSeven_ReportsOnlyThatInterfaceWithCount()

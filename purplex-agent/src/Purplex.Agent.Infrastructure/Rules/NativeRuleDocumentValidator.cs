@@ -37,7 +37,39 @@ public sealed class NativeRuleDocumentValidator : IRuleDocumentValidator, IDispo
         result.Adopt(produced);
         RulesCallStatus.EnsureOk(status);
 
-        return new RuleValidationResult(result.IsAccepted(), result.ReadErrors());
+        var accepted = result.IsAccepted();
+        return new RuleValidationResult(accepted, result.ReadErrors())
+        {
+            Warnings = accepted ? result.ReadWarnings() : [],
+            Summary = accepted ? result.ReadSummary() : RuleSummary.Empty,
+            Lookups = accepted ? result.ReadLookups() : [],
+        };
+    }
+
+    /// <summary>문서를 정규화한다. 거부면 정규화 바이트는 비고 해시는 0이다.</summary>
+    public RuleNormalizationResult Normalize(ReadOnlySpan<byte> document, RuleKind expectedKind, RuleNormalizationContext context)
+    {
+        using var lease = Lease();
+        VerifyAbiOnce(lease.Native);
+        using var result = new RulesResultHandle(lease.Native);
+
+        var status = lease.Native.Normalize(document, (int)expectedKind, context, out var produced);
+        result.Adopt(produced);
+        RulesCallStatus.EnsureOk(status);
+
+        if (!result.IsAccepted())
+        {
+            return new RuleNormalizationResult(false, result.ReadErrors());
+        }
+
+        return new RuleNormalizationResult(true, result.ReadErrors())
+        {
+            Warnings = result.ReadWarnings(),
+            Summary = result.ReadSummary(),
+            Lookups = result.ReadLookups(),
+            CanonicalBytes = result.ReadCanonical(),
+            Hash = result.ReadHash(),
+        };
     }
 
     public void Dispose()

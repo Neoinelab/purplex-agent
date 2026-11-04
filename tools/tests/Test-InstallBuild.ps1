@@ -49,7 +49,7 @@ function Get-PublishSnapshot
 	(Get-ChildItem -LiteralPath $publish -Recurse -Force | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
 }
 
-# Scenario: AGT-001/S-33
+# Scenario: AGT-001/S-33 DryRun은 8단계를 순서대로 알리고 건너뛸 단계를 표시한다
 $expectedStepLines = @(
 	'[1/8] purplex-rules 빌드',
 	'[2/8] purplex-ldap 빌드',
@@ -69,7 +69,7 @@ Assert-True ($childExitCode -eq 0) 'S-33 DryRun 종료 코드 0' "실제 $childE
 Assert-SameLines $expectedStepLines $stepLines 'S-33 DryRun 단계 줄이 8개, BR-39 순서와 문구 그대로'
 Assert-True ((Get-PublishSnapshot) -ceq $snapshotBefore) 'S-33 DryRun 은 install/publish 를 만들거나 바꾸지 않음'
 
-# Scenario: AGT-001/S-33
+# Scenario: AGT-001/S-33 DryRun은 8단계를 순서대로 알리고 건너뛸 단계를 표시한다
 $ran = New-Object System.Collections.ArrayList
 $skipSteps = @(
 	@{ Name = 'a 빌드'; Skip = $false; Action = { [void]$ran.Add('a'); 0 }.GetNewClosure() },
@@ -81,7 +81,7 @@ Assert-True (($ran -join ',') -ceq 'a') 'S-33 Skip 단계의 Action 은 부르�
 Assert-True (@($result.Lines | Where-Object { $_ -match '\[2/2\] b 서명: 건너뜀 \(Phase 8에서 구현\)$' }).Count -eq 1) 'S-33 건너뜀 경고 줄' ($result.Lines -join ' | ')
 
 # ---- S-34 ----
-# Scenario: AGT-001/S-34
+# Scenario: AGT-001/S-34 한 단계가 실패하면 뒤 단계를 실행하지 않는다
 $ran = New-Object System.Collections.ArrayList
 $names = 'purplex-rules 빌드', 'purplex-ldap 빌드', 'purplex-rpc 빌드', '에이전트 게시', '설치 파일 모으기', '코드 서명', 'MSI 생성', 'MSI 서명'
 $failingSteps = for ($i = 0; $i -lt $names.Count; $i++)
@@ -107,7 +107,7 @@ function Assert-CrtCheck
 
 function Crt-Failure { param([string]$Dll) "정적 CRT 검사 실패: purplex-ldap.dll이(가) ${Dll}을(를) 가져옵니다" }
 
-# Scenario: AGT-001/S-35
+# Scenario: AGT-001/S-35 정적 CRT 검사는 VC++ 런타임 DLL만 잡는다
 Assert-CrtCheck @('KERNEL32.dll') $true
 Assert-CrtCheck @('KERNEL32.dll', 'ADVAPI32.dll', 'ntdll.dll') $true
 Assert-CrtCheck @('api-ms-win-core-synch-l1-2-0.dll', 'msvcrt.dll') $true

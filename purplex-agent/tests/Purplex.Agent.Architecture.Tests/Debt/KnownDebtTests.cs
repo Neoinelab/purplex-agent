@@ -4,6 +4,7 @@ namespace Purplex.Agent.Architecture.Tests.Debt;
 
 public sealed class KnownDebtTests
 {
+    // Scenario: HAR-001/S-34 KnownDebt는 부채 0에서 시작하고 늘어날 수 없다
     [Fact]
     [Trait("Scenario", "HAR-001/S-34")]
     public void Total_AllTwelveLists_IsZero()
@@ -14,6 +15,7 @@ public sealed class KnownDebtTests
         Assert.Equal("", DebtLedger.TotalReport(total));
     }
 
+    // Scenario: HAR-001/S-34 KnownDebt는 부채 0에서 시작하고 늘어날 수 없다
     [Fact]
     [Trait("Scenario", "HAR-001/S-34")]
     public void TotalReport_NonZero_ExplainsSpecChangeIsNeeded()
@@ -25,6 +27,7 @@ public sealed class KnownDebtTests
             report);
     }
 
+    // Scenario: HAR-001/S-34 KnownDebt는 부채 0에서 시작하고 늘어날 수 없다
     [Fact]
     [Trait("Scenario", "HAR-001/S-34")]
     public void For_UnknownRule_Throws()

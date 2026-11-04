@@ -15,6 +15,7 @@ public sealed class ServiceLocatorRuleTests
     private static readonly CompositionRoot SampleBootstrap =
         new(typeof(ServiceLocatorRuleTests).Assembly, SampleRoot + ".Bootstrap");
 
+    // Scenario: HAR-001/S-15 IServiceProvider를 받는 자리를 잡는다
     [Theory]
     [Trait("Scenario", "HAR-001/S-15")]
     [InlineData(typeof(FieldHolder), "::_services")]
@@ -30,6 +31,7 @@ public sealed class ServiceLocatorRuleTests
         Assert.Equal([Keys.Of(sample, suffix)], Keys.From(violations));
     }
 
+    // Scenario: HAR-001/S-16 컴포지션 루트 이름공간과 그 아래만 예외다
     [Theory]
     [Trait("Scenario", "HAR-001/S-16")]
     [InlineData(typeof(RootRegistrar), 0)]
@@ -45,6 +47,7 @@ public sealed class ServiceLocatorRuleTests
         Assert.Equal(expected, violations.Count);
     }
 
+    // Scenario: HAR-001/S-16 컴포지션 루트 이름공간과 그 아래만 예외다
     [Fact]
     [Trait("Scenario", "HAR-001/S-16")]
     public void Check_BootstrapNamespaceInAnotherAssembly_IsNotExempt()

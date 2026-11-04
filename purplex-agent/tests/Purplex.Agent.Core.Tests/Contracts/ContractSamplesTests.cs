@@ -4,6 +4,7 @@ namespace Purplex.Agent.Core.Tests.Contracts;
 
 public sealed class ContractSamplesTests
 {
+    // Scenario: AGT-001/S-32 C# fixture 리더의 정리 규칙은 네이티브와 같다
     [Theory]
     [Trait("Scenario", "AGT-001/S-32")]
     [InlineData("x\r\ny\r\n", "x\ny")]
@@ -20,6 +21,7 @@ public sealed class ContractSamplesTests
         Assert.Equal(expected, text);
     }
 
+    // Scenario: AGT-001/S-32 C# fixture 리더의 정리 규칙은 네이티브와 같다
     [Fact]
     [Trait("Scenario", "AGT-001/S-32")]
     public void Read_NoContractsFolderAbove_FailsWithStartLocationInMessage()

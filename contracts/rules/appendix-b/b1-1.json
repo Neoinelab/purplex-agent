@@ -1,0 +1,29 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "metadata": {
+    "version": "2026.11.02-1",
+    "updatedAt": "2026-11-02T09:00:00Z",
+    "description": "본사 DC 기본 LDAP 보호 정책"
+  },
+  "settings": { "debug": false },
+  "rules": [
+    {
+      "name": "LAPS 비밀번호 읽기 차단",
+      "description": "LAPS 관리자 그룹만 로컬 관리자 비밀번호를 읽을 수 있다",
+      "action": "block",
+      "match": {
+        "operations": ["search"],
+        "attributes": ["ms-Mcs-AdmPwd", "msLAPS-Password", "msLAPS-EncryptedPassword"]
+      },
+      "except": { "groups": ["CORP\\LAPS Readers"] }
+    },
+    {
+      "name": "Shadow Credentials 차단",
+      "description": "msDS-KeyCredentialLink 변경은 Entra Connect 서비스 계정만 허용",
+      "action": "block",
+      "match": { "operations": ["modify"], "attributes": ["msDS-KeyCredentialLink"] },
+      "except": { "users": ["CORP\\svc-entraconnect"] }
+    }
+  ]
+}

@@ -54,6 +54,11 @@ public sealed class CommandRunner
         if (result.Accepted)
         {
             _console.Output.WriteLine($"통과: {path}");
+            foreach (var warning in result.Warnings)
+            {
+                _console.Output.WriteLine($"  경고: {warning}");
+            }
+
             return ExitCodes.Success;
         }
 

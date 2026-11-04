@@ -12,6 +12,7 @@ public sealed class AgentSettingsDefaultsTests
         MachineName = "DC01",
     };
 
+    // Scenario: AGT-001/S-18 아무 설정도 없으면 기본값이다
     [Theory]
     [Trait("Scenario", "AGT-001/S-18")]
     [InlineData("AgentId", "DC01")]

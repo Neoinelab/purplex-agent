@@ -26,6 +26,7 @@ public sealed class HostLoggingFeature : IDisposable
 
     private readonly AgentHarness _harness = AgentHarness.WithEmptyApplicationFolder();
 
+    // Scenario: AGT-001/S-27 호스트 시작과 정상 종료가 로그에 남는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-27")]
     public async Task StartAndNormalStop_AreWrittenToTheDailyLogFile()
@@ -40,6 +41,7 @@ public sealed class HostLoggingFeature : IDisposable
         ThenStartLineIsFollowedByStopLine(file);
     }
 
+    // Scenario: AGT-001/S-28 LogLevel보다 낮은 줄은 쓰지 않는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-28")]
     public async Task LogLevelWarning_WritesNoInformationOrDebugLines()
@@ -58,6 +60,7 @@ public sealed class HostLoggingFeature : IDisposable
         Assert.DoesNotContain(lines, line => line.Contains("[DBG]", StringComparison.Ordinal));
     }
 
+    // Scenario: AGT-001/S-40 프레임워크(Microsoft.*) 범주의 Warning 미만 로그는 에이전트 로그에 쓰지 않는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-40")]
     public async Task FrameworkStatusLines_AreNotWrittenEvenAtDebugLevel()
@@ -79,6 +82,7 @@ public sealed class HostLoggingFeature : IDisposable
         Assert.Contains(lines, line => line.Contains("에이전트를 멈춥니다", StringComparison.Ordinal));
     }
 
+    // Scenario: AGT-001/S-29 로그 파일을 열 수 없어도 호스트는 돈다
     [Fact]
     [Trait("Scenario", "AGT-001/S-29")]
     public async Task UnopenableLogFile_HostStillRunsAndReportsOnceToStandardError()
@@ -96,6 +100,7 @@ public sealed class HostLoggingFeature : IDisposable
         Assert.Single(reports);
     }
 
+    // Scenario: AGT-001/S-41 LogLevel=Error면 프레임워크 범주의 Warning 줄도 쓰지 않는다
     [Theory]
     [InlineData("Microsoft.Extensions.Hosting.Internal.Host")]
     [InlineData("System.Net.Http.HttpClient")]
@@ -118,6 +123,7 @@ public sealed class HostLoggingFeature : IDisposable
         Assert.Single(lines, line => line.EndsWith("[ERR] probe-error-41", StringComparison.Ordinal));
     }
 
+    // Scenario: AGT-001/S-42 호스트(프레임워크) 범주의 Error 줄은 에이전트 로그 파일에 남는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-42")]
     public void HostCategoryErrorLine_IsWrittenToTheAgentLogFile()

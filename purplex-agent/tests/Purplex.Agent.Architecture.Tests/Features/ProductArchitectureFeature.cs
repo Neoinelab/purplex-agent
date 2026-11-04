@@ -7,6 +7,7 @@ namespace Purplex.Agent.Architecture.Tests.Features;
 /// <summary>Feature: Phase 0 에이전트 제품 어셈블리는 부채 0으로 설계 규칙 A1~A12를 모두 지킨다. 대체: 없음(빌드된 실제 어셈블리)</summary>
 public sealed class ProductArchitectureFeature
 {
+    // Scenario: HAR-001/S-33 실제 제품 어셈블리는 규칙에 새 위반도 해소된 부채도 없다
     [Theory]
     [Trait("Scenario", "HAR-001/S-33")]
     [InlineData("A1")]

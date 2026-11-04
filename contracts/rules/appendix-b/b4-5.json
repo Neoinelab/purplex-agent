@@ -1,0 +1,5 @@
+{ "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [ { "name": "잘못된 RPC 규칙", "action": "block",
+    "match": { "uuid": "e3514235-4b06-11d1", "opnum": 70000 },
+    "except": { "users": ["CORP\\alice"] } } ] }

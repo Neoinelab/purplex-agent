@@ -1,0 +1,69 @@
+#include "document_policy.h"
+
+#include <unordered_set>
+
+#include "rule_kinds.h"
+
+namespace purplex_rules {
+
+namespace {
+
+bool has_condition(const RuleEntry& rule, std::int32_t kind) {
+    return kind == kKindLdap ? !rule.ldap.empty() : !rule.rpc.empty();
+}
+
+class LookupCollector {
+  public:
+    void add(const std::string& value, std::int32_t kind) {
+        if (seen_.insert(value).second) {
+            entries_.push_back(LookupEntry{value, kind});
+        }
+    }
+
+    void add_groups(const std::vector<GroupValue>& groups) {
+        for (const GroupValue& group : groups) {
+            if (!group.is_sid) {
+                add(group.text, kLookupAccountName);
+            }
+        }
+    }
+
+    std::vector<LookupEntry> take() {
+        return std::move(entries_);
+    }
+
+  private:
+    std::unordered_set<std::string> seen_;
+    std::vector<LookupEntry> entries_;
+};
+
+} // namespace
+
+void check_policy(const RuleDocument& document, MessageList& errors) {
+    for (std::size_t index = 0; index < document.rules.size(); ++index) {
+        const RuleEntry& rule = document.rules[index];
+        if (!rule.allow) {
+            continue;
+        }
+        const std::string position = "rules[" + std::to_string(index) + "]: ";
+        if (!has_condition(rule, document.kind)) {
+            errors.add(0, position + "조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다");
+        } else if (document.kind == kKindLdap && !rule.ldap.has_target()) {
+            errors.add(0, position + "LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다");
+        }
+    }
+}
+
+std::vector<LookupEntry> lookup_list(const RuleDocument& document) {
+    LookupCollector collector;
+    for (const RuleEntry& rule : document.rules) {
+        collector.add_groups(rule.ldap.groups);
+        collector.add_groups(rule.except.groups);
+        if (rule.rpc.sid && rule.rpc.sid->is_alias) {
+            collector.add(rule.rpc.sid->text, kLookupSddlAlias);
+        }
+    }
+    return collector.take();
+}
+
+} // namespace purplex_rules

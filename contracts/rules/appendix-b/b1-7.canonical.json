@@ -1,0 +1,1 @@
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[{"name":"사용자 PC 대역의 디렉터리 쓰기 차단","action":"block","audit":true,"match":{"operations":["add","delete","modify","modifydn"],"ips":["10.20.0.0/16","10.21.0.0/16"]}}]}

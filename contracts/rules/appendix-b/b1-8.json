@@ -1,0 +1,12 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    {
+      "name": "관찰 - 도메인 관리자 LDAP 활동",
+      "action": "allow",
+      "audit": true,
+      "match": { "groups": ["CORP\\Domain Admins"] }
+    }
+  ]
+}

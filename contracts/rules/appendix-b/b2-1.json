@@ -1,0 +1,19 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "metadata": { "version": "2026.11.02-1", "description": "복제 요청은 도메인 컨트롤러끼리만" },
+  "rules": [
+    {
+      "name": "DRSUAPI 복제 허용 - 도메인 컨트롤러",
+      "action": "allow",
+      "audit": false,
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "opnum": 3, "sid": "DD" }
+    },
+    {
+      "name": "DCSync 차단",
+      "action": "block",
+      "audit": true,
+      "match": { "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2", "opnum": 3 }
+    }
+  ]
+}

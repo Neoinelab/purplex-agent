@@ -1,0 +1,4 @@
+{ "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [ { "name": "검색은 모두 허용", "action": "allow",
+    "match": { "operations": ["search"] }, "except": { "users": ["CORP\\alice"] } } ] }

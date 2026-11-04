@@ -55,6 +55,8 @@ cmake --build --preset release
 ctest --preset release --output-on-failure
 ```
 
+- test preset `debug`·`release`는 라벨 `perf`(시간 측정 테스트)를 빼고 돕니다. 성능 측정은 Release 빌드 뒤 `ctest --preset perf`로 따로 돌립니다.
+
 ### 에이전트 (C#, .NET 8)
 
 ```bash

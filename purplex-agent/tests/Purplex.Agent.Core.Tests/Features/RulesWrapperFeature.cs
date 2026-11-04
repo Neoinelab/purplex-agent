@@ -9,6 +9,7 @@ public sealed class RulesWrapperFeature : IDisposable
 {
     private NativeRuleDocumentValidator? _validator;
 
+    // Scenario: AGT-001/S-04 한국어 오류 문자열이 P/Invoke 경계를 그대로 넘는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-04")]
     public void EmptyDocument_IsRejectedWithKoreanErrorIntact()
@@ -22,6 +23,7 @@ public sealed class RulesWrapperFeature : IDisposable
         ThenRejectedWithErrors(result, "offset 0: 문서가 비어 있습니다");
     }
 
+    // Scenario: AGT-001/S-09 C#이 P/Invoke로 ABI 버전을 얻는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-09")]
     public void NativeLibraryInBuildOutput_ReportsAbiVersionOne()
@@ -34,6 +36,7 @@ public sealed class RulesWrapperFeature : IDisposable
         ThenVersionIsOneAndAbiCheckPasses(version);
     }
 
+    // Scenario: AGT-001/S-37 래퍼는 DLL이 돌려준 실패 상태를 문서 거부로 바꾸지 않는다
     [Fact]
     [Trait("Scenario", "AGT-001/S-37")]
     public void OutOfRangeExpectedKind_FailsWithStatusInsteadOfReportingRejection()

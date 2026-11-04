@@ -1,0 +1,1 @@
+{"apiVersion":"purplex/v1","kind":"RpcRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"rules":[{"name":"로컬 RPC는 기록하지 않음","action":"allow","audit":false,"verbose":false,"match":{"protocol":"ncalrpc"}}]}

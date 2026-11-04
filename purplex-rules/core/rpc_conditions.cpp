@@ -1,0 +1,126 @@
+// RpcRuleSet과 RpcPlatformFilterSet의 "match" 값(RULE-001 BR-30, BR-41 ~ BR-46).
+#include "condition_reader.h"
+#include "rule_kinds.h"
+#include "utf8_text.h"
+#include "value_formats.h"
+
+namespace purplex_rules {
+
+namespace {
+
+constexpr std::array<std::string_view, 5> kPlatformProtocols = {
+        "ncacn_ip_tcp", "ncacn_np", "ncacn_http", "ncalrpc", "remote"};
+
+bool has_space(std::string_view text) {
+    return text.find_first_of(" \t\n\r") != std::string_view::npos;
+}
+
+// 문자열 조건. null과 BR-24, BR-30, BR-43의 모든 오류는 없음이다.
+std::optional<std::string_view> rpc_text(const ReadScope& scope, const Slot& slot) {
+    if (scope.tree.at(slot.value).type == JsonType::Null || !require_type(scope, slot, JsonType::String)) {
+        return std::nullopt;
+    }
+    const std::string_view text = scope.tree.text(slot.value);
+    if (text.empty()) {
+        scope.error(slot.value, slot.path, "빈 문자열은 사용할 수 없습니다 (조건이 없으면 키를 빼세요)");
+    } else if (text == "*") {
+        scope.error(slot.value, slot.path, "RPC 조건에는 \"*\"를 쓸 수 없습니다 (조건이 없으면 키를 빼세요)");
+    } else if (has_space(text)) {
+        scope.error(slot.value, slot.path, with_value("값 안에 공백을 쓸 수 없습니다", text));
+    } else {
+        return text;
+    }
+    return std::nullopt;
+}
+
+void read_uuid(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+    if (const std::optional<std::string_view> text = rpc_text(scope, slot)) {
+        match.uuid = canonical_uuid(*text);
+        if (!match.uuid) {
+            scope.error(slot.value, slot.path, "UUID 형식이 아닙니다");
+        }
+    }
+}
+
+void read_opnum_value(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+    const JsonType type = scope.tree.at(slot.value).type;
+    if (type == JsonType::Null) {
+        return;
+    }
+    if (type != JsonType::Number) {
+        scope.error(slot.value, slot.path, type_mismatch("정수", type));
+        return;
+    }
+    const std::string_view token = scope.tree.text(slot.value);
+    const OpnumReading reading = read_opnum(token);
+    if (reading.problem == OpnumProblem::NotInteger) {
+        scope.error(slot.value, slot.path, with_value("정수가 아닙니다", token));
+    } else if (reading.problem == OpnumProblem::OutOfRange) {
+        scope.error(slot.value, slot.path, with_value("0~65535 범위를 벗어났습니다", token));
+    } else {
+        match.opnum = reading.value;
+    }
+}
+
+void read_ip(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+    if (const std::optional<std::string_view> text = rpc_text(scope, slot)) {
+        IpReading reading = read_ip_or_cidr(*text);
+        if (reading.problem == IpProblem::None) {
+            match.ip = std::move(reading.canonical);
+        } else {
+            scope.error(slot.value, slot.path, with_value(ip_problem_reason(reading.problem), *text));
+        }
+    }
+}
+
+void read_protocol(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+    const std::optional<std::string_view> text = rpc_text(scope, slot);
+    if (!text) {
+        return;
+    }
+    std::string lowered = ascii_lower(*text);
+    if (scope.kind == kKindPlatformFilter && !contains_key(kPlatformProtocols, lowered)) {
+        scope.error(
+                slot.value,
+                slot.path,
+                with_value("ncacn_ip_tcp, ncacn_np, ncacn_http, ncalrpc, remote 중 하나여야 합니다", *text)
+        );
+        return;
+    }
+    match.protocol = std::move(lowered);
+}
+
+void read_sid(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+    const std::optional<std::string_view> text = rpc_text(scope, slot);
+    if (!text) {
+        return;
+    }
+    if (std::optional<std::string> sid = canonical_sid(*text)) {
+        match.sid = SidValue{std::move(*sid), false};
+    } else if (is_sddl_alias(*text)) {
+        match.sid = SidValue{std::string(*text), true};
+    } else {
+        scope.error(slot.value, slot.path, with_value("SID 문자열이나 알려진 SDDL 별칭이 아닙니다", *text));
+    }
+}
+
+} // namespace
+
+void read_rpc_match(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+    const MemberWalk walk{slot, KeyRules{kRpcMatchKeys, kLdapMatchKeys}};
+    visit_members(scope, walk, [&](std::string_view key, const Slot& member) {
+        if (key == "uuid") {
+            read_uuid(scope, member, match);
+        } else if (key == "opnum") {
+            read_opnum_value(scope, member, match);
+        } else if (key == "ip") {
+            read_ip(scope, member, match);
+        } else if (key == "protocol") {
+            read_protocol(scope, member, match);
+        } else {
+            read_sid(scope, member, match);
+        }
+    });
+}
+
+} // namespace purplex_rules

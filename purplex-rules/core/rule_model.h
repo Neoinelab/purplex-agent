@@ -1,0 +1,87 @@
+// 3단계 뒤의 규칙 문서: 모든 값이 이미 정규 표기이고 "조건 없음" 표기는 사라졌으므로(RULE-001 BR-27)
+// 4단계와 정규 작성기는 남은 것만 본다.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace purplex_rules {
+
+// LDAP 그룹: SID 문자열(이미 정규형) 또는 에이전트가 풀어야 하는 계정 이름.
+struct GroupValue {
+    std::string text;
+    bool is_sid = false;
+    std::uint32_t offset = 0; // 입력 오프셋이며 다른 경고 사이에서 SID 경고의 순서를 정한다.
+    std::uint32_t index = 0;  // 쓴 목록에서의 위치이며 경고 경로의 일부다.
+};
+
+struct LdapMatch {
+    std::vector<std::string> operations;
+    std::vector<std::string> ips;
+    std::vector<std::string> users;
+    std::vector<GroupValue> groups;
+    std::optional<std::string> dn;
+    std::vector<std::string> attributes;
+    std::optional<std::string> oid;
+    std::optional<std::string> filter;
+    std::optional<std::string> scope;
+
+    bool has_target() const {
+        return !users.empty() || !groups.empty() || !ips.empty();
+    }
+    bool empty() const {
+        return operations.empty() && !has_target() && !dn && attributes.empty() && !oid && !filter && !scope;
+    }
+};
+
+struct LdapExcept {
+    std::vector<std::string> users;
+    std::vector<GroupValue> groups;
+    std::vector<std::string> ips;
+
+    bool empty() const {
+        return users.empty() && groups.empty() && ips.empty();
+    }
+};
+
+// RPC sid: 정규 SID 문자열 또는 에이전트가 풀어야 하는 SDDL 별칭.
+struct SidValue {
+    std::string text;
+    bool is_alias = false;
+};
+
+struct RpcMatch {
+    std::optional<std::string> uuid;
+    std::optional<std::uint32_t> opnum;
+    std::optional<std::string> ip;
+    std::optional<std::string> protocol;
+    std::optional<SidValue> sid;
+
+    bool empty() const {
+        return !uuid && !opnum && !ip && !protocol && !sid;
+    }
+};
+
+struct RuleEntry {
+    std::optional<std::string> name;
+    std::optional<std::string> description;
+    bool allow = true;
+    bool audit = true;
+    bool verbose = false;
+    LdapMatch ldap;
+    LdapExcept except;
+    RpcMatch rpc;
+};
+
+struct RuleDocument {
+    std::int32_t kind = 0;
+    std::optional<std::string> version;
+    std::optional<std::int64_t> updated_at; // 문서가 썼으면 Unix 초(UTC).
+    std::optional<std::string> description;
+    bool debug = false;
+    std::vector<RuleEntry> rules;
+};
+
+} // namespace purplex_rules

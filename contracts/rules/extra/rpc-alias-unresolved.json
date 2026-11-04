@@ -1,0 +1,7 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "name": "표에 없는 별칭", "action": "block", "match": { "sid": "CA" } }
+  ]
+}

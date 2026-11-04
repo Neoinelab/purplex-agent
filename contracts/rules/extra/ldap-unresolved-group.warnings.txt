@@ -1,0 +1,1 @@
+rules[0].match.groups[0]: 그룹 이름을 SID로 바꾸지 못해 아무에게도 맞지 않습니다 (CORP\Ghost Group)
