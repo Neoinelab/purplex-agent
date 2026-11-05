@@ -6,7 +6,7 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 # 경계 계약 (purplex-agent)
 
 경계 형식은 한쪽만 바뀌면 빌드와 단위 테스트는 통과하고 **설치 후 런타임에만** 깨집니다. 그래서 계약마다 쓰는 쪽·읽는 쪽·테스트·fixture·문서를 한 묶음으로 다룹니다.
-정본: 루트 `AGENTS.md`의 Cross-boundary 항목과 PRD 7장(외부와의 약속). 새 제품은 규칙을 **처음부터 끝까지 JSON**으로, 전달은 **공유 메모리 + 변경 알림**으로 합니다(RPC도 파일·한 줄 텍스트가 아님).
+기준: 루트 `AGENTS.md`의 Cross-boundary 항목과 PRD 7장(외부와의 약속). 새 제품은 규칙을 **처음부터 끝까지 JSON**으로, 전달은 **공유 메모리 + 변경 알림**으로 합니다(RPC도 파일·한 줄 텍스트가 아님).
 
 ## 계약 표 (PRD 7장)
 
@@ -29,7 +29,7 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 1. 스펙의 "4. 경계 계약" 표에 쓰는 쪽·읽는 쪽·변경을 적고, `@contract` 시나리오를 둡니다(결정 지점, `docs/harness-guide.md` 13.4절).
 2. fixture가 있는 계약은 **fixture 파일을 먼저** 바꿉니다(test-engineer). 양쪽 테스트가 같은 파일을 읽으므로 양쪽이 함께 red가 됩니다.
 3. 네이티브(native-engineer)와 C#(core/adapter-engineer)을 같은 변경에서 고칩니다. 한쪽만 고친 상태로 끝내지 않습니다.
-4. 정본 문서를 갱신합니다: 규칙 의미론 `docs/dev/rule-semantics.md`, 규칙 형식 `docs/dev/rule-format.md`, 설정 표 `docs/operations.md`, 주입 가시성 `docs/dev/rpc-injection.md`, 그리고 PRD 7·14장.
+4. 기준 문서를 갱신합니다: 판정 규칙 `docs/dev/rule-semantics.md`, 규칙 형식 `docs/dev/rule-format.md`, 설정 표 `docs/operations.md`, 주입 가시성 `docs/dev/rpc-injection.md`, 그리고 PRD 7·14장.
 5. `tools\run-gates.ps1`: `contracts/` 변경은 쓰는 쪽·읽는 쪽 테스트(ctest 대상 + `Purplex.Agent.Core.Tests`)를 함께 돌립니다.
 
 ## fixture 규칙 (`contracts/`)

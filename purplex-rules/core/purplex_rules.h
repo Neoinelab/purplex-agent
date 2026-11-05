@@ -1,4 +1,4 @@
-/* purplex-rules.dll 공개 C ABI. 정본: docs/dev/rules-abi.md (스펙 AGT-001·RULE-001·RULE-002 4.1절). */
+/* purplex-rules.dll 공개 C ABI. 기준 문서: docs/dev/rules-abi.md (스펙 AGT-001·RULE-001·RULE-002 4.1절). */
 #pragma once
 
 #include <stddef.h>

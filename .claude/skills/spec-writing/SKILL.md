@@ -19,13 +19,17 @@ description: 동작을 바꾸는 중·대 변경을 시작할 때 코드보다 �
 
 ## 1. 읽기
 
-- 바뀌는 동작의 **정본 문서**(`docs/dev/rule-semantics.md`, `docs/operations.md`, docs/dev/*)와 관련 코드·기존 테스트를 읽습니다. 읽지 않고 계약을 새로 정하지 않습니다.
+- 바뀌는 동작의 **기준 문서**(`docs/dev/rule-semantics.md`, `docs/operations.md`, docs/dev/*)와 관련 코드·기존 테스트를 읽습니다. 읽지 않고 계약을 새로 정하지 않습니다.
 - 경계 계약 목록은 루트 `AGENTS.md`의 Cross-boundary 항목입니다.
+- `docs/dev/writing-guide.md`(쉬운 문서 작성 기준)를 읽습니다. 스펙은 저장소를 처음 보는 초보 개발자도 이해할 수 있게 씁니다.
 
 ## 2. spec.md
 
 - `docs/specs/_template/`을 `docs/specs/<ID>-<slug>/`로 복사합니다. ID는 `docs/specs/README.md` 표의 다음 번호(접두어 LDAP/RPC/AGT/INS/HAR).
-- 동작은 BR(한 규칙 한 문장), 수락 기준은 AC(관찰 가능한 문장 → 시나리오 ID).
+- 맨 앞에 **쉽게 말하면** 문단을 씁니다. 무엇을 만들고, 왜 필요하고, 무엇이 달라지는지를 세 문장 안팎으로 적습니다.
+- 동작은 BR(한 규칙 한 문장), 수락 기준은 AC(확인할 수 있는 문장 → 시나리오 ID).
+- BR은 주어를 밝혀 말로 끝까지 씁니다. 명사를 나열하거나 번호만 남기지 않고, 어려운 규칙에는 입력과 결과가 있는 예를 답니다.
+- 처음 나오는 용어는 풀어 주고, 공통 용어는 `docs/glossary.md`의 말을 씁니다.
 - 구현 방법(클래스 이름)은 쓰지 않습니다. 경계 계약만 쓰는 쪽·읽는 쪽 파일을 적습니다.
 - 모호한 것은 추측하지 말고 "확인 필요 질문"에 적습니다.
 
@@ -37,7 +41,8 @@ description: 동작을 바꾸는 중·대 변경을 시작할 때 코드보다 �
 - 태그 줄: `@<ID>/S-NN` + 수준 하나(`@unit`/`@functional`/`@contract`/`@manual`) + 언어(`@csharp`/`@native`).
   - hook 본체·주입·설치·실제 DC가 필요하면 `@manual`(실행은 사람, `docs/e2e-test-scenario.md`에 같은 ID 항목).
   - C#↔C++ 형식이면 `@contract`(양쪽 테스트 필요).
-- When은 하나, Then은 관찰 가능한 결과만. 동시성 시나리오는 BR이 동시성을 명시했을 때만.
+- When은 하나, Then은 확인할 수 있는 결과만. 동시성 시나리오는 BR이 동시성을 명시했을 때만.
+- 각 절의 Gherkin 블록 앞에 이 절이 확인하는 것을 한두 문장으로 씁니다. Given/When/Then은 함수 이름보다 하는 일을 먼저 말로 적습니다.
 
 ## 4. 확인과 승인
 
@@ -49,4 +54,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-spec-trace.ps1
 - 사용자가 승인을 위임했으므로(2026-11-04) 메인 세션이 요약(AC 목록, 시나리오 수와 수준, 승인 지점, 확인 질문)을 검토하고 확인 질문을 권장안으로 결정합니다. 멈추지 않습니다.
 - `상태: approved`로 바꾸고 변경 이력에 날짜·"사용자 위임으로 승인"·결정 근거를 적은 뒤 `docs/specs/README.md` 표를 갱신합니다. 그다음 `/tdd`로 넘어갑니다.
 - 구현 중 기대값이 틀렸다고 판단되면 스펙을 고치고(변경 이력에 근거) 뒤 단계 결과를 다시 확인합니다.
-- 게이트·리뷰를 통과하면 `implemented`로 바꾸고 같은 변경에서 정본 문서를 갱신합니다.
+- 게이트·리뷰를 통과하면 `implemented`로 바꾸고 같은 변경에서 기준 문서를 갱신합니다.

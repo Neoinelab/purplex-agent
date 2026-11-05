@@ -52,22 +52,22 @@ PURPLEX_TEST(except_is_looked_at_only_after_the_rule_matched_and_its_items_are_a
     check_rows("except users *", star, {{R"(op=delete user=CORP\alice)", kBlocked}});
 }
 
-// Scenario: RULE-002/S-24 면제 대표는 block 쪽 먼저, 앞 번호.
-PURPLEX_TEST(the_exempted_representative_is_the_earliest_exempted_block_before_any_exempted_allow) {
-    // Given allow 규칙 하나와 면제될 수 있는 block 규칙 셋,
+// Scenario: RULE-002/S-24 면제 대표는 면제된 규칙 중 앞 번호.
+PURPLEX_TEST(the_exempted_representative_is_the_earliest_exempted_rule) {
+    // Given allow 규칙 하나와 면제될 수 있는 block 규칙 셋(면제는 block 규칙에만 있다),
     const CompiledPolicy policy = policy_of(ldap(
-            R"j({"name":"allow-ex","action":"allow","match":{"users":["CORP\\alice"]},"except":{"ips":["10.0.0.5"]}},)j"
+            R"j({"name":"allow-a","action":"allow","match":{"users":["CORP\\alice"]}},)j"
             R"j({"name":"block-ex1","action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\alice"]}},)j"
             R"j({"name":"block-ex2","action":"block","match":{"operations":["delete"]},"except":{"ips":["10.0.0.0/8"]}},)j"
             R"j({"name":"block3","action":"block","match":{"operations":["modify"]},"except":{"users":["CORP\\bob"]}})j"
     ));
-    // When 요청을 판정하면, Then e는 면제된 block을 먼저, 없으면 면제된 allow를 가리킨다.
+    // When 요청을 판정하면, Then e는 면제된 규칙 중 앞 번호를 가리키고 면제된 규칙은 Overrode를 만들지 않는다.
     check_rows(
             "exempted representative",
             policy,
             {
-                    {R"(op=delete user=CORP\alice ip=10.0.0.5)", "allow a1 o0 m-1 e1"},
-                    {R"(op=search user=CORP\alice ip=10.0.0.5)", "allow a1 o0 m-1 e0"},
+                    {R"(op=delete user=CORP\alice ip=10.0.0.5)", "allow a1 o0 m0 e1"},
+                    {R"(op=delete user=CORP\bob ip=10.0.0.5)", "block a1 o0 m1 e2"},
                     {R"(op=delete user=CORP\alice ip=192.168.0.1)", "allow a1 o1 m0 e1"},
                     {R"(op=modify user=CORP\bob ip=10.0.0.5)", "allow a1 o0 m-1 e3"},
                     {R"(op=delete user=CORP\bob ip=192.168.0.1)", "block a1 o0 m1 e-1"},

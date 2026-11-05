@@ -37,6 +37,7 @@ $Cases = @(
 	@{ Name = 'native-deps'; Gate = 'native-deps'; Expect = 'fault_deps'; Create = @{ 'purplex-rules/core/fault_deps.cpp' = "#include <windows.h>`nint fault_deps() { return 0; }`n" } },
 	@{ Name = 'N3'; Gate = 'native-encoding'; Expect = 'N3'; Create = @{ 'purplex-rpc/core/fault_encoding.cpp' = "int a;`n// 설명 다`nint b;`n" } },
 	@{ Name = 'spec-trace'; Gate = 'spec-trace'; Expect = 'HAR-900/S-01'; Create = @{ 'docs/specs/HAR-900-fault/spec.md' = "# HAR-900 fault`n`n상태: approved`n"; 'docs/specs/HAR-900-fault/scenarios.md' = "  @HAR-900/S-01 @unit`n  Scenario: x`n" } },
+	@{ Name = 'doc-wording'; Gate = 'doc-wording'; Expect = 'docs/fault_wording\.md:1'; Create = @{ 'docs/fault_wording.md' = "이 문서가 정본입니다.`n" } },
 	# test-integrity 는 HEAD 와 비교하므로 대상은 HEAD 에 있고 작업 트리에서 바뀌지 않은 테스트 파일이어야 합니다(새 파일은 기준선이 없음).
 	@{ Name = 'test-integrity'; Gate = 'test-integrity'; Expect = 'TI '; NeedsFile = $true; Edit = @{ 'tools/tests/Test-CheckNativeDeps.ps1' = { param($t) [regex]::new('(?m)^[ \t]*Assert-\w+[^\n]*\n').Replace($t, '', 1) } } },
 	# 아키텍처 사례는 테스트 메서드 이름이 아니라 실패 메시지의 규칙 머리("[A4 " 등)로 판정합니다(HAR-001 BR-7·BR-48).

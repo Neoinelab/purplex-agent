@@ -169,6 +169,7 @@ $script:ScriptGateNames = @{
 	'tools/check-spec-trace.ps1'      = @('spec-trace', 'test-engineer / spec-writer')
 	'tools/check-native-encoding.ps1' = @('native-encoding', 'native-engineer')
 	'tools/check-test-integrity.ps1'  = @('test-integrity', 'test-engineer (승인된 동작 변경이면 사람)')
+	'tools/check-doc-wording.ps1'     = @('doc-wording', 'spec-writer / 메인 세션')
 }
 
 function Invoke-ScriptGate

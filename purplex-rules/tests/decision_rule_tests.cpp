@@ -95,7 +95,7 @@ PURPLEX_TEST(empty_policies_allow_with_record_and_an_unconditional_block_blocks_
         empty_rows.push_back({request + R"( user=CORP\alice groups=[-512])", "allow a1 o0 m-1 e-1", 0});
         block_rows.push_back({request, "block a1 o0 m0 e-1", 0});
     }
-    // When 각 operation을 판정하면, Then 공급자 호출은 없고 판정은 문서화된 그대로다.
+    // When 각 operation을 판정하면, Then SID 제공 콜백 함수 호출은 없고 판정은 문서화된 그대로다.
     check_rows("empty ldap", empty_ldap, empty_rows);
     check_rows("empty rpc", empty_rpc, {{rpc_call_text, "allow a1 o0 m-1 e-1", 0}});
     check_rows("b1-10", block_all, block_rows);

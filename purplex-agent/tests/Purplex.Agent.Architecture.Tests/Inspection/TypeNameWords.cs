@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace Purplex.Agent.Architecture.Tests.Inspection;
 
 /// <summary>
-/// 타입 단순 이름을 단어로 나눠 LDAP/RPC 표지 단어를 뺀 중립 이름을 만든다(BR-40).
-/// <c>Grpc</c>는 한 단어라 표지가 아니다.
+/// 타입 단순 이름을 단어로 나눠 LDAP/RPC 표시 단어를 뺀 중립 이름을 만든다(BR-40).
+/// <c>Grpc</c>는 한 단어라 표시가 아니다.
 /// </summary>
 internal sealed partial record TypeNameWords(string Neutral, bool HasMarker)
 {

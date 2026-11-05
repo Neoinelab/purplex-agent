@@ -11,13 +11,13 @@
 
 namespace purplex_rules {
 
-// 결정당 공급자에게 최대 한 번 묻는다(BR-35, BR-36). 답은 결정이 도는 동안에만
+// 결정당 SID 제공 콜백 함수에게 최대 한 번 묻는다(BR-35, BR-36). 답은 결정이 도는 동안에만
 // 읽는다(BR-37).
 class RequesterSids {
   public:
     explicit RequesterSids(const PurplexRulesIdentity& identity) noexcept : identity_(identity) {}
 
-    // 공급자가 없거나 실패하면 없음이며 그때 요청자는 SID가 없다(Q15).
+    // SID 제공 콜백 함수가 없거나 실패하면 없음이며 그때 요청자는 SID가 없다(Q15).
     const PurplexRulesSidSet* get();
 
   private:

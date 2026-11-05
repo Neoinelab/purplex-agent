@@ -1,29 +1,44 @@
 # INS-001 시나리오
 
-규칙: 시나리오마다 첫 줄 태그 = ID 하나 + 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`) + 언어(`@powershell`).
-When은 하나, Then은 관찰 가능한 결과만. 각 시나리오 위 `# 위치:` 주석이 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
+이 문서는 `spec.md`의 동작을 Given(준비), When(행동), Then(결과) 형식의 예로 적습니다. 테스트는 이 시나리오를 코드로 옮긴 것입니다.
 
-- PowerShell 표기: `# Scenario: INS-001/S-NN <시나리오 설명>`.
-- `@unit`은 실제 WiX·설치 없이 수 초 안에 끝납니다. 가짜 단계, 임시 폴더, 파일 내용 읽기만 씁니다.
-- `@manual`은 승인과 같은 변경에서 `docs/e2e-test-scenario.md`에 같은 ID 행을 둡니다. S-28~S-32는 개발 PC에서 설치 없이 사람 또는 quality-gate가 실행합니다. S-33~S-35는 테스트 VM에서 사람이 실행합니다.
+표기 약속은 다음과 같습니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
+
+- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@powershell`)입니다.
+- When은 하나만 씁니다. Then에는 확인할 수 있는 결과만 씁니다.
+- 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳입니다. 주석의 괄호 안은 테스트를 준비하는 방법입니다.
+- PowerShell 테스트에는 `# Scenario: INS-001/S-NN <시나리오 설명>`이라고 표시합니다.
+- `@unit`은 실제 WiX(MSI를 만드는 도구)와 설치 없이 수 초 안에 끝납니다. 가짜 단계, 임시 폴더, 파일 내용 읽기만 씁니다.
+- `@manual`은 사람이 직접 시험하는 시나리오입니다. 승인과 같은 변경에서 `docs/e2e-test-scenario.md`에 같은 ID 행을 둡니다. S-28~S-32와 S-42는 개발 PC에서 설치 없이 사람 또는 quality-gate가 실행합니다. S-33~S-35는 테스트 VM에서 사람이 실행합니다.
+- `Scenario Outline`은 `Examples` 표의 행마다 한 번씩 실행하는 시나리오입니다. 블록 안의 `<code>`처럼 꺾쇠로 쓴 말은 그 표의 같은 이름 칸 값으로 바뀝니다.
+- 다만 `<버전>`은 `version.props`의 제품 버전입니다. `Msi`와 `WixProject`는 `Get-BuildPaths`가 돌려주는 경로입니다(spec 4.1절). `<Msi 경로>`는 `Msi` 값을 뜻합니다.
+
+아래 표는 시나리오를 검증 수준과 테스트 위치에 따라 나눈 것입니다.
 
 | 수준 | 수 | 시나리오 | 위치 |
 | --- | --- | --- | --- |
-| `@unit @powershell` | 29 | S-01~S-22, S-36~S-41 | `tools/tests/Test-InstallBuild.ps1` |
+| `@unit @powershell` | 28 | S-01~S-22, S-36~S-41 | `tools/tests/Test-InstallBuild.ps1` |
 | `@unit @powershell` | 3 | S-23~S-25 | `tools/tests/Test-CheckCleanroom.ps1` |
 | `@unit @powershell` | 2 | S-26, S-27 | `tools/tests/Test-RunGates.ps1` |
 | `@manual @powershell` (개발 PC, 설치 없음) | 6 | S-28~S-32, S-42 | `docs/e2e-test-scenario.md` |
 | `@manual @powershell` (테스트 VM) | 3 | S-33~S-35 | `docs/e2e-test-scenario.md` |
-| 합계 | 43 | | |
+| 합계 | 42 | | |
 
 ## 공통 준비
 
-- **가짜 저장소**(S-01~S-04, S-39): 이름에 공백이 있는 임시 폴더에 실제 `build-msi.cmd`를 복사하고, 그 아래 `install\build.ps1`에 가짜 스크립트를 둡니다. 가짜 스크립트는 받은 `$args`를 한 줄에 하나씩 기록 파일에 쓰고 줄 `fake-build-ran`을 출력한 뒤 정해진 코드로 끝납니다.
-- **7단계 대체**(S-09~S-16): 실제 `install\build.ps1`을 점(.)으로 불러온 뒤 `Get-BuildPaths`가 임시 폴더의 `Msi`·`WixProject`를 돌려주게 대체하고, `Invoke-Tool`을 호출을 기록하는 가짜 WiX 빌드로 대체합니다. 1~5단계 함수(`Invoke-NativeTargetBuild`, `Invoke-AgentPublish`, `Invoke-PublishCollect`)는 0을 돌려주게 대체합니다(spec 4.1절). 실행은 `Invoke-Build`입니다.
-- **패키지 정의 읽기**(S-17~S-22, S-36, S-37): `install/PurplexAgent.wixproj`와 `install/PurplexAgent.wxs`를 XML로 읽고 요소는 이름공간을 뺀 이름으로 찾습니다. WiX를 실행하지 않습니다.
+여러 시나리오가 함께 쓰는 준비 방법입니다. `# 위치:` 주석의 괄호에 이 이름이 나옵니다.
+
+- **가짜 저장소**(S-01~S-04, S-39): 이름에 공백이 있는 임시 폴더에 실제 `build-msi.cmd`를 복사하고, 그 아래 `install\build.ps1`에 가짜 스크립트를 둡니다. 가짜 스크립트는 받은 `$args`를 한 줄에 하나씩 기록 파일에 쓰고, 줄 `fake-build-ran`을 출력한 뒤, 정해진 코드로 끝납니다.
+- **7단계 대체**(S-09~S-16): 실제 `install\build.ps1`을 점(.)으로 불러온 뒤 아래처럼 함수를 대체합니다. 실행은 `Invoke-Build`입니다.
+  - `Get-BuildPaths`가 임시 폴더의 `Msi`·`WixProject`를 돌려주게 합니다.
+  - `Invoke-Tool`을 호출을 기록하는 가짜 WiX 빌드로 대체합니다.
+  - 1~5단계 함수(`Invoke-NativeTargetBuild`, `Invoke-AgentPublish`, `Invoke-PublishCollect`)는 0을 돌려주게 합니다(spec 4.1절).
+- **패키지 정의 읽기**(S-17~S-22, S-36, S-37): `install/PurplexAgent.wixproj`와 `install/PurplexAgent.wxs`를 XML로 읽고, 요소는 이름공간을 뺀 이름으로 찾습니다. WiX를 실행하지 않습니다.
 - **표 확인**(S-30): spec 2장의 읽기 전용 COM 열기를 씁니다. 표가 있는지는 `` SELECT `Name` FROM `_Tables` ``로 봅니다. 없는 표를 바로 조회하면 오류가 나기 때문입니다.
 
 ## 1. 실행기 build-msi.cmd
+
+이 절은 `build-msi.cmd`가 어느 폴더에서 불려도 빌드 스크립트를 실행하고, 인수와 종료 코드를 그대로 전달하는지 확인합니다. S-05의 "0x7F보다 큰 바이트가 없다"는 파일이 ASCII만 쓴다는 뜻입니다.
 
 ```gherkin
 Feature: 운영자는 어느 폴더에서든 명령 하나로 빌드 스크립트를 실행한다
@@ -104,6 +119,8 @@ Feature: 운영자는 어느 폴더에서든 명령 하나로 빌드 스크립�
 ```
 
 ## 2. build.ps1 7단계
+
+이 절은 7단계가 이전 MSI를 지우고 WiX 빌드를 한 뒤 새 MSI를 확인하는지, 그리고 이번 빌드가 만든 MSI가 없으면 성공으로 끝나지 않는지 확인합니다. 내용이 "OLD"와 "NEW"인 파일은 이전 MSI와 새 MSI를 구분하려고 쓰는 가짜 파일입니다. S-13처럼 `build.ps1` 전체의 종료 코드(1)와 실패 줄에 적는 단계 종료 코드(3)는 다를 수 있습니다.
 
 ```gherkin
 Feature: 빌드 스크립트는 이번 빌드가 만든 MSI가 있을 때만 성공한다
@@ -203,6 +220,8 @@ Feature: 빌드 스크립트는 이번 빌드가 만든 MSI가 있을 때만 성
 ```
 
 ## 3. 패키지 정의
+
+이 절은 WiX를 실행하지 않고 `.wixproj`와 `.wxs`를 읽어, 패키지 구성이 스펙에 정한 값과 같은지 확인합니다. S-21은 5단계가 모으는 파일과 패키지의 파일 목록이 같은지 보고, S-40과 S-41은 제품 버전을 `version.props` 한 곳에서 올바른 형식으로 읽는지 봅니다.
 
 ```gherkin
 Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있다
@@ -328,6 +347,8 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
 
 ## 4. 게이트
 
+이 절은 새 파일 종류에 든 금지어를 clean-room(기존 제품의 이름을 쓰지 못하게 막는) 게이트가 잡는지, 바뀐 파일이 `tools/tests/Test-InstallBuild.ps1`과 clean-room 검사에 연결되는지 확인합니다. "ldapfw"는 금지어의 예입니다. S-28의 결함 주입은 일부러 결함을 넣어 게이트가 실제로 잡는지 보는 시험입니다.
+
 ```gherkin
 Feature: 새 파일 종류도 clean-room과 영향 영역 게이트가 검사한다
 
@@ -402,11 +423,13 @@ Feature: 새 파일 종류도 clean-room과 영향 영역 게이트가 검사한
   Scenario: 결함 주입으로 게이트가 전 구간에서 잡는지 확인한다
     Given 구현이 반영된 작업 트리
     When powershell -NoProfile -ExecutionPolicy Bypass -File tools\fault-injection.ps1 -Case cleanroom,cleanroom-path,cleanroom-wxs,cleanroom-cmd,cleanroom-version를 실행한다
-    Then 네 사례가 모두 잡히고 종료 코드는 0이다
+    Then 다섯 사례가 모두 잡히고 종료 코드는 0이다
     And 실행 전과 비교해 작업 트리에 결함 파일이 남아 있지 않다
 ```
 
 ## 5. 실제 MSI 생성 (개발 PC, 설치 없음)
+
+이 절은 개발 PC에서 실제 MSI를 만들고, 설치하지 않은 채 내용을 확인합니다. S-30의 File, Property 같은 이름은 MSI 안에 든 데이터베이스 표의 이름입니다. S-31은 `obj`에 남은 오래된 MSI가 쓰이지 않는지 보고, S-32는 설치 파일이 빠지면 빌드가 실패하는지 봅니다.
 
 ```gherkin
 Feature: 빌드 담당자는 설치하지 않고 실제 MSI의 내용을 확인한다
@@ -458,6 +481,8 @@ Feature: 빌드 담당자는 설치하지 않고 실제 MSI의 내용을 확인�
     And 출력에 purplex-rpc.dll을 찾을 수 없다는 WiX 오류가 있다
 ```
 
+아래 시나리오는 `version.props`의 값만 바꿔도 MSI 이름, MSI의 제품 버전, `purplex-agent.exe`의 파일 버전이 함께 바뀌는지 확인합니다.
+
 ```gherkin
 Feature: 버전 파일 한 곳을 고치면 산출물의 버전이 함께 바뀐다
 
@@ -472,6 +497,8 @@ Feature: 버전 파일 한 곳을 고치면 산출물의 버전이 함께 바뀐
 ```
 
 ## 6. 테스트 VM 설치
+
+이 절은 사람이 테스트 VM에서 MSI를 설치, 교체, 제거해 파일만 복사되는지 확인합니다. `msiexec`는 MSI를 다루는 Windows 명령이고, `/i`는 설치, `/x`는 제거, `/qn`은 화면 없이 실행하는 옵션입니다. 종료 코드 3010은 성공했지만 재부팅이 필요하다는 뜻이고, 1603은 설치가 실패했다는 뜻입니다.
 
 ```gherkin
 Feature: 시험 담당자는 파일만 복사하는 MSI를 테스트 VM에서 설치·교체·제거한다

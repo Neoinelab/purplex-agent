@@ -20,6 +20,7 @@ add_executable(purplex-rules-tests
     rpc_value_tests.cpp
     metadata_tests.cpp
     policy_tests.cpp
+    except_block_only_tests.cpp
     summary_lookup_tests.cpp
     canonical_tests.cpp
     hash_tests.cpp

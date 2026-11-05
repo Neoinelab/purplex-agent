@@ -75,7 +75,7 @@ inline Pools large_pools() {
     pools.dn = 10;
     pools.attribute_list = 20;
     pools.filter = 5;
-    pools.except_rule = 10;
+    pools.except_rule = 17; // block 규칙이 60%이므로 전체 규칙의 약 10%가 except를 가진다(RULE-002 S-35).
     pools.sid = 10;
     return pools;
 }
@@ -231,7 +231,7 @@ inline LdapRuleSpec random_ldap_rule(Rng& rng, const Pools& pools) {
     if (rule.allow && rule.match.users.empty() && rule.match.groups.empty() && rule.match.ips.empty()) {
         rule.match.users = {"CORP\\u" + std::to_string(rng.below(pools.users))};
     }
-    if (rng.chance(pools.except_rule) && rule.match.any()) {
+    if (!rule.allow && rng.chance(pools.except_rule) && rule.match.any()) {
         rule.exempt = random_exemption(rng, pools);
     }
     return rule;

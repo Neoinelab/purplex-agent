@@ -22,7 +22,7 @@ const std::string kAdminSdHolder = "dn=CN=AdminSDHolder,CN=System,DC=corp,DC=loc
 
 // Scenario: RULE-002/S-32 그 밖의 부록 B 예시는 설명대로 판정된다.
 PURPLEX_TEST(the_remaining_appendix_b_examples_are_decided_as_their_descriptions_say) {
-    // Given 앞선 시나리오가 다루지 않는 부록 B 정본 fixture들,
+    // Given 앞선 시나리오가 다루지 않는 부록 B 기준 fixture들,
     const std::vector<AppendixRow> rows = {
             {"b1-2", "op=search attrs=[adminCount] ip=10.0.50.10", "allow a1 o1 m1 e-1"},
             {"b1-2", "op=search attrs=[adminCount] ip=10.0.0.9", "block a1 o0 m0 e-1"},

@@ -22,7 +22,7 @@ class AxisNarrowing {
     void
     by_address(const AddressAxis& axis, const std::optional<IpAddress>& address, RuleBits& rules) noexcept;
     void by_suffix(const SuffixAxis& axis, std::string_view value, RuleBits& rules) noexcept;
-    // BR-19, BR-35: `rules`에 남은 규칙 중 축을 쓰는 규칙이 있을 때만 공급자에게 묻는다.
+    // BR-19, BR-35: `rules`에 남은 규칙 중 축을 쓰는 규칙이 있을 때만 SID 제공 콜백 함수에게 묻는다.
     void by_groups(const ValueAxis& axis, RequesterSids& sids, RuleBits& rules);
     // BR-30: 사용자 SID도 센다.
     void by_requester(const ValueAxis& axis, RequesterSids& sids, RuleBits& rules);

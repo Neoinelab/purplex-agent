@@ -23,7 +23,7 @@ struct ThreadWork {
     std::size_t thread_number;
 };
 
-// 각 스레드는 자기 요청 객체를 만들고(공급자 호출 수를 세므로) 자기 순서로 훑습니다.
+// 각 스레드는 자기 요청 객체를 만들고(SID 제공 콜백 함수 호출 수를 세므로) 자기 순서로 훑습니다.
 std::string run_thread(const ThreadWork& work) {
     std::vector<std::unique_ptr<BuiltLdap>> built;
     for (const LdapSpec& spec : *work.requests) {

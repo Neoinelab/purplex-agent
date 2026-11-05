@@ -42,7 +42,7 @@ PURPLEX_TEST(the_requester_sid_supplier_is_called_only_when_needed_and_at_most_o
             R"j({"action":"block","match":{"operations":["delete"]},"except":{"groups":["S-1-5-32-544"]}},)j"
             R"j({"action":"block","match":{"operations":["add"]}})j"
     ));
-    // When 요청을 판정하면, Then 공급자는 다른 조건이 맞은 뒤 한 번 또는 전혀 불리지 않는다.
+    // When 요청을 판정하면, Then SID 제공 콜백 함수는 다른 조건이 맞은 뒤 한 번 또는 전혀 불리지 않는다.
     check_rows(
             "supplier calls",
             policy,

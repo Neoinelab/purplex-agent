@@ -21,7 +21,7 @@
 - 테스트에는 시나리오 ID를 붙입니다(C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ `// Scenario: <ID>/S-NN`). 테스트 기대값 변경은 스펙 변경이므로 스펙·시나리오를 먼저 고치고 변경 이력에 남깁니다.
 - 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 확인 권장(위임으로 결정한 항목, 삭제·커밋·설치처럼 사람이 할 일)을 구분합니다.
 - 순수 리팩터링은 기존 테스트가 그대로 통과하는지로 검증합니다. 기대값을 바꿔야 한다면 리팩터링이 아니므로 스펙 변경으로 다룹니다.
-- C#·C++ 경계(공유 메모리, 이벤트 NDJSON, 규칙 의미론)를 건드리면 양쪽을 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill, 예시는 `contracts/`).
+- C#·C++ 경계(공유 메모리, 이벤트 NDJSON, 판정 규칙)를 건드리면 양쪽을 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill, 예시는 `contracts/`).
 
 ## 역할과 라우팅 (`docs/harness-guide.md` 9·11장)
 
@@ -41,6 +41,7 @@
 - **게이트**: 응답을 마칠 때 `.claude/hooks/run-affected-tests.ps1`이 이번 세션에서 수정한 파일 기준으로 `tools/run-gates.ps1`과 같은 게이트를 실행합니다. 테스트를 약화·삭제해서 통과시키지 말고 코드를 고치세요. 3회 연속 실패하면 hook이 더 이상 막지 않으니 실패 내용을 사용자에게 그대로 보고합니다.
 - **설계 원칙·구조 제한**: 4원칙과 금지 패턴은 `AGENTS.md`의 Design Principles. 아키텍처 테스트 A1~A12(`KnownDebt.cs`)와 `tools/check-native-design.ps1`(N1 fault_barrier 가드, N2 쌍둥이 파일)이 신규 위반을 막습니다. 파일 수정 시 `.claude/hooks/check-metrics-on-edit.ps1`이 구조 제한 위반을 알려 줍니다(차단하지 않음).
 - **clean-room**: `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 제품 이름·"firewall"·"fw"를 잡습니다.
+- **쉬운 문서**: `tools/check-doc-wording.ps1`(게이트 `doc-wording`)이 `docs/`의 어려운 말을 잡습니다. 문장 수준의 판단은 `code-reviewer`가 합니다.
 - **설계 점검**: PR/커밋 전에 `/design-check`(`run-gates.ps1` + `code-reviewer`). 게이트만 돌릴 때는 `quality-gate` Agent.
 - **Skill**: `feature-dev-orchestrator`, `code-review-orchestrator`, `spec-writing`, `tdd`(BDD 표기는 `references/`), `design-principles`, `native-hook-safety`, `cross-boundary-contracts`, `split-file`, `design-check`.
 - **하네스 자체를 바꿨을 때**: `tools/fault-injection.ps1`로 게이트가 일부러 넣은 결함을 잡는지 확인합니다.
@@ -55,6 +56,7 @@
 ## 커뮤니케이션
 
 - 사용자 대상 설명, 코드 주석, 문서는 한국어로 씁니다. 식별자와 커밋 제목의 기술 용어는 영어를 써도 됩니다(단, clean-room 금지어 제외).
+- 문서와 사용자 보고는 초보 개발자도 이해할 수 있게 풀어서 씁니다(`AGENTS.md`의 문서 작성, `docs/dev/writing-guide.md`). 내부 약어를 그대로 쓰지 않고, 처음 나오는 용어는 풀어 줍니다.
 
 ## 하네스 변경 이력
 
@@ -71,3 +73,4 @@
 | 2026-11-04 | `check-cleanroom.ps1`이 대상 폴더의 모든 파일 경로와 `CMakeLists.txt`·`.cmake` 내용도 검사, `Test-CheckCleanroom.ps1` 사례 7개, 결함 주입 `cleanroom-path` 사례 추가. `AffectedTargets.ps1`의 clean-room 영향 파일이 `tests/`·코드 확장자로 걸러지던 것을 없앰(대상 폴더의 산출물 밖 모든 파일), `Test-RunGates.ps1` 기대값 "테스트는 clean-room 대상 아님"을 "테스트도 대상"으로 바꾸고 사례 3개 추가. 재리뷰 후 저장소 최상위 `CMakeLists.txt`·`CMakePresets.json`도 대상, `install/publish` 제외, harness-guide 8.5절 갱신 | Phase 1 code-reviewer Major: 금지어가 테스트 파일 이름(`contract_fixture_tests.cpp`)으로 다시 들어왔는데 내용만 보던 게이트가 놓침 |
 | 2026-11-05 | `check-cleanroom.ps1`이 `.wxs`·`.wxl`·`.wxi`·`.wixproj`와 저장소 최상위 `build-msi.cmd`의 내용도 검사, `AffectedTargets.ps1`이 같은 파일을 `Test-InstallBuild.ps1`·clean-room에 연결(`install/publish`·`bin`·`obj` 제외), 결함 주입 `cleanroom-wxs`·`cleanroom-cmd` 사례 추가, harness-guide 8.5절 갱신 | INS-001 승인: 저장소에 MSI 패키지 정의와 실행기가 처음 들어와 게이트가 새 파일 종류를 봐야 함 |
 | 2026-11-05 | `check-cleanroom.ps1`·`AffectedTargets.ps1`이 저장소 최상위 `version.props`도 대상으로 봄(`Test-InstallBuild.ps1`·clean-room 연결), 결함 주입 `cleanroom-version` 사례 추가, harness-guide 8.5절 갱신 | 사용자 지시: 제품 버전 원본을 `version.props` 한 곳으로 모음(INS-001 BR-33) |
+| 2026-11-05 | 쉬운 문서 기준 도입: `docs/dev/writing-guide.md`·`docs/glossary.md` 신설, `AGENTS.md`에 문서 작성 절, 게이트 `doc-wording`(`tools/check-doc-wording.ps1`, `tools/docs/hard-words.txt`, `Test-CheckDocWording.ps1`, 결함 주입 사례) 추가, `spec-writing`·`spec-writer`·`code-reviewer`·스펙 템플릿 갱신, `정본`을 "기준 문서"로 통일. `Test-RunGates.ps1` 기대값 "일반 문서는 검사 없음"을 "일반 문서는 쉬운 말 검사만"으로 바꿈 | 사용자 지시("초보개발자도 이해할 수 있는 수준으로 풀어서 설명, 기억하고 하네스에도 추가") |

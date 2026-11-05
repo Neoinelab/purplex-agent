@@ -1,6 +1,6 @@
 namespace Purplex.Agent.Core.Settings;
 
-/// <summary>설정 키 기본값의 정본. 배포 파일에는 값을 두지 않으므로 기본값은 여기 한 곳에서만 정한다.</summary>
+/// <summary>설정 키 기본값의 기준. 배포 파일에는 값을 두지 않으므로 기본값은 여기 한 곳에서만 정한다.</summary>
 public static class AgentSettingDefaults
 {
     /// <summary>MetricsPort 기본값. Production 프로필은 배포 프로필 파일이 0으로 덮는다.</summary>

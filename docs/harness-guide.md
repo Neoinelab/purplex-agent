@@ -1,36 +1,42 @@
 # 개발 하네스 가이드 (purplex-agent)
 
-이 문서는 이 저장소의 개발 하네스(품질 보증 장치)를 설명합니다. 규칙의 정본은 `AGENTS.md`·`CLAUDE.md`·`docs/dev/native-rules.md`이고, 이 문서는 **왜 그렇게 하는지와 전체 흐름**을 담습니다.
+하네스는 코드를 바꿀 때 지켜야 할 규칙을 사람 대신 기계가 먼저 확인해 주는 장치입니다. 품질을 보증하려고 둡니다. 이 문서는 **왜 그렇게 하는지와 전체 흐름**을 설명합니다. 세부 규칙의 기준 문서는 `AGENTS.md`·`CLAUDE.md`·`docs/dev/native-rules.md`입니다.
+
+처음 읽는다면 1장과 4장부터 보면 됩니다. 모르는 말은 [용어집](glossary.md)에 있습니다.
 
 ## 1. 한눈에 보기
 
-하네스는 "AI나 사람이 코드를 바꿀 때, 품질·안전·clean-room 규칙을 기계가 먼저 확인하도록" 만든 장치입니다. 세 축입니다.
+이 제품은 서버의 핵심 프로세스 안에서 동작합니다. 그래서 작은 실수도 서버 장애로 이어질 수 있습니다. 하네스는 "AI나 사람이 코드를 바꿀 때, 품질·안전·clean-room 규칙을 기계가 먼저 확인하도록" 만든 장치입니다. clean-room은 기존 제품을 베끼지 않고 새로 설계하는 규칙입니다. 하네스는 세 가지로 이루어집니다.
 
-1. **순서**: 스펙(SDD) → 시나리오(BDD) → 테스트(TDD) → 구현 → 게이트 → 리뷰.
-2. **기계 검사**: 구조 제한·아키텍처·네이티브 설계·clean-room·스펙 추적·테스트 무결성을 `tools/run-gates.ps1`이 결정적으로 판정.
-3. **역할 분리**: 만드는 자(engineer)와 판정하는 자(gate·reviewer)를 나눕니다.
+1. **순서**: 스펙(SDD) → 시나리오(BDD) → 테스트(TDD) → 구현 → 게이트 → 리뷰 순으로 일합니다. 코드부터 쓰지 않습니다.
+2. **기계 검사**: `tools/run-gates.ps1`이 구조 제한·아키텍처·네이티브 설계·clean-room·스펙 추적·문서의 쉬운 말·테스트 무결성(테스트를 몰래 약하게 만들지 않았는지)을 검사합니다. 기계 검사는 입력이 같으면 결과도 늘 같습니다.
+3. **역할 분리**: 만드는 사람(engineer)과 합격을 판정하는 사람(gate·reviewer)을 나눕니다.
 
 ## 2. 철학과 7요소
 
 ### 2.1 하네스가 지키는 일곱 가지
 
-1. 동작을 바꾸기 전에 **무엇을·어느 경계에서·어떤 계약으로** 할지 고정한다(SDD).
-2. 수락 기준을 **관찰 가능한 시나리오**로 적는다(BDD).
-3. 구현보다 **테스트를 먼저** 쓴다(TDD, Red→Green→Refactor).
-4. 판정은 **결정적 검사**가 먼저 한다(게이트). 사람·AI 판단은 그다음.
-5. **clean-room**: 기존 제품과 이름·구조가 닮지 않게 한다.
-6. **LSASS·RPC 안전**: 크래시·교착·차단 우회를 막는 규칙을 기계로 강제한다.
-7. 만드는 자 ≠ 판정하는 자. 자기 결과를 스스로 합격 처리하지 않는다.
+1. 동작을 바꾸기 전에 **무엇을·어느 경계에서·어떤 계약으로** 할지 먼저 정합니다(SDD). 경계는 C#과 C++처럼 코드가 나뉘는 지점이고, 계약은 양쪽이 지키는 형식 약속입니다.
+2. 수락 기준을 **확인할 수 있는 시나리오**로 적습니다(BDD). 수락 기준은 일이 끝났다고 말할 수 있는 조건입니다.
+3. 구현보다 **테스트를 먼저** 씁니다(TDD, Red→Green→Refactor).
+4. 합격 판정은 **기계 검사**가 먼저 합니다(게이트). 사람과 AI의 판단은 그다음입니다.
+5. **clean-room**: 기존 제품과 이름·구조가 닮지 않게 합니다.
+6. **LSASS·RPC 안전**: 크래시·교착(서로 기다리다 멈춤)·차단 우회를 막는 규칙을 기계로 강제합니다.
+7. 만드는 자 ≠ 판정하는 자. 자기 결과를 스스로 합격 처리하지 않습니다.
 
 ### 2.3 SDD · BDD · TDD의 관계
 
-- **SDD**(Spec-Driven): `docs/specs/<ID>/spec.md`에 동작 규칙(BR)·경계 계약·수락 기준(AC)·승인 지점을 적는다.
-- **BDD**(Behavior-Driven): 같은 폴더 `scenarios.md`에 AC마다 Given/When/Then 시나리오를 적는다. 검증 수준 태그(`@unit`/`@functional`/`@contract`/`@manual`)로 테스트 종류를 정한다.
-- **TDD**(Test-Driven): 시나리오를 실패하는 테스트로 먼저 고정하고(Red), 최소 구현으로 통과시키고(Green), 4원칙으로 정리한다(Refactor).
+세 방식은 같은 내용을 점점 구체적으로 적어 가는 단계입니다.
+
+- **SDD**(Spec-Driven): `docs/specs/<ID>/spec.md`에 동작 규칙(BR), 경계 계약, 수락 기준(AC), 승인 지점을 적습니다.
+- **BDD**(Behavior-Driven): 같은 폴더의 `scenarios.md`에 AC마다 Given/When/Then 시나리오를 적습니다. Given은 준비, When은 행동, Then은 결과입니다. 검증 수준 태그(`@unit`/`@functional`/`@contract`/`@manual`)가 테스트 종류를 정합니다.
+- **TDD**(Test-Driven): 시나리오를 실패하는 테스트로 먼저 만듭니다(Red). 그다음 최소한의 코드로 통과시키고(Green), 4원칙에 맞게 코드를 정리합니다(Refactor).
 
 ## 3. 적합성과 검증 강도
 
 ### 3.2 영역별 검증 강도
+
+코드마다 자동으로 테스트할 수 있는 정도가 다릅니다. 순수 로직은 테스트하기 쉽지만, 실제 프로세스 안에서 도는 hook 코드는 자동 테스트가 없습니다.
 
 | 영역 | 자동 테스트 | 검증 강도 |
 | --- | --- | --- |
@@ -39,35 +45,39 @@
 | `purplex-*/host`(hook 껍데기) | 없음 | 빌드 + 코드 리뷰 + `@manual` 실제 서버 시험 |
 | 설치(MSI) | 일부 | custom action 단위 + `@manual` |
 
-"검증 강도"는 그 영역을 얼마나 믿을 수 있는지입니다. hook 본체는 자동 테스트가 없으므로 보고에 반드시 "자동 테스트 없음"을 적습니다.
+"검증 강도"는 그 영역을 얼마나 믿을 수 있는지를 뜻합니다. hook 본체는 자동 테스트가 없으므로 보고할 때 반드시 "자동 테스트 없음"을 적습니다.
 
 ## 4. 개발 흐름
 
-1. 요청의 크기를 판정한다(소/중/대, 5.4·11.1절).
-2. 중·대면 `spec-writing`으로 스펙·시나리오 → **사용자 승인**.
-3. `/tdd`로 Red → Green → Refactor.
-4. `tools/run-gates.ps1`(또는 `/design-check`)로 게이트 → code-reviewer.
-5. 통과 증거/미검증/사람 승인 필요를 구분해 보고. 커밋·push·설치·주입은 사용자 요청 시에만.
+일은 아래 순서로 진행합니다.
+
+1. 요청의 크기를 소/중/대로 나눕니다(5.4·11.1절).
+2. 중·대 변경이면 `spec-writing`으로 스펙과 시나리오를 쓰고 **사용자 승인**을 받습니다.
+3. `/tdd`로 Red → Green → Refactor를 진행합니다.
+4. `tools/run-gates.ps1`(또는 `/design-check`)로 게이트를 돌리고, code-reviewer가 리뷰합니다.
+5. 통과 증거, 미검증 항목, 사람 승인이 필요한 항목을 나누어 보고합니다. 커밋·push·설치·주입은 사용자가 요청할 때만 합니다.
 
 ### 4.1 되돌아가는 규칙
 
-- 구현 중 테스트 기대값이 틀렸다고 판단되면 **멈추고** 사용자에게 확인한다(= 스펙 변경). 테스트를 약하게 고쳐 통과시키지 않는다.
-- 게이트·리뷰 실패는 담당에게 되돌린다. 최대 3회, 같은 실패가 반복되면 멈추고 "미검증 / 사람 확인 필요"로 보고한다.
+- 구현하다가 테스트 기대값이 틀렸다고 판단되면 **멈추고** 사용자에게 확인합니다. 기대값을 바꾸는 것은 곧 스펙을 바꾸는 일이기 때문입니다. 테스트를 약하게 고쳐서 통과시키지 않습니다.
+- 게이트나 리뷰에서 실패하면 담당에게 되돌립니다. 최대 3회까지 시도합니다. 같은 실패가 반복되면 멈추고 "미검증 / 사람 확인 필요"로 보고합니다.
 
 ## 5. SDD: 스펙 설계
 
 ### 5.1 위치·ID·수명
 
-- `docs/specs/<ID>-<slug>/` 안에 `spec.md`·`scenarios.md`. 템플릿은 `docs/specs/_template/`.
-- ID 접두어: `RULE`·`LDAP`·`RPC`·`AGT`·`INS`·`HAR`. 번호 세 자리, 재사용 금지.
-- 상태: `draft` → `approved`(사람) → `implemented`(게이트·리뷰 통과) → `superseded`.
+- 스펙은 `docs/specs/<ID>-<slug>/` 폴더 안의 `spec.md`와 `scenarios.md`입니다. 템플릿은 `docs/specs/_template/`에 있습니다.
+- ID 접두어는 `RULE`·`LDAP`·`RPC`·`AGT`·`INS`·`HAR`입니다. 번호는 세 자리이고 재사용하지 않습니다.
+- 상태는 `draft` → `approved`(사람) → `implemented`(게이트·리뷰 통과) → `superseded` 순서로 바뀝니다.
 
 ### 5.3 좋은 스펙과 나쁜 스펙
 
-- 좋은: 모든 AC가 관찰 가능(판정·오류 문자열·필드 값·명령 출력), 숫자가 구체적, 실패 모드와 승인 지점이 적혀 있고, 경계 계약은 쓰는 쪽·읽는 쪽을 모두 적는다.
-- 나쁜: "적절히"·"필요하면", 구현 지시(클래스 이름), 시나리오 없는 AC, 정본 문서를 읽지 않은 계약.
+- 좋은 스펙: 모든 AC를 확인할 수 있습니다(판정, 오류 문자열, 필드 값, 명령 출력). 숫자가 구체적입니다. 실패했을 때의 동작과 승인 지점이 적혀 있습니다. 경계 계약은 쓰는 쪽과 읽는 쪽을 모두 적습니다. 처음 보는 사람도 읽을 수 있습니다(`docs/dev/writing-guide.md`).
+- 나쁜 스펙: "적절히"·"필요하면" 같은 말이 있습니다. 구현 방법(클래스 이름)을 지시합니다. 시나리오가 없는 AC가 있습니다. 기준 문서를 읽지 않고 계약을 정했습니다.
 
 ### 5.4 크기별 생략
+
+변경이 작으면 절차를 줄입니다. 크기는 코드 줄 수보다 경계를 몇 개나 건드리는지로 판단합니다.
 
 | 크기 | 기준 | 스펙 | 시나리오 | 승인 |
 | --- | --- | --- | --- | --- |
@@ -79,50 +89,56 @@
 
 ### 6.1 형식 규칙
 
-- 시나리오마다 첫 줄 태그 = ID 하나 + 검증 수준 하나 + 언어(`@csharp`/`@native`).
-- When은 하나, Then은 관찰 가능한 결과만. 정상·거부·경계·장애 경로를 갖춘다.
-- 동시성 시나리오는 BR이 동시성을 명시했을 때만.
+- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나, 언어(`@csharp`/`@native`)입니다.
+- When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다. 정상·거부·경계·장애 경로를 모두 갖춥니다.
+- 동시성 시나리오는 BR이 동시성을 분명히 요구할 때만 씁니다.
 
 ### 6.2 검증 수준 태그
+
+태그는 어떤 종류의 테스트로 확인할지를 정합니다.
 
 | 태그 | 테스트 | 위치 |
 | --- | --- | --- |
 | `@unit` | 단위 | C# 단위 / 네이티브 `core` 단위 |
 | `@functional` | 기능(전 구간) | C# `Features/`, 네이티브 `<feature>_scenarios.cpp` |
-| `@contract` | C#↔C++ 형식 | 양쪽 테스트가 `contracts/`의 같은 fixture |
+| `@contract` | C#↔C++ 형식 | 양쪽 테스트가 `contracts/`의 같은 fixture(예시 파일)를 읽음 |
 | `@manual` | 실제 DC·설치·hook 본체 | `docs/e2e-test-scenario.md`에 같은 ID(실행은 사람) |
 
 ## 7. TDD: 테스트 우선 구현
 
 ### 7.1 테스트 종류·표기
 
-- C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`, PowerShell `# Scenario: <ID>/S-NN`.
-- 시나리오 표지 주석에는 ID 뒤에 `scenarios.md`의 시나리오 설명(`Scenario:` 문장)을 함께 적습니다(C#은 특성 위 `// Scenario: <ID>/S-NN <설명>`). 테스트 코드의 주석은 모두 한국어입니다(표지어 `Scenario:`·`Given`·`When`·`Then`·`And` 제외). 세부는 `.claude/skills/tdd/references/`.
-- 네이티브 표기: `PURPLEX_TEST(이름)` / `check_that(조건)` / `PURPLEX_SKIP(이름)`.
+테스트에는 어떤 시나리오를 확인하는지 표시를 답니다. 게이트가 이 표시로 스펙과 테스트를 이어 봅니다.
+
+- C#은 `[Trait("Scenario", "<ID>/S-NN")]`, C++는 함수 바로 위에 `// Scenario: <ID>/S-NN`, PowerShell은 `# Scenario: <ID>/S-NN`으로 씁니다.
+- 시나리오 표시 주석에는 ID 뒤에 `scenarios.md`의 시나리오 설명(`Scenario:` 문장)을 함께 적습니다. C#은 특성 위에 `// Scenario: <ID>/S-NN <설명>`으로 적습니다.
+- 테스트 코드의 주석은 모두 한국어입니다. 표시에 쓰는 낱말 `Scenario:`·`Given`·`When`·`Then`·`And`만 영어로 둡니다. 세부 규칙은 `.claude/skills/tdd/references/`에 있습니다.
+- 네이티브 테스트는 `PURPLEX_TEST(이름)` / `check_that(조건)` / `PURPLEX_SKIP(이름)`으로 씁니다.
 
 ### 7.3 Red·Green·Refactor
 
-- Red: 테스트를 실행해 실패를 확인한다. 올바른 red는 단언 실패 또는 "새 멤버 없음" 컴파일 오류뿐.
-- Green: 통과시키는 최소 구현. 테스트 파일을 고치지 않는다.
-- Refactor: 4원칙으로 정리. 테스트 기대값은 바뀌지 않는다.
+- Red: 테스트를 실행해 실패하는지 확인합니다. 올바른 실패는 단언 실패(기대값이 다름)이거나 "새 멤버 없음" 컴파일 오류뿐입니다.
+- Green: 테스트를 통과시키는 최소한의 코드를 씁니다. 이 단계에서는 테스트 파일을 고치지 않습니다.
+- Refactor: 4원칙에 맞게 코드를 정리합니다. 테스트 기대값은 바뀌지 않습니다.
 
 ### 7.4 금지
 
-`Skip` 추가, 단언 삭제·완화, 테스트 삭제, 기대값을 구현에 맞추기, baseline·`KnownDebt` 늘리기 — `tools/check-test-integrity.ps1`이 테스트·케이스·단언 수 감소와 Skip 증가를 막습니다.
+테스트를 통과시키려고 다음 일을 하면 안 됩니다: `Skip` 추가, 단언 삭제·완화, 테스트 삭제, 기대값을 구현에 맞추기, baseline·`KnownDebt` 늘리기. `tools/check-test-integrity.ps1`이 테스트·케이스·단언 수가 줄거나 Skip이 늘면 막습니다.
 
 ## 8. 설계 규칙과 기계 검사
 
 ### 8.1 4원칙 → 검사
 
-`AGENTS.md`의 Design Principles 표를 따릅니다. 판단 기준은 `design-principles` Skill.
+`AGENTS.md`의 Design Principles 표를 따릅니다. 판단이 필요할 때의 기준은 `design-principles` Skill에 있습니다.
 
 ### 8.2 구조 제한 (R1~R3, `tools/check-code-metrics.ps1`)
 
-- R1 파일 300줄, R2 파라미터 3개, R3 주석 비율 70%. 기존 위반은 `tools/metrics-baseline.json`에 동결(줄어들기만).
+- 코드가 커지면 이해하기 어려우므로 크기에 한도를 둡니다. R1은 파일 300줄, R2는 파라미터 3개, R3는 주석 비율 70%입니다.
+- 기존 위반은 `tools/metrics-baseline.json`에 적어 더 늘지 못하게 막습니다. 이 목록은 줄어들기만 합니다.
 
 ### 8.3 아키텍처 테스트 (A1~A12, `Purplex.Agent.Architecture.Tests`)
 
-판정 방법·예외·부채 형식의 상세는 [HAR-001](specs/HAR-001-architecture-tests/spec.md) 3장. 실패 메시지는 `[<ID> <규칙 이름>]`으로 시작합니다(`tools/fault-injection.ps1`이 이 머리로 판정). 부채는 `KnownDebt.cs`(줄어들기만, 시작 0).
+C# 코드의 구조 규칙을 테스트로 검사합니다. 판정 방법, 예외, 부채 형식의 상세는 [HAR-001](specs/HAR-001-architecture-tests/spec.md) 3장에 있습니다. 실패 메시지는 `[<ID> <규칙 이름>]`으로 시작합니다. `tools/fault-injection.ps1`이 이 머리말로 어느 규칙이 잡았는지 판정합니다. 부채(지금은 인정해 둔 위반)는 `KnownDebt.cs`에 적으며, 줄어들기만 하고 시작 값은 0입니다.
 
 | ID | 규칙 | 한 줄 |
 | --- | --- | --- |
@@ -131,7 +147,7 @@
 | A3 | 서비스 로케이터 금지 | `IServiceProvider`는 `Service.Bootstrap`에서만 |
 | A4 | 가변 static 금지 | 정적 필드·속성은 `readonly`/상수/getter만 |
 | A5 | P/Invoke 위치 | P/Invoke 선언은 `*NativeMethods` 타입에만 |
-| A6 | record 불변 | record 속성은 `init`만, 가변 인스턴스 필드 없음 |
+| A6 | `record 불변` | record는 만든 뒤 바꿀 수 없음: 속성은 `init`만, 가변 인스턴스 필드 없음 |
 | A7 | 인터페이스 크기 | 인터페이스 선언 멤버는 7개 이하 |
 | A8 | 가변 콜백 금지 | 대리자 형식의 `{ get; set; }` 대신 `event`·생성자 주입 |
 | A9 | 인터페이스 default 구현 금지 | 인터페이스에 본문 있는 메서드·필드 없음 |
@@ -141,30 +157,40 @@
 
 ### 8.4 네이티브 C++ 규칙
 
-- N1(`check-native-design.ps1`): `intercept_*` 정의는 `fault_barrier`로 감싼다.
-- N2: `purplex-ldap`/`purplex-rpc` 쌍둥이 파일 금지.
-- N3(`check-native-encoding.ps1`): 한국어로 끝나는 `//` 줄의 CP949 줄 삼킴 방지.
-- 순수 단위 의존(`check-native-deps.ps1`): `core/`는 Win32·hook 프레임워크 비의존.
-- 상세: `docs/dev/native-rules.md`.
+- N1(`check-native-design.ps1`): `intercept_*` 정의는 `fault_barrier`로 감쌉니다. 예외가 hook 밖으로 나가 프로세스가 죽는 것을 막기 위해서입니다.
+- N2: `purplex-ldap`/`purplex-rpc`에 내용이 거의 같은 쌍둥이 파일을 두지 않습니다. 공통 코드는 한곳에 둡니다.
+- N3(`check-native-encoding.ps1`): 한국어로 끝나는 `//` 주석 줄이 CP949 인코딩으로 읽히면서 다음 코드 줄을 삼키는 사고를 막습니다.
+- 순수 단위 의존(`check-native-deps.ps1`): `core/`는 Win32와 hook 프레임워크에 의존하지 않습니다. 그래야 테스트 프로그램이 직접 불러 쓸 수 있습니다.
+- 상세는 `docs/dev/native-rules.md`에 있습니다.
 
 ### 8.5 clean-room 검사
 
-- `tools/check-cleanroom.ps1`(게이트 `cleanroom`): 기존 제품 이름·"firewall"·"fw"를 잡는다. 금지어 `tools/cleanroom/legacy-identifiers.txt`, 예외 `allowed-identifiers.txt`.
-  - 경로: `purplex-*`·`install`·`contracts` 아래 모든 파일(테스트 포함)과 저장소 최상위 `CMakeLists.txt`·`CMakePresets.json`·`build-msi.cmd`·`version.props`의 경로. 파일 이름으로 기존 이름이 들어오는 것을 막는다.
-  - 내용: 코드(`.cs`/`.cpp`/`.h`/`.proto` 등), WiX 패키지 정의(`.wxs`·`.wxl`·`.wxi`·`.wixproj`), `CMakeLists.txt`·`.cmake`·`CMakePresets.json`, 최상위 `build-msi.cmd`·`version.props`.
-  - 제외: 빌드 산출물(`bin`/`obj`/`build`/`TestResults`), vendored(`third_party`/`packages`), `install/publish`.
+- `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 제품 이름과 "firewall"·"fw"를 잡습니다. 금지어는 `tools/cleanroom/legacy-identifiers.txt`, 예외는 `allowed-identifiers.txt`에 있습니다.
+  - 경로: `purplex-*`·`install`·`contracts` 아래 모든 파일(테스트 포함)과 저장소 최상위 `CMakeLists.txt`·`CMakePresets.json`·`build-msi.cmd`·`version.props`의 경로를 봅니다. 파일 이름으로 기존 이름이 들어오는 것을 막습니다.
+  - 내용: 코드(`.cs`/`.cpp`/`.h`/`.proto` 등), WiX 패키지 정의(`.wxs`·`.wxl`·`.wxi`·`.wixproj`), `CMakeLists.txt`·`.cmake`·`CMakePresets.json`, 최상위 `build-msi.cmd`·`version.props`를 봅니다.
+  - 제외: 빌드 산출물(`bin`/`obj`/`build`/`TestResults`), vendored(외부에서 복사한 코드, `third_party`/`packages`), `install/publish`.
+
+### 8.6 쉬운 문서 검사
+
+문서는 초보 개발자도 혼자 읽고 이해할 수 있어야 합니다. 작성 기준은 `docs/dev/writing-guide.md`, 용어는 `docs/glossary.md`입니다.
+
+- `tools/check-doc-wording.ps1`(게이트 `doc-wording`)이 `docs/` 아래 Markdown 문서에서 어려운 말을 찾습니다. 목록은 `tools/docs/hard-words.txt`입니다.
+- 코드 블록, 인라인 코드, 큰따옴표 안의 글자, `변경 이력` 절은 검사하지 않습니다.
+- 기계는 낱말만 봅니다. 문장이 정말 쉬운지는 code-reviewer가 작성 기준의 점검표로 봅니다.
 
 ## 9. 역할(Agent)과 파일 소유권
 
 ### 9.1 분리 원칙
 
-만드는 자(core/adapter/native-engineer)와 판정하는 자(quality-gate, code-reviewer)를 나눕니다. 스펙은 spec-writer, 테스트는 test-engineer가 먼저 씁니다.
+만드는 쪽(core/adapter/native-engineer)과 판정하는 쪽(quality-gate, code-reviewer)을 나눕니다. 자기가 만든 것을 스스로 합격시키면 실수를 놓치기 쉽기 때문입니다. 스펙은 spec-writer가, 테스트는 test-engineer가 구현보다 먼저 씁니다.
 
 ### 9.2 Agent 구성
 
-`spec-writer`, `test-engineer`, `core-engineer`, `adapter-engineer`, `native-engineer`, `quality-gate`, `code-reviewer`. 정의는 `.claude/agents/`.
+`spec-writer`, `test-engineer`, `core-engineer`, `adapter-engineer`, `native-engineer`, `quality-gate`, `code-reviewer`가 있습니다. 정의는 `.claude/agents/`에 있습니다.
 
 ### 9.3 파일 소유권 (`tools/gates/GateOwners.ps1`)
+
+게이트가 실패하면 아래 표에서 그 파일의 담당을 찾아 수정을 맡깁니다.
 
 | 경로 | 담당 |
 | --- | --- |
@@ -177,73 +203,74 @@
 
 ## 10. 컨텍스트와 Skill
 
-Skill 9개: `feature-dev-orchestrator`, `code-review-orchestrator`, `spec-writing`, `tdd`, `design-principles`, `native-hook-safety`, `cross-boundary-contracts`, `split-file`, `design-check`. 필요할 때만 읽어 컨텍스트를 아낍니다(점진적 공개).
+Skill은 특정 작업의 절차를 적어 둔 안내서입니다. 모두 9개입니다: `feature-dev-orchestrator`, `code-review-orchestrator`, `spec-writing`, `tdd`, `design-principles`, `native-hook-safety`, `cross-boundary-contracts`, `split-file`, `design-check`. AI가 읽을 내용을 아끼려고 필요할 때만 불러 읽습니다.
 
 ## 11. Orchestrator와 실행 모드
 
 ### 11.1 변경 크기에 따른 모드
 
-- 소: `/tdd` 단일 흐름.
-- 중: `feature-dev-orchestrator`.
-- 대: `feature-dev-orchestrator` + 승인 지점마다 멈춤.
+- 소: `/tdd` 하나로 진행합니다.
+- 중: `feature-dev-orchestrator`로 진행합니다.
+- 대: `feature-dev-orchestrator`로 진행하고 승인 지점마다 멈춥니다.
 
 ### 11.2 진행표
 
-`spec-writer` → ⏸사용자 승인 → `test-engineer`(red) → `core-engineer`/`native-engineer` → `adapter-engineer` → `quality-gate` → `code-reviewer` → 마무리. 경계가 없는 단계는 건너뜁니다.
+`spec-writer` → ⏸사용자 승인 → `test-engineer`(red) → `core-engineer`/`native-engineer` → `adapter-engineer` → `quality-gate` → `code-reviewer` → 마무리 순서입니다. 건드리지 않는 경계의 단계는 건너뜁니다.
 
 ## 12. 산출물 계약
 
-`artifacts/`(Git 제외)에 단계별 산출물(`20-agent-outputs/`, `30-review/gate.md`, `final/`)과 인수인계를 남깁니다. 스펙만 `docs/specs/`에 커밋합니다.
+`artifacts/`(Git 제외)에는 단계별 작업 결과(`20-agent-outputs/`, `30-review/gate.md`, `final/`)와 인수인계를 남깁니다. 스펙만 `docs/specs/`에 두고 커밋합니다.
 
 ## 13. 게이트·hooks·승인
 
-### 13.1 결정적 검증과 판단형 검증
+### 13.1 기계 검증과 판단형 검증
 
-- 결정적: 게이트(`tools/run-gates.ps1`) — 종료 코드로 판정. 거수기가 될 수 없음.
-- 판단형: code-reviewer — 결정적 게이트가 PASS일 때만, 근거(파일:줄)와 재현 시나리오를 붙여 지적.
+- 기계 검증: 게이트(`tools/run-gates.ps1`)가 종료 코드로 합격을 판정합니다. 입력이 같으면 결과가 늘 같고, 봐주는 일이 없습니다.
+- 판단형 검증: code-reviewer가 합니다. 기계 게이트가 PASS일 때만 리뷰합니다. 지적에는 근거(파일:줄)와 재현 시나리오를 붙입니다.
 
 ### 13.2 통합 게이트 스크립트
 
-게이트 목록의 정본은 `tools/run-gates.ps1` 하나입니다. Stop hook과 `quality-gate` Agent가 같은 모듈(`tools/gates/`)을 씁니다.
+게이트 목록의 기준은 `tools/run-gates.ps1` 하나입니다. Stop hook과 `quality-gate` Agent가 같은 모듈(`tools/gates/`)을 쓰므로 어디서 돌려도 결과가 같습니다.
 
 ### 13.3 hooks와 권한
 
-`.claude/settings.json`:
-- PreToolUse `guard.ps1`: 되돌릴 수 없는 명령 deny, 시스템 전역 변경·파일 삭제 ask(빌드 산출물·임시 폴더 삭제는 제외). 파일 생성·수정은 묻지 않음.
-- `permissions.allow`의 `Edit`·`Write`·`MultiEdit`·`NotebookEdit`: 파일 생성·수정은 권한 확인 없이 진행. `permissions.deny`(vendored·빌드 산출물·baseline)는 그대로 우선.
-- PostToolUse `format-on-edit.ps1`(바뀐 줄 포맷) + `check-metrics-on-edit.ps1`(구조 제한 경고).
-- Stop `run-affected-tests.ps1`: 세션 수정 파일 기준 게이트. 실패면 block(최대 3회).
+hook은 AI가 도구를 쓸 때 자동으로 실행되는 스크립트입니다. `.claude/settings.json`에 아래와 같이 설정되어 있습니다.
+
+- PreToolUse `guard.ps1`: 도구를 쓰기 직전에 실행됩니다. 되돌릴 수 없는 명령은 막고(deny), 시스템 전체를 바꾸는 명령과 파일 삭제는 확인을 받습니다(ask). 빌드 산출물·임시 폴더 삭제는 묻지 않습니다. 파일 생성·수정도 묻지 않습니다.
+- `permissions.allow`의 `Edit`·`Write`·`MultiEdit`·`NotebookEdit`: 파일 생성·수정을 권한 확인 없이 진행합니다. 다만 `permissions.deny`(vendored·빌드 산출물·baseline)가 우선합니다.
+- PostToolUse: 파일을 고친 직후 `format-on-edit.ps1`이 바뀐 줄을 포맷하고, `check-metrics-on-edit.ps1`이 구조 제한 위반을 경고합니다.
+- Stop `run-affected-tests.ps1`: 응답을 마칠 때 이번 세션에서 고친 파일을 기준으로 게이트를 돌립니다. 실패하면 응답을 막습니다(block, 최대 3회).
 
 ### 13.4 사람 승인 관문
 
 사용자는 **삭제를 뺀 모든 파일 생성·수정을 승인 없이 진행하도록 위임**했습니다(2026-11-04). 그래서 관문은 두 가지입니다.
 
-**멈추고 묻는 관문** — 명시적 승인 전에는 하지 않습니다.
+**멈추고 묻는 관문** — 사용자가 분명히 승인하기 전에는 하지 않습니다.
 
 | 관문 | 이유 |
 | --- | --- |
-| 파일·폴더 삭제(`rm`, `Remove-Item`, `git rm` 등. 빌드 산출물·임시 폴더 제외) | 되돌리기 어렵고 사용자가 위임에서 뺐음. guard가 ask |
-| 개발 PC에서 설치·서비스 등록·주입, 실제 DC 시험 | 시스템 전역 영향. 실행은 사람. guard가 ask |
-| git commit / push / PR / 머지 | 사용자 요청 때만. 강제 push 금지(guard가 deny) |
+| 파일·폴더 삭제(`rm`, `Remove-Item`, `git rm` 등. 빌드 산출물·임시 폴더 제외) | 되돌리기 어렵고 사용자가 위임에서 뺐습니다. guard가 ask합니다 |
+| 개발 PC에서 설치·서비스 등록·주입, 실제 DC 시험 | 시스템 전체에 영향을 줍니다. 실행은 사람이 합니다. guard가 ask합니다 |
+| git commit / push / PR / 머지 | 사용자가 요청할 때만 합니다. 강제 push는 금지입니다(guard가 deny) |
 
-**기록하고 진행하는 결정 지점** — 메인 세션이 판단해 진행하고, 결정과 근거를 스펙 변경 이력(하네스는 `CLAUDE.md` 변경 이력)에 남기며, 최종 보고의 "사람 확인 권장"에 적습니다.
+**기록하고 진행하는 결정 지점** — 메인 세션이 판단해 진행합니다. 결정과 근거를 스펙 변경 이력(하네스는 `CLAUDE.md` 변경 이력)에 남기고, 최종 보고의 "사람 확인 권장"에 적습니다.
 
 | 결정 지점 | 기록할 것 |
 | --- | --- |
-| 스펙 승인(중·대) | `상태: approved`와 "사용자 위임으로 승인" 이력. 확인 질문은 권장안으로 결정하고 근거를 적음 |
-| 테스트 기대값 변경 | = 스펙 변경. 스펙·시나리오를 먼저 고치고 이력에 남김. 리팩터링이라 부르지 않음 |
-| 경계 계약 변경(공유 메모리·NDJSON·규칙 의미론) | 양쪽을 한 변경에서 고침. 누락은 런타임에만 드러남 |
-| fail-open/closed·hook 경로 동작 변경 | DC 가용성·보안 우회 직결. 최종 보고에서 반드시 따로 표시 |
-| 분석기 완화, 하네스 규칙 완화, clean-room 목록 변경 | 판정 기준 변경. baseline·KnownDebt 증가는 여전히 게이트가 막음 |
-| 테스트 약화 승인 목록(`artifacts/test-integrity-approved.txt`) 쓰기 | 어떤 테스트를 왜 약화했는지와 근거 스펙 변경. 동작이 바뀌지 않았는데 쓰는 것은 금지(코드를 고침) |
-| 새 NuGet·vendored 의존성 | 공급망·라이선스·MSI 크기 |
-| 포털 토큰 상수 변경 | 설치·업그레이드 경로 |
+| 스펙 승인(중·대) | `상태: approved`와 "사용자 위임으로 승인" 이력. 확인 질문은 권장안으로 결정하고 근거를 적습니다 |
+| 테스트 기대값 변경 | 곧 스펙 변경입니다. 스펙·시나리오를 먼저 고치고 이력에 남깁니다. 리팩터링이라고 부르지 않습니다 |
+| 경계 계약 변경(공유 메모리·NDJSON·판정 규칙) | 양쪽을 한 변경에서 고칩니다. 한쪽을 빠뜨리면 실행할 때만 드러납니다 |
+| fail-open/closed·hook 경로 동작 변경 | DC가 멈추지 않고 동작하는지와 보안 우회에 바로 이어집니다. 최종 보고에서 반드시 따로 표시합니다 |
+| 분석기 완화, 하네스 규칙 완화, clean-room 목록 변경 | 합격 기준을 바꾸는 일입니다. baseline·KnownDebt 증가는 여전히 게이트가 막습니다 |
+| 테스트 약화 승인 목록(`artifacts/test-integrity-approved.txt`) 쓰기 | 어떤 테스트를 왜 약화했는지와 근거 스펙 변경을 적습니다. 동작이 바뀌지 않았는데 쓰는 것은 금지입니다(코드를 고칩니다) |
+| 새 NuGet·vendored 의존성 | 공급망·라이선스·MSI 크기에 영향을 줍니다 |
+| 포털 토큰 상수 변경 | 설치·업그레이드 경로에 영향을 줍니다 |
 
 ## 14. 결함 주입·평가
 
-### 14.1 결함 주입 회귀 테스트 (거수기 검증 방지)
+### 14.1 결함 주입 회귀 테스트 (형식적인 검사 방지)
 
-`tools/fault-injection.ps1`이 임시 worktree에 결함을 하나씩 넣어 해당 게이트가 실제로 잡는지 확인합니다. 하네스 규칙을 바꾸면 돌립니다(`-Full`은 빌드가 필요한 사례까지).
+게이트가 있어도 실제로 문제를 잡지 못하면 소용이 없습니다. 그래서 `tools/fault-injection.ps1`이 임시 worktree(저장소의 임시 복사본)에 결함을 하나씩 넣고, 해당 게이트가 실제로 잡는지 확인합니다. 하네스 규칙을 바꾸면 이 도구를 돌립니다. `-Full`을 붙이면 빌드가 필요한 사례까지 돌립니다.
 
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/fault-injection.ps1
@@ -251,4 +278,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/fault-injection.ps1
 
 ### 14.3 개선 루프
 
-반복된 실패·지적은 `artifacts/improvement-log.md`에 적고, 3회 이상이면 Skill·hook·테스트로 승격을 제안합니다.
+같은 실패나 지적이 반복되면 `artifacts/improvement-log.md`에 적습니다. 3회 이상 반복되면 Skill·hook·테스트로 만들자고 제안합니다.

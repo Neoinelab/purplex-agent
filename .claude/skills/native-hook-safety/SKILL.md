@@ -5,7 +5,7 @@ description: LSASS·RPC 호스트에 주입되는 네이티브 코드(purplex-ld
 
 # 네이티브 hook 안전 (purplex-agent)
 
-정본: `docs/dev/native-rules.md`(규칙 1~6, RPC 차이점 포함). 이 Skill은 판단할 때 쓰는 체크리스트와 예입니다.
+기준: `docs/dev/native-rules.md`(규칙 1~6, RPC 차이점 포함). 이 Skill은 판단할 때 쓰는 체크리스트와 예입니다.
 N1(fault_barrier)·N2(쌍둥이 파일)·순수 단위 의존·인코딩은 `tools\run-gates.ps1`이 판정합니다.
 
 ## 체크리스트

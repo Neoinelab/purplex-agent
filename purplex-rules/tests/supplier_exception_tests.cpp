@@ -17,7 +17,7 @@ enum class Thrown {
     kBadAlloc
 };
 
-// 부르면 정해진 예외를 던지는 공급 함수의 문맥이다. 불린 횟수를 센다.
+// 부르면 정해진 예외를 던지는 SID 제공 콜백 함수의 문맥이다. 불린 횟수를 센다.
 struct ThrowingSupplier {
     Thrown thrown;
     int calls = 0;
@@ -71,33 +71,33 @@ void check_ldap_row(const CompiledPolicy& policy, const std::string& request, Th
 
 } // namespace
 
-// Scenario: RULE-002/S-40 공급 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
+// Scenario: RULE-002/S-40 SID 제공 콜백 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
 PURPLEX_TEST(std_exception_from_supplier_in_ldap_evaluation_gives_status_minus_three_and_fail_open) {
-    // Given 정책, 부르면 std::runtime_error를 던지는 공급 함수, 0x5A로 채운 결과,
+    // Given 정책, 부르면 std::runtime_error를 던지는 SID 제공 콜백 함수, 0x5A로 채운 결과,
     const CompiledPolicy policy = policy_of(ldap(kModifyAdmins));
     // When 판정하면 Then 상태 -3, allow a1 o0 m-1 e-1, reserved 0, calls=1.
     check_ldap_row(policy, "op=modify", Thrown::kRuntimeError, -3);
 }
 
-// Scenario: RULE-002/S-40 공급 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
+// Scenario: RULE-002/S-40 SID 제공 콜백 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
 PURPLEX_TEST(non_standard_exception_value_from_supplier_gives_status_minus_three_and_fail_open) {
-    // Given b1-1 정책과 int 7을 던지는 공급 함수,
+    // Given b1-1 정책과 int 7을 던지는 SID 제공 콜백 함수,
     const CompiledPolicy policy = policy_of_fixture("b1-1");
     // When 판정하면 Then 상태 -3, allow a1 o0 m-1 e-1, reserved 0, calls=1.
     check_ldap_row(policy, "op=search attrs=[ms-Mcs-AdmPwd]", Thrown::kInteger, -3);
 }
 
-// Scenario: RULE-002/S-40 공급 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
+// Scenario: RULE-002/S-40 SID 제공 콜백 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
 PURPLEX_TEST(bad_alloc_from_supplier_gives_status_minus_two_and_fail_open) {
-    // Given 정책과 std::bad_alloc을 던지는 공급 함수,
+    // Given 정책과 std::bad_alloc을 던지는 SID 제공 콜백 함수,
     const CompiledPolicy policy = policy_of(ldap(kModifyAdmins));
     // When 판정하면 Then 상태 -2, allow a1 o0 m-1 e-1, reserved 0, calls=1.
     check_ldap_row(policy, "op=modify", Thrown::kBadAlloc, -2);
 }
 
-// Scenario: RULE-002/S-40 공급 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
+// Scenario: RULE-002/S-40 SID 제공 콜백 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다.
 PURPLEX_TEST(std_exception_from_supplier_in_rpc_evaluation_gives_status_minus_three_and_fail_open) {
-    // Given b2-1 정책과 std::runtime_error를 던지는 공급 함수,
+    // Given b2-1 정책과 std::runtime_error를 던지는 SID 제공 콜백 함수,
     const CompiledPolicy policy = policy_of_fixture("b2-1");
     if (!policy_is_usable("b2-1", policy)) {
         return;

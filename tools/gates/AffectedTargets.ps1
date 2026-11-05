@@ -30,6 +30,8 @@ $script:ContractRules = @{
 $script:IgnoredPath = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
 $script:NativeSource = '^purplex-(rules|hostkit|ldap|rpc)/.+\.(cpp|cc|cxx|c|h|hpp|inl)$'
 $script:SpecTraceInputs = '^docs/specs/|^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|tools)/tests/|^docs/e2e-test-scenario\.md$|^tools/check-spec-trace\.ps1$'
+$script:DocWordingCheck = 'tools/check-doc-wording.ps1'
+$script:DocWordingInputs = '^docs/.+\.md$|^tools/docs/|^tools/check-doc-wording\.ps1$'
 
 # 하네스 도구 → 그 도구의 자체 테스트. Strip.ps1 은 메트릭·네이티브 설계·무결성 검사가 함께 씁니다.
 $script:ToolTestRules = @(
@@ -40,6 +42,7 @@ $script:ToolTestRules = @(
 	@('^tools/(check-test-integrity|metrics/Strip\.ps1|tests/Test-CheckTestIntegrity)', 'tools/tests/Test-CheckTestIntegrity.ps1'),
 	@('^tools/(check-spec-trace|tests/Test-CheckSpecTrace)', 'tools/tests/Test-CheckSpecTrace.ps1'),
 	@('^tools/(check-cleanroom|cleanroom/|tests/Test-CheckCleanroom)', 'tools/tests/Test-CheckCleanroom.ps1'),
+	@('^tools/(check-doc-wording|docs/|tests/Test-CheckDocWording)', 'tools/tests/Test-CheckDocWording.ps1'),
 	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
 	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1'),
 	@('^(install/[^/]+\.ps1$|install/(?!publish/).+\.(wxs|wxl|wxi|wixproj)$|build-msi\.cmd$|version\.props$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1')
@@ -135,6 +138,7 @@ function Add-OtherTargets
 	if ($File -match $script:NativeSource) { $script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) } }
 	foreach ($rule in $script:ToolTestRules) { if ($File -match $rule[0]) { [void]$Sets.ScriptChecks.Add($rule[1]) } }
 	if ($File -match $script:SpecTraceInputs) { $Sets.SpecTrace = $true }
+	if ($File -match $script:DocWordingInputs) { [void]$Sets.ScriptChecks.Add($script:DocWordingCheck) }
 	if ($File -match $script:TestSources) { $Sets.TestIntegrity = $true }
 }
 
@@ -146,6 +150,7 @@ function Add-AllTargets
 	$script:HostBuildTargets.Values | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
 	$script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) }
 	$script:ToolTestRules | ForEach-Object { [void]$Sets.ScriptChecks.Add($_[1]) }
+	[void]$Sets.ScriptChecks.Add($script:DocWordingCheck)
 	$Sets.Architecture = $true
 	$Sets.SpecTrace = $true
 	$Sets.TestIntegrity = $true

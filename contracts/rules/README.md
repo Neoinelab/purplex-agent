@@ -1,6 +1,6 @@
 # contracts/rules
 
-규칙 JSON 문서 예시와 검증·정규화 기대값입니다(스펙 AGT-001 4.2절, RULE-001 4.5절). 쓰는 쪽과 읽는 쪽 테스트가 같은 파일을 읽습니다. 형식 정본은 `docs/dev/rule-format.md`입니다.
+규칙 JSON 문서 예시와 검증·정규화 기대값입니다(스펙 AGT-001 4.2절, RULE-001 4.5절). 쓰는 쪽과 읽는 쪽 테스트가 같은 파일을 읽습니다. 형식 기준은 `docs/dev/rule-format.md`입니다.
 
 | 파일 | 내용 | 쓰는 쪽(ctest) | 읽는 쪽(C#) |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@
 | `ldap-empty.canonical.json`, `rpc-empty.canonical.json`, `*.hash` | 위 두 문서의 정규화 바이트(스펙 RULE-001 4.3절)와 FNV-1a 64 해시(16자리 소문자 16진수) | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
 | `normalize-context.tsv` | 정규화 입력. 첫 줄 `updatedAt<TAB><Unix 초>`, 그 뒤 `sid<TAB><이름><TAB><SID>` 줄 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
 | `appendix-b/manifest.tsv` | 한 줄에 `<id><TAB><기대 kind 0~3><TAB>accepted\|rejected` | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
-| `appendix-b/<id>.json` | PRD 부록 B 예시 입력(`b1-1`~`b1-10`, `b2-1`~`b2-9`, `b3`, `b4-1`~`b4-7`, `b4-4a`) | 같음 | 같음 |
+| `appendix-b/<id>.json` | PRD 부록 B 예시 입력(`b1-1`~`b1-10`, `b2-1`~`b2-9`, `b3`, `b4-1`~`b4-7`, `b4-2a`, `b4-4a`) | 같음 | 같음 |
 | `appendix-b/<id>.canonical.json`, `.hash`, `.summary.txt`, `.lookups.txt`, `.warnings.txt` | 통과 예시의 기대값. `.summary.txt`는 `kind=<이름>`·`version=<값 또는 null>`·`rules=<n>` 세 줄, `.lookups.txt`는 `<1\|2><TAB><값>` 줄(비면 빈 파일) | 같음 | 같음 |
 | `appendix-b/<id>.errors.txt` | 거부 예시의 기대 오류(한 줄에 하나, 순서대로) | 같음 | 같음 |
 | `extra/ldap-variant-a.json`, `ldap-variant-b.json`, `ldap-variant.canonical.json`, `ldap-variant.hash` | 표기만 다른 두 문서와 둘이 같아야 할 정규화 바이트·해시 | 같음 | 같음 |
