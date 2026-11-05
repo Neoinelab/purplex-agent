@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INS-001: 파일만 복사하는 최소 패키지. 서비스 등록·Custom Action·설치 화면은 Phase 8에서 더한다. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- UpgradeCode는 배포 뒤에는 바꾸지 않는다. ProductCode는 적지 않아 빌드마다 새로 생긴다. -->
+  <Package Name="Purplex Agent" Manufacturer="Purplex" Version="$(var.ProductVersion)"
+           UpgradeCode="176BF79E-2964-4F88-B701-31F5E140411D"
+           Scope="perMachine" Language="1033" Codepage="1252">
+    <!-- 같은 버전 재빌드도 이전 제품을 먼저 제거하고 설치한다. 높은 버전이 있으면 거부한다. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Purplex Agent is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- 자동 재부팅을 막는다(FR-INSTALL-06). -->
+    <Property Id="REBOOT" Value="ReallySuppress" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PurpleXAgent" />
+    </StandardDirectory>
+
+    <!-- 설치 파일 8개를 하나씩 적는다. install/build.ps1 5단계가 모으는 목록과 같아야 한다. -->
+    <ComponentGroup Id="AgentFiles" Directory="INSTALLFOLDER">
+      <Component><File Source="publish\purplex-agent.exe" /></Component>
+      <Component><File Source="publish\appsettings.json" /></Component>
+      <Component><File Source="publish\appsettings.Local.json" /></Component>
+      <Component><File Source="publish\appsettings.Dev.json" /></Component>
+      <Component><File Source="publish\appsettings.Production.json" /></Component>
+      <Component><File Source="publish\purplex-rules.dll" /></Component>
+      <Component><File Source="publish\purplex-ldap.dll" /></Component>
+      <Component><File Source="publish\purplex-rpc.dll" /></Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Level="1">
+      <ComponentGroupRef Id="AgentFiles" />
+    </Feature>
+  </Package>
+</Wix>

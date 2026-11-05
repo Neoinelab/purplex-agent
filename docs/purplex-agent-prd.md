@@ -265,7 +265,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되어, LSASS 안
 | `purplex-ldap` | C++ | `purplex-ldap.dll` | LSASS 안의 LDAP 후킹·판정·집행과 이벤트 큐·전송. `purplex-rules`를 링크 |
 | `purplex-rpc` | C++ | `purplex-rpc.dll` | RPC 프로세스 안의 RPC 후킹·판정·집행과 이벤트 큐·전송. `purplex-rules`를 링크 |
 | `purplex-rules` | C++ | `purplex-rules.dll` | 규칙 JSON 해석·검증·정규화(5.3.8절). 세 곳(에이전트 P/Invoke, 두 후킹 DLL 링크)이 공유. C 호환 내보내기(extern "C")로 함수를 공개 |
-| `install` | WiX + 스크립트 | `PurplexAgent.msi` | MSI 설치 프로젝트와 처음부터 끝까지 빌드하는 스크립트(FR-INSTALL-10), 코드 서명 |
+| `install` | WiX + 스크립트 | `PurplexAgent-<버전>.msi` | MSI 설치 프로젝트와 처음부터 끝까지 빌드하는 스크립트(FR-INSTALL-10), 코드 서명 |
 
 - **공용 자원**: `contracts`(에이전트↔네이티브 공용 예시 파일·proto, NFR-08), `docs`(이 문서 등)는 모듈 바깥 최상위에 둡니다.
 - **의존 방향**: `purplex-ldap`·`purplex-rpc` → `purplex-rules`(링크). `purplex-agent` → `purplex-rules`(P/Invoke, 런타임 로드). 네이티브 모듈은 에이전트를 참조하지 않습니다.
@@ -1194,7 +1194,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | gRPC 서비스 | `LdapfwCollectorService`, `RpcfwCollectorService` | `LdapEventCollector`, `RpcEventCollector` | 함께 바꿔야 함(Collector) |
 | gRPC 메시지 | `LdapFwEvent` | `LdapEvent` | 함께 바꿔야 함(Collector). 필드 번호는 유지 |
 | protobuf 패키지·C# 네임스페이스 | `com.neoine.collector.grpc.proto`, `LdapFwAgent.Grpc` | `purplex.collector.v1`, `Purplex.Agent.Grpc` | 함께 바꿔야 함(Collector) |
-| MSI 파일 | `LdapFwAgent.Installer.msi` | `PurplexAgent.msi` | UpgradeCode 새로 발급 |
+| MSI 파일 | `LdapFwAgent.Installer.msi` | `PurplexAgent-<버전>.msi` | UpgradeCode 새로 발급 |
 
 ---
 

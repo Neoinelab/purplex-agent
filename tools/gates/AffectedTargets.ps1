@@ -42,7 +42,7 @@ $script:ToolTestRules = @(
 	@('^tools/(check-cleanroom|cleanroom/|tests/Test-CheckCleanroom)', 'tools/tests/Test-CheckCleanroom.ps1'),
 	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
 	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1'),
-	@('^(install/[^/]+\.ps1$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1')
+	@('^(install/[^/]+\.ps1$|install/(?!publish/).+\.(wxs|wxl|wxi|wixproj)$|build-msi\.cmd$|version\.props$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1')
 )
 
 function New-TargetSets
@@ -127,8 +127,8 @@ function Add-OtherTargets
 	{
 		[void]$Sets.MetricFiles.Add($File)
 	}
-	# check-cleanroom 은 대상 폴더의 모든 파일 경로(테스트 포함)와 코드·CMake 내용을 보므로 확장자·tests 로 거르지 않습니다.
-	if (($File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install|contracts)/' -or $File -match '^(CMakeLists\.txt|CMakePresets\.json)$') -and $File -notmatch $script:IgnoredPath -and $File -notmatch '^install/publish/')
+	# check-cleanroom 은 대상 폴더의 모든 파일 경로(테스트 포함)와 코드·WiX·CMake 내용을 보므로 확장자·tests 로 거르지 않습니다.
+	if (($File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install|contracts)/' -or $File -match '^(CMakeLists\.txt|CMakePresets\.json|build-msi\.cmd|version\.props)$') -and $File -notmatch $script:IgnoredPath -and $File -notmatch '^install/publish/')
 	{
 		[void]$Sets.CleanroomFiles.Add($File)
 	}

@@ -485,7 +485,7 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
     Given install/build.ps1
     When -DryRun으로 실행한다
     Then 종료 코드는 0이다
-    And 출력의 단계 줄은 차례로 "[1/8] purplex-rules 빌드", "[2/8] purplex-ldap 빌드", "[3/8] purplex-rpc 빌드", "[4/8] 에이전트 게시", "[5/8] 설치 파일 모으기", "[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)", "[7/8] MSI 생성: 건너뜀 (Phase 8에서 구현)", "[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)"이다
+    And 출력의 단계 줄은 차례로 "[1/8] purplex-rules 빌드", "[2/8] purplex-ldap 빌드", "[3/8] purplex-rpc 빌드", "[4/8] 에이전트 게시", "[5/8] 설치 파일 모으기", "[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)", "[7/8] MSI 생성", "[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)"이다
     And install/publish/를 만들거나 바꾸지 않는다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (단계 실행기를 가짜 단계로 호출)
@@ -516,7 +516,7 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
   Scenario: 깨끗한 작업 트리에서 전체 빌드 스크립트를 실행한다
     Given build/와 install/publish/가 없는 작업 트리
     When powershell -NoProfile -ExecutionPolicy Bypass -File install\build.ps1을 실행한다
-    Then 종료 코드는 0이고 마지막 줄은 "빌드 완료: install/publish (건너뛴 단계 3개)"다
+    Then 종료 코드는 0이고 마지막 줄은 "빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)"다
     And install/publish/에 purplex-agent.exe, appsettings.json, appsettings.Local.json, appsettings.Dev.json, appsettings.Production.json, purplex-rules.dll, purplex-ldap.dll, purplex-rpc.dll이 있고 *-tests.exe와 VC++ 런타임 DLL이 없다
     And dumpbin /dependents로 본 네이티브 DLL 3개의 가져오기에 VC++ 런타임 DLL이 없다
     And dumpbin /exports로 본 purplex-ldap.dll·purplex-rpc.dll의 내보내기는 0개이고, purplex-rules.dll은 purplex_rules_로 시작하는 함수 29개를 내보낸다(Phase 0의 6개 + RULE-001 12개 + RULE-002 11개, RULE-001 7절 1)

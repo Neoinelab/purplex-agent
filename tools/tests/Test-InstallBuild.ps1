@@ -1,4 +1,6 @@
-﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
+﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
+# INS-001 사례는 실제 WiX·dotnet·빌드·msiexec를 실행하지 않는다. 7단계는 점(.)으로 불러온 함수를 같은 이름으로 다시 정의해 대체하고,
+# build-msi.cmd 사례만 임시 폴더의 가짜 저장소(또는 -DryRun)로 자식 프로세스를 돌린다. 없는 파일 때문에 중간에 죽지 않고 실패만 센다.
 # build.ps1 이 지켜야 할 모양(스펙 BR-39~BR-44):
 #   - 점(.)으로 불러오면 함수만 정의하고 아무것도 실행하지 않는다(다른 tools 스크립트와 같은 가드).
 #   - Invoke-BuildSteps -Steps <단계 배열> : 종료 코드(int)를 돌려준다. 단계 = @{ Name; Action; Skip }.
@@ -57,7 +59,7 @@ $expectedStepLines = @(
 	'[4/8] 에이전트 게시',
 	'[5/8] 설치 파일 모으기',
 	'[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)',
-	'[7/8] MSI 생성: 건너뜀 (Phase 8에서 구현)',
+	'[7/8] MSI 생성',
 	'[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)'
 )
 $powershellHost = (Get-Process -Id $PID).Path
@@ -117,6 +119,475 @@ Assert-CrtCheck @('msvcp140.dll') $false (Crt-Failure 'msvcp140.dll')
 Assert-CrtCheck @('MSVCP140_1.DLL') $false (Crt-Failure 'MSVCP140_1.DLL')
 Assert-CrtCheck @('ucrtbased.dll') $false (Crt-Failure 'ucrtbased.dll')
 Assert-CrtCheck @('api-ms-win-crt-runtime-l1-1-0.dll') $false (Crt-Failure 'api-ms-win-crt-runtime-l1-1-0.dll')
+
+# ======================================================================
+# INS-001: build-msi.cmd, 7단계 MSI 생성, 패키지 정의
+# ======================================================================
+$tmpRoot = Join-Path ([IO.Path]::GetTempPath()) ('ins001-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tmpRoot | Out-Null
+$launcherSource = Join-Path $repoRoot 'build-msi.cmd'
+$wixprojPath = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
+$wxsPath = Join-Path $repoRoot 'install\PurplexAgent.wxs'
+$versionPropsPath = Join-Path $repoRoot 'version.props'
+$agentPropsPath = Join-Path $repoRoot 'purplex-agent\Directory.Build.props'
+
+# 실행기를 cmd.exe로 직접 불러 인수 문자열을 있는 그대로 넘기고 (종료 코드, 출력 줄)을 돌려준다.
+function Invoke-Launcher
+{
+	param([string]$CmdPath, [string]$ArgLine, [string]$WorkDir, [hashtable]$ChildEnv = @{})
+	$psi = New-Object Diagnostics.ProcessStartInfo
+	$psi.FileName = $env:ComSpec
+	$psi.Arguments = "/c `"`"$CmdPath`" $ArgLine`""
+	$psi.WorkingDirectory = $WorkDir
+	foreach ($key in $ChildEnv.Keys) { $psi.EnvironmentVariables[$key] = [string]$ChildEnv[$key] }
+	$psi.UseShellExecute = $false
+	$psi.CreateNoWindow = $true
+	$psi.RedirectStandardOutput = $true
+	$psi.RedirectStandardError = $true
+	$psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+	$psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+	$process = [Diagnostics.Process]::Start($psi)
+	$errorTask = $process.StandardError.ReadToEndAsync()
+	$text = $process.StandardOutput.ReadToEnd()
+	$process.WaitForExit()
+	$text += $errorTask.Result
+	@{
+		ExitCode = $process.ExitCode
+		Lines    = @($text -split "\r?\n" | Where-Object { $_ -ne '' })
+	}
+}
+
+# 공백이 든 폴더에 실제 실행기를 복사하고 install\build.ps1 자리에 가짜 스크립트를 둔다. 가짜는 받은 인수를 줄마다 기록한다.
+function New-FakeRepo
+{
+	param([int]$ExitCode, [bool]$WithScript = $true)
+	$root = Join-Path $tmpRoot ('repo with space ' + [guid]::NewGuid().ToString('N'))
+	New-Item -ItemType Directory -Path (Join-Path $root 'install') -Force | Out-Null
+	if (Test-Path -LiteralPath $launcherSource) { Copy-Item -LiteralPath $launcherSource -Destination $root }
+	$argsLog = Join-Path $root 'args.log'
+	$runsLog = Join-Path $root 'runs.log'
+	if ($WithScript)
+	{
+		$fake = "[IO.File]::WriteAllLines('$argsLog', [string[]]@(`$args))`r`n" +
+			"[IO.File]::AppendAllText('$runsLog', 'x' + [Environment]::NewLine)`r`n" +
+			"Write-Output 'fake-build-ran'`r`n" +
+			"exit $ExitCode`r`n"
+		[IO.File]::WriteAllText((Join-Path $root 'install\build.ps1'), $fake)
+	}
+	@{ Root = $root; Launcher = (Join-Path $root 'build-msi.cmd'); ArgsLog = $argsLog; RunsLog = $runsLog }
+}
+
+function New-OtherFolder
+{
+	$other = Join-Path $tmpRoot ('other ' + [guid]::NewGuid().ToString('N'))
+	New-Item -ItemType Directory -Path $other | Out-Null
+	$other
+}
+
+function Read-LogLines
+{
+	param([string]$Path)
+	if (-not (Test-Path -LiteralPath $Path)) { return @('<기록 없음>') }
+	@([IO.File]::ReadAllLines($Path))
+}
+
+function Read-PackageXml
+{
+	param([string]$Path)
+	if (-not (Test-Path -LiteralPath $Path)) { return $null }
+	try { $doc = New-Object Xml.XmlDocument; $doc.Load($Path); return $doc } catch { return $null }
+}
+
+# 이름공간을 빼고 이름으로 요소를 찾는다.
+function Get-Nodes
+{
+	param([Xml.XmlDocument]$Doc, [string]$Name)
+	if ($null -eq $Doc) { return @() }
+	@($Doc.SelectNodes("//*[local-name()='$Name']"))
+}
+
+try
+{
+	# ---- 1. 실행기 build-msi.cmd ----
+	# Scenario: INS-001/S-01 공백이 있는 경로의 실행기를 다른 폴더에서 부른다
+	$repo = New-FakeRepo -ExitCode 0
+	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder)
+	Assert-True (Test-Path -LiteralPath $launcherSource) 'S-01 저장소 최상위에 build-msi.cmd가 있음'
+	Assert-True (@(Read-LogLines $repo.RunsLog).Count -eq 1 -and (Test-Path -LiteralPath $repo.RunsLog)) 'S-01 가짜 build.ps1이 한 번 실행됨' ($run.Lines -join ' | ')
+	Assert-True ($run.ExitCode -eq 0) 'S-01 종료 코드 0' "실제 $($run.ExitCode)"
+	Assert-SameLines @('fake-build-ran') $run.Lines 'S-01 출력은 fake-build-ran 한 줄뿐'
+
+	# Scenario: INS-001/S-02 인수를 순서와 따옴표 묶음 그대로 넘긴다
+	$argCases = @(
+		@{ Line = ''; Expected = @() },
+		@{ Line = '-DryRun'; Expected = @('-DryRun') },
+		@{ Line = '-Label "a b" -X'; Expected = @('-Label', 'a b', '-X') }
+	)
+	foreach ($case in $argCases)
+	{
+		$repo = New-FakeRepo -ExitCode 0
+		[void](Invoke-Launcher $repo.Launcher $case.Line (New-OtherFolder))
+		$received = if (Test-Path -LiteralPath $repo.ArgsLog) { @(Read-LogLines $repo.ArgsLog) } else { @('<기록 없음>') }
+		Assert-SameLines $case.Expected $received "S-02 인수 [$($case.Line)]"
+	}
+
+	# Scenario: INS-001/S-03 빌드 스크립트의 종료 코드를 그대로 돌려준다
+	foreach ($code in 0, 1, 7)
+	{
+		$repo = New-FakeRepo -ExitCode $code
+		$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder)
+		Assert-True ($run.ExitCode -eq $code -and ($run.Lines -contains 'fake-build-ran')) "S-03 종료 코드 $code 를 그대로 돌려줌" "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+	}
+
+	# Scenario: INS-001/S-04 빌드 스크립트가 없으면 실패로 끝난다
+	$repo = New-FakeRepo -ExitCode 0 -WithScript $false
+	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder)
+	Assert-True ((Test-Path -LiteralPath $repo.Launcher) -and $run.ExitCode -ne 0) 'S-04 build.ps1이 없으면 종료 코드가 0이 아님' "실행기 있음=$(Test-Path -LiteralPath $repo.Launcher), 실제 $($run.ExitCode)"
+
+	# Scenario: INS-001/S-05 실행기 파일은 ASCII·CRLF이고 빌드 스크립트 실행만 담는다
+	$bytes = if (Test-Path -LiteralPath $launcherSource) { [IO.File]::ReadAllBytes($launcherSource) } else { $null }
+	$text = if ($bytes) { [Text.Encoding]::ASCII.GetString($bytes) } else { '' }
+	$noHigh = ($null -ne $bytes) -and (@($bytes | Where-Object { $_ -gt 0x7F }).Count -eq 0)
+	$crlfOk = $null -ne $bytes
+	for ($i = 0; $crlfOk -and $i -lt $bytes.Length; $i++)
+	{
+		if ($bytes[$i] -eq 10 -and ($i -eq 0 -or $bytes[$i - 1] -ne 13)) { $crlfOk = $false }
+		if ($bytes[$i] -eq 13 -and ($i + 1 -ge $bytes.Length -or $bytes[$i + 1] -ne 10)) { $crlfOk = $false }
+	}
+	Assert-True $noHigh 'S-05 0x7F보다 큰 바이트가 없음'
+	Assert-True $crlfOk 'S-05 모든 줄 끝이 CRLF'
+	Assert-True ($text.Contains('powershell -NoProfile -ExecutionPolicy Bypass -File') -and $text.Contains('install\build.ps1')) 'S-05 build.ps1 실행 명령이 있음'
+	Assert-True (($null -ne $bytes) -and $text.IndexOf('.msi', [StringComparison]::OrdinalIgnoreCase) -lt 0) 'S-05 .msi 문자열이 없음'
+
+	# Scenario: INS-001/S-06 실행기로 부른 DryRun이 실제 스크립트까지 닿는다
+	$run = Invoke-Launcher $launcherSource '-DryRun' (New-OtherFolder)
+	$stepsSeen = @($run.Lines | ForEach-Object { if ($_ -match '\[\d/8\] .*$') { $Matches[0].TrimEnd() } })
+	Assert-True ($run.ExitCode -eq 0) 'S-06 실행기 DryRun 종료 코드 0' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+	Assert-SameLines $expectedStepLines $stepsSeen 'S-06 실행기 DryRun 단계 줄 8개'
+
+	# Scenario: INS-001/S-07 모르는 인수는 빌드 없이 실패한다
+	$run = Invoke-Launcher $launcherSource '-NoSuchOption' (New-OtherFolder)
+	Assert-True ((Test-Path -LiteralPath $launcherSource) -and $run.ExitCode -ne 0) 'S-07 모르는 인수는 종료 코드가 0이 아님' "실제 $($run.ExitCode)"
+	Assert-True (@($run.Lines | Where-Object { $_ -match '\[1/8\]' }).Count -eq 0) 'S-07 출력에 [1/8]이 없음' ($run.Lines -join ' | ')
+
+	# Scenario: INS-001/S-39 환경 변수 ERRORLEVEL이 있어도 실제 종료 코드를 돌려준다
+	# 자식 프로세스의 환경에만 ERRORLEVEL=0을 넣으므로 이 프로세스의 환경은 바뀌지 않는다.
+	$repo = New-FakeRepo -ExitCode 7
+	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder) @{ ERRORLEVEL = '0' }
+	Assert-True ($run.ExitCode -eq 7 -and ($run.Lines -contains 'fake-build-ran')) 'S-39 ERRORLEVEL=0 환경에서도 종료 코드 7' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+
+	# ---- 2. 단계 구성 (실제 Get-BuildSteps) ----
+	# Scenario: INS-001/S-08 8단계 구조를 유지하고 6·8단계만 건너뛴다
+	$realSteps = @(Get-BuildSteps)
+	Assert-SameLines @('purplex-rules 빌드', 'purplex-ldap 빌드', 'purplex-rpc 빌드', '에이전트 게시', '설치 파일 모으기', '코드 서명', 'MSI 생성', 'MSI 서명') @($realSteps | ForEach-Object { $_.Name }) 'S-08 단계 이름과 순서'
+	Assert-SameLines @('코드 서명', 'MSI 서명') @($realSteps | Where-Object { $_.Skip } | ForEach-Object { $_.Name }) 'S-08 건너뛰는 단계는 코드 서명과 MSI 서명뿐'
+
+	# ---- 3. 패키지 정의 (파일 읽기) ----
+	$proj = Read-PackageXml $wixprojPath
+	$pkg = Read-PackageXml $wxsPath
+	$paths = Get-BuildPaths
+	$versionDoc = Read-PackageXml $versionPropsPath
+	$sourceVersion = @(Get-Nodes $versionDoc 'PurplexVersion' | ForEach-Object { $_.InnerText }) -join ','
+
+	# Scenario: INS-001/S-17 WiX 프로젝트는 SDK 판과 플랫폼을 고정한다
+	Assert-True ($null -ne $proj -and $proj.DocumentElement.GetAttribute('Sdk') -ceq 'WixToolset.Sdk/5.0.2') 'S-17 Sdk는 WixToolset.Sdk/5.0.2'
+	Assert-True (@(Get-Nodes $proj 'InstallerPlatform' | Where-Object { $_.InnerText.Trim() -ceq 'x64' }).Count -eq 1) 'S-17 InstallerPlatform은 x64'
+	Assert-True (($null -ne $proj) -and (@('PackageReference', 'HarvestDirectory', 'SuppressValidation' | ForEach-Object { Get-Nodes $proj $_ }).Count -eq 0)) 'S-17 PackageReference·HarvestDirectory·SuppressValidation이 없음'
+	Assert-True (($paths.Msi -is [string]) -and $paths.Msi -ceq (Join-Path $paths.RepoRoot "install\bin\Release\PurplexAgent-$sourceVersion.msi")) 'S-17 Get-BuildPaths.Msi 경로는 version.props의 값을 쓴다' "실제 '$($paths.Msi)'"
+	Assert-True (($paths.WixProject -is [string]) -and $paths.WixProject.EndsWith('install\PurplexAgent.wixproj') -and $paths.WixProject.StartsWith($paths.RepoRoot)) 'S-17 Get-BuildPaths.WixProject 경로' "실제 '$($paths.WixProject)'"
+
+	# Scenario: INS-001/S-18 Package 요소의 값이 정해진 값과 같다
+	$package = @(Get-Nodes $pkg 'Package') | Select-Object -First 1
+	$packageValues = [ordered]@{
+		Name = 'Purplex Agent'; Manufacturer = 'Purplex'; Version = '$(var.ProductVersion)'
+		UpgradeCode = '176BF79E-2964-4F88-B701-31F5E140411D'; Scope = 'perMachine'; Language = '1033'; Codepage = '1252'
+	}
+	foreach ($attribute in $packageValues.Keys)
+	{
+		$actual = if ($package) { $package.GetAttribute($attribute) } else { '<Package 없음>' }
+		Assert-True ($actual -ceq $packageValues[$attribute]) "S-18 Package/@$attribute" "실제 '$actual'"
+	}
+
+	# Scenario: INS-001/S-19 설치 폴더, 미디어, 업그레이드, 재부팅 억제가 정의되어 있다
+	$standard = @(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }) | Select-Object -First 1
+	$installDir = if ($standard) { $standard.SelectSingleNode("*[local-name()='Directory'][@Id='INSTALLFOLDER'][@Name='PurpleXAgent']") } else { $null }
+	Assert-True ($null -ne $installDir) 'S-19 ProgramFiles64Folder 아래 INSTALLFOLDER(PurpleXAgent)'
+	$media = @(Get-Nodes $pkg 'MediaTemplate') | Select-Object -First 1
+	Assert-True ($media -and $media.GetAttribute('EmbedCab') -ceq 'yes') 'S-19 MediaTemplate EmbedCab=yes'
+	$upgrade = @(Get-Nodes $pkg 'MajorUpgrade') | Select-Object -First 1
+	$downgradeMessage = if ($upgrade) { $upgrade.GetAttribute('DowngradeErrorMessage') } else { '' }
+	Assert-True ($upgrade -and $upgrade.GetAttribute('AllowSameVersionUpgrades') -ceq 'yes' -and $downgradeMessage -ceq 'A newer version of Purplex Agent is already installed.') 'S-19 MajorUpgrade 속성' "메시지 '$downgradeMessage'"
+	Assert-True ($upgrade -and -not $upgrade.HasAttribute('Schedule')) 'S-19 MajorUpgrade에 Schedule 없음(이전 제품을 설치 시작 전에 제거)' "실제 '$($upgrade.GetAttribute('Schedule'))'"
+	Assert-True (@(Get-Nodes $pkg 'Property' | Where-Object { $_.GetAttribute('Id') -ceq 'REBOOT' -and $_.GetAttribute('Value') -ceq 'ReallySuppress' }).Count -eq 1) 'S-19 REBOOT=ReallySuppress'
+	$shown = if ($package) { "$($package.GetAttribute('Name'))$($package.GetAttribute('Manufacturer'))$downgradeMessage" } else { '' }
+	Assert-True ($shown.Length -gt 0 -and $downgradeMessage.Length -gt 0 -and @($shown.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }).Count -eq 0) 'S-19 MSI에 들어가는 문자열은 ASCII'
+
+	# Scenario: INS-001/S-20 설치 파일은 8개를 하나씩 적은 명시 목록이다
+	$expectedSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll')
+	$sources = @(Get-Nodes $pkg 'File' | ForEach-Object { $_.GetAttribute('Source') })
+	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 8개'
+	Assert-True ($sources.Count -gt 0 -and @($sources | Where-Object { $_ -match '[*?]' }).Count -eq 0) 'S-20 Source에 * ? 가 없음'
+	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Files').Count -eq 0) 'S-20 Files 요소가 없음'
+
+	# Scenario: INS-001/S-22 패키지에 서비스·Custom Action·확장이 없다
+	$forbidden = 'ServiceInstall', 'ServiceControl', 'CustomAction', 'Custom', 'Binary', 'RegistryValue', 'RegistryKey', 'UI', 'UIRef'
+	Assert-True ($null -ne $pkg) 'S-22 install/PurplexAgent.wxs를 XML로 읽을 수 있음'
+	Assert-SameLines @() @($forbidden | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 }) 'S-22 금지된 요소가 없음'
+	$foreignNamespaces = if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') }
+	Assert-True ($null -ne $pkg -and $foreignNamespaces.Count -eq 0) 'S-22 루트에 WiX 밖 이름공간 선언이 없음'
+
+	# 허용 목록(spec 4.5절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
+	$allowedAttributes = [ordered]@{
+		Wix               = @()
+		Package           = @('Name', 'Manufacturer', 'Version', 'UpgradeCode', 'Scope', 'Language', 'Codepage')
+		MajorUpgrade      = @('AllowSameVersionUpgrades', 'DowngradeErrorMessage')
+		MediaTemplate     = @('EmbedCab')
+		Property          = @('Id', 'Value')
+		StandardDirectory = @('Id')
+		Directory         = @('Id', 'Name')
+		ComponentGroup    = @('Id', 'Directory')
+		Component         = @()
+		File              = @('Source')
+		Feature           = @('Id', 'Level')
+		ComponentGroupRef = @('Id')
+	}
+
+	# Scenario: INS-001/S-36 패키지 정의의 요소와 속성은 허용 목록 그대로다
+	$allElements = if ($pkg) { @($pkg.SelectNodes('//*')) } else { @() }
+	Assert-True ($allElements.Count -gt 0) 'S-36 install/PurplexAgent.wxs를 XML로 읽을 수 있음'
+	$outsideAllowed = New-Object System.Collections.ArrayList
+	foreach ($element in $allElements)
+	{
+		$elementName = $element.LocalName
+		if (-not $allowedAttributes.Contains($elementName)) { [void]$outsideAllowed.Add("요소 $elementName"); continue }
+		foreach ($attribute in $element.Attributes)
+		{
+			if ($attribute.Name -ceq 'xmlns' -or $attribute.Name.StartsWith('xmlns:')) { continue }
+			if ($allowedAttributes[$elementName] -cnotcontains $attribute.LocalName) { [void]$outsideAllowed.Add("$elementName/@$($attribute.LocalName)") }
+		}
+	}
+	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
+	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 1 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 1 -and @(Get-Nodes $pkg 'Directory').Count -eq 1) 'S-36 Property·StandardDirectory·Directory는 각각 한 개'
+	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
+	$features = @(Get-Nodes $pkg 'Feature')
+	Assert-True ($features.Count -ge 1 -and @($features | Where-Object { $_.GetAttribute('Level') -cne '1' }).Count -eq 0) 'S-36 Feature의 Level은 1'
+	$groups = @(Get-Nodes $pkg 'ComponentGroup')
+	Assert-True ($groups.Count -ge 1 -and @($groups | Where-Object { $_.GetAttribute('Directory') -cne 'INSTALLFOLDER' }).Count -eq 0) 'S-36 ComponentGroup의 Directory는 INSTALLFOLDER'
+	$components = @(Get-Nodes $pkg 'Component')
+	Assert-True ($components.Count -eq 8 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 8개이고 속성이 없음' "개수 $($components.Count)"
+
+	# Scenario: INS-001/S-37 WiX 프로젝트의 속성은 정해진 셋뿐이다
+	$projChildren = if ($proj) { @($proj.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName }) } else { @('<읽기 실패>') }
+	Assert-SameLines @('Import', 'PropertyGroup') $projChildren 'S-37 Project의 자식은 Import와 PropertyGroup 하나씩'
+	$projImport = @(Get-Nodes $proj 'Import') | Select-Object -First 1
+	Assert-True ($projImport -and $projImport.GetAttribute('Project') -ceq '..\version.props') 'S-37 Import는 ..\version.props'
+	$propertyGroups = @(Get-Nodes $proj 'PropertyGroup')
+	Assert-True ($propertyGroups.Count -eq 1) 'S-37 PropertyGroup은 하나' "개수 $($propertyGroups.Count)"
+	$propertyNames = if ($propertyGroups.Count -ge 1) { @($propertyGroups[0].ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName } | Sort-Object) } else { @('<없음>') }
+	Assert-SameLines @('DefineConstants', 'InstallerPlatform', 'OutputName') $propertyNames 'S-37 PropertyGroup의 자식은 InstallerPlatform, OutputName, DefineConstants 셋뿐'
+	Assert-True (@(Get-Nodes $proj 'OutputName' | Where-Object { $_.InnerText -ceq 'PurplexAgent-$(PurplexVersion)' }).Count -eq 1) 'S-37 OutputName은 PurplexAgent-$(PurplexVersion)'
+	Assert-True (@(Get-Nodes $proj 'DefineConstants' | Where-Object { $_.InnerText -ceq 'ProductVersion=$(PurplexVersion)' }).Count -eq 1) 'S-37 DefineConstants는 ProductVersion=$(PurplexVersion)'
+
+	# Scenario: INS-001/S-38 WiX가 자동으로 넣는 정의 파일은 PurplexAgent.wxs 하나뿐이다
+	$installDirPath = Join-Path $repoRoot 'install'
+	$definitionFiles = @(Get-ChildItem -LiteralPath $installDirPath -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+		$relative = $_.FullName.Substring($installDirPath.Length).TrimStart('\')
+		$segments = $relative -split '\\'
+		$underOutput = @($segments | Select-Object -SkipLast 1 | Where-Object { $_ -in 'publish', 'bin', 'obj' }).Count -gt 0
+		if (-not $underOutput -and $_.Extension -in '.wxs', '.wxl', '.wxi') { $relative }
+	})
+	Assert-SameLines @('PurplexAgent.wxs') $definitionFiles 'S-38 install 아래 정의 파일(.wxs .wxl .wxi)은 PurplexAgent.wxs 하나'
+
+	# Scenario: INS-001/S-40 제품 버전의 원본은 version.props 하나다
+	$versionGroups = @(Get-Nodes $versionDoc 'PropertyGroup')
+	$versionNames = @($versionGroups | ForEach-Object { $_.ChildNodes } | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName })
+	Assert-SameLines @('PurplexVersion') $versionNames 'S-40 version.props의 속성은 PurplexVersion 하나'
+	Assert-True ($sourceVersion -cmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') 'S-40 값은 숫자 세 자리 형식' "실제 '$sourceVersion'"
+	$agentProps = Read-PackageXml $agentPropsPath
+	Assert-True (@(Get-Nodes $agentProps 'Import' | Where-Object { $_.GetAttribute('Project') -ceq '$(MSBuildThisFileDirectory)..\version.props' }).Count -eq 1) 'S-40 Directory.Build.props가 version.props를 Import'
+	Assert-True (@(Get-Nodes $agentProps 'Version' | Where-Object { $_.InnerText -ceq '$(PurplexVersion)' }).Count -eq 1) 'S-40 Directory.Build.props의 Version은 $(PurplexVersion)'
+	# wixproj의 Sdk 속성은 WiX 판이지 제품 버전이 아니므로 PropertyGroup 안만 본다.
+	$versionPattern = '[0-9]+\.[0-9]+\.[0-9]+'
+	Assert-True ([IO.File]::ReadAllText($wxsPath) -cnotmatch $versionPattern) 'S-40 .wxs에 제품 버전 숫자가 없음'
+	Assert-True ($propertyGroups.Count -ge 1 -and $propertyGroups[0].InnerXml -cnotmatch $versionPattern) 'S-40 .wixproj에 제품 버전 숫자가 없음'
+
+	# Scenario: INS-001/S-41 버전 값을 읽고 형식이 틀리면 멈춘다
+	function Read-VersionCase
+	{
+		param([string]$Path)
+		try { @{ Value = (Get-ProductVersion -Path $Path); Message = '' } }
+		catch { @{ Value = $null; Message = $_.Exception.Message } }
+	}
+	function Write-VersionFile
+	{
+		param([string]$Value)
+		$file = Join-Path $tmpRoot 'version-case.props'
+		[IO.File]::WriteAllText($file, "<Project><PropertyGroup><PurplexVersion>$Value</PurplexVersion></PropertyGroup></Project>")
+		$file
+	}
+	foreach ($good in '2.0.0', '10.3.25')
+	{
+		$read = Read-VersionCase (Write-VersionFile $good)
+		Assert-True ($read.Value -ceq $good) "S-41 $good 은 그대로 읽음" "실제 '$($read.Value)' 오류 '$($read.Message)'"
+	}
+	foreach ($bad in '2.0', '2.0.0.1', 'v2.0.0', '', "2.0.0`n")
+	{
+		$read = Read-VersionCase (Write-VersionFile $bad)
+		Assert-True ($null -eq $read.Value -and $read.Message.StartsWith("버전 값이 올바르지 않습니다: $bad")) "S-41 '$bad' 는 멈춤" "실제 '$($read.Value)' 오류 '$($read.Message)'"
+	}
+	$missingFile = Join-Path $tmpRoot 'no-version.props'
+	$read = Read-VersionCase $missingFile
+	Assert-True ($null -eq $read.Value -and $read.Message -ceq "버전 값이 올바르지 않습니다: $missingFile") 'S-41 파일이 없으면 멈춤' "오류 '$($read.Message)'"
+	$brokenFile = Join-Path $tmpRoot 'broken-version.props'
+	[IO.File]::WriteAllText($brokenFile, '<Project>')
+	$read = Read-VersionCase $brokenFile
+	Assert-True ($null -eq $read.Value -and $read.Message -ceq "버전 값이 올바르지 않습니다: $brokenFile") 'S-41 XML로 읽을 수 없으면 멈춤' "오류 '$($read.Message)'"
+
+	# Get-BuildPaths가 버전을 저장소 최상위 파일에서 읽어 Msi 이름에 쓰는지 본다.
+	$realProductVersion = ${function:Get-ProductVersion}
+	function Get-ProductVersion { param([string]$Path) $script:VersionPathRead = $Path; '9.8.7' }
+	$linkedPaths = Get-BuildPaths
+	${function:Get-ProductVersion} = $realProductVersion
+	Assert-True ($linkedPaths.Msi -ceq (Join-Path $linkedPaths.RepoRoot 'install\bin\Release\PurplexAgent-9.8.7.msi')) 'S-41 Msi 이름은 Get-ProductVersion의 값' "실제 '$($linkedPaths.Msi)'"
+	Assert-True ($script:VersionPathRead -ceq (Join-Path $linkedPaths.RepoRoot 'version.props')) 'S-41 읽는 파일은 저장소 최상위 version.props' "실제 '$($script:VersionPathRead)'"
+
+	# ---- 4. 7단계 (가짜 함수로 대체) ----
+	# 점(.)으로 불러온 함수를 같은 이름으로 다시 정의한다. 실제 WiX·dotnet을 실행하지 않는다.
+	$realPublishCollect = ${function:Invoke-PublishCollect}
+	$script:FakePaths = @{}
+	$script:WixCalls = New-Object System.Collections.ArrayList
+	$script:WixBehavior = { 0 }
+	function Get-BuildPaths { $script:FakePaths }
+	function Invoke-NativeTargetBuild { param([string]$Target) 0 }
+	function Invoke-AgentPublish { 0 }
+	function Invoke-PublishCollect { 0 }
+	function Invoke-Tool
+	{
+		param([string]$FilePath, [string[]]$Arguments)
+		$existed = Test-Path -LiteralPath $script:FakePaths.Msi
+		[void]$script:WixCalls.Add(@{ FilePath = $FilePath; Arguments = @($Arguments); MsiExisted = $existed })
+		& $script:WixBehavior
+	}
+
+	# 가짜 WiX 빌드 동작: MSI를 쓰고 0, 아무것도 안 쓰고 종료 코드 N, MSI를 쓰고 종료 코드 N.
+	$writeNew = { New-Item -ItemType Directory -Force (Split-Path -Parent $script:FakePaths.Msi) | Out-Null; [IO.File]::WriteAllText($script:FakePaths.Msi, 'NEW'); 0 }
+	$writeNothing = { 0 }
+	$failNothing = { 3 }
+	$failWithFile = { New-Item -ItemType Directory -Force (Split-Path -Parent $script:FakePaths.Msi) | Out-Null; [IO.File]::WriteAllText($script:FakePaths.Msi, 'NEW'); 3 }
+
+	# Options: Wix(스크립트 블록), Old(이전 MSI 내용), NoDir, DryRun, Lock(이전 MSI를 공유 없이 열어 둠)
+	function Invoke-BuildCase
+	{
+		param([hashtable]$Options)
+		$dir = Join-Path $tmpRoot ('build ' + [guid]::NewGuid().ToString('N'))
+		$msi = Join-Path $dir 'install\bin\Release\PurplexAgent-9.8.7.msi'
+		New-Item -ItemType Directory -Path $dir | Out-Null
+		if (-not $Options.NoDir) { New-Item -ItemType Directory -Path (Split-Path -Parent $msi) -Force | Out-Null }
+		if ($Options.Old) { [IO.File]::WriteAllText($msi, $Options.Old) }
+		$script:FakePaths = @{ RepoRoot = $dir; Msi = $msi; WixProject = (Join-Path $dir 'install\PurplexAgent.wixproj') }
+		$script:WixCalls = New-Object System.Collections.ArrayList
+		$script:WixBehavior = if ($Options.Wix) { $Options.Wix } else { { 0 } }
+		$handle = $null
+		$lines = @()
+		$code = $null
+		try
+		{
+			if ($Options.Lock) { $handle = [IO.File]::Open($msi, 'Open', 'ReadWrite', 'None') }
+			$captured = @(Invoke-Build -DryRun:([bool]$Options.DryRun) 6>&1 3>&1 2>&1)
+			$ints = @($captured | Where-Object { $_ -is [int] })
+			if ($ints.Count -gt 0) { $code = $ints[-1] }
+			$lines = @($captured | Where-Object { $_ -isnot [int] } | ForEach-Object { "$_" })
+		}
+		catch { $lines = @("예외: $($_.Exception.Message)") }
+		finally { if ($handle) { $handle.Dispose() } }
+		@{ ExitCode = $code; Lines = $lines; Msi = $msi; WixProject = $script:FakePaths.WixProject; Calls = @($script:WixCalls) }
+	}
+
+	function Read-Msi { param([string]$Path) if (Test-Path -LiteralPath $Path) { [IO.File]::ReadAllText($Path) } else { '<파일 없음>' } }
+	function Has-Line { param([hashtable]$Case, [string]$Prefix) @($Case.Lines | Where-Object { $_.StartsWith($Prefix, [StringComparison]::Ordinal) }).Count -gt 0 }
+
+	# Scenario: INS-001/S-09 이전 MSI를 지운 뒤 WiX 빌드를 하고 새 MSI를 확인한다
+	$case = Invoke-BuildCase @{ Old = 'OLD'; Wix = $writeNew }
+	Assert-True ($case.ExitCode -eq 0) 'S-09 종료 코드 0' "실제 $($case.ExitCode): $($case.Lines -join ' | ')"
+	Assert-True ($case.Calls.Count -eq 1 -and -not $case.Calls[0].MsiExisted) 'S-09 WiX 빌드 시점에 이전 MSI가 없었음' "호출 $($case.Calls.Count)회"
+	Assert-True ((Read-Msi $case.Msi) -ceq 'NEW') 'S-09 Msi 경로의 내용은 NEW' (Read-Msi $case.Msi)
+
+	# Scenario: INS-001/S-10 첫 빌드에는 지울 MSI가 없어도 통과한다
+	$case = Invoke-BuildCase @{ NoDir = $true; Wix = $writeNew }
+	Assert-True ($case.ExitCode -eq 0) 'S-10 종료 코드 0' "실제 $($case.ExitCode): $($case.Lines -join ' | ')"
+	Assert-True (-not (Has-Line $case '이전 MSI를 지울 수 없습니다')) 'S-10 지울 수 없다는 줄이 없음'
+	Assert-True ($case.Calls.Count -eq 1 -and (Test-Path -LiteralPath $case.Msi)) 'S-10 WiX 빌드가 호출되어 MSI가 생김'
+
+	# Scenario: INS-001/S-11 WiX 빌드는 증분 없이 정해진 명령으로 한 번 실행한다
+	$case = Invoke-BuildCase @{ Wix = $writeNew }
+	Assert-True ($case.Calls.Count -eq 1) 'S-11 WiX 빌드는 한 번 호출됨' "호출 $($case.Calls.Count)회"
+	$call = if ($case.Calls.Count -gt 0) { $case.Calls[0] } else { @{ FilePath = '<호출 없음>'; Arguments = @() } }
+	Assert-True ($call.FilePath -ceq 'dotnet') 'S-11 FilePath는 dotnet' "실제 '$($call.FilePath)'"
+	Assert-SameLines @('build', $case.WixProject, '-c', 'Release', '--no-incremental') @($call.Arguments) 'S-11 Arguments'
+
+	# Scenario: INS-001/S-12 WiX 빌드가 성공을 말해도 새 MSI가 없으면 실패한다
+	$case = Invoke-BuildCase @{ Old = 'OLD'; Wix = $writeNothing }
+	Assert-True ($case.ExitCode -eq 1) 'S-12 종료 코드 1' "실제 $($case.ExitCode)"
+	Assert-True ($case.Lines -ccontains "MSI가 만들어지지 않았습니다: $($case.Msi)") 'S-12 MSI가 만들어지지 않았습니다 줄' ($case.Lines -join ' | ')
+	Assert-True ($case.Lines -ccontains '단계 실패: MSI 생성 (종료 코드 1)') 'S-12 단계 실패 줄' ($case.Lines -join ' | ')
+	Assert-True (-not (Has-Line $case '빌드 완료')) 'S-12 빌드 완료 줄이 없음'
+	Assert-True (-not (Test-Path -LiteralPath $case.Msi)) 'S-12 Msi 경로에 파일이 없음(이전 MSI도 지워짐)'
+
+	# Scenario: INS-001/S-13 WiX 빌드가 실패하면 파일이 있어도 실패한다
+	foreach ($variant in @(@{ Label = '파일 없음'; Wix = $failNothing }, @{ Label = '파일 있음'; Wix = $failWithFile }))
+	{
+		$case = Invoke-BuildCase @{ Old = 'OLD'; Wix = $variant.Wix }
+		$tag = "S-13 [$($variant.Label)]"
+		Assert-True ($case.ExitCode -eq 1) "$tag 종료 코드 1" "실제 $($case.ExitCode)"
+		Assert-True ($case.Lines -ccontains '단계 실패: MSI 생성 (종료 코드 3)') "$tag 단계 실패 줄" ($case.Lines -join ' | ')
+		Assert-True ($case.Calls.Count -eq 1 -and -not (Has-Line $case '[8/8]') -and -not (Has-Line $case '빌드 완료')) "$tag 8단계와 빌드 완료 줄이 없음"
+		Assert-True (-not (Has-Line $case 'MSI가 만들어지지 않았습니다')) "$tag 만들어지지 않았다는 줄이 없음"
+	}
+
+	# Scenario: INS-001/S-14 이전 MSI를 지울 수 없으면 WiX 빌드를 하지 않는다
+	$case = Invoke-BuildCase @{ Old = 'OLD'; Lock = $true; Wix = $writeNew }
+	Assert-True ($case.ExitCode -eq 1) 'S-14 종료 코드 1' "실제 $($case.ExitCode): $($case.Lines -join ' | ')"
+	Assert-True (Has-Line $case "이전 MSI를 지울 수 없습니다: $($case.Msi) (") 'S-14 지울 수 없다는 줄' ($case.Lines -join ' | ')
+	Assert-True ($case.Lines -ccontains '단계 실패: MSI 생성 (종료 코드 1)') 'S-14 단계 실패 줄' ($case.Lines -join ' | ')
+	Assert-True ($case.Calls.Count -eq 0) 'S-14 WiX 빌드는 호출되지 않음' "호출 $($case.Calls.Count)회"
+
+	# Scenario: INS-001/S-15 DryRun은 이전 MSI를 건드리지 않는다
+	$case = Invoke-BuildCase @{ Old = 'OLD'; DryRun = $true; Wix = $writeNew }
+	Assert-True ($case.ExitCode -eq 0) 'S-15 종료 코드 0' "실제 $($case.ExitCode)"
+	Assert-True ($case.Lines -ccontains '[7/8] MSI 생성') 'S-15 7단계는 건너뜀 문구 없이 알림' ($case.Lines -join ' | ')
+	Assert-True ((Read-Msi $case.Msi) -ceq 'OLD') 'S-15 이전 MSI 내용이 그대로 OLD' (Read-Msi $case.Msi)
+	Assert-True ($case.Calls.Count -eq 0) 'S-15 WiX 빌드는 호출되지 않음'
+	Assert-True (-not (Has-Line $case '빌드 완료')) 'S-15 빌드 완료 줄이 없음'
+
+	# Scenario: INS-001/S-16 성공하면 끝 줄에 MSI 경로와 건너뛴 단계 수를 쓴다
+	$case = Invoke-BuildCase @{ Wix = $writeNew }
+	Assert-True ($case.ExitCode -eq 0) 'S-16 종료 코드 0' "실제 $($case.ExitCode)"
+	$lastLine = if ($case.Lines.Count -gt 0) { $case.Lines[-1] } else { '<출력 없음>' }
+	Assert-True ($lastLine -ceq '빌드 완료: install/bin/Release/PurplexAgent-9.8.7.msi (건너뛴 단계 2개)') 'S-16 마지막 줄' "실제 '$lastLine'"
+
+	# Scenario: INS-001/S-21 5단계가 모으는 파일과 패키지의 파일 목록이 같다
+	$s21 = Join-Path $tmpRoot 's21'
+	$layout = @{
+		RepoRoot = $s21; NativeBin = (Join-Path $s21 'native'); AgentStage = (Join-Path $s21 'stage')
+		Publish = (Join-Path $s21 'publish'); SettingsDir = (Join-Path $s21 'settings')
+	}
+	foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
+	'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
+	[IO.File]::WriteAllText((Join-Path $layout.AgentStage 'purplex-agent.exe'), 'x')
+	'appsettings.json', 'appsettings.Local.json', 'appsettings.Dev.json', 'appsettings.Production.json' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.SettingsDir $_), '{}') }
+	$script:FakePaths = $layout
+	function Get-PeImportNames { param([string]$Path) ,@() }
+	$collected = try { @(& $realPublishCollect) } catch { @("예외: $($_.Exception.Message)") }
+	$collectCodes = @($collected | Where-Object { $_ -is [int] })
+	Assert-True ($collectCodes.Count -gt 0 -and $collectCodes[-1] -eq 0) 'S-21 설치 파일 모으기 종료 코드 0' "출력: $($collected -join ' | ')"
+	$collectedNames = @(Get-ChildItem -LiteralPath $layout.Publish -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+	$packageNames = @($sources | ForEach-Object { Split-Path -Leaf ($_ -replace '/', '\') })
+	Assert-SameLines ($packageNames | Sort-Object) ($collectedNames | Sort-Object) 'S-21 모은 파일 이름과 패키지 File Source 이름이 같음'
+}
+finally
+{
+	Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

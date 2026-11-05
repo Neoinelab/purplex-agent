@@ -120,10 +120,10 @@
   | 4 | `에이전트 게시` | `Purplex.Agent.Service` Release, `win-x64` 게시(형태는 Q9) |
   | 5 | `설치 파일 모으기` | `install/publish/`를 비우고 4.6절 파일을 모은 뒤 정적 CRT 검사(BR-41) |
   | 6 | `코드 서명` | 건너뜀 |
-  | 7 | `MSI 생성` | 건너뜀 |
+  | 7 | `MSI 생성` | 이전 MSI 제거 → WiX 프로젝트 빌드 → 새 MSI 존재 확인(INS-001 BR-8~BR-12) |
   | 8 | `MSI 서명` | 건너뜀 |
 
-- BR-40: 건너뛰는 단계는 경고 `[n/8] <단계 이름>: 건너뜀 (Phase 8에서 구현)`을 쓴다. 모두 끝나면 `빌드 완료: install/publish (건너뛴 단계 3개)`를 쓰고 종료 코드 0으로 끝난다.
+- BR-40: 건너뛰는 단계는 경고 `[n/8] <단계 이름>: 건너뜀 (Phase 8에서 구현)`을 쓴다. 모두 끝나면 `빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)`를 쓰고 종료 코드 0으로 끝난다.
 - BR-41: 5단계는 모은 네이티브 DLL 3개 중 하나라도 VC++ 런타임 DLL(`vcruntime140*.dll`, `msvcp140*.dll`, `ucrtbase*.dll`, `api-ms-win-crt-*.dll`, 대소문자 무관)을 가져오면 실패한다. 메시지는 `정적 CRT 검사 실패: <파일>이(가) <가져오는 DLL>을(를) 가져옵니다`(NFR-05, FR-INSTALL-02).
 - BR-42: 한 단계가 실패하면 `단계 실패: <단계 이름> (종료 코드 <N>)`를 쓰고 뒤 단계를 실행하지 않으며 종료 코드 1로 끝난다.
 - BR-43: `-DryRun`이면 명령을 실행하지 않고, BR-39·BR-40의 단계 줄만 같은 순서로 쓰고 종료 코드 0으로 끝난다.
@@ -145,7 +145,7 @@
 | 명령줄 출력·종료 코드 (4.4절) | `Purplex.Agent.Service` | 운영자, 운영 스크립트 | 신설 |
 | 로그 파일 이름·줄 형식 (4.5절) | `Purplex.Agent.Service`(Serilog) | 운영자, Phase 7 로그 정리 | 신설 |
 | 네이티브 출력 폴더 `build/msvc-x64/bin/<구성>/` | 루트 `CMakeLists.txt` | C# csproj(테스트·Service의 DLL 복사), `install/build.ps1` | 신설 |
-| 설치 파일 모음 `install/publish/` (4.6절) | `install/build.ps1` | Phase 8 MSI | 신설 |
+| 설치 파일 모음 `install/publish/` (4.6절) | `install/build.ps1` | `install/PurplexAgent.wxs`(INS-001) | 신설 |
 | fixture 리더 규칙 (BR-47) | `purplex-hostkit/core/contract_samples.h`, Core.Tests의 C# fixture 리더 | 모든 계약 테스트 | 신설 |
 
 공유 메모리, 이벤트 파이프 NDJSON, `config_updated`/`config_rejected`, `injection` 출력, DLL 빼기 신호는 이 스펙에서 바꾸지 않습니다(범위 밖).
@@ -335,7 +335,7 @@ fixture 리더
 
 빌드 스크립트
 
-- AC-29: `-DryRun`이 8단계 줄을 BR-39 순서로, 6~8단계는 건너뜀 경고로 쓰고 종료 코드 0이다 → S-33
+- AC-29: `-DryRun`이 8단계 줄을 BR-39 순서로, 6·8단계는 건너뜀 경고로, 7단계는 다른 단계와 같은 줄로 쓰고 종료 코드 0이다 → S-33
 - AC-30: 한 단계가 실패하면 뒤 단계를 실행하지 않고 종료 코드 1과 `단계 실패:` 줄을 낸다 → S-34
 - AC-31: 정적 CRT 검사가 BR-41의 DLL 이름을 대소문자 무관하게 잡고 그 밖의 시스템 DLL은 통과시킨다 → S-35
 - AC-32: 깨끗한 작업 트리에서 실제로 실행하면 종료 코드 0이고, `install/publish/`가 4.6절 구성이며, 네이티브 DLL 3개가 VC++ 런타임을 가져오지 않고, `purplex-ldap.dll`·`purplex-rpc.dll`의 내보내기가 0개다 → S-36
@@ -429,3 +429,6 @@ purplex-agent/
 | 2026-11-04 | 리뷰 3회차 반영: (1) BR-33에 "범주와 관계없이"와 프레임워크 범주 최소 수준 = `LogLevel`과 `Warning` 중 높은 쪽 규칙 추가, BR-33a 신설(프레임워크 범주 줄도 에이전트 로그 파일에 BR-32 형식, 문구는 프레임워크 그대로), 용어 "프레임워크 범주", 4.5절 한 줄. (2) S-41 추가(`LogLevel=Error`면 `Microsoft.*`·`System.*` 범주의 Warning 줄이 없고 Error 줄은 있음), S-42 추가(호스트 로거 팩터리의 `Microsoft.Hosting.Lifetime` 범주 Error 줄이 로그 파일에 남음 — Serilog 연결 고정). (3) AC↔시나리오 연결 정리: AC-9에 S-37, AC-17·AC-20에 S-39, AC-25에 S-41, 신설 AC-33(S-38)·AC-34(S-40, S-42). Q13 추가(호스팅 서비스 시작 실패는 Phase 0에서 정하지 않음). (4) 변경 이력 표 1·2회차 행의 칸 어긋남 정리(2회차 행 끝에 붙어 있던 1회차 사유를 1회차 행으로 옮김). (5) 동작 변화 기록: 1회차의 설정 파일 읽기 변경(파일을 직접 `FileStream`으로 열어 해석, `ConfigurationFlattener`)의 부수 효과로 숨김·시스템 속성의 `appsettings*.json`도 읽는다. 전에는 프레임워크 파일 공급자(`AddJsonFile`, 기본 제외 필터 Sensitive)가 이런 파일을 없는 파일로 봤다. BR-21 "없으면 건너뛴다"에 맞는 쪽이므로 결함이 아닌 규칙으로 BR-21에 적음(시나리오는 두지 않음) | code-reviewer 재확인 2회차 Minor 1(BR-33 역전)·Minor 3(Serilog 연결을 지키는 테스트 없음)·Nit 1(이력 표 칸, 숨김 파일 동작 변화). 사용자 승인 위임으로 메인 세션이 결정 |
 | 2026-11-04 | implemented. 게이트 24/24 PASS(`artifacts/30-review/gate.md`, 결함 주입 18/0/0), code-reviewer 재확인 3회차 통과(Blocker·Major 0). 남은 Minor(S-41에 Warning 이하 수준 행이 없어 위쪽 경계가 테스트되지 않음)는 후속으로 둠 | 리뷰 수정 3회 상한 도달, 사용자 승인 위임으로 메인 세션이 결정 |
 | 2026-11-04 | S-36 기대값 갱신: purplex-rules.dll 내보내기 6개 → 29개(RULE-001 12개·RULE-002 11개 추가). BR-6(Phase 0 임시 규칙: 크기만 보고 통과)은 RULE-001이 대체(RULE-001 BR-1~63, S-40) | RULE-001·RULE-002 승인(사용자 위임), RULE-001 7절 1 |
+| 2026-11-05 | 7단계 `MSI 생성` 구현 반영: BR-39 표 7행, BR-40 끝 줄, AC-29, S-33, S-36 기대값 변경(건너뛴 단계 3개 → 2개, 끝 줄이 MSI 경로) | INS-001 승인(사용자 위임), INS-001 10장 |
+| 2026-11-05 | 4.4절 표 `install/publish/` 행의 읽는 쪽을 `Phase 8 MSI`에서 `install/PurplexAgent.wxs`(INS-001)로 고침 | INS-001 리뷰 Nit |
+| 2026-11-05 | BR-40·S-36 끝 줄의 MSI 이름에 버전 포함 | INS-001 BR-14 변경(사용자 지시) |

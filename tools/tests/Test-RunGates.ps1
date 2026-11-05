@@ -160,5 +160,20 @@ Assert-True ((Format-GateReport @{ Results = @($results[0]); Command = 'x' }) -j
 Assert-True ((Format-GateReport @{ Results = @(); Command = 'x' }) -join "`n" -match '검사할 변경 없음') '대상이 없으면 그렇게 보고'
 Assert-True ((Get-GateExitCode @()) -eq 0) '대상이 없으면 종료 코드 0'
 
+# ---- INS-001 패키지 파일·실행기 매핑 ----
+# Scenario: INS-001/S-26 패키지 파일과 실행기는 빌드 테스트와 clean-room에 연결된다
+foreach ($file in 'install/PurplexAgent.wxs', 'install/PurplexAgent.wixproj', 'install/strings.wxl', 'install/common.wxi', 'install/fragments/extra.wxs', 'build-msi.cmd', 'version.props')
+{
+	$t = Targets $file
+	Assert-Set $t.ScriptChecks @('tools/tests/Test-InstallBuild.ps1') "S-26 $file 은 빌드 테스트 하나에 연결"
+	Assert-Set $t.CleanroomFiles @($file) "S-26 $file 은 clean-room 대상"
+}
+
+# Scenario: INS-001/S-27 산출물과 다른 cmd는 대상이 아니다
+foreach ($file in 'install/publish/x.wxs', 'install/bin/Release/x.wixproj', 'install/obj/Release/x.wxs', 'other.cmd')
+{
+	Assert-True (Test-NoTargets (Targets $file)) "S-27 $file 은 실행할 대상 없음"
+}
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))
