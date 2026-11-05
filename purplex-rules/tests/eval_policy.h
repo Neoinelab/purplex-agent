@@ -69,7 +69,7 @@ inline CompiledPolicy policy_of(const std::string& document) {
     return CompiledPolicy(normalized_bytes(document), kind_of_document(document));
 }
 
-// P(b1-3): 부록 B의 정본 fixture에서 컴파일한 정책.
+// P(b1-3): 부록 B의 기준 fixture에서 컴파일한 정책.
 inline CompiledPolicy policy_of_fixture(const std::string& id) {
     return CompiledPolicy(
             fixture("appendix-b/" + id + ".canonical.json"),

@@ -1,4 +1,4 @@
-// RULE-002용 테스트 지원: 공급자 콜백으로 엔진에 넘기는 요청자 SID 목록.
+// RULE-002용 테스트 지원: SID 제공 콜백 함수로 엔진에 넘기는 요청자 SID 목록.
 #pragma once
 
 #include <cstddef>

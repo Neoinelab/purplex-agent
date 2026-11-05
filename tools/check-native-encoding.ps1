@@ -5,7 +5,7 @@
   루트 CMakeLists.txt 는 /utf-8 로 컴파일하지만, 옵션이 빠진 대상이나 외부 도구(clang-tidy 등)를 위한 방어선입니다. /utf-8 없이 컴파일하는 프로젝트는 BOM 없는 UTF-8 소스를 CP949로 읽습니다. 줄의 바이트를 CP949로 짝지어 읽었을 때
   마지막 바이트가 짝 없는 선행 바이트(0x81~0xFE)로 남으면 줄바꿈이 먹혀 다음 줄이 그 줄(주석)에 붙고, 다음 줄이 코드면
   조용히 사라집니다. 그런 줄을 찾습니다. BOM 있는 파일, CRLF 줄(먹히는 것은 CR), 다음 줄이 비었거나 주석인 경우는 제외합니다.
-  기존 위반은 $KnownDebt 에 동결하고 줄어들기만 합니다. 종료 코드: 0 통과, 1 위반
+  기존 위반은 $KnownDebt 에 고정하고 줄어들기만 합니다. 종료 코드: 0 통과, 1 위반
 #>
 param([string]$Root = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'

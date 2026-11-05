@@ -1,6 +1,6 @@
 # C# 테스트의 BDD 표기 (xUnit)
 
-새 라이브러리(Reqnroll 등) 없이 xUnit과 표기 규칙만 씁니다. 정본: `docs/harness-guide.md` 7장, `purplex-agent/AGENTS.md`의 테스트 절.
+새 라이브러리(Reqnroll 등) 없이 xUnit과 표기 규칙만 씁니다. 기준: `docs/harness-guide.md` 7장, `purplex-agent/AGENTS.md`의 테스트 절.
 
 ## 1. 단위 테스트 (`@unit`)
 

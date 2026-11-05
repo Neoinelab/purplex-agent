@@ -120,7 +120,7 @@ inline std::string decision_text(const PurplexRulesDecision& decision) {
     return text;
 }
 
-// 호출 전체의 글: 실패했으면 상태, 판정, 중요할 때는 공급자 호출.
+// 호출 전체의 글: 실패했으면 상태, 판정, 중요할 때는 SID 제공 콜백 함수 호출.
 inline std::string evaluated_text(const Evaluated& got, bool with_calls) {
     std::string text = got.status != 0 ? "status " + std::to_string(got.status) + ", " : "";
     text += decision_text(got.decision);

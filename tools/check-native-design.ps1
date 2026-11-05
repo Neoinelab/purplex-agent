@@ -6,7 +6,7 @@
      (hook 경계 밖으로 예외를 내보내지 않는다 — docs/dev/native-rules.md 1번 규칙의 기계화).
   N2 쌍둥이 파일: purplex-ldap/ 와 purplex-rpc/ 에 같은 이름의 파일이 있고 줄 단위로 85% 이상 같으면 위반입니다
      (복사하지 말고 purplex-hostkit 공용 코드로 묶는다). 비어 있지 않은 줄이 20줄 미만인 파일은 제외합니다.
-  기존 위반은 아래 $KnownDebt 에 동결되어 있고 줄어들기만 합니다. 목록에 있는데 해소되었으면 실패 — 목록에서 지우세요.
+  기존 위반은 아래 $KnownDebt 에 고정되어 있고 줄어들기만 합니다. 목록에 있는데 해소되었으면 실패 — 목록에서 지우세요.
   종료 코드: 0 통과, 1 위반
 #>
 param([string]$Root = (Split-Path -Parent $PSScriptRoot))

@@ -8,8 +8,8 @@ PurplexRulesDecision fold_decision(const CompiledRules& rules, RuleBits& matched
     if (exempted != nullptr) {
         // BR-12: 예외 처리된 규칙은 유효하지 않으므로 Overrode를 만들지 않는다.
         matched.remove(*exempted);
-        const std::int32_t exempted_block = exempted->lowest_in(rules.block);
-        exempted_rule = exempted_block >= 0 ? exempted_block : exempted->lowest_in(rules.allow);
+        // 면제는 block 규칙에만 있으므로 면제된 규칙은 언제나 block이다(BR-12).
+        exempted_rule = exempted->lowest_in(rules.block);
     }
     const std::int32_t first_allow = matched.lowest_in(rules.allow);
     const std::int32_t first_block = matched.lowest_in(rules.block);

@@ -66,7 +66,15 @@ dotnet test purplex-agent/Purplex.Agent.sln
 
 ### 설치 (MSI)
 
-`install/` 의 빌드 스크립트가 네이티브 → 에이전트 → MSI 순으로 한 번에 만듭니다(Phase 8에서 구현). 산출물은 `install/bin/Release/PurplexAgent.msi`.
+저장소 최상위 `build-msi.cmd` 하나가 네이티브 → 에이전트 → MSI 순으로 한 번에 만듭니다(`install/build.ps1`을 부름, `-DryRun`도 넘어감). 산출물은 `install/bin/Release/PurplexAgent-<버전>.msi`.
+
+제품 버전은 저장소 최상위 `version.props`의 `PurplexVersion` 한 곳에서만 바꿉니다. MSI 제품 버전·파일 이름과 `purplex-agent.exe` 버전이 이 값을 따릅니다.
+
+```bash
+build-msi.cmd
+```
+
+지금 MSI는 파일만 복사합니다. 서비스 등록·Custom Action·서명은 Phase 8에서 더하며, 그 전에는 테스트 VM 전용입니다(INS-001).
 
 ### VS Code
 
@@ -126,7 +134,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-code-metrics.ps1
 
 - 스펙은 `docs/specs/<ID>-<slug>/spec.md`, 시나리오는 같은 폴더 `scenarios.md`. 상태 `draft` → `approved`(사람) → `implemented` → `superseded`.
 - 테스트는 `approved`·`implemented` 스펙의 시나리오만 가리킵니다: C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`, PowerShell `# Scenario: <ID>/S-NN`.
-- 게이트 정본은 `tools/run-gates.ps1` 하나입니다: metrics(R1~R3) · cleanroom · native-deps · native-design(N1·N2) · native-encoding(N3) · spec-trace · test-integrity · tools(하네스 자체 테스트) · architecture(A1~A12) · tests(xUnit·ctest) · build.
+- 게이트 기준은 `tools/run-gates.ps1` 하나입니다: metrics(R1~R3) · cleanroom · native-deps · native-design(N1·N2) · native-encoding(N3) · spec-trace · doc-wording(쉬운 말) · test-integrity · tools(하네스 자체 테스트) · architecture(A1~A12) · tests(xUnit·ctest) · build.
 - 영향 영역 매핑은 `tools/gates/AffectedTargets.ps1`로, 아래 Tests 표와 같게 유지합니다.
 
 ```bash
@@ -152,8 +160,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 라이브러리 빌드 + 리뷰 + `@manual` |
 | `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
 | `docs/specs/`, 테스트 파일, `docs/e2e-test-scenario.md` | `tools/check-spec-trace.ps1` |
+| `docs/**/*.md`, `tools/docs/` | `tools/check-doc-wording.ps1` |
 | `tools/*`, `.claude/hooks/guard*` | 그 도구의 `tools/tests/Test-*.ps1` |
-| `install/*.ps1` (빌드 스크립트) | `tools/tests/Test-InstallBuild.ps1` |
+| `install/*.ps1`(빌드 스크립트), `install/**/*.wxs`·`*.wxl`·`*.wxi`·`*.wixproj`(패키지), `build-msi.cmd`(실행기), `version.props`(제품 버전) | `tools/tests/Test-InstallBuild.ps1` |
 
 네이티브 테스트 실행:
 
@@ -162,12 +171,22 @@ cmake --build --preset release --target purplex-rules-tests
 ctest --preset release -R purplex-rules-tests --output-on-failure
 ```
 
+## 문서 작성
+
+문서는 **이 저장소를 처음 보는 초보 개발자가 혼자 읽고 이해할 수 있게** 씁니다. 스펙, 시나리오, PRD, 개발·운영 문서, 사용자 보고에 모두 적용합니다. 기준은 `docs/dev/writing-guide.md`, 용어는 `docs/glossary.md`입니다.
+
+- 왜 필요한지부터 말하고, 한 문장에는 한 가지 사실만 쓰고, 주어를 밝힙니다.
+- 용어와 줄임말은 처음 나올 때 풀어 줍니다. 쉬운 말이 있으면 쉬운 말을 씁니다.
+- `BR-12` 같은 번호는 근거로만 쓰고 내용을 먼저 말로 적습니다. 어려운 규칙에는 예를 붙입니다.
+- 쉽게 쓰더라도 값은 바꾸지 않습니다. 숫자, 오류 문구, ID, 절 번호, 코드는 그대로 둡니다.
+- 게이트 `doc-wording`이 `docs/`의 어려운 말(`tools/docs/hard-words.txt`)을 잡습니다. 문장이 정말 쉬운지는 code-reviewer가 봅니다.
+
 ## 편집 가이드
 
 - 생성 산출물은 소스 관리에서 제외: `build/`, `**/bin`, `**/obj`, `.vs`, `install/publish`.
 - vendored 의존성(`**/third_party/**`, `**/packages/**`)은 수정하지 않습니다(.claude/settings.json에서 막힘).
 - 네이티브 include 경로는 CMake target의 `target_include_directories`로 두고 `$(SolutionDir)` 같은 절대 참조를 쓰지 않습니다.
-- 경계 계약을 바꾸면 양쪽과 정본 문서(`docs/dev/*`, PRD 7·14장)를 같은 변경에서 고칩니다.
+- 경계 계약을 바꾸면 양쪽과 기준 문서(`docs/dev/*`, PRD 7·14장)를 같은 변경에서 고칩니다.
 - 포털 토큰: 설치 프로그램이 DPAPI로 숨긴 `C:\ProgramData\PurpleXAgent\.portal-token`에 저장하고 에이전트가 시작 때 한 번 읽습니다. 토큰 값은 로그·예외·이벤트에 넣지 않습니다(PRD NFR-04).
 - 언어별 규칙: `purplex-agent/AGENTS.md`(C#), `docs/dev/native-rules.md`(C++).
 

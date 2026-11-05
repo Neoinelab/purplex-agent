@@ -97,7 +97,12 @@ Assert-Set (Targets '.claude/hooks/guard-rules.ps1').ScriptChecks @('tools/tests
 $t = Targets 'docs/specs/LDAP-014-x/spec.md'
 Assert-True ($t.SpecTrace -and $t.CsTests.Count -eq 0) '스펙 변경은 추적 검사만'
 Assert-True ((Targets 'docs/e2e-test-scenario.md').SpecTrace) 'E2E 문서 변경은 추적 검사'
-Assert-True (Test-NoTargets (Targets 'docs/harness-guide.md')) '일반 문서는 검사 없음'
+Assert-Set (Targets 'docs/harness-guide.md').ScriptChecks @('tools/check-doc-wording.ps1') '일반 문서는 쉬운 말 검사만'
+Assert-Set (Targets 'docs/specs/LDAP-014-x/spec.md').ScriptChecks @('tools/check-doc-wording.ps1') '스펙도 쉬운 말 검사'
+Assert-True (Test-NoTargets (Targets 'docs/image.png')) '문서 폴더의 Markdown이 아닌 파일은 검사 없음'
+Assert-True (Test-NoTargets (Targets 'README.md')) '문서 폴더 밖 Markdown은 검사 없음'
+Assert-Set (Targets 'tools/docs/hard-words.txt').ScriptChecks @('tools/check-doc-wording.ps1', 'tools/tests/Test-CheckDocWording.ps1') '어려운 말 목록이 바뀌면 문서 검사와 자체 테스트'
+Assert-Set (Targets 'tools/check-doc-wording.ps1').ScriptChecks @('tools/check-doc-wording.ps1', 'tools/tests/Test-CheckDocWording.ps1') '쉬운 말 검사 도구가 바뀌면 문서 검사와 자체 테스트'
 Assert-True (-not (Targets 'purplex-agent/src/Purplex.Agent.Core/X.cs').TestIntegrity) '소스 변경만으로는 무결성 검사 없음'
 Assert-Set (Targets 'tools/check-native-encoding.ps1').ScriptChecks @('tools/tests/Test-CheckNativeEncoding.ps1') '인코딩 검사 도구 변경은 자체 테스트'
 Assert-Set (Targets 'install/build.ps1').ScriptChecks @('tools/tests/Test-InstallBuild.ps1') '빌드 스크립트 변경은 그 테스트'
@@ -118,6 +123,7 @@ Assert-True ((Targets 'contracts/new-kind/x.txt').NativeTests.Count -eq 4) '모�
 $t = Targets -All
 Assert-True ($t.CsTests.Count -eq 4 -and $t.Architecture -and $t.NativeTests.Count -eq 4 -and $t.SpecTrace -and $t.MetricsFull -and $t.TestIntegrity -and $t.CleanroomFull) '-All은 전 테스트·전 메트릭·추적·무결성·clean-room'
 Assert-True ($t.ScriptChecks -contains 'tools/check-native-design.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-RunGates.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckCleanroom.ps1') '-All은 네이티브 설계와 도구 테스트 포함'
+Assert-True ($t.ScriptChecks -contains 'tools/check-doc-wording.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckDocWording.ps1') '-All은 쉬운 말 검사와 그 테스트 포함'
 
 # ---- 담당 ----
 $owners = @{
@@ -159,6 +165,21 @@ Assert-True ((Get-GateExitCode $blocked) -eq 1) '차단도 통과가 아님'
 Assert-True ((Format-GateReport @{ Results = @($results[0]); Command = 'x' }) -join "`n" -match 'PASS \(1/1 통과\)') '전부 통과면 PASS'
 Assert-True ((Format-GateReport @{ Results = @(); Command = 'x' }) -join "`n" -match '검사할 변경 없음') '대상이 없으면 그렇게 보고'
 Assert-True ((Get-GateExitCode @()) -eq 0) '대상이 없으면 종료 코드 0'
+
+# ---- INS-001 패키지 파일·실행기 매핑 ----
+# Scenario: INS-001/S-26 패키지 파일과 실행기는 빌드 테스트와 clean-room에 연결된다
+foreach ($file in 'install/PurplexAgent.wxs', 'install/PurplexAgent.wixproj', 'install/strings.wxl', 'install/common.wxi', 'install/fragments/extra.wxs', 'build-msi.cmd', 'version.props')
+{
+	$t = Targets $file
+	Assert-Set $t.ScriptChecks @('tools/tests/Test-InstallBuild.ps1') "S-26 $file 은 빌드 테스트 하나에 연결"
+	Assert-Set $t.CleanroomFiles @($file) "S-26 $file 은 clean-room 대상"
+}
+
+# Scenario: INS-001/S-27 산출물과 다른 cmd는 대상이 아니다
+foreach ($file in 'install/publish/x.wxs', 'install/bin/Release/x.wixproj', 'install/obj/Release/x.wxs', 'other.cmd')
+{
+	Assert-True (Test-NoTargets (Targets $file)) "S-27 $file 은 실행할 대상 없음"
+}
 
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

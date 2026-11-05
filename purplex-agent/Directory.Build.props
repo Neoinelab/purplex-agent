@@ -6,8 +6,10 @@
     - EnforceCodeStyleInBuild: .editorconfig 의 IDE 규칙(warning 이상)을 빌드에서 보고
     - 새 저장소라 기존 경고가 없으므로 처음부터 경고를 오류로 다룹니다. 끄거나 낮추려면 사용자 확인이 필요합니다.
   -->
+  <Import Project="$(MSBuildThisFileDirectory)..\version.props" />
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <Version>$(PurplexVersion)</Version>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier Condition="'$(OutputType)' == 'Exe'">win-x64</RuntimeIdentifier>
     <LangVersion>latest</LangVersion>

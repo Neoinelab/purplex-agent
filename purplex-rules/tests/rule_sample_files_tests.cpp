@@ -55,10 +55,11 @@ PURPLEX_TEST(appendix_b_accepted_examples_give_the_recorded_bytes_hash_summary_a
 
 // Scenario: RULE-001/S-45 부록 B.4의 거부 예시.
 PURPLEX_TEST(appendix_b_rejected_examples_give_the_recorded_errors) {
-    // Given 거부 예시 여덟 개와 명세가 그것들에 약속한 오류 목록.
+    // Given 거부 예시 아홉 개와 명세가 그것들에 약속한 오류 목록.
     const std::vector<RejectedExample> promised = {
             {"b4-1", "rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다"},
             {"b4-2", "rules[0]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다"},
+            {"b4-2a", "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다"},
             {"b4-3", "rules[0].match.atributes: 알 수 없는 키입니다"},
             {"b4-4", "rules[0].match.users[0]: 빈 문자열은 사용할 수 없습니다 / "
                      "rules[0].match.ips[0]: IPv4 주소에 앞자리 0을 쓸 수 없습니다 (10.0.0.01)"},

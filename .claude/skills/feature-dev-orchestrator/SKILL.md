@@ -66,6 +66,6 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 ## 5. 마무리 (T07)
 
 - `final/summary.md`: 변경 요약, 통과 증거(게이트 보고서, red→green 기록), 미검증(`@manual` 시나리오, 빌드만 한 hook), 사람 확인 권장(위임으로 결정한 항목·계약 변경·fail-open/closed, 사람이 할 일: 삭제·커밋·설치 확인).
-- 스펙을 `implemented`로 바꾸고 정본 문서 갱신 여부를 확인합니다.
+- 스펙을 `implemented`로 바꾸고 기준 문서 갱신 여부를 확인합니다.
 - 반복된 실패·지적은 `artifacts/improvement-log.md`에 적습니다(3회 이상이면 Skill·hook·테스트로 승격 제안).
 - 커밋·push는 사용자가 요청할 때만 합니다.

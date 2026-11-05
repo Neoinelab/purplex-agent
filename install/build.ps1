@@ -1,16 +1,29 @@
 ﻿# 설치 파일 빌드 스크립트 (AGT-001 BR-39~BR-44, FR-INSTALL-10).
 # 실행: powershell -NoProfile -ExecutionPolicy Bypass -File install\build.ps1 [-DryRun]
 # 점(.)으로 불러오면 함수만 정의하고 아무것도 실행하지 않는다(tools\tests\Test-InstallBuild.ps1이 그렇게 부른다).
-# 서명 인수는 받지 않는다. 6~8단계(코드 서명·MSI)는 Phase 8에서 구현한다(BR-44).
+# 서명 인수는 받지 않는다. 6·8단계(코드 서명·MSI 서명)는 Phase 8에서 구현한다(BR-44).
 [CmdletBinding()]
 param([switch]$DryRun)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
+# INS-001 BR-33~BR-35: 제품 버전의 원본은 저장소 최상위 version.props 하나다.
+function Get-ProductVersion
+{
+	param([Parameter(Mandatory)][string]$Path)
+	$doc = New-Object Xml.XmlDocument
+	try { $doc.Load($Path) } catch { throw "버전 값이 올바르지 않습니다: $Path" }
+	$node = $doc.SelectSingleNode('/Project/PropertyGroup/PurplexVersion')
+	$value = if ($node) { $node.InnerText } else { '' }
+	if ($value -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+\z') { throw "버전 값이 올바르지 않습니다: $value" }
+	$value
+}
+
 function Get-BuildPaths
 {
 	$repoRoot = Split-Path -Parent $PSScriptRoot
+	$version = Get-ProductVersion -Path (Join-Path $repoRoot 'version.props')
 	@{
 		RepoRoot     = $repoRoot
 		NativeBin    = Join-Path $repoRoot 'build\msvc-x64\bin\Release'
@@ -18,6 +31,8 @@ function Get-BuildPaths
 		Publish      = Join-Path $repoRoot 'install\publish'
 		ServiceProj  = Join-Path $repoRoot 'purplex-agent\src\Purplex.Agent.Service\Purplex.Agent.Service.csproj'
 		SettingsDir  = Join-Path $repoRoot 'purplex-agent\src\Purplex.Agent.Service'
+		Msi          = Join-Path $repoRoot "install\bin\Release\PurplexAgent-$version.msi"
+		WixProject   = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
 	}
 }
 
@@ -179,6 +194,31 @@ function Invoke-PublishCollect
 	return 0
 }
 
+# INS-001 BR-8~BR-12: 이전 MSI 제거 -> WiX 빌드 -> 새 MSI 존재 확인. 이전 MSI가 성공으로 보이는 일을 막는다.
+function Invoke-MsiBuild
+{
+	$paths = Get-BuildPaths
+	try
+	{
+		if (Test-Path -LiteralPath $paths.Msi) { Remove-Item -LiteralPath $paths.Msi -Force }
+	}
+	catch
+	{
+		Write-Host "이전 MSI를 지울 수 없습니다: $($paths.Msi) ($($_.Exception.Message))"
+		return 1
+	}
+
+	$code = Invoke-Tool -FilePath 'dotnet' -Arguments @('build', $paths.WixProject, '-c', 'Release', '--no-incremental')
+	if ($code -ne 0) { return $code }
+
+	if (-not (Test-Path -LiteralPath $paths.Msi -PathType Leaf))
+	{
+		Write-Host "MSI가 만들어지지 않았습니다: $($paths.Msi)"
+		return 1
+	}
+	return 0
+}
+
 function Get-BuildSteps
 {
 	@(
@@ -188,7 +228,7 @@ function Get-BuildSteps
 		@{ Name = '에이전트 게시'; Skip = $false; Action = { Invoke-AgentPublish } },
 		@{ Name = '설치 파일 모으기'; Skip = $false; Action = { Invoke-PublishCollect } },
 		@{ Name = '코드 서명'; Skip = $true; Action = { 0 } },
-		@{ Name = 'MSI 생성'; Skip = $true; Action = { 0 } },
+		@{ Name = 'MSI 생성'; Skip = $false; Action = { Invoke-MsiBuild } },
 		@{ Name = 'MSI 서명'; Skip = $true; Action = { 0 } }
 	)
 }
@@ -236,7 +276,8 @@ function Invoke-Build
 	if ($code -eq 0 -and -not $DryRun)
 	{
 		$skipped = @($steps | Where-Object { $_.Skip }).Count
-		Write-Host "빌드 완료: install/publish (건너뛴 단계 ${skipped}개)"
+		$msiName = Split-Path -Leaf (Get-BuildPaths).Msi
+		Write-Host "빌드 완료: install/bin/Release/$msiName (건너뛴 단계 ${skipped}개)"
 	}
 	return $code
 }

@@ -1,20 +1,35 @@
 # RULE-002 시나리오
 
-규칙: 시나리오마다 첫 줄 태그 = ID 하나 + 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`) + 언어(`@native`).
-When은 하나, Then은 관찰 가능한 결과만. 각 시나리오 위 `# 위치:` 주석이 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장).
+이 문서는 규칙 판정 엔진의 동작을 테스트할 수 있는 예로 적습니다. 동작 규칙은 같은 폴더의 `spec.md`에 있고, 이 문서는 그 규칙의 입력과 기대 결과를 보여 줍니다.
 
-- 모두 `purplex-rules-tests`(`purplex-rules/tests/`)입니다. 표기 `PURPLEX_TEST` / `check_that`, 함수 바로 위 `// Scenario: RULE-002/S-NN`. "ABI로"는 `purplex_rules_*` 내보내기를, "코어로"는 테스트 exe가 직접 링크한 순수 코어를 부르는 것입니다.
+규칙: 시나리오마다 첫 줄 태그에 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@native`)를 적습니다.
+When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다. 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장).
+
+- 테스트는 모두 `purplex-rules-tests`(`purplex-rules/tests/`)에 있습니다. 표기는 `PURPLEX_TEST` / `check_that`이고, 함수 바로 위에 `// Scenario: RULE-002/S-NN`을 적습니다. "ABI로"는 `purplex_rules_*` 내보내기 함수를 부른다는 뜻입니다. "코어로"는 테스트 exe가 직접 링크한 순수 코어를 부른다는 뜻입니다.
 - C#은 판정을 부르지 않으므로(D-1) C# 시나리오가 없습니다. `@contract`(S-02)는 RULE-001 S-44에서 C# 테스트가 읽는 같은 `.hash`·`.summary.txt`를 네이티브 컴파일 결과와 맞춥니다.
-- hook 본체·LSASS가 필요 없으므로 `@manual`이 없습니다.
+- hook 본체와 LSASS가 필요 없으므로 `@manual`이 없습니다.
 
-표기 약속(Examples 안):
+표기 약속(Examples 안): Examples 표는 길어지지 않도록 아래 줄임 표기를 씁니다.
 
-- `LDAP[…]`·`RPC[…]`는 RULE-001 시나리오와 같은 문서 줄임입니다. **`P(<문서>)`** = 그 문서를 RULE-001 `purplex_rules_normalize`(문맥 = `contracts/rules/normalize-context.tsv`)로 정규화한 바이트를 `purplex_rules_policy_compile`(기대 kind = 문서 kind)로 컴파일한 정책. **`P(b1-3)`** = `contracts/rules/appendix-b/b1-3.canonical.json`을 컴파일한 정책.
+- `LDAP[…]`·`RPC[…]`는 RULE-001 시나리오와 같은 문서 줄임입니다. 대괄호 안의 규칙들을 담은 `LdapRuleSet` 문서와 `RpcRuleSet` 문서를 뜻합니다.
+- **`P(<문서>)`**는 그 문서로 만든 정책입니다. 문서를 RULE-001 `purplex_rules_normalize`(문맥 = `contracts/rules/normalize-context.tsv`)로 정규화하고, 그 바이트를 `purplex_rules_policy_compile`(기대 kind = 문서 kind)로 컴파일한 결과입니다.
+- **`P(b1-3)`**은 `contracts/rules/appendix-b/b1-3.canonical.json`을 컴파일한 정책입니다.
 - `-512`처럼 쓴 SID는 `S-1-5-21-1111111111-2222222222-3333333333-512`입니다(문맥의 도메인).
-- LDAP 요청: `op=<작업> ip=<주소> user=<사용자> dn=<DN> filter=<조건식> scope=<base|one|subtree> oid=<OID> attrs=[…]`. 쓰지 않은 칸은 값 없음(글자 길이 0, scope 0, 속성 0개). `(없음)`도 값 없음입니다. RPC 호출: `uuid=<UUID 글자를 GUID 배치로> opnum=<n> ip=<주소> proto=<프로토콜>`.
-- 요청자 SID: 쓰지 않으면 공급 함수가 사용자 `-1000`, 그룹 0개를 돌려줍니다. `groups=[-512]`는 그룹 속성 0x7(켜짐), `-512 deny`는 0x10, `-512 off`는 0x0, `-512 enabled+deny`는 0x14. `sidUser=-516`은 사용자 SID를 바꿈. `groups=실패`는 공급 함수가 1을 돌려줌, `groups=없음`은 공급 함수 NULL. `calls=<n>`은 공급 함수가 불린 횟수.
-- 판정: `<allow|block> a<기록> o<Overrode> m<대표> e<면제 대표>`. 예: `allow a1 o1 m1 e-1`.
-- 표 칸의 `\|`는 글자 `|`입니다. "구분" 칸: `유지` = 원본과 같은 판정, `변경(D-xx/FR-xx)` = PRD가 일부러 바꾼 판정, `신규` = 원본에 없던 경우를 이 스펙이 정함.
+- LDAP 요청은 `op=<작업> ip=<주소> user=<사용자> dn=<DN> filter=<조건식> scope=<base|one|subtree> oid=<OID> attrs=[…]`로 적습니다. 쓰지 않은 칸은 값 없음입니다(글자 길이 0, scope 0, 속성 0개). `(없음)`도 값 없음입니다.
+- RPC 호출은 `uuid=<UUID 글자를 GUID 배치로> opnum=<n> ip=<주소> proto=<프로토콜>`로 적습니다.
+- 요청자 SID는 SID 제공 콜백 함수(요청자의 SID를 판정에 돌려주는 함수)로 받습니다. 쓰지 않으면 SID 제공 콜백 함수가 사용자 `-1000`, 그룹 0개를 돌려줍니다. 나머지 표기는 다음과 같습니다.
+  - `groups=[-512]`: 그룹 속성 0x7(켜짐)
+  - `-512 deny`: 그룹 속성 0x10
+  - `-512 off`: 그룹 속성 0x0
+  - `-512 enabled+deny`: 그룹 속성 0x14
+  - `sidUser=-516`: 사용자 SID를 바꿈
+  - `groups=실패`: SID 제공 콜백 함수가 1을 돌려줌
+  - `groups=없음`: SID 제공 콜백 함수가 NULL
+  - `calls=<n>`: SID 제공 콜백 함수가 불린 횟수
+- 판정은 `<allow|block> a<기록> o<Overrode> m<대표> e<면제 대표>`로 적습니다. 예를 들어 `allow a1 o1 m1 e-1`은 판정 allow, 기록 1, Overrode 1, 대표 규칙 1번, 면제 대표 없음(-1)입니다.
+- 표 칸의 `\|`는 글자 `|`입니다. "구분" 칸은 판정이 원본(기존 제품)과 어떤 관계인지 적습니다. `유지`는 원본과 같은 판정입니다. `변경(D-xx/FR-xx)`은 PRD가 일부러 바꾼 판정입니다. `신규`는 원본에 없던 경우를 이 스펙이 정한 것입니다.
+
+시나리오를 검증 수준별로 나누면 아래와 같습니다.
 
 | 수준 | 수 | 시나리오 |
 | --- | --- | --- |
@@ -24,6 +39,8 @@ When은 하나, Then은 관찰 가능한 결과만. 각 시나리오 위 `# 위�
 | 합계 | 41 | |
 
 ## 1. 정책 컴파일과 조회
+
+이 절은 정규화 문서가 정책으로 컴파일되는지 확인합니다. 정규화 문서가 아닌 입력을 거부하는지, 조회 함수가 이름과 맞은 규칙 JSON을 바르게 돌려주는지도 봅니다. 블록의 `P(b2-7)`은 부록 B 예시 `b2-7`을 컴파일한 정책이고, `P({...})`는 괄호 안의 문서로 만든 정책입니다.
 
 ```gherkin
 Feature: 후킹 DLL은 정규화 문서를 변하지 않는 정책으로 컴파일하고, 같은 해시를 갖는다
@@ -139,6 +156,8 @@ Feature: 후킹 DLL은 정규화 문서를 변하지 않는 정책으로 컴파�
 
 ## 2. 판정 원칙
 
+이 절은 판정의 기본 원칙을 확인합니다. allow가 block을 이기고, 같은 쪽에서는 목록 앞 규칙이 대표가 되며, 유효 규칙이 없으면 허용하고 기록합니다. 표의 `block a1 o0 m0 e-1`은 판정 block, 기록 1, Overrode 0, 대표 규칙 0번, 면제 대표 없음을 뜻합니다.
+
 ```gherkin
 Feature: allow가 이기고, 같은 쪽은 앞 규칙이 대표이며, 안 맞으면 허용하고 기록한다
 
@@ -218,6 +237,8 @@ Feature: allow가 이기고, 같은 쪽은 앞 규칙이 대표이며, 안 맞�
 ```
 
 ## 3. LDAP 조건
+
+이 절은 LDAP 조건 9가지와 `except`를 조건별로 확인합니다. 표의 `IPB`·`IPA`·`ZB`·`ZA`·`ZE`·`RB`·`RA`는 각 시나리오 끝의 `#` 주석에서 정의한 정책입니다. `groups=[-512 deny]` 같은 표기는 이 문서 맨 앞의 표기 약속에 있습니다.
 
 ```gherkin
 Feature: LDAP 요청의 조건 9가지와 except는 정해진 비교 방법으로 맞춘다
@@ -335,7 +356,7 @@ Feature: LDAP 요청의 조건 9가지와 except는 정해진 비교 방법으�
       | 신규 | groups=[바이트 01 05 00 (형식 틀림)] | allow a1 o0 m-1 e-1 |
     # "CORP\Ghost Group"은 문맥에 없어 이름으로 남고(RULE-001 경고), 어떤 요청에도 맞지 않는다(D-25 변경은 S-31).
 
-  # 위치: purplex-rules-tests (ABI로, 호출 횟수를 세는 공급 함수)
+  # 위치: purplex-rules-tests (ABI로, 호출 횟수를 세는 SID 제공 콜백 함수)
   @RULE-002/S-16 @unit @native
   Scenario Outline: 요청자 SID는 필요할 때만, 최대 한 번 읽는다
     Given 정책 P(LDAP[{"action":"block","match":{"operations":["modify"],"groups":["S-1-5-32-544"]}},{"action":"allow","match":{"operations":["modify"],"groups":["S-1-5-32-551"]}},{"action":"block","match":{"operations":["delete"]},"except":{"groups":["S-1-5-32-544"]}},{"action":"block","match":{"operations":["add"]}}])
@@ -493,21 +514,23 @@ Feature: LDAP 요청의 조건 9가지와 except는 정해진 비교 방법으�
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-002/S-24 @unit @native
-  Scenario Outline: 면제 대표는 block 쪽 먼저, 앞 번호
-    Given 정책 P(LDAP[{"name":"allow-ex","action":"allow","match":{"users":["CORP\\alice"]},"except":{"ips":["10.0.0.5"]}},{"name":"block-ex1","action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\alice"]}},{"name":"block-ex2","action":"block","match":{"operations":["delete"]},"except":{"ips":["10.0.0.0/8"]}},{"name":"block3","action":"block","match":{"operations":["modify"]},"except":{"users":["CORP\\bob"]}}])
+  Scenario Outline: 면제 대표는 면제된 규칙 중 앞 번호
+    Given 정책 P(LDAP[{"name":"allow-a","action":"allow","match":{"users":["CORP\\alice"]}},{"name":"block-ex1","action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\alice"]}},{"name":"block-ex2","action":"block","match":{"operations":["delete"]},"except":{"ips":["10.0.0.0/8"]}},{"name":"block3","action":"block","match":{"operations":["modify"]},"except":{"users":["CORP\\bob"]}}])
     When <request>를 판정한다
     Then 판정은 <decision>이다
     Examples:
       | request | decision |
-      | op=delete user=CORP\alice ip=10.0.0.5 | allow a1 o0 m-1 e1 |
-      | op=search user=CORP\alice ip=10.0.0.5 | allow a1 o0 m-1 e0 |
+      | op=delete user=CORP\alice ip=10.0.0.5 | allow a1 o0 m0 e1 |
+      | op=delete user=CORP\bob ip=10.0.0.5 | block a1 o0 m1 e2 |
       | op=delete user=CORP\alice ip=192.168.0.1 | allow a1 o1 m0 e1 |
       | op=modify user=CORP\bob ip=10.0.0.5 | allow a1 o0 m-1 e3 |
       | op=delete user=CORP\bob ip=192.168.0.1 | block a1 o0 m1 e-1 |
-    # Q3 권장안. 셋째 행: allow-ex는 유효(ip가 except 밖), block-ex1은 면제, block-ex2는 유효 → Overrode.
+    # Q3. 첫째 행: block-ex1·block-ex2가 함께 면제되어 앞 번호가 대표다. 둘째 행: block-ex1은 유효, block-ex2는 면제. 셋째 행: allow-a는 유효, block-ex1은 면제, block-ex2는 유효 → Overrode.
 ```
 
 ## 4. RPC 조건
+
+이 절은 RPC 호출의 `uuid`, `opnum`, `ip`, `protocol`, `sid` 조건을 부록 B 예시와 작은 정책으로 확인합니다. S-26의 `bytes` 칸은 요청의 `interface_uuid`에 넣는 16바이트이고, `00 × 16`은 0x00이 16개라는 뜻입니다.
 
 ```gherkin
 Feature: RPC 호출은 uuid·opnum·ip·protocol·sid로 맞춘다
@@ -577,7 +600,7 @@ Feature: RPC 호출은 uuid·opnum·ip·protocol·sid로 맞춘다
       | 유지 | P(RPC[{"action":"block","match":{"protocol":"ip_tcp"}}]) | proto=ncacn_ip_tcp | block a1 o0 m0 e-1 |
       | 유지 | P(RPC[{"action":"block","match":{"protocol":"ip_tcp"}}]) | proto=ncacn_np | allow a1 o0 m-1 e-1 |
 
-  # 위치: purplex-rules-tests (ABI로, 호출 횟수를 세는 공급 함수)
+  # 위치: purplex-rules-tests (ABI로, 호출 횟수를 세는 SID 제공 콜백 함수)
   @RULE-002/S-29 @unit @native
   Scenario Outline: sid는 사용자 SID와 켜진 그룹 SID로 맞춘다 (부록 B.2.6)
     Given 정책 P(b2-6)
@@ -594,6 +617,8 @@ Feature: RPC 호출은 uuid·opnum·ip·protocol·sid로 맞춘다
 ```
 
 ## 5. 판정 범위 (원본 대조)
+
+이 절은 판정이 원본(기존 제품)과 같아야 할 곳은 같고, PRD가 일부러 바꾼 곳만 달라지는지 표로 확인합니다. S-30은 같아야 하는 판정, S-31은 일부러 바꾼 판정, S-32는 그 밖의 부록 B 예시입니다. S-31의 `old` 칸은 원본의 동작을 적어 둔 것이고, 테스트는 `new` 칸만 확인합니다.
 
 ```gherkin
 Feature: 원본과 같은 판정은 그대로 두고, PRD가 일부러 바꾼 판정만 바뀐다 (PRD 9.1)
@@ -690,6 +715,8 @@ Feature: 원본과 같은 판정은 그대로 두고, PRD가 일부러 바꾼 �
 
 ## 6. 품질·안전
 
+이 절은 판정 엔진의 품질과 안전을 확인합니다. 결과가 전수 비교(모든 규칙을 차례로 비교하는 것)와 같은지, 힙 할당이 없는지, 시간 목표를 지키는지 봅니다. 잘못된 호출, SID 제공 콜백 함수의 예외, 동시 사용, 크거나 깨진 요청에도 정해진 결과를 돌려주는지 봅니다.
+
 ```gherkin
 Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같은 결과를 내며, 어떤 요청에도 죽지 않는다
 
@@ -699,19 +726,19 @@ Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같�
     Given 시드 20261105로 만든 정책 200개(각 규칙 1~64개, 작은 값 묶음에서 고른 조건으로 겹침이 잦게, LDAP·RPC 반반)와 정책마다 요청 500개, 그리고 규칙 8,192개 정책 하나와 요청 2,000개
     When 엔진과 기준 구현(모든 규칙을 차례로 BR-7~37대로 비교하는 테스트 코드)으로 각각 판정한다
     Then 모든 요청에서 action·audit·overrode·matched_rule·exempted_rule이 같다
-    And 엔진의 공급 함수 호출은 요청마다 0 또는 1번이다
+    And 엔진의 SID 제공 콜백 함수 호출은 요청마다 0 또는 1번이다
 
   # 위치: purplex-rules-tests (전역 operator new를 바꿔 세는 테스트, 코어를 정적으로 링크)
   @RULE-002/S-34 @functional @native
   Scenario: 판정 함수는 힙 할당을 하지 않는다
-    Given 규칙 8,192개 LDAP 정책과 RPC 정책, 그리고 조건식 해석·글자 비교 대체·공급 함수·IPv6·면제를 모두 거치는 요청 묶음
+    Given 규칙 8,192개 LDAP 정책과 RPC 정책, 그리고 조건식 해석·글자 비교 대체·SID 제공 콜백 함수·IPv6·면제를 모두 거치는 요청 묶음
     When 할당 횟수를 0으로 두고 각 요청을 10,000번 판정한다
     Then 판정 동안 할당 횟수는 0이다
 
   # 위치: purplex-rules-tests (ctest 라벨 perf, Release, 게이트 제외)
   @RULE-002/S-35 @functional @native
   Scenario Outline: 규칙 8,192개에서의 판정 시간
-    Given 규칙 8,192개의 합성 <kind> 정책(<mix>)과 서로 다른 요청 1,000개, 그룹 50개를 바로 돌려주는 공급 함수
+    Given 규칙 8,192개의 합성 <kind> 정책(<mix>)과 서로 다른 요청 1,000개, 그룹 50개를 바로 돌려주는 SID 제공 콜백 함수
     When 요청 1,000개를 100번 돌려 판정한다
     Then 판정 한 번의 평균 시간은 <limit> 이하다
     Examples:
@@ -740,10 +767,10 @@ Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같�
       | purplex_rules_evaluate_rpc | reserved가 1 |
       | purplex_rules_evaluate_rpc | protocol.data가 NULL, length가 1 |
 
-  # 위치: purplex-rules-tests (ABI로, 부르면 C++ 예외를 던지고 호출 횟수를 세는 공급 함수)
+  # 위치: purplex-rules-tests (ABI로, 부르면 C++ 예외를 던지고 호출 횟수를 세는 SID 제공 콜백 함수)
   @RULE-002/S-40 @unit @native
-  Scenario Outline: 공급 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다
-    Given 정책 <policy>, 부르면 <exception>을 던지는 공급 함수, 모든 바이트를 0x5A로 채운 결과
+  Scenario Outline: SID 제공 콜백 함수가 던진 C++ 예외는 판정 함수 밖으로 나오지 않는다
+    Given 정책 <policy>, 부르면 <exception>을 던지는 SID 제공 콜백 함수, 모든 바이트를 0x5A로 채운 결과
     When <request>를 판정한다
     Then 상태는 <status>이고 결과는 allow a1 o0 m-1 e-1, reserved 0으로 채워지며 calls=1이다
     And 예외가 판정 함수를 부른 테스트 코드까지 오지 않고 테스트 프로세스가 비정상 종료하지 않는다
@@ -754,8 +781,8 @@ Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같�
       | P(LDAP[{"action":"block","match":{"operations":["modify"],"groups":["S-1-5-32-544"]}}]) | op=modify | std::bad_alloc | -2 |
       | P(b2-1) | uuid=e3514235-4b06-11d1-ab04-00c04fc2dcd2 opnum=3 | std::runtime_error | -3 |
     # op= 로 시작하는 요청은 purplex_rules_evaluate_ldap, uuid= 로 시작하는 호출은 purplex_rules_evaluate_rpc로 판정한다.
-    # 같은 요청을 예외 없는 공급 함수(groups=[-513])로 판정하면 첫 행은 allow a1 o0 m-1 e-1, 둘째 행은 block a1 o0 m0 e-1(S-23), 넷째 행은 block a1 o0 m1 e-1(S-25)이다. 예외가 나면 BR-40·BR-42대로 판정 실패 allow+기록이다(fail-open, spec 8장 3).
-    # 공급 함수 계약(BR-42)은 예외를 내보내지 않는 것이며, 이 시나리오는 계약을 어긴 공급 함수에도 판정 함수가 안전함을 보인다. SEH(접근 위반)는 다루지 않는다(AGT-001 Q10).
+    # 같은 요청을 예외 없는 SID 제공 콜백 함수(groups=[-513])로 판정하면 첫 행은 allow a1 o0 m-1 e-1, 둘째 행은 block a1 o0 m0 e-1(S-23), 넷째 행은 block a1 o0 m1 e-1(S-25)이다. 예외가 나면 BR-40·BR-42대로 판정 실패 allow+기록이다(fail-open, spec 8장 3).
+    # SID 제공 콜백 함수 계약(BR-42)은 예외를 내보내지 않는 것이며, 이 시나리오는 계약을 어긴 SID 제공 콜백 함수에도 판정 함수가 안전함을 보인다. SEH(접근 위반)는 다루지 않는다(AGT-001 Q10).
 
   # 위치: purplex-rules-tests (std::thread 8개)
   @RULE-002/S-37 @functional @native
@@ -778,7 +805,7 @@ Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같�
       | op=search user=FF FE 80 바이트(잘못된 UTF-8) |
       | op=search attrs=100,000개 |
       | op=search ip=1MiB 글자 |
-      | op=search 공급 함수가 형식이 틀린 그룹 SID 1,000,000개를 돌려줌 |
+      | op=search SID 제공 콜백 함수가 형식이 틀린 그룹 SID 1,000,000개를 돌려줌 |
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-002/S-39 @unit @native

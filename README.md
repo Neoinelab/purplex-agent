@@ -27,6 +27,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1
 - 작업 순서: 스펙(SDD) → 시나리오(BDD) → 테스트(TDD) → 구현 → 게이트 → 리뷰. 각 feature는 **테스트를 먼저** 만듭니다.
 - 빌드·구조·경계 계약·clean-room 규칙: [AGENTS.md](AGENTS.md)
 - 하네스 전체 설명: [docs/harness-guide.md](docs/harness-guide.md)
+- 용어집: [docs/glossary.md](docs/glossary.md), 문서 작성 기준: [docs/dev/writing-guide.md](docs/dev/writing-guide.md)
 - C# 규칙: [purplex-agent/AGENTS.md](purplex-agent/AGENTS.md), C++ 규칙: [docs/dev/native-rules.md](docs/dev/native-rules.md)
 
 ## 저장소 구성

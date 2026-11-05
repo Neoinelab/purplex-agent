@@ -1,6 +1,6 @@
 # 네이티브 C++ 테스트의 BDD 표기 (콘솔 테스트 exe)
 
-테스트는 `purplex-ldap/tests/*`, `purplex-rpc/tests/*`의 독립 콘솔 exe입니다(종료 코드 0 = 통과). 정본: `docs/harness-guide.md` 7장, `docs/dev/native-rules.md`의 테스트 절.
+테스트는 `purplex-ldap/tests/*`, `purplex-rpc/tests/*`의 독립 콘솔 exe입니다(종료 코드 0 = 통과). 기준: `docs/harness-guide.md` 7장, `docs/dev/native-rules.md`의 테스트 절.
 
 ## 1. 단위 테스트 (`@unit`)
 

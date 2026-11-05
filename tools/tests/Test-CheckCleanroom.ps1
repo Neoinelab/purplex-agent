@@ -74,5 +74,37 @@ Assert-True ((Violations @{ 'CMakePresets.json' = "{ `"name`": `"rpcfw`" }`n" })
 Assert-True ((Violations @{ 'README.md' = "ldapfw`n" }).Count -eq 0) '최상위의 다른 파일은 검사 대상 아님'
 Assert-True ((Violations @{ 'install/publish/ldapfw.dll' = "x" }).Count -eq 0) 'install/publish 산출물은 제외'
 
+# ---- INS-001 패키지 정의·실행기 ----
+function ViolationsOnly
+{
+	param([hashtable]$Files, [string[]]$Only)
+	$root = New-Fixture $Files
+	try { @(Test-Cleanroom -BaseDir $root -Only $Only -Patterns $patterns -Allowed @()) } finally { Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue }
+}
+
+# Scenario: INS-001/S-23 금지어가 든 패키지 정의와 실행기는 위반이다
+foreach ($file in 'install/PurplexAgent.wxs', 'install/PurplexAgent.wixproj', 'install/strings.wxl', 'install/common.wxi', 'install/fragments/extra.wxs', 'build-msi.cmd', 'version.props')
+{
+	$found = @(Violations @{ $file = "ldapfw`n" })
+	Assert-True ($found.Count -eq 1 -and $found[0] -match ([regex]::Escape("${file}:1") + '\s')) "S-23 $file 의 금지어는 :1 위반" ($found -join '|')
+}
+
+# Scenario: INS-001/S-24 깨끗한 파일과 대상 밖 파일은 위반이 아니다
+$cleanCases = @(
+	@{ File = 'install/PurplexAgent.wxs'; Content = '<Package />' },
+	@{ File = 'build-msi.cmd'; Content = '@echo off' },
+	@{ File = 'other.cmd'; Content = 'rem ldapfw' },
+	@{ File = 'install/helper.cmd'; Content = 'rem ldapfw' }
+)
+foreach ($case in $cleanCases)
+{
+	$found = @(Violations @{ $case.File = "$($case.Content)`n" })
+	Assert-True ($found.Count -eq 0) "S-24 $($case.File) [$($case.Content)] 은 위반 아님" ($found -join '|')
+}
+
+# Scenario: INS-001/S-25 바뀐 파일만 검사할 때도 build-msi.cmd의 내용을 본다
+$found = @(ViolationsOnly @{ 'build-msi.cmd' = "rem ldapfw`n" } @('build-msi.cmd'))
+Assert-True ($found.Count -eq 1 -and $found[0] -match 'build-msi\.cmd:1\s') 'S-25 -Only build-msi.cmd 도 내용 검사' ($found -join '|')
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

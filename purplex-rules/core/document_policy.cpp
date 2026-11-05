@@ -3,6 +3,7 @@
 #include <unordered_set>
 
 #include "rule_kinds.h"
+#include "rule_messages.h"
 
 namespace purplex_rules {
 
@@ -50,6 +51,9 @@ void check_policy(const RuleDocument& document, MessageList& errors) {
             errors.add(0, position + "조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다");
         } else if (document.kind == kKindLdap && !rule.ldap.has_target()) {
             errors.add(0, position + "LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다");
+        } else if (!rule.except.empty()) {
+            const std::string except_path = element_path("rules", index) + ".except";
+            errors.add(0, at_path(except_path, "except는 block 규칙에서만 사용할 수 있습니다"));
         }
     }
 }

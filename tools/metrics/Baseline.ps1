@@ -1,4 +1,4 @@
-﻿# baseline(ratchet): 기존 위반을 동결하고, 신규 위반과 악화만 실패로 봅니다.
+﻿# baseline(ratchet): 기존 위반을 고정하고, 신규 위반과 악화만 실패로 봅니다.
 # 파일 형식: { version, limits, r1: { 경로: 줄수 }, r2: { "경로::함수명#순번": 파라미터수 }, r3: { 경로: 주석비율% } }
 # r3 키가 없는 baseline은 R3를 강제하지 않으며, 다음 -Mode Update가 현재 값을 한 번 채택합니다(규칙 도입 시점).
 $script:MaxFileLines = 300

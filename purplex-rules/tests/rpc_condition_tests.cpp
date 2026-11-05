@@ -16,7 +16,7 @@ const std::string kOther = "uuid=12345678-1234-abcd-ef00-0123456789ab";
 PURPLEX_TEST(dcsync_example_blocks_replication_calls_unless_the_caller_is_in_an_enabled_allowed_group) {
     // Given P(b2-1), When 요청자 그룹이 다른 복제 호출을 판정하면,
     const CompiledPolicy policy = policy_of_fixture("b2-1");
-    // Then 켜진 그룹이 허용을 만들고(block이 있었다면 Overrode가 된다) 공급자는 한 번 불린다.
+    // Then 켜진 그룹이 허용을 만들고(block이 있었다면 Overrode가 된다) SID 제공 콜백 함수는 한 번 불린다.
     check_rows(
             "b2-1",
             policy,
@@ -109,7 +109,7 @@ PURPLEX_TEST(sid_condition_matches_the_user_sid_or_an_enabled_group_and_asks_the
     // Given P(b2-6), When 요청자가 다른 호출을 판정하면,
     const CompiledPolicy policy = policy_of_fixture("b2-6");
     const std::string registry = "uuid=338cd001-2244-31f1-aaaa-900038001003";
-    // Then 사용자 SID는 sid로 센다(LDAP 그룹과 다르게). 꺼진 그룹은 세지 않고 공급자가 없으면 SID도 없다.
+    // Then 사용자 SID는 sid로 센다(LDAP 그룹과 다르게). 꺼진 그룹은 세지 않고 SID 제공 콜백 함수가 없으면 SID도 없다.
     check_rows(
             "b2-6",
             policy,

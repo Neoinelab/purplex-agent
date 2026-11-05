@@ -27,7 +27,7 @@ inline std::vector<RpcSpec> random_rpc_calls(Rng& rng, std::size_t count, const 
     return calls;
 }
 
-// 일반 도메인 사용자처럼 그룹 50개를 가진 토큰. 공급자가 한 번에 넘긴다.
+// 일반 도메인 사용자처럼 그룹 50개를 가진 토큰. SID 제공 콜백 함수가 한 번에 넘긴다.
 inline IdentitySpec fifty_group_identity() {
     IdentitySpec identity;
     for (std::size_t index = 0; index < 4; ++index) {

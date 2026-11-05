@@ -63,7 +63,7 @@ public sealed class RuleFixtureContractTests : IDisposable
             Assert.NotEmpty(result.Errors);
         }
 
-        Assert.Equal(8, rejected.Count);
+        Assert.Equal(9, rejected.Count);
         Assert.Equal("offset 60: 후행 쉼표는 사용할 수 없습니다", Assert.Single(RuleFixtures.Lines("appendix-b/b4-6.errors.txt")));
     }
 

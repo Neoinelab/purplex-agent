@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
-  결정적 품질 게이트 — 게이트 목록의 유일한 정의 (설계: docs/harness-guide.md 13.1·13.2절).
+  기계가 판정하는 품질 게이트 — 게이트 목록의 유일한 정의 (설계: docs/harness-guide.md 13.1·13.2절).
 .DESCRIPTION
   변경 파일에서 영향 영역을 찾아(루트 AGENTS.md Tests 표) 아래 게이트를 실행하고 담당별로 보고합니다.
-    metrics(R1~R3) · cleanroom · native-deps · native-design(N1, N2) · native-encoding(N3) · spec-trace · test-integrity · tools(하네스 자체 테스트)
+    metrics(R1~R3) · cleanroom · native-deps · native-design(N1, N2) · native-encoding(N3) · spec-trace · doc-wording · test-integrity · tools(하네스 자체 테스트)
     architecture(A1~A12) · tests(xUnit, CMake/ctest) · build(테스트 없는 네이티브 모듈)
   Stop hook(.claude\hooks\run-affected-tests.ps1)과 quality-gate Agent 가 같은 모듈(tools\gates\)을 씁니다.
   종료 코드: 0 전부 통과, 1 실패 또는 차단(미검증)

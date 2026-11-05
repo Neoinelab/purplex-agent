@@ -10,7 +10,7 @@ description: 변경 사항을 PR/커밋 전에 한 번에 점검합니다 — to
 
 ## 1. 결정적 게이트
 
-게이트 목록의 정본은 `tools/run-gates.ps1` 하나입니다. 개별 검사 스크립트를 따로 고르지 않습니다.
+게이트 목록의 기준은 `tools/run-gates.ps1` 하나입니다. 개별 검사 스크립트를 따로 고르지 않습니다.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-gates.ps1 -Report artifacts\30-review\gate.md

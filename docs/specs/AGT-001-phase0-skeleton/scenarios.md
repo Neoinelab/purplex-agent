@@ -1,12 +1,29 @@
 # AGT-001 시나리오
 
-규칙: 시나리오마다 첫 줄 태그 = ID 하나 + 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`) + 언어(`@csharp` / `@native` / `@powershell`).
-When은 하나, Then은 관찰 가능한 결과만. 각 시나리오 위 `# 위치:` 주석이 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
+이 문서는 AGT-001 스펙의 동작을 Given(준비), When(행동), Then(결과)으로 적은 시나리오 모음입니다. 테스트는 이 시나리오를 바탕으로 만듭니다. 코드 블록(Gherkin 형식)을 읽기 전에 아래 표기 약속을 먼저 봅니다.
 
-- 네이티브 테스트 exe: `purplex-rules-tests`(`purplex-rules/tests/`), `purplex-hostkit-tests`(`purplex-hostkit/tests/`). 표기 `PURPLEX_TEST` / `check_that`, 함수 위 `// Scenario: AGT-001/S-NN`.
-- C#: `Purplex.Agent.Core.Tests`(Core + Infrastructure + fixture 읽는 쪽), `Purplex.Agent.Service.Tests`(명령·호스트·설정 계층). `[Trait("Scenario", "AGT-001/S-NN")]`, 기능 테스트는 `Features/<Feature>Feature.cs`.
-- PowerShell: `tools/tests/Test-InstallBuild.ps1`, `# Scenario: AGT-001/S-NN`.
-- `@manual`: 승인 뒤 `docs/e2e-test-scenario.md`에 같은 ID 행을 둡니다. 실행은 사람.
+시나리오를 쓰는 규칙은 다음과 같습니다.
+
+- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@csharp` / `@native` / `@powershell`)로 이루어집니다.
+- When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다.
+- 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
+
+검증 수준의 뜻은 이렇습니다. `@unit`은 단위 테스트이고, `@functional`은 기능의 전 구간을 지나는 기능 테스트입니다. `@contract`는 C#과 C++ 테스트가 같은 예시 파일(fixture)을 읽어 형식을 맞춰 보는 계약 테스트입니다. `@manual`은 실제 서버, 설치, hook 본체처럼 사람이 직접 실행하는 시험입니다.
+
+언어마다 테스트를 두는 곳과 시나리오 ID를 적는 방법은 아래와 같습니다.
+
+- 네이티브 테스트 exe: `purplex-rules-tests`(`purplex-rules/tests/`), `purplex-hostkit-tests`(`purplex-hostkit/tests/`)입니다. 테스트는 표기 `PURPLEX_TEST` / `check_that`로 적고, 함수 위에 `// Scenario: AGT-001/S-NN`을 붙입니다.
+- C#: `Purplex.Agent.Core.Tests`(Core + Infrastructure + fixture 읽는 쪽), `Purplex.Agent.Service.Tests`(명령·호스트·설정 계층)입니다. 테스트에 `[Trait("Scenario", "AGT-001/S-NN")]`를 붙이고, 기능 테스트는 `Features/<Feature>Feature.cs`에 둡니다.
+- PowerShell: `tools/tests/Test-InstallBuild.ps1`에 두고 `# Scenario: AGT-001/S-NN`을 붙입니다.
+- `@manual`: 승인 뒤 `docs/e2e-test-scenario.md`에 같은 ID 행을 둡니다. 실행은 사람이 합니다.
+
+코드 블록에서 자주 나오는 표기입니다.
+
+- `Scenario Outline`: 아래 `Examples` 표의 행마다 한 번씩 실행하는 시나리오입니다. `<length>`처럼 꺾쇠로 묶은 말은 그 행의 값으로 바뀝니다.
+- `<임시 폴더>`, `<경로>`처럼 표에 없는 꺾쇠 말은 테스트가 실행할 때 실제 값으로 채우는 자리입니다. 다만 출력 문구 `validate <파일>`의 `<파일>`은 글자 그대로입니다.
+- 대체 환경 변수: 테스트가 프로세스의 실제 환경을 바꾸지 않고 에이전트에 넘기는 환경 변수 값입니다.
+
+아래 표는 시나리오를 검증 수준별로 센 것입니다.
 
 | 수준 | 수 | 시나리오 |
 | --- | --- | --- |
@@ -19,6 +36,10 @@ When은 하나, Then은 관찰 가능한 결과만. 각 시나리오 위 `# 위�
 | 합계 | 42 | |
 
 ## 1. purplex-rules C ABI
+
+이 절은 `purplex-rules.dll`이 내보내는 C 함수가 스펙대로 동작하는지 확인합니다. 버전 조회, 빈 문서와 1MB 상한, 잘못된 인수, 예외 처리를 다룹니다.
+
+블록의 상태는 호출 자체의 성공 여부이고, 판정은 문서의 통과(1)·거부(0)입니다. 기대 kind 0(ANY)은 문서 종류를 따지지 않는다는 뜻입니다. 내보내기 울타리는 C++ 예외가 DLL 밖으로 나가지 못하게 감싸는 코드입니다.
 
 ```gherkin
 Feature: 에이전트와 두 hook DLL은 purplex-rules.dll의 C 함수로 규칙 문서를 검증한다
@@ -108,6 +129,10 @@ Feature: 에이전트와 두 hook DLL은 purplex-rules.dll의 C 함수로 규칙
 
 ## 2. C# 래퍼
 
+이 절은 에이전트의 C# 코드가 같은 DLL을 불러 결과를 그대로 옮기는지 확인합니다. ABI 버전 확인, 호출 실패 메시지, DLL을 실행 파일 폴더에서만 찾는 동작을 다룹니다.
+
+S-37의 `(RuleKind)4`는 허용 범위 밖의 기대 종류 값을 C# 열거형으로 넘긴 것이고, `RulesLibraryException`은 이때 나는 예외입니다.
+
 ```gherkin
 Feature: 에이전트는 purplex-rules.dll을 P/Invoke로 불러 같은 검증 결과를 받는다
 
@@ -155,6 +180,8 @@ Feature: 에이전트는 purplex-rules.dll을 P/Invoke로 불러 같은 검증 �
 ```
 
 ## 3. 실행 형태와 validate 명령
+
+이 절은 `purplex-agent.exe`가 인수를 보고 실행 형태를 바르게 정하는지, `validate` 명령의 출력과 종료 코드가 스펙대로인지 확인합니다. 호스트는 서비스처럼 계속 도는 실행 형태입니다. 표의 `(없음)`은 인수를 주지 않았다는 뜻입니다.
 
 ```gherkin
 Feature: 운영자는 같은 exe로 서비스를 돌리거나 읽기 전용 명령을 실행한다
@@ -224,6 +251,10 @@ Feature: 운영자는 같은 exe로 서비스를 돌리거나 읽기 전용 명�
 ```
 
 ## 4. 설정
+
+이 절은 에이전트가 설정 출처를 정해진 순서로 겹쳐 읽는지, 기본값과 프로필이 맞는지, 잘못된 값과 모르는 키를 정해진 대로 다루는지 확인합니다.
+
+`Agent:MetricsPort`처럼 쓴 키는 환경 변수에서 `PURPLEX_Agent__MetricsPort`로 씁니다. S-18의 `D:\pd`, `D:\pf`는 `<ProgramData>`와 `<ProgramFiles>` 자리에 테스트가 넣는 값입니다. S-39의 위 파일 계층은 순서가 뒤인 파일을 뜻합니다.
 
 ```gherkin
 Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못된 값을 거부한다
@@ -375,6 +406,10 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
 
 ## 5. 로그와 호스트 실행
 
+이 절은 호스트 실행이 시작과 종료를 날짜별 로그 파일에 남기고, 로그 수준을 지키며, 로그 파일을 열 수 없어도 멈추지 않는지 확인합니다. S-30은 테스트 VM에서 실제 서비스로 등록해 사람이 확인합니다.
+
+프레임워크 범주는 이름이 `Microsoft` 또는 `System`으로 시작하는 로그입니다. S-41과 S-42의 `probe-`로 시작하는 문구는 테스트가 일부러 써 보는 로그 문구이고, 로그 세션은 로그 파일을 열어 둔 객체입니다.
+
 ```gherkin
 Feature: 빈 서비스는 시작·종료를 날짜별 로그 파일에 남긴다
 
@@ -444,6 +479,8 @@ Feature: 빈 서비스는 시작·종료를 날짜별 로그 파일에 남긴다
 
 ## 6. fixture 리더
 
+이 절은 C#과 C++의 fixture 리더가 같은 파일을 같은 결과로 읽는지 확인합니다. 표의 `\r\n`은 CRLF 줄바꿈이고 `\n`은 LF 줄바꿈입니다. 두 시나리오의 표가 같은 것은 양쪽 결과가 같아야 하기 때문입니다.
+
 ```gherkin
 Feature: C#과 C++ 테스트는 contracts/ fixture를 같은 방식으로 읽는다
 
@@ -476,6 +513,10 @@ Feature: C#과 C++ 테스트는 contracts/ fixture를 같은 방식으로 읽는
 
 ## 7. 빌드 스크립트
 
+이 절은 `install/build.ps1`이 8단계를 순서대로 실행하고, 한 단계가 실패하면 멈추며, VC++ 런타임 DLL에 의존하는 DLL을 잡아내는지 확인합니다.
+
+`-DryRun`은 명령을 실행하지 않고 단계 줄만 쓰는 실행 방식입니다. 정적 CRT 검사는 네이티브 DLL이 VC++ 런타임 DLL을 가져오지 않는지 보는 검사입니다. S-36의 `dumpbin`은 DLL이 가져오거나 내보내는 이름을 보여 주는 MSVC 도구입니다.
+
 ```gherkin
 Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 설치 파일을 모은다
 
@@ -485,7 +526,7 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
     Given install/build.ps1
     When -DryRun으로 실행한다
     Then 종료 코드는 0이다
-    And 출력의 단계 줄은 차례로 "[1/8] purplex-rules 빌드", "[2/8] purplex-ldap 빌드", "[3/8] purplex-rpc 빌드", "[4/8] 에이전트 게시", "[5/8] 설치 파일 모으기", "[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)", "[7/8] MSI 생성: 건너뜀 (Phase 8에서 구현)", "[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)"이다
+    And 출력의 단계 줄은 차례로 "[1/8] purplex-rules 빌드", "[2/8] purplex-ldap 빌드", "[3/8] purplex-rpc 빌드", "[4/8] 에이전트 게시", "[5/8] 설치 파일 모으기", "[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)", "[7/8] MSI 생성", "[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)"이다
     And install/publish/를 만들거나 바꾸지 않는다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (단계 실행기를 가짜 단계로 호출)
@@ -516,7 +557,7 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
   Scenario: 깨끗한 작업 트리에서 전체 빌드 스크립트를 실행한다
     Given build/와 install/publish/가 없는 작업 트리
     When powershell -NoProfile -ExecutionPolicy Bypass -File install\build.ps1을 실행한다
-    Then 종료 코드는 0이고 마지막 줄은 "빌드 완료: install/publish (건너뛴 단계 3개)"다
+    Then 종료 코드는 0이고 마지막 줄은 "빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)"다
     And install/publish/에 purplex-agent.exe, appsettings.json, appsettings.Local.json, appsettings.Dev.json, appsettings.Production.json, purplex-rules.dll, purplex-ldap.dll, purplex-rpc.dll이 있고 *-tests.exe와 VC++ 런타임 DLL이 없다
     And dumpbin /dependents로 본 네이티브 DLL 3개의 가져오기에 VC++ 런타임 DLL이 없다
     And dumpbin /exports로 본 purplex-ldap.dll·purplex-rpc.dll의 내보내기는 0개이고, purplex-rules.dll은 purplex_rules_로 시작하는 함수 29개를 내보낸다(Phase 0의 6개 + RULE-001 12개 + RULE-002 11개, RULE-001 7절 1)

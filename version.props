@@ -1,0 +1,6 @@
+<Project>
+  <!-- 제품 버전의 유일한 원본. MSI 제품 버전·파일 이름과 purplex-agent.exe 버전이 이 값을 쓴다. 형식: 숫자.숫자.숫자 -->
+  <PropertyGroup>
+    <PurplexVersion>2.0.0</PurplexVersion>
+  </PropertyGroup>
+</Project>

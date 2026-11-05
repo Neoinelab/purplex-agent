@@ -23,20 +23,18 @@ struct RuleOutcome {
 inline PurplexRulesDecision fold_outcomes(const std::vector<RuleOutcome>& outcomes) {
     int first_allow = -1;
     int first_block = -1;
-    int exempted_allow = -1;
     int exempted_block = -1;
     for (std::size_t index = 0; index < outcomes.size(); ++index) {
         const auto number = static_cast<int>(index);
         int& slot = outcomes[index].hit == Hit::kExempted
-                            ? (outcomes[index].allow ? exempted_allow : exempted_block)
+                            ? exempted_block
                             : (outcomes[index].allow ? first_allow : first_block);
         if (outcomes[index].hit != Hit::kNone && slot < 0) {
             slot = number;
         }
     }
-    const int exempted = exempted_block >= 0 ? exempted_block : exempted_allow;
     PurplexRulesDecision decision{};
-    decision.exempted_rule = exempted;
+    decision.exempted_rule = exempted_block;
     decision.matched_rule = -1;
     decision.action = PURPLEX_RULES_ACTION_ALLOW;
     decision.audit = 1;
@@ -44,13 +42,13 @@ inline PurplexRulesDecision fold_outcomes(const std::vector<RuleOutcome>& outcom
         decision.matched_rule = first_allow;
         decision.overrode = first_block >= 0 ? 1 : 0;
         decision.audit = (outcomes[static_cast<std::size_t>(first_allow)].audit || decision.overrode == 1 ||
-                          exempted >= 0)
+                          exempted_block >= 0)
                                  ? 1
                                  : 0;
     } else if (first_block >= 0) {
         decision.action = PURPLEX_RULES_ACTION_BLOCK;
         decision.matched_rule = first_block;
-        decision.audit = (outcomes[static_cast<std::size_t>(first_block)].audit || exempted >= 0) ? 1 : 0;
+        decision.audit = (outcomes[static_cast<std::size_t>(first_block)].audit || exempted_block >= 0) ? 1 : 0;
     }
     return decision;
 }

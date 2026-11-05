@@ -44,7 +44,7 @@ void report_and_check(const std::string& name, double nanoseconds, double limit_
 
 // Scenario: RULE-002/S-35 규칙 8,192개에서의 판정 시간.
 PURPLEX_TEST(ldap_decisions_on_an_8192_rule_policy_average_ten_microseconds_or_less) {
-    // Given 혼합 LDAP 규칙 8,192개와, 공급자가 한 번에 그룹 50개를 넘겨 주는 서로 다른 요청 1,000개,
+    // Given 혼합 LDAP 규칙 8,192개와, SID 제공 콜백 함수가 한 번에 그룹 50개를 넘겨 주는 서로 다른 요청 1,000개,
     const Pools pools = large_pools();
     const CompiledPolicy policy = large_ldap_policy(20261110, pools);
     if (!policy_is_usable("large ldap policy", policy)) {
@@ -67,7 +67,7 @@ PURPLEX_TEST(ldap_decisions_on_an_8192_rule_policy_average_ten_microseconds_or_l
 
 // Scenario: RULE-002/S-35 규칙 8,192개에서의 판정 시간.
 PURPLEX_TEST(rpc_decisions_on_an_8192_rule_policy_average_one_microsecond_or_less) {
-    // Given 혼합 RPC 규칙 8,192개와, 공급자가 한 번에 그룹 50개를 넘겨 주는 서로 다른 호출 1,000개,
+    // Given 혼합 RPC 규칙 8,192개와, SID 제공 콜백 함수가 한 번에 그룹 50개를 넘겨 주는 서로 다른 호출 1,000개,
     const Pools pools = large_pools();
     const CompiledPolicy policy = large_rpc_policy(20261112, pools);
     if (!policy_is_usable("large rpc policy", policy)) {

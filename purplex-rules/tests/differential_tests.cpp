@@ -37,7 +37,7 @@ class DiffReport {
     std::size_t mismatches_ = 0;
 };
 
-// 공급자는 요청당 최대 한 번만 묻고, 어떤 규칙도 요청자 SID를 필요로 하지 않으면 아예 묻지 않습니다.
+// SID 제공 콜백 함수는 요청당 최대 한 번만 묻고, 어떤 규칙도 요청자 SID를 필요로 하지 않으면 아예 묻지 않습니다.
 std::string supplier_verdict(int calls, bool needed) {
     return calls == 0 || (calls == 1 && needed) ? "ok" : "calls=" + std::to_string(calls);
 }
@@ -112,7 +112,7 @@ PURPLEX_TEST(random_small_policies_are_decided_like_the_exhaustive_reference) {
             }
         }
     }
-    // Then 모든 판정 필드가 같고 공급자는 요청당 최대 한 번 불린다.
+    // Then 모든 판정 필드가 같고 SID 제공 콜백 함수는 요청당 최대 한 번 불린다.
     report.finish("small policies");
 }
 

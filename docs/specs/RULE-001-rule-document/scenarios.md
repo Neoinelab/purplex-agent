@@ -1,31 +1,44 @@
 # RULE-001 시나리오
 
-규칙: 시나리오마다 첫 줄 태그 = ID 하나 + 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`) + 언어(`@csharp` / `@native`).
-When은 하나, Then은 관찰 가능한 결과만. 각 시나리오 위 `# 위치:` 주석이 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
+이 문서는 RULE-001 스펙의 동작을 Given(준비), When(행동), Then(결과)으로 적은 시나리오 모음입니다. 테스트는 이 시나리오를 그대로 코드로 옮기므로, Gherkin 블록 안의 문장과 표가 곧 기대값입니다.
 
-- 네이티브: `purplex-rules-tests`(`purplex-rules/tests/`). 표기 `PURPLEX_TEST` / `check_that`, 함수 바로 위 `// Scenario: RULE-001/S-NN`. "ABI로"는 `purplex_rules_*` 내보내기를 부르는 것, "코어로"는 테스트 exe가 직접 링크한 순수 코어 함수를 부르는 것입니다.
-- C#: `Purplex.Agent.Core.Tests`(래퍼·fixture), `Purplex.Agent.Service.Tests`(`validate` 명령). `[Trait("Scenario", "RULE-001/S-NN")]`.
+시나리오는 다음 규칙으로 적습니다.
+
+- 시나리오마다 첫 줄 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@csharp` / `@native`)로 이루어집니다.
+- When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다.
+- 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳을 가리킵니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
+
+테스트는 다음 위치에 둡니다.
+
+- 네이티브: `purplex-rules-tests`(`purplex-rules/tests/`)에 둡니다. 표기는 `PURPLEX_TEST` / `check_that`이고, 함수 바로 위에 `// Scenario: RULE-001/S-NN`을 적습니다. "ABI로"는 `purplex_rules_*` 내보내기를 부르는 것이고, "코어로"는 테스트 exe가 직접 링크한 순수 코어 함수를 부르는 것입니다.
+- C#: `Purplex.Agent.Core.Tests`(래퍼·fixture)와 `Purplex.Agent.Service.Tests`(`validate` 명령)에 둡니다. 표시는 `[Trait("Scenario", "RULE-001/S-NN")]`입니다.
 - `@contract`: 같은 `contracts/rules/` 파일을 양쪽 테스트가 읽습니다(spec 4.5절).
-- 이 스펙에는 `@manual`이 없습니다(LSASS·hook·설치 불필요).
+- 이 스펙에는 `@manual`이 없습니다. LSASS, hook, 설치가 필요 없기 때문입니다.
 
-표기 약속(Examples 안):
+Examples 표 안의 표기는 다음과 같이 읽습니다.
 
-- `LDAP[<규칙들>]` = 바이트 `{"apiVersion":"purplex/v1","kind":"LdapRuleSet","rules":[<규칙들>]}`. `RPC[…]`은 `"kind":"RpcRuleSet"`, `FILTER[…]`은 `"kind":"RpcPlatformFilterSet"`인 같은 모양.
-- "문맥"= `contracts/rules/normalize-context.tsv`(기본 시각 1793750400 = `2026-11-04T00:00:00Z`, SID 표 5줄). `<SID-512>`는 `S-1-5-21-1111111111-2222222222-3333333333-512`처럼 그 표의 끝 번호로 줄여 적은 것입니다.
-- 표 칸의 `\|`는 글자 `|`입니다(Gherkin 이스케이프). `(없음)`은 오류·경고 0개. 칸 안의 ` / `는 목록 원소 사이 구분이며 순서가 기대값입니다.
-- 입력 칸의 `\n`·`\"`·`\\`·`\u…`는 JSON 이스케이프 글자 그대로입니다(따로 적은 경우 제외).
-- "구분" 칸: `유지` = 원본과 같은 동작, `변경(D-xx/FR-xx)` = PRD가 일부러 바꾼 동작(원본 기대값이 바뀜), `신규` = 원본에 없던 검사.
+- `LDAP[<규칙들>]`은 바이트 `{"apiVersion":"purplex/v1","kind":"LdapRuleSet","rules":[<규칙들>]}`를 줄여 적은 것입니다. `RPC[…]`은 `"kind":"RpcRuleSet"`, `FILTER[…]`은 `"kind":"RpcPlatformFilterSet"`인 같은 모양입니다.
+- "문맥"은 `contracts/rules/normalize-context.tsv`입니다(기본 시각 1793750400 = `2026-11-04T00:00:00Z`, SID 표 5줄). `<SID-512>`는 `S-1-5-21-1111111111-2222222222-3333333333-512`처럼 그 표의 끝 번호로 줄여 적은 것입니다.
+- 표 칸의 `\|`는 글자 `|`입니다(Gherkin 이스케이프). `(없음)`은 오류·경고가 0개라는 뜻입니다. 칸 안의 ` / `는 목록 원소 사이의 구분이며, 그 순서까지 기대값입니다.
+- 입력 칸의 `\n`·`\"`·`\\`·`\u…`는 따로 적은 경우를 빼면 JSON 이스케이프 글자 그대로입니다.
+- "구분" 칸은 원본(참고한 기존 제품과 오픈소스)과의 관계를 말합니다. `유지`는 원본과 같은 동작, `변경(D-xx/FR-xx)`은 PRD가 일부러 바꾼 동작(원본 기대값이 바뀜), `신규`는 원본에 없던 검사입니다.
+
+시나리오 수는 검증 수준별로 다음과 같습니다.
 
 | 수준 | 수 | 시나리오 |
 | --- | --- | --- |
-| `@unit @native` | 38 | S-01~S-37, S-40 |
+| `@unit @native` | 40 | S-01~S-37, S-40, S-49, S-50 |
 | `@functional @native` | 2 | S-38, S-39 |
 | `@contract` (C#·C++ 양쪽) | 3 | S-44, S-45, S-46 |
 | `@functional @csharp` | 4 | S-41, S-42, S-43, S-47 |
 | `@unit @csharp` | 1 | S-48 |
-| 합계 | 48 | |
+| 합계 | 50 | |
 
 ## 1. 문법 (1단계)
+
+이 절은 규칙 문서를 읽는 첫 단계인 문법 검사를 확인합니다. 표준 JSON(RFC 8259) 밖의 표기, 인코딩 문제, 깊이·규칙 수·크기의 상한에서 정해진 위치(`offset`)와 문구가 나오는지 봅니다.
+
+`"[" 32개 + "]" 32개`처럼 쓴 칸은 그 글자를 그 수만큼 이어 붙인 입력입니다. 16진수를 나열한 칸은 입력 바이트 값이고, BOM은 파일 맨 앞에서 인코딩을 알리는 바이트입니다. 기대 kind는 호출하는 쪽이 넘기는 문서 종류 번호로, 0은 세 종류를 모두 받습니다.
 
 ```gherkin
 Feature: 규칙 해석 DLL은 표준 JSON만 받고 문법 오류를 바이트 위치와 함께 알린다
@@ -97,6 +110,10 @@ Feature: 규칙 해석 DLL은 표준 JSON만 받고 문법 오류를 바이트 �
 
 ## 2. 문서 머리 (2단계)
 
+이 절은 문서 머리, 곧 최상위 값과 `apiVersion`·`kind`·`rules`를 확인합니다. 머리가 틀리면 규칙 내용을 보기 전에 거부하는지 봅니다.
+
+`expected` 칸은 기대 kind입니다. 1은 `LdapRuleSet`, 2는 `RpcRuleSet`, 3은 `RpcPlatformFilterSet`만 받습니다.
+
 ```gherkin
 Feature: 문서 머리가 틀리면 규칙을 보기 전에 거부된다
 
@@ -128,6 +145,10 @@ Feature: 문서 머리가 틀리면 규칙을 보기 전에 거부된다
 ```
 
 ## 3. 구조와 값 (3단계)
+
+이 절은 규칙 안의 키와 값을 확인합니다. 잘못된 곳을 경로와 함께 모두 알리는지, 통과한 값이 정규화 문서에 어떤 표기로 적히는지 봅니다. 정규화 문서는 표기만 다른 문서가 언제나 같은 바이트가 되도록 표기를 하나로 맞춘 문서입니다.
+
+"조건 없음"은 조건을 쓰지 않은 것과 같은 표기입니다(`null`, `[]`, `["*"]` 등). `(생략)`은 그 키를 쓰지 않은 입력입니다.
 
 ```gherkin
 Feature: 모르는 키·중복 키·타입·값 오류는 경로와 함께 모두 알려 준다
@@ -392,6 +413,10 @@ Feature: 모르는 키·중복 키·타입·값 오류는 경로와 함께 모�
 
 ## 4. 의미(정책)·단계·상한·경고 (4·5단계)
 
+이 절은 정책 검사(4단계)와 경고(5단계), 그리고 단계 사이의 순서를 확인합니다. 조건 없는 allow를 거부하는지, 앞 단계에서 실패하면 뒤 단계를 보지 않는지, 오류·경고 100개 상한과 경고 목록이 맞는지 봅니다.
+
+`<x 70개>`처럼 쓴 칸은 그 글자를 그 수만큼 이어 붙인 값입니다. `<call>` 칸의 validate는 검증만 하고, normalize는 정규화까지 합니다.
+
 ```gherkin
 Feature: 조건 없는 allow는 문서 전체를 거부하고, 오류는 정해진 단계와 순서로 나온다
 
@@ -415,6 +440,36 @@ Feature: 조건 없는 allow는 문서 전체를 거부하고, 오류는 정해�
       | 유지 | LDAP[{"name":"기본 차단","action":"block"}] | 통과 |
       | 유지 | LDAP[{"action":"allow"},{"action":"block"},{"action":"allow","match":{"dn":"DC=corp,DC=local"}}] | 거부 "rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다" / "rules[2]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다" |
     # 원본 검증기는 ["CORP\\alice","*"]를 실제 값으로 셌다. 이 제품은 그 표기를 3단계에서 거부한다(S-11).
+
+  # 위치: purplex-rules-tests (ABI로)
+  @RULE-001/S-49 @unit @native
+  Scenario Outline: except는 block 규칙에서만 쓴다
+    Given 입력 "<input>"
+    When purplex_rules_validate로 검증한다
+    Then 결과는 <result>이다
+    Examples:
+      | input | result |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":{"ips":["10.0.0.5"]}}] | 거부 "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다" |
+      | LDAP[{"match":{"users":["CORP\\alice"]},"except":{"ips":["10.0.0.5"]}}] | 거부 "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다" |
+      | LDAP[{"action":"block"},{"action":"allow","match":{"groups":["S-1-5-32-544"]},"except":{"users":["CORP\\alice"]}}] | 거부 "rules[1].except: except는 block 규칙에서만 사용할 수 있습니다" |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":{"groups":["S-1-5-32-544"]}}] | 거부 "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다" |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":{"users":["*"],"ips":["10.0.0.5"]}}] | 거부 "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다" |
+      | LDAP[{"action":"ALLOW","match":{"users":["CORP\\alice"]},"except":{"ips":["10.0.0.5"]}}] | 거부 "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다" |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":{}}] | 통과 |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":null}] | 통과 |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":{"users":["*"]}}] | 통과 |
+      | LDAP[{"action":"allow","match":{"users":["CORP\\alice"]},"except":{"users":["*"],"groups":[],"ips":null}}] | 통과 |
+      | LDAP[{"action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\alice"]}}] | 통과 |
+      | LDAP[{"action":"BLOCK","match":{"operations":["delete"]},"except":{"users":["CORP\\alice"]}}] | 통과 |
+      | LDAP[{"action":"DENY","match":{"operations":["delete"]},"except":{"users":["CORP\\alice"]}}] | 통과 |
+    # 대상이 없는 allow는 기존 오류 하나만 나온다(S-17의 except 행). deny는 block으로 적용된다(BR-21).
+
+  # 위치: purplex-rules-tests (코어 직접)
+  @RULE-001/S-50 @unit @native
+  Scenario: 재읽기는 allow 규칙에 except가 있는 문서를 적용하지 않는다
+    Given 정규화 형식으로 쓴, allow 규칙에 except의 남은 항목이 있는 LDAP 문서
+    When 재읽기를 한다
+    Then 결과는 적용 불가이고 이유는 "rules[0].except: except는 block 규칙에서만 사용할 수 있습니다"다
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-001/S-18 @unit @native
@@ -464,6 +519,10 @@ Feature: 조건 없는 allow는 문서 전체를 거부하고, 오류는 정해�
 
 ## 5. 요약·조회 목록·SID 표
 
+이 절은 검증 결과의 요약과 조회 목록, 그리고 정규화에 넘기는 SID 표를 확인합니다. 조회 목록은 에이전트가 OS로 SID를 알아내야 하는 값의 목록이고, SID 표는 그 답을 (이름, SID) 쌍으로 모은 것입니다.
+
+조회 목록의 `(1, CORP\A)`에서 앞 숫자는 값의 종류입니다. 1은 계정 이름, 2는 SDDL 별칭(잘 알려진 계정이나 그룹을 줄인 두 글자)입니다. `(빈 표)`는 SID 표에 줄이 없는 호출입니다.
+
 ```gherkin
 Feature: 에이전트는 검증 결과에서 요약과 OS로 풀어야 할 이름 목록을 받고, 푼 표를 정규화에 넘긴다
 
@@ -511,6 +570,10 @@ Feature: 에이전트는 검증 결과에서 요약과 OS로 풀어야 할 이�
 ```
 
 ## 6. 정규화 바이트와 해시
+
+이 절은 정규화 결과가 바이트까지 일정한지 확인합니다. 표기만 다른 입력이 같은 바이트와 같은 해시가 되는지, 문자열 이스케이프가 정해진 대로인지, 크기 상한과 FNV-1a 해시 값이 맞는지 봅니다.
+
+S-27의 `고정점`은 정규화한 바이트를 다시 정규화해도 바이트가 그대로라는 뜻입니다. S-26의 입력 칸과 출력 칸은 JSON 토큰의 바이트이고, 괄호 안 16진수는 그 글자의 UTF-8 바이트입니다.
 
 ```gherkin
 Feature: 같은 뜻의 문서는 언제나 같은 정규화 바이트와 같은 해시가 된다
@@ -605,6 +668,10 @@ Feature: 같은 뜻의 문서는 언제나 같은 정규화 바이트와 같은 
 
 ## 7. ABI 호출 규칙과 검색 조건식 문법
 
+이 절은 `purplex-rules.dll`이 새로 내보내는 함수의 호출 규칙을 확인합니다. 잘못된 인수는 상태 -1로 돌려주고, NULL과 범위 밖 번호에는 안전한 값을 돌려주는지 봅니다.
+
+S-33은 LDAP 검색 조건식(`filter`)의 문법 해석을 확인합니다. 해석하지 못해도 문서는 통과하고 경고만 남으므로, `warning` 칸의 `있다`와 `없다`는 그 경고가 나오는지를 뜻합니다.
+
 ```gherkin
 Feature: 새 내보내기 함수는 잘못된 인수와 NULL에 안전하다
 
@@ -673,6 +740,10 @@ Feature: 새 내보내기 함수는 잘못된 인수와 NULL에 안전하다
 
 ## 8. 재읽기 (후킹 DLL용)
 
+이 절은 재읽기를 확인합니다. 재읽기는 후킹 DLL(다른 프로세스 안에서 요청을 가로채는 DLL)이 받은 정규화 문서를 그대로 믿지 않고 다시 확인하는 일입니다.
+
+"적용 가능"은 DLL이 이 문서를 써도 된다는 뜻입니다. 다시 정규화한 바이트가 입력과 다르면 적용 불가입니다. 정규화 문서에 남은 LDAP 그룹 이름은 받지만, RPC의 별칭은 거부합니다.
+
 ```gherkin
 Feature: 후킹 DLL은 에이전트가 정규화한 바로 그 바이트만 적용 가능한 문서로 받는다
 
@@ -728,6 +799,10 @@ Feature: 후킹 DLL은 에이전트가 정규화한 바로 그 바이트만 적�
 
 ## 9. 퍼징·최악 입력·Phase 0 대체
 
+이 절은 어떤 입력에도 DLL이 멈추거나 죽지 않는지 확인합니다. 이 코드는 LSASS(로그인을 처리하는 프로세스) 안에서도 돌기 때문입니다. 또 크기만 보고 통과시키던 Phase 0 임시 규칙이 없어졌는지 봅니다.
+
+퍼징은 이상한 입력을 대량으로 넣어 보는 시험입니다. 고정 시드는 난수의 시작값을 고정해 매번 같은 입력을 만든다는 뜻입니다.
+
 ```gherkin
 Feature: 규칙 해석 DLL은 어떤 입력에도 멈추거나 죽지 않는다 (LSASS 안 안전)
 
@@ -773,6 +848,10 @@ Feature: 규칙 해석 DLL은 어떤 입력에도 멈추거나 죽지 않는다 
 ```
 
 ## 10. 에이전트(C#) 래퍼와 validate 명령
+
+이 절은 C# 에이전트 쪽을 확인합니다. 래퍼가 P/Invoke(C#에서 네이티브 DLL 함수를 부르는 .NET 기능)로 받은 결과를 바꾸지 않고 옮기는지, `validate` 명령이 경고 줄을 더하고 종료 코드는 그대로 두는지 봅니다.
+
+`<rules.json 경로>`는 테스트가 만든 임시 파일의 경로이고, `stdout` 칸의 `<경로>`는 그 값입니다.
 
 ```gherkin
 Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이트 그대로 받는다
@@ -838,6 +917,10 @@ Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이�
 
 ## 11. 계약 (C#·C++ 양쪽이 같은 fixture)
 
+이 절은 C#과 C++가 같은 문서를 똑같이 다루는지 확인합니다. 양쪽 테스트가 `contracts/rules/`의 같은 fixture(테스트가 읽는 예시 파일)를 읽어 같은 결과를 내야 합니다.
+
+`<id>`는 fixture 이름입니다. `appendix-b/manifest.tsv`는 각 fixture의 기대 kind와 통과·거부를 적은 목록입니다.
+
 ```gherkin
 Feature: 같은 문서는 에이전트와 네이티브에서 같은 규칙·같은 정규화·같은 해시·같은 오류가 된다 (FR-RULE-31)
 
@@ -883,13 +966,14 @@ Feature: 같은 문서는 에이전트와 네이티브에서 같은 규칙·같�
       | id | errors |
       | b4-1 | rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다 |
       | b4-2 | rules[0]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다 |
+      | b4-2a | rules[0].except: except는 block 규칙에서만 사용할 수 있습니다 |
       | b4-3 | rules[0].match.atributes: 알 수 없는 키입니다 |
       | b4-4 | rules[0].match.users[0]: 빈 문자열은 사용할 수 없습니다 / rules[0].match.ips[0]: IPv4 주소에 앞자리 0을 쓸 수 없습니다 (10.0.0.01) |
       | b4-4a | rules[0].match.users: "*"는 다른 값과 함께 쓸 수 없습니다 ("*"만 쓰거나 키를 빼세요) / rules[0].match.dn: 빈 문자열은 사용할 수 없습니다 (조건이 없으면 키를 빼세요) |
       | b4-5 | rules[0].match.uuid: UUID 형식이 아닙니다 / rules[0].match.opnum: 0~65535 범위를 벗어났습니다 (70000) / rules[0].except: RpcRuleSet에서는 사용할 수 없는 키입니다 |
       | b4-6 | offset 60: 후행 쉼표는 사용할 수 없습니다 |
       | b4-7 | kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet) |
-    # b4-6은 PRD에 적힌 한 줄 그대로이며 PRD의 "offset 48"은 설명용 값이다(쉼표의 실제 위치는 60). b4-1의 문구는 A.8의 긴 문구(spec Q11).
+    # b4-6은 PRD에 적힌 한 줄 그대로이며 쉼표의 위치는 offset 60이다. b4-1의 문구는 A.8의 긴 문구(spec Q11).
 
   # 위치: purplex-rules-tests(ABI로) + Purplex.Agent.Core.Tests(래퍼로)
   @RULE-001/S-46 @contract @native @csharp

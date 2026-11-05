@@ -5,7 +5,7 @@ description: 새 타입·파일의 배치, 포트(인터페이스) 정의, 책�
 
 # 설계 4원칙 판단 기준 (purplex-agent)
 
-정본: 루트 `AGENTS.md` Design Principles 표, `purplex-agent/AGENTS.md`, `docs/dev/native-rules.md`, `docs/harness-guide.md` 8장(8.5 패턴 표).
+기준: 루트 `AGENTS.md` Design Principles 표, `purplex-agent/AGENTS.md`, `docs/dev/native-rules.md`, `docs/harness-guide.md` 8장(8.5 패턴 표).
 숫자 규칙(300줄, 파라미터 3개, 주석 70%)과 A1~A12·N1~N2는 게이트가 판정합니다. 여기에 숫자를 복사하지 않습니다.
 
 ## 배치 결정 (새 코드를 어디에 둘까)

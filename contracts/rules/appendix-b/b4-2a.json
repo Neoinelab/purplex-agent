@@ -1,0 +1,4 @@
+{ "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [ { "name": "운영자 허용", "action": "allow",
+    "match": { "users": ["CORP\\alice"] }, "except": { "ips": ["10.0.0.5"] } } ] }
