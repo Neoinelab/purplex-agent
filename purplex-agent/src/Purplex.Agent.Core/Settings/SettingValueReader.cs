@@ -71,6 +71,22 @@ internal sealed class SettingValueReader
         return fallback;
     }
 
+    public string NonBlank(string key, string fallback, string allowed)
+    {
+        if (!TryGet(key, out var value))
+        {
+            return fallback;
+        }
+
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        Reject(key, value, allowed);
+        return fallback;
+    }
+
     public int Port(string key, int fallback)
     {
         if (!TryGet(key, out var value))

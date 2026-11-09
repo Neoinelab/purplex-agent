@@ -46,5 +46,18 @@ EventRateLimiter
 RuleApplyResult
 RecentEventsWriter
 
+# 기존 제품의 주입·심볼 타입 이름 (LDAP-002 7절, 2026-11-09)
+ILsassInjector
+LsassInjector
+RemoteDllInjector
+NtdsaiOffsetProvider
+NtdsaiOffsetResolver
+OffsetResolutionException
+InjectorConfigSources
+RulesetHashHistory
+ConfigPipeServer
+ConfigPipeDeps
+PipeSecurityFactory
+
 # 원본 오픈소스
 zeronetworks

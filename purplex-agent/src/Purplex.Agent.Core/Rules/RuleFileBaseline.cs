@@ -15,6 +15,19 @@ public sealed class RuleFileBaseline
         }
     }
 
+    /// <summary>
+    /// 시작 경로가 첫 문서를 쓴 뒤 기준을 정한다(LDAP-002 BR-25). 규칙 파일로 만든 문서를 쓰는 데 성공했을 때만
+    /// 그 문서를 만든 파일 바이트를 기준으로 삼는다. .bak이나 빈 규칙은 기준을 두지 않아야 운영자가 .bak 내용을 규칙 파일에 복사해도 처리된다.
+    /// </summary>
+    public void RecordStartup(StartupRuleSelection selection, bool written)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        if (written && selection.Source == StartupRuleSource.RulesFile && selection.FileBytes is { } bytes)
+        {
+            Update(bytes);
+        }
+    }
+
     public bool Matches(ReadOnlySpan<byte> bytes)
     {
         lock (_gate)

@@ -1,0 +1,89 @@
+namespace Purplex.Agent.Core.Startup;
+
+/// <summary>새 주입 경로가 쓰는 협력자 셋. 시도, 크래시 방지 표시, 보고 대기.</summary>
+public sealed record NewPathPorts(IInjectionAttempt Attempt, CrashMarkerKeeper Marker, ProtectionWaiter Waiter);
+
+/// <summary>
+/// LSASS에 DLL이 없을 때의 경로(BR-38, BR-42~44, BR-48, BR-51). 표시를 확인한 뒤 총 3번, 5초 간격으로 시도하고
+/// 성공하면 protection_added를 기다린다. 시도 한 번 안의 순서는 <see cref="IInjectionAttempt"/> 구현이 지킨다.
+/// </summary>
+public sealed class NewInjectionPath
+{
+    private const int MaxAttempts = 3;
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+
+    private readonly NewPathPorts _ports;
+    private readonly PathServices _services;
+
+    public NewInjectionPath(NewPathPorts ports, PathServices services)
+    {
+        _ports = ports;
+        _services = services;
+    }
+
+    /// <summary>표시 확인과 재시도까지 하고, 주입 시도가 성공했을 때만 true를 돌려준다.</summary>
+    public async Task<bool> InjectAsync(InjectionRequest request, CancellationToken cancellationToken)
+    {
+        // 중지 요청 뒤에는 표시 값을 늘리지도 주입하지도 않는다(BR-59).
+        cancellationToken.ThrowIfCancellationRequested();
+        var blocked = _ports.Marker.BeginInjection();
+        if (blocked is not null)
+        {
+            _services.SetInjectionReason(blocked);
+            return false;
+        }
+
+        var allCertain = true;
+        AttemptResult last = AttemptResult.Success;
+        for (var number = 1; number <= MaxAttempts; number++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            last = _ports.Attempt.Run(request);
+            if (last.Succeeded)
+            {
+                return true;
+            }
+
+            allCertain &= AttemptSteps.IsCertainFailure(last.Step);
+            _services.Log.Warning($"DLL 주입 시도 {number}/{MaxAttempts} 실패 (단계 {last.Step}, 오류 {last.ErrorCode})");
+            if (number < MaxAttempts && !await WaitBeforeRetryAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+        }
+
+        _services.SetInjectionReason(InjectionReasons.InjectionFailed(last));
+        if (allCertain)
+        {
+            _ports.Marker.RevertToBefore();
+        }
+
+        return false;
+    }
+
+    /// <summary>주입하고 성공하면 protection_added를 30초 기다린다. 주입 시도의 성공 여부를 돌려준다.</summary>
+    public async Task<bool> RunAsync(InjectionRequest request, CancellationToken cancellationToken)
+    {
+        if (!await InjectAsync(request, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await _ports.Waiter.WaitForProtectionAddedAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>5초를 기다린다. 서비스가 멈추는 중이면 false이고 재시도하지 않는다(BR-59).</summary>
+    private async Task<bool> WaitBeforeRetryAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(RetryDelay, _services.Clock, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+}

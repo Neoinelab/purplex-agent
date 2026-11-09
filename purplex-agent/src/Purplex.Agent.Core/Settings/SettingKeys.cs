@@ -22,6 +22,7 @@ public static class SettingKeys
     public const string NativeEventQueueMaxLines = "NativeEventQueueMaxLines";
     public const string RuleCheckIntervalSec = "RuleCheckIntervalSec";
     public const string LdapRuleApplyTimeoutSec = "LdapRuleApplyTimeoutSec";
+    public const string SymbolSearchPath = "SymbolSearchPath";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -41,5 +42,6 @@ public static class SettingKeys
         NativeEventQueueMaxLines,
         RuleCheckIntervalSec,
         LdapRuleApplyTimeoutSec,
+        SymbolSearchPath,
     ];
 }

@@ -33,6 +33,12 @@ public sealed class AgentHarness : IDisposable
 
     public string MachineName { get; set; } = "DC01";
 
+    /// <summary>실행 환경이 서비스 모드인지(LDAP-002 BR-1). 기본은 콘솔 실행이다.</summary>
+    public bool IsService { get; set; }
+
+    /// <summary>프로세스 계정 이름(LDAP-002 BR-1).</summary>
+    public string AccountName { get; set; } = "SYSTEM";
+
     /// <summary>실행 파일 폴더 = 테스트 출력 폴더. 복사된 purplex-rules.dll이 있다.</summary>
     public static AgentHarness WithRulesLibrary() => new(AppContext.BaseDirectory);
 
@@ -45,6 +51,8 @@ public sealed class AgentHarness : IDisposable
         ApplicationDirectory = ApplicationDirectory,
         MachineName = MachineName,
         ProgramDataDirectory = ProgramDataDirectory,
+        IsService = IsService,
+        AccountName = AccountName,
     };
 
     /// <summary>명령 실행(validate·도움말·사용 오류)을 끝까지 돌리고 종료 코드를 돌려준다.</summary>

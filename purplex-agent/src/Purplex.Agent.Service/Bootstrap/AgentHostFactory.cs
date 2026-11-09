@@ -1,6 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Service.Hosting;
+using Purplex.Agent.Service.Logging;
 using Serilog;
 
 namespace Purplex.Agent.Service.Bootstrap;
@@ -35,7 +40,45 @@ public sealed class AgentHostFactory
         builder.Services.AddSingleton(log);
         builder.Services.AddSingleton(loaded);
         builder.Services.AddSingleton(_signal);
+        builder.Services.AddSingleton<AgentStartLog>();
+        AddServiceModeParts(builder.Services, loaded, log);
         builder.Services.AddHostedService<AgentLifecycleService>();
         return builder.Build();
+    }
+
+    /// <summary>
+    /// 안전 잠금이 시작을 허락한 호스트에서만 LDAP 통로를 조립한다(LDAP-002 BR-71). 서비스 모드가 아니면 등록 함수를 부르지 않는다.
+    /// 시작 경로(<see cref="LdapProtectionWiring"/>)는 아직 연결하지 않는다. 제거 신호, 주입, 심볼, ntdsai.dll 파일의 운영 구현이 없기 때문이다.
+    /// </summary>
+    private void AddServiceModeParts(IServiceCollection services, LoadedSettings loaded, Serilog.ILogger log)
+    {
+        var settings = loaded.Settings!;
+        var decision = new StartGate().Decide(new StartInputs(_environment.IsService, settings.ProtectionMode, _environment.AccountName));
+        if (!decision.ShouldStart)
+        {
+            ReportRefusal(services, decision, log);
+            return;
+        }
+
+        services.AddSingleton(_environment);
+        services.AddSingleton(settings);
+        services.AddSingleton<IAgentLog>(new SerilogAgentLog(log));
+        LdapChannelWiring.AddLdapChannels(services, new CountingEventTransport());
+    }
+
+    /// <summary>거절 이유를 BR-1 표의 글자 그대로 로그(INF)에 남기고, 사유가 있는 거절(SYSTEM이 아닌 계정)만 상태 사유를 켠다. 통로 객체는 만들지 않는다.</summary>
+    private static void ReportRefusal(IServiceCollection services, StartDecision decision, Serilog.ILogger log)
+    {
+        if (decision.InfoLog is not null)
+        {
+            log.Information("{Message:l}", decision.InfoLog);
+        }
+
+        if (decision.StatusReason is not null)
+        {
+            var reasons = new StatusReasons();
+            reasons.Set(StatusReasonSlot.Injection, decision.StatusReason);
+            services.AddSingleton(reasons);
+        }
     }
 }

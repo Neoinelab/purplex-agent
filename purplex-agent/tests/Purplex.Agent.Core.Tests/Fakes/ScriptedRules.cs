@@ -14,6 +14,9 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
 
     public bool OffsetsAvailable { get; set; } = true;
 
+    /// <summary>값이 있으면 빈 규칙 문서("rules":[])를 검증할 때 라이브러리 오류로 이 문구를 던진다(LDAP-002 BR-22).</summary>
+    public string? EmptyDocumentFailure { get; set; }
+
     public RuleNormalizationContext? LastContext { get; private set; }
 
     public string? LastLogPath { get; private set; }
@@ -27,6 +30,11 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
     public RuleValidationResult Validate(ReadOnlySpan<byte> document, RuleKind expectedKind)
     {
         var text = Encoding.UTF8.GetString(document);
+        if (EmptyDocumentFailure is not null && text.Contains("\"rules\":[]", StringComparison.Ordinal))
+        {
+            throw new RulesLibraryException(EmptyDocumentFailure);
+        }
+
         if (text.StartsWith("SYNTAX", StringComparison.Ordinal))
         {
             return new RuleValidationResult(false, ["offset 0: 문법 오류"]);

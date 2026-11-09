@@ -133,8 +133,11 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
     }
 
     // 쓰지 못한 문서는 DLL에 가지 않았으니 상태를 fail로 드러낸다. 되돌림 쓰기가 실패해도 앞선 사유는 덮어쓰지 않는다(BR-17, BR-74).
+    // 로그는 사유와 별개로 출처에 관계없이 정확히 한 번 남긴다(LDAP-002 BR-67, BR-68).
     private void ReportWriteFailure(SharedRuleWriteResult written, ApplyOrigin origin)
     {
+        var detail = written.Error ?? "공유 메모리에 쓰지 못했습니다";
+        _log.Warning($"후킹 설정 문서를 공유 메모리에 쓰지 못했습니다: {detail}");
         if (origin == ApplyOrigin.Rollback && _options.Reasons.Get(StatusReasonSlot.RulesNotApplied) is not null)
         {
             return;
@@ -142,9 +145,7 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
 
         // 이 사유는 실패 뒤에 쓴 문서가 확인될 때만 지운다. 앞서 쓴 대기 문서의 확인은 실패한 문서를 대신하지 못한다(BR-74).
         _writeFailedSincePending = true;
-        var detail = written.Error ?? "공유 메모리에 쓰지 못했습니다";
         _options.Reasons.Set(StatusReasonSlot.RulesNotApplied, ApplyReasonTexts.NotApplied(detail));
-        _log.Warning($"후킹 설정 문서를 공유 메모리에 쓰지 못했습니다: {detail}");
     }
 
     private ApplyOutcome OnUpdated(LdapEventEntry entry, ulong sequence)

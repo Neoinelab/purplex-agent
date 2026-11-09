@@ -35,6 +35,7 @@
 | `RpcPlatformFiltersPath` | `<ProgramData>\rules\rpc-platform-filters.json` | 절대 경로 | 읽고 검증만 |
 | `LdapHookDllPath` | `<ProgramFiles>\purplex-ldap.dll` | 절대 경로 | 읽고 검증만 |
 | `RpcHookDllPath` | `<ProgramFiles>\purplex-rpc.dll` | 절대 경로 | 읽고 검증만 |
+| `SymbolSearchPath` | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 공백만이 아닌 글자 | 읽고 검증만 |
 | `LogLevel` | `Information` | `Debug, Information, Warning, Error` (대소문자 무관) | 로그 수준 |
 | `LogPath` | `<ProgramData>\logs\agent-.log` | 절대 경로 | 로그 파일 |
 | `MetricsPort` | `9101` (Production 프로필 `0`) | `0~65535` | 읽고 검증만(포트는 열지 않음) |
@@ -42,6 +43,7 @@
 표를 읽을 때 알아 둘 내용은 다음과 같습니다.
 
 - `<ProgramData>`는 `%ProgramData%\PurpleXAgent`이고, `<ProgramFiles>`는 `purplex-agent.exe`가 있는 폴더입니다.
+- `SymbolSearchPath`는 `ntdsai.dll`의 함수 위치를 찾을 때 쓰는 디버그 정보(PDB 파일)를 받는 곳입니다. 인터넷이 막힌 서버에서는 주소 없이 `srv*C:\Symbols`로 바꾸고, 그 폴더에 PDB 파일을 미리 받아 둡니다. 배포하는 `appsettings*.json`에는 이 키를 넣지 않고 기본값은 코드에 있습니다.
 - 기본값의 기준은 코드(`Purplex.Agent.Core`)입니다. 배포하는 `appsettings*.json`에는 URL(`://`)과 인증서·키 파일 이름을 넣지 않습니다.
 - 값이 잘못되면 에이전트는 `설정 오류: Agent:<키> 값 '<값>'이(가) 올바르지 않습니다 (허용: <허용>)`을 남기고 시작하지 않습니다. 종료 코드는 1입니다. 이 메시지는 `LogPath`가 유효하면 그 로그 파일에 `ERR`로 쓰고, 유효하지 않으면 표준 오류에만 씁니다.
 - `Agent` 구역에 모르는 키가 있으면 에이전트는 `알 수 없는 설정 키를 무시합니다: Agent:<키>` 경고만 남깁니다. 그 키의 값은 어디에도 적지 않습니다.
