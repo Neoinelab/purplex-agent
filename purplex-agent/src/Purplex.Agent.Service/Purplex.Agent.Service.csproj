@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    컴포지션 루트이자 purplex-agent.exe. 참조는 Core, Infrastructure뿐입니다.
+    컴포지션 루트이자 purplex-agent.exe. 참조는 Core, Infrastructure, Communication뿐입니다.
     자체 포함 단일 파일은 게시할 때만 켭니다(AGT-001 Q9). 빌드에서 켜면 테스트 프로젝트가 이 exe를 참조할 수 없습니다.
     purplex-rules.dll은 두 후킹 DLL도 쓰므로 exe에 묶지 않고 옆에 별도 파일로 둡니다.
   -->
@@ -28,6 +28,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
     <ProjectReference Include="..\Purplex.Agent.Infrastructure\Purplex.Agent.Infrastructure.csproj" />
+    <ProjectReference Include="..\Purplex.Agent.Communication\Purplex.Agent.Communication.csproj" />
   </ItemGroup>
 
   <ItemGroup>

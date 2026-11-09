@@ -29,7 +29,7 @@
 세 방식은 같은 내용을 점점 구체적으로 적어 가는 단계입니다.
 
 - **SDD**(Spec-Driven): `docs/specs/<ID>/spec.md`에 동작 규칙(BR), 경계 계약, 수락 기준(AC), 승인 지점을 적습니다.
-- **BDD**(Behavior-Driven): 같은 폴더의 `scenarios.md`에 AC마다 Given/When/Then 시나리오를 적습니다. Given은 준비, When은 행동, Then은 결과입니다. 검증 수준 태그(`@unit`/`@functional`/`@contract`/`@manual`)가 테스트 종류를 정합니다.
+- **BDD**(Behavior-Driven): 같은 폴더의 `scenarios.md`에 AC마다 Given/When/Then 시나리오를 적습니다. Given은 준비, When은 행동, Then은 결과입니다. 검증 수준 태그(`@unit`/`@feature`/`@contract`/`@integration`/`@functional`/`@manual`)가 테스트 종류를 정합니다.
 - **TDD**(Test-Driven): 시나리오를 실패하는 테스트로 먼저 만듭니다(Red). 그다음 최소한의 코드로 통과시키고(Green), 4원칙에 맞게 코드를 정리합니다(Refactor).
 
 ## 3. 적합성과 검증 강도
@@ -40,10 +40,11 @@
 
 | 영역 | 자동 테스트 | 검증 강도 |
 | --- | --- | --- |
-| `purplex-rules/core`, `purplex-*/core`(순수 판정·해석) | 있음(ctest) | 높음 — 단위·기능·계약 테스트 |
+| `purplex-rules/core`, `purplex-*/core`(순수 판정·해석) | 있음(ctest) | 높음 — 단위·feature·계약 테스트 |
 | `purplex-agent` Core·어댑터 | 있음(xUnit) | 높음 |
 | `purplex-*/host`(hook 껍데기) | 없음 | 빌드 + 코드 리뷰 + `@manual` 실제 서버 시험 |
 | 설치(MSI) | 일부 | custom action 단위 + `@manual` |
+| 외부 시스템과 맞닿는 코드 | 있음(별도 스크립트) | 사람이 `tools/run-integration-tests.ps1`로 돌린 integration test. 빌드 단계는 컴파일만 확인 |
 
 "검증 강도"는 그 영역을 얼마나 믿을 수 있는지를 뜻합니다. hook 본체는 자동 테스트가 없으므로 보고할 때 반드시 "자동 테스트 없음"을 적습니다.
 
@@ -95,14 +96,16 @@
 
 ### 6.2 검증 수준 태그
 
-태그는 어떤 종류의 테스트로 확인할지를 정합니다.
+태그는 어떤 종류의 테스트로 확인할지를 정합니다. 시나리오마다 태그 하나를 답니다. 태그를 보면 등급(7.2절)도 알 수 있습니다.
 
-| 태그 | 테스트 | 위치 |
-| --- | --- | --- |
-| `@unit` | 단위 | C# 단위 / 네이티브 `core` 단위 |
-| `@functional` | 기능(전 구간) | C# `Features/`, 네이티브 `<feature>_scenarios.cpp` |
-| `@contract` | C#↔C++ 형식 | 양쪽 테스트가 `contracts/`의 같은 fixture(예시 파일)를 읽음 |
-| `@manual` | 실제 DC·설치·hook 본체 | `docs/e2e-test-scenario.md`에 같은 ID(실행은 사람) |
+| 태그 | 등급 | 테스트 | 위치 |
+| --- | --- | --- | --- |
+| `@unit` | unit | 단위 | C# 단위 / 네이티브 `core` 단위 |
+| `@feature` | unit | 실제 Core와 어댑터를 조립한 전 구간. 외부 경계만 Fake로 바꿈 | C# `Features/`, 네이티브 `<feature>_scenarios.cpp` |
+| `@contract` | unit | C#↔C++ 형식 | 양쪽 테스트가 `contracts/`의 같은 fixture(예시 파일)를 읽음 |
+| `@integration` | integration | 외부 시스템 하나와의 연동 | `Purplex.Agent.Integration.Tests/`, `purplex-<모듈>/tests/integration/` |
+| `@functional` | functional | 업무 사용 사례 하나를 끝까지 | `Purplex.Agent.Functional.Tests/` |
+| `@manual` | 등급 밖 | 실제 DC·설치·hook 본체 | `docs/e2e-test-scenario.md`에 같은 ID(실행은 사람) |
 
 ## 7. TDD: 테스트 우선 구현
 
@@ -114,6 +117,47 @@
 - 시나리오 표시 주석에는 ID 뒤에 `scenarios.md`의 시나리오 설명(`Scenario:` 문장)을 함께 적습니다. C#은 특성 위에 `// Scenario: <ID>/S-NN <설명>`으로 적습니다.
 - 테스트 코드의 주석은 모두 한국어입니다. 표시에 쓰는 낱말 `Scenario:`·`Given`·`When`·`Then`·`And`만 영어로 둡니다. 세부 규칙은 `.claude/skills/tdd/references/`에 있습니다.
 - 네이티브 테스트는 `PURPLEX_TEST(이름)` / `check_that(조건)` / `PURPLEX_SKIP(이름)`으로 씁니다.
+
+### 7.2 테스트 등급
+
+테스트는 unit, integration, functional 세 등급으로 나눕니다. 외부 서버가 있어야 도는 테스트가 빌드에 섞이면 서버가 없는 PC에서 빌드가 깨지기 때문입니다. 기준은 `docs/specs/HAR-002-test-tiers/spec.md`입니다.
+
+| 등급 | 무엇을 시험하는가 | 외부 시스템 | 언제 도는가 |
+| --- | --- | --- | --- |
+| unit | 코드 한 덩어리, 또는 실제 Core와 어댑터를 조립한 동작 | 쓰지 않음 | 빌드 단계 |
+| integration | 순수하게 외부 시스템 하나와의 연동 | 실제로 씀 | `tools/run-integration-tests.ps1` |
+| functional | 업무 사용 사례 하나를 가능한 가장 높은 수준에서 끝까지 | integration을 포함 | 지금은 코드 구조만 |
+
+외부 시스템은 이 저장소가 만들지 않았고 테스트 프로세스 밖에서 따로 도는 시스템입니다. Collector, 포털, Microsoft 심볼 서버, 테스트 DC의 Active Directory가 그 예입니다. 실제 운영체제 자원(Windows 공유 메모리·Named Pipe, OS 계정 조회, 파일 시스템 감시)도 포함합니다. 임시 파일과 `purplex-rules.dll`은 외부 시스템이 아닙니다. 그래서 이 둘만 쓰는 테스트는 unit입니다.
+
+두 예로 integration과 functional의 차이를 구분합니다.
+
+- "Collector에 이벤트 한 건을 보내고 응답을 확인한다"는 integration입니다.
+- "규칙을 배포하면 차단 이벤트가 Collector에 도착한다"는 functional입니다.
+
+빌드 단계는 unit만 돌립니다. 빌드 단계는 `tools/run-gates.ps1`과 Stop hook, 기본 `dotnet test`, `ctest --preset debug`·`release`, VS Code 작업 `agent: test`·`native: test (Release, ctest)`, `build-msi.cmd`입니다. 나머지 두 등급은 아래 방법으로 빠집니다.
+
+- C#은 프로젝트로 나눕니다. 두 등급 프로젝트는 MSBuild 속성 `PurplexRunTierTests`가 `true`가 아니면 `IsTestProject`를 `false`로 둡니다. 솔루션에는 들어 있으므로 `dotnet build`가 컴파일은 합니다.
+- 네이티브는 ctest 라벨 `integration`으로 나눕니다. 실행 파일 이름은 `purplex-<모듈>-integration-tests`입니다.
+- 게이트 `tests`는 두 등급을 실행하지 않습니다. 게이트 `build`가 컴파일만 확인합니다.
+- 게이트 `spec-trace`는 수준 태그와 테스트 파일 위치가 맞는지 봅니다. `@integration`인데 등급 폴더 밖에 있거나, `@unit`인데 등급 폴더 안에 있으면 실패합니다.
+
+integration test는 스크립트 하나로 돌립니다. 설정 파일을 쓰는 순서는 아래와 같습니다.
+
+1. `tools/integration/integration-tests.example.json`을 `integration-tests.local.json`으로 복사하고 값을 채웁니다. 이 로컬 파일은 Git에서 빠집니다.
+2. 비밀 값은 파일에 넣지 않습니다. 필요하면 환경 변수 `PURPLEX_IT_SECRET_<이름>`으로 줍니다.
+3. `tools/run-integration-tests.ps1`을 돌립니다. 스크립트가 설정 값을 환경 변수 `PURPLEX_IT_*`로 넘깁니다.
+
+스크립트 없이 테스트를 직접 돌리면 값을 요구하는 테스트는 실패합니다. 이것은 의도한 동작입니다.
+
+"시험할 환경이 없음"과 "시험했는데 틀림"은 다릅니다. 값이 없으면 그 케이스만 건너뛰고, 값이 있는데 연결이 안 되면 실패입니다. 결과 표의 판정과 종료 코드는 아래와 같습니다.
+
+| 종료 코드 | 판정 | 뜻 |
+| --- | --- | --- |
+| 0 | `PASS` | 성공이 1건 이상이고 실패가 0건입니다 |
+| 1 | `FAIL` | 실패가 있습니다. `-FailOnSkip`이면 건너뜀도 실패입니다 |
+| 2 | `ERROR` | 설정 오류나 빌드 실패로 시험을 끝까지 하지 못했습니다 |
+| 3 | `NO-RUN` | 성공이 0건입니다. 아무것도 시험하지 않고 통과로 보고하는 일을 막습니다 |
 
 ### 7.3 Red·Green·Refactor
 
@@ -219,7 +263,7 @@ Skill은 특정 작업의 절차를 적어 둔 안내서입니다. 모두 9개�
 
 ## 12. 산출물 계약
 
-`artifacts/`(Git 제외)에는 단계별 작업 결과(`20-agent-outputs/`, `30-review/gate.md`, `final/`)와 인수인계를 남깁니다. 스펙만 `docs/specs/`에 두고 커밋합니다.
+`artifacts/`(Git 제외)에는 단계별 작업 결과(`20-agent-outputs/`, `30-review/gate.md`, `final/`)와 인수인계를 남깁니다. 스펙만 `docs/specs/`에 두고 커밋합니다. integration test 결과는 `artifacts/integration/integration-<시각>.md`이고, 같은 이름의 폴더에 원본 결과(TRX, 네이티브 결과 줄, 실행 출력)가 있습니다.
 
 ## 13. 게이트·hooks·승인
 
@@ -270,7 +314,7 @@ hook은 AI가 도구를 쓸 때 자동으로 실행되는 스크립트입니다.
 
 ### 14.1 결함 주입 회귀 테스트 (형식적인 검사 방지)
 
-게이트가 있어도 실제로 문제를 잡지 못하면 소용이 없습니다. 그래서 `tools/fault-injection.ps1`이 임시 worktree(저장소의 임시 복사본)에 결함을 하나씩 넣고, 해당 게이트가 실제로 잡는지 확인합니다. 하네스 규칙을 바꾸면 이 도구를 돌립니다. `-Full`을 붙이면 빌드가 필요한 사례까지 돌립니다.
+게이트가 있어도 실제로 문제를 잡지 못하면 소용이 없습니다. 그래서 `tools/fault-injection.ps1`이 임시 worktree(저장소의 임시 복사본)에 결함을 하나씩 넣고, 해당 게이트가 실제로 잡는지 확인합니다. 하네스 규칙을 바꾸면 이 도구를 돌립니다. `-Full`을 붙이면 빌드가 필요한 사례까지 돌립니다. 등급 규칙은 사례 `tier-placement`(시나리오 수준과 테스트 위치가 어긋남)와 `tier-build`(등급 프로젝트의 컴파일 오류, `-Full`)가 확인합니다.
 
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/fault-injection.ps1

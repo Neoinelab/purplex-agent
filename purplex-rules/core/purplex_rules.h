@@ -27,6 +27,7 @@
 #define PURPLEX_RULES_KIND_LDAP_RULE_SET 1
 #define PURPLEX_RULES_KIND_RPC_RULE_SET 2
 #define PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET 3
+#define PURPLEX_RULES_KIND_LDAP_HOOK_CONFIG 4 /* 후킹 설정 문서. 만들기·해석 함수만 받습니다. */
 
 /* 판정 (int32_t). */
 #define PURPLEX_RULES_VERDICT_REJECTED 0
@@ -111,6 +112,11 @@ PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_result_kind(const Pur
 /* metadata.version 입니다. 없으면 NULL 입니다. */
 PURPLEX_RULES_API const char* PURPLEX_RULES_CALL
 purplex_rules_result_version(const PurplexRulesResult* result);
+
+/* metadata.updatedAt 의 ISO 8601 글자입니다. 정규화 결과는 값이 없던 문서도 기본 시각으로 채웁니다.
+   검증 결과에 값이 없거나, 거부됐거나, NULL 이면 NULL 입니다. */
+PURPLEX_RULES_API const char* PURPLEX_RULES_CALL
+purplex_rules_result_updated_at(const PurplexRulesResult* result);
 
 PURPLEX_RULES_API size_t PURPLEX_RULES_CALL purplex_rules_result_rule_count(const PurplexRulesResult* result);
 
@@ -245,3 +251,6 @@ PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_evaluate_rpc(
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
+
+/* LDAP-001 4.2절: 후킹 설정 문서. */
+#include "purplex_rules_hook_config.h"

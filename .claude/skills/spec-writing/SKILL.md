@@ -38,9 +38,10 @@ description: 동작을 바꾸는 중·대 변경을 시작할 때 코드보다 �
 ## 3. scenarios.md
 
 - AC마다 시나리오 하나 이상. 정상·거부·경계·장애(fail-open/closed) 경로.
-- 태그 줄: `@<ID>/S-NN` + 수준 하나(`@unit`/`@functional`/`@contract`/`@manual`) + 언어(`@csharp`/`@native`).
+- 태그 줄: `@<ID>/S-NN` + 수준 하나(`@unit`/`@feature`/`@contract`/`@integration`/`@functional`/`@manual`) + 언어(`@csharp`/`@native`).
   - hook 본체·주입·설치·실제 DC가 필요하면 `@manual`(실행은 사람, `docs/e2e-test-scenario.md`에 같은 ID 항목).
   - C#↔C++ 형식이면 `@contract`(양쪽 테스트 필요).
+  - 외부 시스템 하나와의 연동이면 `@integration`, 업무 사용 사례 하나를 끝까지 확인하면 `@functional`입니다. 어떤 외부 시스템에 연결하는지 스펙에 적습니다(`docs/harness-guide.md` 7.2절).
 - When은 하나, Then은 확인할 수 있는 결과만. 동시성 시나리오는 BR이 동시성을 명시했을 때만.
 - 각 절의 Gherkin 블록 앞에 이 절이 확인하는 것을 한두 문장으로 씁니다. Given/When/Then은 함수 이름보다 하는 일을 먼저 말로 적습니다.
 

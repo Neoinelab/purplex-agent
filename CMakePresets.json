@@ -22,14 +22,14 @@
       "configurePreset": "msvc-x64",
       "configuration": "Debug",
       "output": { "outputOnFailure": true },
-      "filter": { "exclude": { "label": "perf" } }
+      "filter": { "exclude": { "label": "^(perf|integration)$" } }
     },
     {
       "name": "release",
       "configurePreset": "msvc-x64",
       "configuration": "Release",
       "output": { "outputOnFailure": true },
-      "filter": { "exclude": { "label": "perf" } }
+      "filter": { "exclude": { "label": "^(perf|integration)$" } }
     },
     {
       "name": "perf",
@@ -38,6 +38,14 @@
       "configuration": "Release",
       "output": { "outputOnFailure": true },
       "filter": { "include": { "label": "perf" } }
+    },
+    {
+      "name": "integration",
+      "displayName": "integration test(Release, 라벨 integration만)",
+      "configurePreset": "msvc-x64",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "filter": { "include": { "label": "^integration$" } }
     }
   ]
 }

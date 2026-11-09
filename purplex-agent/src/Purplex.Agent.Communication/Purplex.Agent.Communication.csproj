@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core 포트의 구현(규칙 공유 메모리, 변경 알림, 이벤트 파이프). 참조는 Core뿐입니다. 매핑된 메모리 접근과 P/Invoke에 unsafe를 허용합니다. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
+  </ItemGroup>
+
+</Project>

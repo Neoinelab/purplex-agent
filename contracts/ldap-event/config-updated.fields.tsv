@@ -1,0 +1,9 @@
+Operation	config_updated
+User	SYSTEM
+Action	Allowed
+ConfigSequence	2
+DocumentHash	3d1d3adcb57f49f2
+RulesetHash	a9ee143f9e6e3aaa
+RuleCount	2
+NativeEventId	2
+Timestamp	1700000000100

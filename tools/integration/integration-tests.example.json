@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "timeoutSeconds": 600,
+  "values": {
+    "collector.url": "",
+    "portal.url": "",
+    "ldapChannels.objectPrefix": "Local\\PurplexIt",
+    "ldapChannels.pipePrefix": "PurplexIt",
+    "accounts.adminsName": "BUILTIN\\Administrators",
+    "accounts.systemName": "NT AUTHORITY\\SYSTEM",
+    "accounts.missingName": "PURPLEXIT\\no-such-group"
+  }
+}

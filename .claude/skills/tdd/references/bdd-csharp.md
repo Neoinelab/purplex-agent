@@ -25,7 +25,7 @@ public void Validate_AllowRuleWithoutAnyCondition_ReturnsError(string? action)
 }
 ```
 
-## 2. 기능 테스트 (`@functional`)
+## 2. feature 테스트 (`@feature`)
 
 feature 하나를 자동화 가능한 가장 깊은 경계까지 확인합니다: 실제 Core + 실제 어댑터를 조립하고 OS·원격 경계만 대체합니다.
 
@@ -66,7 +66,21 @@ C#↔C++ 형식(파이프 JSON, `rpc-rules.json` 줄, `/injection` 출력)은 �
 C# 쪽은 `ContractSamples.ReadText("rpc-event/allow-full.jsonl")`(Core.Tests의 `Contracts/`)로 읽어 기대 필드를 확인합니다.
 fixture를 바꾸는 것은 계약 변경입니다(`cross-boundary-contracts` Skill, 사람 승인).
 
-## 4. 체크리스트
+## 4. 등급 테스트 (`@integration`, `@functional`)
+
+외부 시스템을 쓰는 테스트입니다. 기본 `dotnet test`와 게이트가 돌리지 않으므로 `tools/run-integration-tests.ps1`로 돌립니다(`docs/harness-guide.md` 7.2절).
+
+| 요소 | 규칙 |
+| --- | --- |
+| 위치 | `@integration`은 `tests/Purplex.Agent.Integration.Tests/<시스템>/`, `@functional`은 `tests/Purplex.Agent.Functional.Tests/UseCases/`. 다른 곳에 두면 게이트 `spec-trace`가 실패합니다 |
+| 표시 | 다른 테스트처럼 `[Fact]`·`[Theory]`와 `[Trait("Scenario", ...)]`를 씁니다. 새 패키지와 `[SkippableFact]`는 쓰지 않습니다 |
+| 설정 값 | `IntegrationValues.Require("collector.url")`로 읽습니다. 값이 없으면 스크립트가 그 케이스를 건너뜀으로 분류합니다 |
+| 연결 실패 | 실패입니다. `catch`로 잡아 건너뜀으로 바꾸지 않습니다 |
+| 금지 | 서비스 등록, DLL 주입, LSASS 접근. 이런 시험은 `@manual`입니다 |
+
+새 설정 키는 같은 변경에서 `tools/integration/integration-tests.example.json`에 더합니다.
+
+## 5. 체크리스트
 
 - [ ] 시나리오 ID Trait이 있고, `tools/check-spec-trace.ps1`이 통과한다
 - [ ] When이 하나이고 Then이 관찰 가능한 결과만 본다

@@ -8,9 +8,10 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `rules/` | 규칙 JSON 문서(검증·정규화). PRD 부록 B 예시 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
 | `ldap-event/` | LDAP 이벤트 NDJSON 한 줄 | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
 | `rpc-event/` | RPC 이벤트 NDJSON 한 줄 | `purplex-rpc-tests` | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
-| `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼 | `purplex-hostkit-tests` | (네이티브 LDAP·RPC가 같은 헤더를 컴파일) |
-| `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests` |
+| `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼 | `Purplex.Agent.Core.Tests`(C# 쓰기) | `purplex-hostkit-tests`(읽기, LDAP·RPC가 같은 헤더를 컴파일) |
+| `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-rules-tests`(ABI로 만들기), `Purplex.Agent.Core.Tests`(P/Invoke로 만들기) | `purplex-rules-tests`(해석) |
 | `rpc-injection/` | `purplex-agent injection` 출력 | `purplex-rpc-tests` | `Purplex.Agent.Core.Tests`(InjectionScanReader) |
+| `test-report/` | 네이티브 테스트의 케이스별 결과 NDJSON 한 줄(HAR-002) | `purplex-hostkit-tests` | (C#이 아니라 PowerShell `tools/tests/Test-RunIntegrationTests.ps1`이 읽음) |
 
 규칙
 
@@ -18,3 +19,29 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 - 테스트는 실행 위치에서 위로 올라가며 이 폴더를 찾습니다(C# `ContractSamples`, C++ `purplex-hostkit/core/contract_samples.h`).
 - 이 폴더를 바꾸면 `tools/run-gates.ps1`이 양쪽 테스트(ctest 대상 + `Purplex.Agent.Core.Tests`)를 함께 돌립니다(`tools/gates/AffectedTargets.ps1`).
 - 폴더와 fixture는 각 Phase에서 그 계약을 구현할 때 추가합니다.
+
+## LDAP-001 예시 파일 (Phase 2a)
+
+값은 제품 코드를 쓰지 않고 스펙 `docs/specs/LDAP-001-ldap-channels/spec.md`의 바이트 배치 표만으로 계산했습니다. 파이썬으로 FNV-1a 64와 바이트 배치를 직접 계산했고, 같은 값을 따로 쓴 C++ 기준 구현으로도 확인했습니다. 값을 바꾸면 계약 변경이므로 스펙과 사람 승인이 필요합니다.
+
+`shared-rule-memory/`
+
+- `sample-seq1.hex`: 문서 1(`sample-seq1.doc`)을 일련번호 1로 처음 쓴 직후의 머리말 128바이트입니다. 소문자 16진수이고 줄마다 16바이트이며, 읽을 때 줄바꿈은 무시합니다.
+- `sample-seq2.hex`: 위 상태에서 문서 2(`sample-seq2.doc`)를 일련번호 2로 이어 쓴 직후의 머리말입니다. 칸 0 정보는 문서 2, 칸 1 정보는 문서 1이 남아 있습니다.
+- 쓰는 쪽 테스트는 문서 1을 쓴 뒤 머리말이 seq1.hex와, 이어서 문서 2를 쓴 뒤 seq2.hex와 같은지 봅니다. 확인 주기는 1, 줄 상한은 65536입니다.
+- 읽는 쪽은 머리말 뒤 칸 위치에 `.doc`을 놓고 읽습니다. seq1은 위치 1048704, seq2는 위치 128입니다.
+- `layout.tsv`: 줄마다 `<이름>` 탭 `<값>`입니다. 머리말과 칸의 크기·위치 표입니다.
+
+`hook-config/`
+
+- `offsets.tsv`: 함수 위치 16개입니다. 줄 순서가 BR-19의 키 순서이고 마지막 값은 4294967295(상한)입니다.
+- `log-path.txt`: 로그 경로 한 줄(`C:\ProgramData\PurpleXAgent\ldap-hook.log`)입니다.
+- `<문서>.hook-config.json`: 위 입력과 `rules/`의 정규화 문서로 만든 후킹 설정 문서입니다. `.hook-config.hash`는 그 문서 전체의 FNV-1a 64(16자리 소문자 16진수)입니다.
+- `reject-*.json`과 `.errors.txt`: 해석을 거부해야 하는 문서와 기대 오류 목록(줄마다 오류 하나)입니다. `reject-order`와 `reject-space`의 offset은 입력과 정상 문서가 처음 달라지는 바이트 위치입니다.
+
+`ldap-event/`
+
+- `<id>.jsonl`: 이벤트 줄 한 줄(끝 줄바꿈 하나)입니다. 읽는 쪽은 끝 줄바꿈을 지운 뒤 비교합니다.
+- `<id>.fields.tsv`: 줄을 만든 필드 값입니다. 줄마다 `<키>` 탭 `<값>`이고, 줄 순서가 `.jsonl`의 키 순서입니다.
+- 문자열 값은 역슬래시 두 개(역슬래시 하나), `\n`(줄바꿈), `\t`(탭), `\u00xx`(제어 문자)만 풀어 읽습니다.
+- `Attributes`는 이름을 `|`로 잇고, 빈 값은 빈 목록입니다. `RulesetHash`와 `DocumentHash`는 16자리 소문자 16진수이고 `RulesetHash`의 빈 값은 해시 없음입니다. 불리언은 `true`/`false`입니다.

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Purplex.Agent.Core.Rules;
 
@@ -10,6 +11,7 @@ internal sealed unsafe class PurplexRulesResultReader
     private readonly delegate* unmanaged[Cdecl]<nint, nuint, byte*> _warning;
     private readonly delegate* unmanaged[Cdecl]<nint, int> _kind;
     private readonly delegate* unmanaged[Cdecl]<nint, byte*> _version;
+    private readonly delegate* unmanaged[Cdecl]<nint, byte*> _updatedAt;
     private readonly delegate* unmanaged[Cdecl]<nint, nuint> _ruleCount;
     private readonly delegate* unmanaged[Cdecl]<nint, nuint> _lookupCount;
     private readonly delegate* unmanaged[Cdecl]<nint, nuint, byte*> _lookupName;
@@ -24,6 +26,7 @@ internal sealed unsafe class PurplexRulesResultReader
         _warning = (delegate* unmanaged[Cdecl]<nint, nuint, byte*>)Export(module, "purplex_rules_result_warning");
         _kind = (delegate* unmanaged[Cdecl]<nint, int>)Export(module, "purplex_rules_result_kind");
         _version = (delegate* unmanaged[Cdecl]<nint, byte*>)Export(module, "purplex_rules_result_version");
+        _updatedAt = (delegate* unmanaged[Cdecl]<nint, byte*>)Export(module, "purplex_rules_result_updated_at");
         _ruleCount = (delegate* unmanaged[Cdecl]<nint, nuint>)Export(module, "purplex_rules_result_rule_count");
         _lookupCount = (delegate* unmanaged[Cdecl]<nint, nuint>)Export(module, "purplex_rules_result_lookup_count");
         _lookupName = (delegate* unmanaged[Cdecl]<nint, nuint, byte*>)Export(module, "purplex_rules_result_lookup_name");
@@ -47,6 +50,13 @@ internal sealed unsafe class PurplexRulesResultReader
 
     public RuleSummary ReadSummary(nint result) =>
         new((RuleKind)_kind(result), Marshal.PtrToStringUTF8((nint)_version(result)), (int)_ruleCount(result));
+
+    /// <summary>
+    /// 정규화 결과의 요약. updatedAt은 DLL이 준 ISO 8601 글자를 해석한 값이다. 규칙 문서를 C#에서 다시 읽지 않는다(BR-99).
+    /// 검증 결과의 요약에는 싣지 않는다. 검증은 문서 머리말만 보여 주는 용도라서다.
+    /// </summary>
+    public RuleSummary ReadNormalizedSummary(nint result) =>
+        ReadSummary(result) with { UpdatedAt = ParseUpdatedAt(Marshal.PtrToStringUTF8((nint)_updatedAt(result))) };
 
     public IReadOnlyList<RuleLookup> ReadLookups(nint result)
     {
@@ -75,6 +85,12 @@ internal sealed unsafe class PurplexRulesResultReader
     }
 
     public ulong ReadHash(nint result) => _hash(result);
+
+    private static DateTimeOffset? ParseUpdatedAt(string? text) =>
+        text is not null
+        && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+            ? parsed
+            : null;
 
     /// <summary>내보내기가 없으면 EntryPointNotFoundException을 그대로 올려 호출자가 한 문구로 감싼다.</summary>
     private static void* Export(nint module, string name) => (void*)NativeLibrary.GetExport(module, name);

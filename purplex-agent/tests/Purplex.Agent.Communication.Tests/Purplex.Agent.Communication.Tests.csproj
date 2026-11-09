@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Communication 프로젝트의 순수 로직 테스트(줄 나누기, 파이프 재시도). 실제 파이프·공유 메모리는 Integration.Tests가 맡습니다. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
+    <ProjectReference Include="..\..\src\Purplex.Agent.Communication\Purplex.Agent.Communication.csproj" />
+  </ItemGroup>
+
+  <!-- Core.Tests의 시계·로그 대역을 링크해서 씁니다(테스트 프로젝트끼리 참조하지 않음). -->
+  <ItemGroup>
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ManualTimeProvider.cs" Link="Linked\ManualTimeProvider.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

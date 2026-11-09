@@ -2,7 +2,7 @@
 
 이 문서는 규칙 판정 엔진의 동작을 테스트할 수 있는 예로 적습니다. 동작 규칙은 같은 폴더의 `spec.md`에 있고, 이 문서는 그 규칙의 입력과 기대 결과를 보여 줍니다.
 
-규칙: 시나리오마다 첫 줄 태그에 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@native`)를 적습니다.
+규칙: 시나리오마다 첫 줄 태그에 ID 하나, 검증 수준 하나(`@unit` / `@feature` / `@contract` / `@manual`), 언어(`@native`)를 적습니다.
 When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다. 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장).
 
 - 테스트는 모두 `purplex-rules-tests`(`purplex-rules/tests/`)에 있습니다. 표기는 `PURPLEX_TEST` / `check_that`이고, 함수 바로 위에 `// Scenario: RULE-002/S-NN`을 적습니다. "ABI로"는 `purplex_rules_*` 내보내기 함수를 부른다는 뜻입니다. "코어로"는 테스트 exe가 직접 링크한 순수 코어를 부른다는 뜻입니다.
@@ -35,7 +35,7 @@ When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다. �
 | --- | --- | --- |
 | `@unit @native` | 35 | S-01, S-03~S-32, S-36, S-39, S-40, S-41 |
 | `@contract @native` | 1 | S-02 |
-| `@functional @native` | 5 | S-33, S-34, S-35, S-37, S-38 |
+| `@feature @native` | 5 | S-33, S-34, S-35, S-37, S-38 |
 | 합계 | 41 | |
 
 ## 1. 정책 컴파일과 조회
@@ -721,7 +721,7 @@ Feature: 원본과 같은 판정은 그대로 두고, PRD가 일부러 바꾼 �
 Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같은 결과를 내며, 어떤 요청에도 죽지 않는다
 
   # 위치: purplex-rules-tests (테스트 안의 전수 비교 기준 구현과 비교)
-  @RULE-002/S-33 @functional @native
+  @RULE-002/S-33 @feature @native
   Scenario: 무작위 정책·요청에서 판정은 전수 비교와 같다
     Given 시드 20261105로 만든 정책 200개(각 규칙 1~64개, 작은 값 묶음에서 고른 조건으로 겹침이 잦게, LDAP·RPC 반반)와 정책마다 요청 500개, 그리고 규칙 8,192개 정책 하나와 요청 2,000개
     When 엔진과 기준 구현(모든 규칙을 차례로 BR-7~37대로 비교하는 테스트 코드)으로 각각 판정한다
@@ -729,14 +729,14 @@ Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같�
     And 엔진의 SID 제공 콜백 함수 호출은 요청마다 0 또는 1번이다
 
   # 위치: purplex-rules-tests (전역 operator new를 바꿔 세는 테스트, 코어를 정적으로 링크)
-  @RULE-002/S-34 @functional @native
+  @RULE-002/S-34 @feature @native
   Scenario: 판정 함수는 힙 할당을 하지 않는다
     Given 규칙 8,192개 LDAP 정책과 RPC 정책, 그리고 조건식 해석·글자 비교 대체·SID 제공 콜백 함수·IPv6·면제를 모두 거치는 요청 묶음
     When 할당 횟수를 0으로 두고 각 요청을 10,000번 판정한다
     Then 판정 동안 할당 횟수는 0이다
 
   # 위치: purplex-rules-tests (ctest 라벨 perf, Release, 게이트 제외)
-  @RULE-002/S-35 @functional @native
+  @RULE-002/S-35 @feature @native
   Scenario Outline: 규칙 8,192개에서의 판정 시간
     Given 규칙 8,192개의 합성 <kind> 정책(<mix>)과 서로 다른 요청 1,000개, 그룹 50개를 바로 돌려주는 SID 제공 콜백 함수
     When 요청 1,000개를 100번 돌려 판정한다
@@ -785,14 +785,14 @@ Feature: 판정 엔진은 빠르고, 할당하지 않고, 동시에 써도 같�
     # SID 제공 콜백 함수 계약(BR-42)은 예외를 내보내지 않는 것이며, 이 시나리오는 계약을 어긴 SID 제공 콜백 함수에도 판정 함수가 안전함을 보인다. SEH(접근 위반)는 다루지 않는다(AGT-001 Q10).
 
   # 위치: purplex-rules-tests (std::thread 8개)
-  @RULE-002/S-37 @functional @native
+  @RULE-002/S-37 @feature @native
   Scenario: 한 정책을 여러 스레드가 동시에 판정해도 결과가 같다
     Given 규칙 8,192개 LDAP 정책 하나와 요청 1,000개, 각 요청을 한 스레드에서 판정한 기대 결과
     When 스레드 8개가 같은 정책으로 요청 1,000개를 서로 다른 순서로 각각 100번 판정한다
     Then 모든 판정이 기대 결과와 같고 테스트 프로세스가 비정상 종료하지 않는다
 
   # 위치: purplex-rules-tests (Release에서 시간 측정)
-  @RULE-002/S-38 @functional @native
+  @RULE-002/S-38 @feature @native
   Scenario Outline: 크거나 깨진 요청 값에도 정해진 결과를 돌려준다
     Given B.1 예시 규칙을 모두 합친 LDAP 정책과 <request>
     When 판정한다

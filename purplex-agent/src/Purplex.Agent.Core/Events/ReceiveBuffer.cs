@@ -1,0 +1,83 @@
+namespace Purplex.Agent.Core.Events;
+
+/// <summary>
+/// 파이프 읽기와 처리 사이의 버퍼(BR-80). 가득 차면 새 이벤트를 버려 파이프 읽기가 멈추지 않게 한다.
+/// 적재량이 용량의 90% 아래로 내려가야 가득 참 표시를 끈다. 경계에서 켜짐과 꺼짐이 번갈지 않게 하려는 것이다.
+/// </summary>
+public sealed class ReceiveBuffer
+{
+    private readonly object _gate = new();
+    private readonly Queue<LdapEventEntry> _items = new();
+    private readonly int _capacity;
+    private long _droppedCount;
+    private bool _queueFull;
+
+    public ReceiveBuffer(int capacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
+        _capacity = capacity;
+    }
+
+    public int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _items.Count;
+            }
+        }
+    }
+
+    public long DroppedCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _droppedCount;
+            }
+        }
+    }
+
+    public bool QueueFull
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _queueFull;
+            }
+        }
+    }
+
+    public bool TryAdd(LdapEventEntry entry)
+    {
+        lock (_gate)
+        {
+            if (_items.Count >= _capacity)
+            {
+                _droppedCount++;
+                _queueFull = true;
+                return false;
+            }
+
+            _items.Enqueue(entry);
+            return true;
+        }
+    }
+
+    public bool TryTake(out LdapEventEntry? entry)
+    {
+        lock (_gate)
+        {
+            var taken = _items.TryDequeue(out entry);
+            if (_queueFull && (long)_items.Count * 10 < (long)_capacity * 9)
+            {
+                _queueFull = false;
+            }
+
+            return taken;
+        }
+    }
+}

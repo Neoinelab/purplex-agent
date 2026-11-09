@@ -1,0 +1,8 @@
+Operation	config_rejected
+User	SYSTEM
+Action	Allowed
+ConfigSequence	3
+DocumentHash	3d1d3adcb57f49f2
+Reason	문서 해시가 머리말과 다릅니다
+NativeEventId	3
+Timestamp	1700000000200

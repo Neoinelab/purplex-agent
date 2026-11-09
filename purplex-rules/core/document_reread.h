@@ -30,4 +30,7 @@ struct RereadDocument {
 
 RereadDocument reread_keeping_model(std::span<const std::uint8_t> document, std::int32_t expected_kind);
 
+// 입력이 다시 만든 바이트와 다르면 그 첫 위치를 담은 거부 사유를, 같으면 빈 문자열을 돌려준다.
+std::string canonical_mismatch(std::span<const std::uint8_t> document, const std::string& rebuilt);
+
 } // namespace purplex_rules

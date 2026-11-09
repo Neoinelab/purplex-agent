@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- integration·functional test가 함께 쓰는 설정 값 읽기. 테스트가 없는 클래스 라이브러리이고 제품 프로젝트는 참조하지 않습니다(HAR-002 BR-6·BR-11). -->
+
+</Project>

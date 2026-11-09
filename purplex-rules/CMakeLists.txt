@@ -43,6 +43,8 @@ add_library(purplex-rules-core STATIC
     core/ldap_decide.cpp
     core/rpc_decide.cpp
     core/policy_evaluate.cpp
+    core/hook_config_format.cpp
+    core/hook_config.cpp
 )
 target_include_directories(purplex-rules-core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/core")
 target_compile_options(purplex-rules-core PRIVATE /WX)
@@ -51,6 +53,7 @@ add_library(purplex-rules SHARED
     core/rules_exports.cpp
     core/result_exports.cpp
     core/policy_exports.cpp
+    core/hook_config_exports.cpp
 )
 target_include_directories(purplex-rules PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/core")
 target_link_libraries(purplex-rules PRIVATE purplex-rules-core)

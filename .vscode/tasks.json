@@ -87,6 +87,22 @@
       "problemMatcher": []
     },
     {
+      "label": "integration: 전체",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/run-integration-tests.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "integration: C#만",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/run-integration-tests.ps1", "-Target", "csharp"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
       "label": "harness: 도구 자체 테스트",
       "type": "process",
       "command": "powershell.exe",

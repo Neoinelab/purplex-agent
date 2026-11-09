@@ -4,7 +4,7 @@
 
 시나리오는 다음 규칙으로 적습니다.
 
-- 시나리오마다 첫 줄 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@csharp` / `@native`)로 이루어집니다.
+- 시나리오마다 첫 줄 태그는 ID 하나, 검증 수준 하나(`@unit` / `@feature` / `@contract` / `@manual`), 언어(`@csharp` / `@native`)로 이루어집니다.
 - When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다.
 - 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳을 가리킵니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
 
@@ -28,9 +28,9 @@ Examples 표 안의 표기는 다음과 같이 읽습니다.
 | 수준 | 수 | 시나리오 |
 | --- | --- | --- |
 | `@unit @native` | 40 | S-01~S-37, S-40, S-49, S-50 |
-| `@functional @native` | 2 | S-38, S-39 |
+| `@feature @native` | 2 | S-38, S-39 |
 | `@contract` (C#·C++ 양쪽) | 3 | S-44, S-45, S-46 |
-| `@functional @csharp` | 4 | S-41, S-42, S-43, S-47 |
+| `@feature @csharp` | 4 | S-41, S-42, S-43, S-47 |
 | `@unit @csharp` | 1 | S-48 |
 | 합계 | 50 | |
 
@@ -807,7 +807,7 @@ Feature: 후킹 DLL은 에이전트가 정규화한 바로 그 바이트만 적�
 Feature: 규칙 해석 DLL은 어떤 입력에도 멈추거나 죽지 않는다 (LSASS 안 안전)
 
   # 위치: purplex-rules-tests (고정 시드 변형 퍼저, Release 게이트에서 60초 안)
-  @RULE-001/S-38 @functional @native
+  @RULE-001/S-38 @feature @native
   Scenario: 고정 시드 퍼징
     Given 시드 20261104로 contracts/rules/의 모든 .json fixture를 뒤집기·삭제·복제·삽입·자르기로 변형하고 무작위 바이트를 섞은 입력 50,000개(각 0~1,048,700바이트)
     When 입력마다 validate(기대 kind 0~3을 차례로), normalize(문맥), 재읽기(기대 kind 1, 2)를 한다
@@ -817,7 +817,7 @@ Feature: 규칙 해석 DLL은 어떤 입력에도 멈추거나 죽지 않는다 
     And 테스트 프로세스가 비정상 종료하지 않고 입력 하나가 1초를 넘지 않는다
 
   # 위치: purplex-rules-tests (Release에서 시간 측정)
-  @RULE-001/S-39 @functional @native
+  @RULE-001/S-39 @feature @native
   Scenario Outline: 최악 입력도 1초 안에 끝난다
     Given 입력 "<input>"
     When validate, normalize(문맥), 재읽기를 각각 한 번 한다
@@ -857,7 +857,7 @@ Feature: 규칙 해석 DLL은 어떤 입력에도 멈추거나 죽지 않는다 
 Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이트 그대로 받는다
 
   # 위치: Purplex.Agent.Core.Tests Features/ (실제 purplex-rules.dll + Infrastructure 래퍼)
-  @RULE-001/S-41 @functional @csharp
+  @RULE-001/S-41 @feature @csharp
   Scenario Outline: 검증 결과에 경고·요약·조회 목록이 실린다
     Given fixture "<fixture>"의 바이트와 기대 kind <kind>
     When 래퍼로 검증한다
@@ -869,7 +869,7 @@ Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이�
       | extra/ldap-warnings.json | Any | 통과, 경고는 extra/ldap-warnings.warnings.txt의 줄들과 같음 |
 
   # 위치: Purplex.Agent.Core.Tests Features/
-  @RULE-001/S-42 @functional @csharp
+  @RULE-001/S-42 @feature @csharp
   Scenario Outline: 정규화 결과의 바이트·해시와 기본 시각
     Given fixture "<fixture>", 문맥의 SID 표, 기본 시각 <default>
     When 래퍼로 정규화한다
@@ -880,7 +880,7 @@ Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이�
       | rpc-empty.json | 2026-11-04T09:00:00.999+09:00 | 정규화 바이트는 rpc-empty.canonical.json과 같음(updatedAt "2026-11-04T00:00:00Z") |
 
   # 위치: Purplex.Agent.Core.Tests Features/
-  @RULE-001/S-43 @functional @csharp
+  @RULE-001/S-43 @feature @csharp
   Scenario: DLL이 돌려준 호출 실패 상태는 문서 거부가 아니라 오류다
     Given ldap-empty.json 바이트와 ("CORP\A" → "not-a-sid") 한 줄인 SID 표
     When 래퍼로 정규화한다
@@ -901,7 +901,7 @@ Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이�
       | 9999-12-31T23:59:59.9999999Z | 253402300799 |
 
   # 위치: Purplex.Agent.Service.Tests Features/ValidateCommandFeature.cs (명령 진입점을 프로세스 안에서 호출)
-  @RULE-001/S-47 @functional @csharp
+  @RULE-001/S-47 @feature @csharp
   Scenario Outline: validate 명령은 경고 줄을 더하고 종료 코드는 그대로다
     Given 임시 폴더에 내용이 "<content>"인 파일 rules.json
     When "validate <rules.json 경로>"로 실행한다

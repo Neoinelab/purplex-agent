@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 업무 사용 사례 하나를 끝까지 확인하는 functional test. 기본 dotnet test는 돌리지 않습니다(HAR-002 BR-8·BR-9). 지금은 코드 구조만 있습니다. -->
+  <PropertyGroup Condition="'$(PurplexRunTierTests)' != 'true'">
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
+    <ProjectReference Include="..\..\src\Purplex.Agent.Infrastructure\Purplex.Agent.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Purplex.Agent.Service\Purplex.Agent.Service.csproj" />
+    <ProjectReference Include="..\Purplex.Agent.TestEnvironment\Purplex.Agent.TestEnvironment.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,3 @@
+{"name":"symbol_server_answers","status":"pass","elapsedMs":340,"message":""}
+{"name":"collector_accepts_event","status":"skip","elapsedMs":0,"message":"[integration-skip] 설정 값이 없습니다: collector.url (PURPLEX_IT_COLLECTOR_URL)"}
+{"name":"portal_returns_rules","status":"fail","elapsedMs":1200,"message":"check failed: portal_tests.cpp(42): path == \"C:\\temp\""}

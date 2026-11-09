@@ -23,7 +23,7 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 | T02-tests | `test-engineer` | 스펙(approved) | 테스트 + `20-agent-outputs/tests.md` | 올바른 이유의 red, 시나리오 ID, spec-trace 통과 |
 | T03a-core | `core-engineer` | 스펙, tests.md | `core.md` | Core 테스트 green |
 | T03b-native | `native-engineer` | 스펙, tests.md | `native.md` | 네이티브 테스트 green (T03a와 병렬 가능) |
-| T04-adapter | `adapter-engineer` | 스펙, tests.md, core.md | `adapter.md` | 어댑터·기능 테스트 green |
+| T04-adapter | `adapter-engineer` | 스펙, tests.md, core.md | `adapter.md` | 어댑터·feature 테스트 green |
 | T05-gate | `quality-gate` | 작업 트리 | `30-review/gate.md` | PASS |
 | T06-review | `code-reviewer` | gate PASS, 스펙 | `final/review-report.md` | 확정 Blocker·Major 0 |
 | T07-final | 메인 세션 | 전 산출물 | `final/summary.md` | 증거 / 미검증 / 승인 필요 구분 |

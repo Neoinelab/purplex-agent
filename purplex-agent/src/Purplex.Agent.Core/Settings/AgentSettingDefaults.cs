@@ -5,6 +5,12 @@ public static class AgentSettingDefaults
 {
     /// <summary>MetricsPort 기본값. Production 프로필은 배포 프로필 파일이 0으로 덮는다.</summary>
     public const int MetricsPort = 9101;
+    public const int PipeEventBufferCapacity = 8192;
+    public const int MaxQueueItems = 100000;
+    public const int MaxEventsPerSecond = 0;
+    public const int NativeEventQueueMaxLines = 65536;
+    public const int RuleCheckIntervalSec = 1;
+    public const int LdapRuleApplyTimeoutSec = 10;
 
     public static AgentSettings For(SettingsContext context) => new()
     {
@@ -18,5 +24,11 @@ public static class AgentSettingDefaults
         LogLevel = AgentLogLevel.Information,
         LogPath = Path.Combine(context.ProgramDataDirectory, "logs", "agent-.log"),
         MetricsPort = MetricsPort,
+        PipeEventBufferCapacity = PipeEventBufferCapacity,
+        MaxQueueItems = MaxQueueItems,
+        MaxEventsPerSecond = MaxEventsPerSecond,
+        NativeEventQueueMaxLines = NativeEventQueueMaxLines,
+        RuleCheckIntervalSec = RuleCheckIntervalSec,
+        LdapRuleApplyTimeoutSec = LdapRuleApplyTimeoutSec,
     };
 }

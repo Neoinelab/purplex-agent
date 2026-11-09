@@ -1,0 +1,1 @@
+kind: 후킹 설정 문서가 아닙니다 (LdapRuleSet)

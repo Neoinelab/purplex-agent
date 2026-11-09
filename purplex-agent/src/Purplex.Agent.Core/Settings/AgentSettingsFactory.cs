@@ -8,6 +8,8 @@ public static class AgentSettingsFactory
         var defaults = AgentSettingDefaults.For(context);
         var reader = new SettingValueReader(values);
 
+        var interval = reader.IntAtLeast(SettingKeys.RuleCheckIntervalSec, defaults.RuleCheckIntervalSec, 1);
+
         var settings = new AgentSettings
         {
             AgentId = reader.AgentId(defaults.AgentId),
@@ -20,6 +22,12 @@ public static class AgentSettingsFactory
             LogLevel = reader.Enumeration(SettingKeys.LogLevel, defaults.LogLevel),
             LogPath = reader.FullPath(SettingKeys.LogPath, defaults.LogPath),
             MetricsPort = reader.Port(SettingKeys.MetricsPort, defaults.MetricsPort),
+            PipeEventBufferCapacity = reader.IntAtLeast(SettingKeys.PipeEventBufferCapacity, defaults.PipeEventBufferCapacity, 1),
+            MaxQueueItems = reader.IntAtLeast(SettingKeys.MaxQueueItems, defaults.MaxQueueItems, 1),
+            MaxEventsPerSecond = reader.IntAtLeast(SettingKeys.MaxEventsPerSecond, defaults.MaxEventsPerSecond, 0),
+            NativeEventQueueMaxLines = reader.IntAtLeast(SettingKeys.NativeEventQueueMaxLines, defaults.NativeEventQueueMaxLines, 1),
+            RuleCheckIntervalSec = interval,
+            LdapRuleApplyTimeoutSec = reader.IntGreaterThan(SettingKeys.LdapRuleApplyTimeoutSec, defaults.LdapRuleApplyTimeoutSec, interval),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

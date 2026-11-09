@@ -49,6 +49,17 @@ function Invoke-CsTestGate
 	New-GateResult @{ Gate = $Gate; Target = $Project; Status = 'fail'; Summary = "$failedLine".Trim(); Owner = $owner; Detail = (Get-Tail $relevant 60) }
 }
 
+# 등급 프로젝트는 컴파일만 확인합니다. dotnet test 를 부르면 IsTestProject=false 라 빌드도 안 하고 성공합니다(HAR-002 BR-17·BR-19).
+function Invoke-CsBuildGate
+{
+	param([string]$Root, [string]$Project)
+	$dir = Join-Path $Root $Project
+	if (-not (Test-Path -LiteralPath $dir)) { return }
+	$out = & dotnet build $dir --nologo 2>&1 | ForEach-Object { "$_" }
+	if ($LASTEXITCODE -eq 0) { return New-GateResult @{ Gate = 'build'; Target = $Project; Status = 'pass'; Summary = '빌드만 (등급 테스트는 tools/run-integration-tests.ps1)'; Owner = 'test-engineer' } }
+	New-GateResult @{ Gate = 'build'; Target = $Project; Status = 'fail'; Summary = 'dotnet 빌드 실패'; Owner = 'test-engineer'; Detail = (Get-Tail ($out | Where-Object { $_ -match 'error' }) 30) }
+}
+
 function Initialize-CMake
 {
 	param([string]$CMake, [string]$Root)
@@ -211,6 +222,7 @@ function Invoke-Gates
 		if (& $want 'tests') { Invoke-NativePrerequisites $root @($t.NativePrerequisites) }
 		if ((& $want 'architecture') -and $t.Architecture) { Invoke-CsTestGate $root 'purplex-agent/tests/Purplex.Agent.Architecture.Tests' 'architecture' }
 		if (& $want 'tests') { foreach ($p in $t.CsTests) { Invoke-CsTestGate $root $p 'tests' } }
+		if (& $want 'build') { foreach ($p in $t.CsBuilds) { Invoke-CsBuildGate $root $p } }
 		if ((& $want 'tests') -or (& $want 'build')) { Invoke-NativeGates $root $t }
 	}
 	finally { Pop-Location }

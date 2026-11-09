@@ -88,6 +88,44 @@ internal sealed class SettingValueReader
         return fallback;
     }
 
+    public int IntAtLeast(string key, int fallback, int minimum)
+    {
+        if (!TryGet(key, out var value))
+        {
+            return fallback;
+        }
+
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= minimum)
+        {
+            return number;
+        }
+
+        Reject(key, value, $"{minimum.ToString(CultureInfo.InvariantCulture)} 이상의 정수");
+        return fallback;
+    }
+
+    /// <summary>다른 키(기준)보다 커야 하는 정수. 값 하나가 아니라 두 키의 관계가 틀린 경우라 허용 문구에 기준 값을 보인다.</summary>
+    public int IntGreaterThan(string key, int fallback, int baseline)
+    {
+        var present = TryGet(key, out var text);
+        if (present && !int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
+        {
+            // 숫자가 아니면 관계가 아니라 값 자체가 틀렸으므로 기준 값을 보이지 않는다.
+            Reject(key, text, $"{SettingKeys.RuleCheckIntervalSec}보다 큰 정수");
+            return fallback;
+        }
+
+        var number = present ? int.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) : fallback;
+        if (number > baseline)
+        {
+            return number;
+        }
+
+        var shown = present ? text : number.ToString(CultureInfo.InvariantCulture);
+        Reject(key, shown, $"{SettingKeys.RuleCheckIntervalSec}({baseline.ToString(CultureInfo.InvariantCulture)})보다 큰 정수");
+        return fallback;
+    }
+
     private bool TryGet(string key, out string value)
     {
         var found = _values.TryGetValue(SettingKeys.Prefix + key, out var text);

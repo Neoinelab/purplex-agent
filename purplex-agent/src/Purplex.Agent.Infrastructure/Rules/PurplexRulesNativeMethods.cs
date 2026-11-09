@@ -21,6 +21,7 @@ internal sealed unsafe class PurplexRulesNativeMethods
     private readonly delegate* unmanaged[Cdecl]<nint, nuint, byte*> _error;
     private readonly delegate* unmanaged[Cdecl]<nint, void> _free;
     private readonly delegate* unmanaged[Cdecl]<PurplexRulesNormalizeInput*, nint*, int> _normalize;
+    private readonly delegate* unmanaged[Cdecl]<PurplexRulesHookInput*, nint*, int> _hookConfigBuild;
 
     public PurplexRulesNativeMethods(NativeModuleHandle module, string libraryPath)
     {
@@ -34,6 +35,7 @@ internal sealed unsafe class PurplexRulesNativeMethods
             _error = (delegate* unmanaged[Cdecl]<nint, nuint, byte*>)NativeLibrary.GetExport(raw, "purplex_rules_result_error");
             _free = (delegate* unmanaged[Cdecl]<nint, void>)NativeLibrary.GetExport(raw, "purplex_rules_result_free");
             _normalize = (delegate* unmanaged[Cdecl]<PurplexRulesNormalizeInput*, nint*, int>)NativeLibrary.GetExport(raw, "purplex_rules_normalize");
+            _hookConfigBuild = (delegate* unmanaged[Cdecl]<PurplexRulesHookInput*, nint*, int>)NativeLibrary.GetExport(raw, "purplex_rules_hook_config_build");
             Results = new PurplexRulesResultReader(raw);
         }
         catch (EntryPointNotFoundException ex)
@@ -97,6 +99,27 @@ internal sealed unsafe class PurplexRulesNativeMethods
             }
 
             NativeMemory.Free(table);
+        }
+    }
+
+    /// <summary>후킹 설정 문서 만들기 호출. 함수 위치는 16개 그대로, 로그 경로는 NUL 종료 UTF-8로 넘긴다.</summary>
+    public int BuildHookConfig(ReadOnlySpan<byte> ruleSet, ReadOnlySpan<uint> offsets, ReadOnlySpan<byte> logPathUtf8, out nint result)
+    {
+        fixed (byte* ruleBytes = ruleSet)
+        fixed (uint* offsetValues = offsets)
+        fixed (byte* logBytes = logPathUtf8)
+        {
+            var input = new PurplexRulesHookInput
+            {
+                RuleSetBytes = ruleBytes,
+                RuleSetLength = (nuint)ruleSet.Length,
+                LogPath = logBytes,
+                Offsets = offsetValues,
+            };
+            nint produced = 0;
+            var status = _hookConfigBuild(&input, &produced);
+            result = produced;
+            return status;
         }
     }
 
