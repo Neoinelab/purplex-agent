@@ -117,6 +117,9 @@ $t = Targets 'contracts/rules/basic.json'
 Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') '규칙 fixture는 규칙·두 DLL 테스트'
 $t = Targets 'contracts/shared-rule-memory/layout.bin'
 Assert-Set $t.NativeTests @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') '공유 메모리 fixture는 hostkit·두 DLL 테스트'
+$t = Targets 'contracts/hook-config/offsets.tsv'
+Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests') '후킹 설정 fixture는 만드는 쪽 규칙 테스트와 LDAP 테스트'
+Assert-Set $t.CsTests @(& $cs 'Core') '후킹 설정 fixture는 C# Core 테스트'
 Assert-True ((Targets 'contracts/new-kind/x.txt').NativeTests.Count -eq 4) '모르는 fixture 폴더는 네이티브 테스트 전부'
 
 # ---- 전체 ----
@@ -124,6 +127,37 @@ $t = Targets -All
 Assert-True ($t.CsTests.Count -eq 4 -and $t.Architecture -and $t.NativeTests.Count -eq 4 -and $t.SpecTrace -and $t.MetricsFull -and $t.TestIntegrity -and $t.CleanroomFull) '-All은 전 테스트·전 메트릭·추적·무결성·clean-room'
 Assert-True ($t.ScriptChecks -contains 'tools/check-native-design.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-RunGates.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckCleanroom.ps1') '-All은 네이티브 설계와 도구 테스트 포함'
 Assert-True ($t.ScriptChecks -contains 'tools/check-doc-wording.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckDocWording.ps1') '-All은 쉬운 말 검사와 그 테스트 포함'
+
+# ---- HAR-002 등급 프로젝트 ----
+$tier = { param($n) "purplex-agent/tests/Purplex.Agent.$n" }
+$integrationAndFunctional = @((& $tier 'Integration.Tests'), (& $tier 'Functional.Tests'))
+
+# Scenario: HAR-002/S-06 등급 프로젝트 파일이 바뀌면 테스트가 아니라 빌드 대상이 된다
+$tierRows = @(
+	@('purplex-agent/tests/Purplex.Agent.Integration.Tests/XTests.cs', @(), @((& $tier 'Integration.Tests'))),
+	@('purplex-agent/tests/Purplex.Agent.Functional.Tests/UseCases/X.cs', @(), @((& $tier 'Functional.Tests'))),
+	@('purplex-agent/tests/Purplex.Agent.TestEnvironment/X.cs', @((& $cs 'Core')), $integrationAndFunctional),
+	@('purplex-agent/src/Purplex.Agent.Service/X.cs', @((& $cs 'Service')), $integrationAndFunctional)
+)
+foreach ($row in $tierRows)
+{
+	$t = Targets $row[0]
+	Assert-Set $t.CsTests $row[1] "S-06 $($row[0]) 의 C# 테스트 대상"
+	Assert-Set $t.CsBuilds $row[2] "S-06 $($row[0]) 의 C# 빌드 대상"
+}
+
+# Scenario: HAR-002/S-07 네이티브 integration 폴더가 바뀌면 그 실행 파일만 빌드한다
+$t = Targets 'purplex-ldap/tests/integration/symbol_tests.cpp'
+Assert-Set $t.NativeTests @() 'S-07 네이티브 테스트 대상은 비어 있음'
+Assert-Set $t.NativeBuilds @('purplex-ldap-integration-tests') 'S-07 네이티브 빌드 대상'
+Assert-True ($t.SpecTrace -and $t.TestIntegrity) 'S-07 스펙 추적과 테스트 무결성 검사 대상'
+
+# Scenario: HAR-002/S-08 -All은 테스트 대상을 늘리지 않고 빌드 대상만 더한다
+$t = Targets -All
+Assert-True ($t.CsTests.Count -eq 4) 'S-08 C# 테스트 대상은 4개' "실제 $($t.CsTests.Count)"
+Assert-True ($t.NativeTests.Count -eq 4) 'S-08 네이티브 테스트 대상은 4개' "실제 $($t.NativeTests.Count)"
+Assert-True (($t.CsBuilds -contains (& $tier 'Integration.Tests')) -and ($t.CsBuilds -contains (& $tier 'Functional.Tests'))) 'S-08 C# 빌드 대상에 두 등급 프로젝트'
+Assert-True ($t.NativeBuilds -contains 'purplex-rpc-integration-tests') 'S-08 네이티브 빌드 대상에 purplex-rpc-integration-tests'
 
 # ---- 담당 ----
 $owners = @{

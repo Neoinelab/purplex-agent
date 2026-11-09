@@ -24,6 +24,8 @@ internal sealed class RulesResultHandle : SafeHandleZeroOrMinusOneIsInvalid
 
     public RuleSummary ReadSummary() => IsInvalid ? RuleSummary.Empty : _native.Results.ReadSummary(handle);
 
+    public RuleSummary ReadNormalizedSummary() => IsInvalid ? RuleSummary.Empty : _native.Results.ReadNormalizedSummary(handle);
+
     public IReadOnlyList<RuleLookup> ReadLookups() => IsInvalid ? [] : _native.Results.ReadLookups(handle);
 
     public byte[] ReadCanonical() => IsInvalid ? [] : _native.Results.ReadCanonical(handle);

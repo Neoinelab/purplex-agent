@@ -10,6 +10,8 @@ inline constexpr std::int32_t kKindAny = 0;
 inline constexpr std::int32_t kKindLdap = 1;
 inline constexpr std::int32_t kKindRpc = 2;
 inline constexpr std::int32_t kKindPlatformFilter = 3;
+// 규칙 문서가 아니라서 아래의 이름 표와 검증·정규화 입력에는 들어가지 않는다.
+inline constexpr std::int32_t kKindHookConfig = 4;
 
 inline std::string_view kind_name(std::int32_t kind) {
     switch (kind) {

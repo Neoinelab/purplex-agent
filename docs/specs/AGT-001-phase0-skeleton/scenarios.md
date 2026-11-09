@@ -4,11 +4,11 @@
 
 시나리오를 쓰는 규칙은 다음과 같습니다.
 
-- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@csharp` / `@native` / `@powershell`)로 이루어집니다.
+- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@feature` / `@contract` / `@manual`), 언어(`@csharp` / `@native` / `@powershell`)로 이루어집니다.
 - When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다.
 - 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳입니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
 
-검증 수준의 뜻은 이렇습니다. `@unit`은 단위 테스트이고, `@functional`은 기능의 전 구간을 지나는 기능 테스트입니다. `@contract`는 C#과 C++ 테스트가 같은 예시 파일(fixture)을 읽어 형식을 맞춰 보는 계약 테스트입니다. `@manual`은 실제 서버, 설치, hook 본체처럼 사람이 직접 실행하는 시험입니다.
+검증 수준의 뜻은 이렇습니다. `@unit`은 단위 테스트이고, `@feature`는 기능의 전 구간을 지나는 feature 테스트입니다. `@contract`는 C#과 C++ 테스트가 같은 예시 파일(fixture)을 읽어 형식을 맞춰 보는 계약 테스트입니다. `@manual`은 실제 서버, 설치, hook 본체처럼 사람이 직접 실행하는 시험입니다.
 
 언어마다 테스트를 두는 곳과 시나리오 ID를 적는 방법은 아래와 같습니다.
 
@@ -30,7 +30,7 @@
 | `@unit @native` | 7 | S-01, S-03, S-05, S-06, S-07, S-08, S-31 |
 | `@contract` (C#·C++ 양쪽) | 1 | S-02 |
 | `@unit @csharp` | 8 | S-10, S-11, S-13, S-18, S-22, S-25, S-26, S-32 |
-| `@functional @csharp` | 20 | S-04, S-09, S-14~S-17, S-19~S-21, S-23, S-24, S-27~S-29, S-37~S-42 |
+| `@feature @csharp` | 20 | S-04, S-09, S-14~S-17, S-19~S-21, S-23, S-24, S-27~S-29, S-37~S-42 |
 | `@unit @powershell` | 3 | S-33, S-34, S-35 |
 | `@manual` | 3 | S-12, S-30, S-36 |
 | 합계 | 42 | |
@@ -71,7 +71,7 @@ Feature: 에이전트와 두 hook DLL은 purplex-rules.dll의 C 함수로 규칙
     And 오류 수는 1이고 0번 오류는 UTF-8 "offset 0: 문서가 비어 있습니다"다
 
   # 위치: Purplex.Agent.Core.Tests Features/ (실제 purplex-rules.dll + Infrastructure 래퍼)
-  @AGT-001/S-04 @functional @csharp
+  @AGT-001/S-04 @feature @csharp
   Scenario: 한국어 오류 문자열이 P/Invoke 경계를 그대로 넘는다
     Given 길이 0 바이트 배열
     When 래퍼로 검증한다
@@ -137,7 +137,7 @@ S-37의 `(RuleKind)4`는 허용 범위 밖의 기대 종류 값을 C# 열거형�
 Feature: 에이전트는 purplex-rules.dll을 P/Invoke로 불러 같은 검증 결과를 받는다
 
   # 위치: Purplex.Agent.Core.Tests Features/ (실제 purplex-rules.dll)
-  @AGT-001/S-09 @functional @csharp
+  @AGT-001/S-09 @feature @csharp
   Scenario: C#이 P/Invoke로 ABI 버전을 얻는다
     Given 테스트 출력 폴더에 build/msvc-x64/bin/Release/purplex-rules.dll이 복사되어 있다
     When 래퍼로 ABI 버전을 조회한다
@@ -163,7 +163,7 @@ Feature: 에이전트는 purplex-rules.dll을 P/Invoke로 불러 같은 검증 �
       | -3     |
 
   # 위치: Purplex.Agent.Core.Tests (Features/RulesWrapperFeature.cs, 실제 purplex-rules.dll)
-  @AGT-001/S-37 @functional @csharp
+  @AGT-001/S-37 @feature @csharp
   Scenario: 래퍼는 DLL이 돌려준 실패 상태를 문서 거부로 바꾸지 않는다
     Given 실제 purplex-rules.dll과 contracts/rules/ldap-empty.json 바이트가 있다
     When 범위 밖 기대 종류 (RuleKind)4로 검증한다
@@ -208,7 +208,7 @@ Feature: 운영자는 같은 exe로 서비스를 돌리거나 읽기 전용 명�
       | bogus                                        | 알 수 없는 명령 bogus    |
 
   # 위치: Purplex.Agent.Service.Tests Features/ (명령 진입점을 프로세스 안에서 호출, 출력은 TextWriter로 받음)
-  @AGT-001/S-14 @functional @csharp
+  @AGT-001/S-14 @feature @csharp
   Scenario: 빈 규칙 fixture를 validate하면 통과하고 로그 파일을 만들지 않는다
     Given contracts/rules/ldap-empty.json 경로
     And 대체 환경 변수 PURPLEX_Agent__LogPath가 비어 있는 임시 폴더 아래 agent-.log를 가리킨다
@@ -217,7 +217,7 @@ Feature: 운영자는 같은 exe로 서비스를 돌리거나 읽기 전용 명�
     And 임시 로그 폴더에 파일이 생기지 않는다
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-15 @functional @csharp
+  @AGT-001/S-15 @feature @csharp
   Scenario: 빈 파일을 validate하면 거부와 오류 목록을 낸다
     Given 임시 폴더의 0바이트 파일 empty.json
     When "validate <empty.json 경로>"로 실행한다
@@ -225,7 +225,7 @@ Feature: 운영자는 같은 exe로 서비스를 돌리거나 읽기 전용 명�
     And 표준 출력은 "거부: <empty.json 경로>"와 "  - offset 0: 문서가 비어 있습니다" 두 줄이다
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-16 @functional @csharp
+  @AGT-001/S-16 @feature @csharp
   Scenario Outline: 사용 오류와 읽을 수 없는 파일은 종료 코드 2다
     Given 명령줄 인수 "<args>"
     When 실행한다
@@ -237,7 +237,7 @@ Feature: 운영자는 같은 exe로 서비스를 돌리거나 읽기 전용 명�
       | validate <없는 파일 경로> | 파일을 읽을 수 없습니다: <없는 파일 경로> ( |
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-17 @functional @csharp
+  @AGT-001/S-17 @feature @csharp
   Scenario Outline: 도움말과 알 수 없는 명령
     Given 명령줄 인수 "<args>"
     When 실행한다
@@ -280,7 +280,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
 
   # 위치: Purplex.Agent.Service.Tests Features/ (실행 파일 폴더 = 임시 폴더, 환경 변수는 대체 출처로 주입)
   # 표의 <layer>까지의 계층에만 값을 둡니다: appsettings.json 1001, appsettings.Dev.json 1002, override 1003, PURPLEX_Agent__MetricsPort 1004, --Agent:MetricsPort=1005.
-  @AGT-001/S-19 @functional @csharp
+  @AGT-001/S-19 @feature @csharp
   Scenario Outline: 뒤 계층이 앞 계층을 덮는다
     Given appsettings.json부터 "<layer>"까지의 계층에 Agent:MetricsPort 값이 있다
     When PURPLEX_PROFILE=Dev로 설정을 만든다
@@ -294,7 +294,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
       | 명령줄           | 1005 |
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-20 @functional @csharp
+  @AGT-001/S-20 @feature @csharp
   Scenario: 정해진 다섯 출처 밖의 설정은 반영되지 않는다
     Given 임시 폴더에 Agent:MetricsPort 1234를 담은 appsettings.Development.json이 있다
     And 대체 환경 변수에 DOTNET_ENVIRONMENT=Development와 Agent__MetricsPort=4321(접두어 없음)이 있다
@@ -302,7 +302,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
     Then Agent:MetricsPort는 9101이다
 
   # 위치: Purplex.Agent.Service.Tests Features/ (배포용 프로필 파일 3개를 임시 폴더로 복사)
-  @AGT-001/S-21 @functional @csharp
+  @AGT-001/S-21 @feature @csharp
   Scenario Outline: 프로필이 MetricsPort를 정한다
     Given 대체 환경 변수 PURPLEX_PROFILE="<profile>"
     When 설정을 만든다
@@ -333,7 +333,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
       | AgentId        | (공백 하나) | auto 또는 비어 있지 않은 이름      |
 
   # 위치: Purplex.Agent.Service.Tests Features/ (호스트를 프로세스 안에서 시작)
-  @AGT-001/S-23 @functional @csharp
+  @AGT-001/S-23 @feature @csharp
   Scenario: 호스트는 설정 오류면 시작하지 않고 종료 코드 1로 끝난다
     Given LogPath는 임시 폴더의 agent-.log이고 대체 환경 변수 PURPLEX_Agent__ProtectionMode=All이다
     When 호스트 실행을 시작한다
@@ -342,7 +342,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
     And 로그 파일에 "에이전트를 시작합니다"가 없다
 
   # 위치: Purplex.Agent.Service.Tests Features/ (임시 실행 파일 폴더의 override 파일)
-  @AGT-001/S-38 @functional @csharp
+  @AGT-001/S-38 @feature @csharp
   Scenario Outline: 읽을 수 없는 설정 파일은 경로만 담은 설정 오류다
     Given 실행 파일 폴더의 appsettings.override.json이 <state>이다
     When 설정을 읽는다
@@ -354,7 +354,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
       | 현재 사용자에게 읽기가 거부된 파일(ACL Deny Read)  |
 
   # 위치: Purplex.Agent.Service.Tests Features/ (임시 실행 파일 폴더의 설정 파일)
-  @AGT-001/S-39 @functional @csharp
+  @AGT-001/S-39 @feature @csharp
   Scenario Outline: 위 파일 계층의 빈 값·null은 아래 계층 값을 덮고 설정 오류가 된다
     Given 실행 파일 폴더의 appsettings.json에 Agent:<key> 값 "<lower>"가 있다
     And appsettings.override.json의 Agent:<key>가 <upper>이다
@@ -367,7 +367,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
       | LogPath        | C:\x\a.log  | `""`     | 설정 오류: Agent:LogPath 값 ''이(가) 올바르지 않습니다 (허용: 절대 경로)                     |
 
   # 위치: Purplex.Agent.Service.Tests Features/ (호스트를 프로세스 안에서 시작하고 취소 토큰으로 멈춤)
-  @AGT-001/S-40 @functional @csharp
+  @AGT-001/S-40 @feature @csharp
   Scenario: 프레임워크(Microsoft.*) 범주의 Warning 미만 로그는 에이전트 로그에 쓰지 않는다
     Given 대체 환경 변수 PURPLEX_Agent__LogLevel=Debug
     When 호스트를 시작했다가 정상 종료한다
@@ -375,7 +375,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
     And "에이전트를 시작합니다"와 "에이전트를 멈춥니다" 줄은 있다
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-24 @functional @csharp
+  @AGT-001/S-24 @feature @csharp
   Scenario: 모르는 키는 이름만 경고하고 값은 어디에도 남기지 않는다
     Given override 파일에 Agent:PortalToken "tok-3f9a-secret"가 있고 대체 환경 변수 PURPLEX_Agent__ClientKey=key-77b1-secret가 있다
     When 호스트를 시작했다가 정상 종료한다
@@ -414,7 +414,7 @@ Feature: 에이전트는 설정을 정해진 계층으로 겹쳐 읽고 잘못�
 Feature: 빈 서비스는 시작·종료를 날짜별 로그 파일에 남긴다
 
   # 위치: Purplex.Agent.Service.Tests Features/ (호스트를 프로세스 안에서 시작하고 취소 토큰으로 멈춤)
-  @AGT-001/S-27 @functional @csharp
+  @AGT-001/S-27 @feature @csharp
   Scenario: 호스트 시작과 정상 종료가 로그에 남는다
     Given LogPath는 아직 없는 임시 폴더 아래 logs\agent-.log, 컴퓨터 이름은 DC01, 그 밖의 설정은 기본값이다
     When 호스트를 시작했다가 정상 종료한다
@@ -424,14 +424,14 @@ Feature: 빈 서비스는 시작·종료를 날짜별 로그 파일에 남긴다
     And 그 뒤에 "[INF] 에이전트를 멈춥니다"로 끝나는 줄이 있다
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-28 @functional @csharp
+  @AGT-001/S-28 @feature @csharp
   Scenario: LogLevel보다 낮은 줄은 쓰지 않는다
     Given 대체 환경 변수 PURPLEX_Agent__LogLevel=Warning
     When 호스트를 시작했다가 정상 종료한다
     Then 로그 파일에 "[INF]"와 "[DBG]" 줄이 없다
 
   # 위치: Purplex.Agent.Service.Tests Features/
-  @AGT-001/S-29 @functional @csharp
+  @AGT-001/S-29 @feature @csharp
   Scenario: 로그 파일을 열 수 없어도 호스트는 돈다
     Given LogPath의 상위 경로가 폴더가 아니라 이미 있는 파일이다(임시 폴더의 blocker.txt\logs\agent-.log)
     When 호스트를 시작했다가 정상 종료한다
@@ -443,7 +443,7 @@ Feature: 빈 서비스는 시작·종료를 날짜별 로그 파일에 남긴다
   #       호스트는 시작하지 않고, 호스트 서비스에서 꺼낸 ILoggerFactory로 범주 로거를 만듭니다. 모두 공개 형식이라 제품 코드에 테스트용 주입 지점이 필요 없습니다.
   # 왜 "시작했다가 정상 종료"가 아닌가: Phase 0 호스트는 정상 시작·종료 중 프레임워크 범주의 Warning을 내지 않아, 그 경로만으로는 BR-33 위반을 재현할 수 없습니다(red가 나지 않음).
   # 파일 확인은 호스트를 Dispose하고 로그 세션을 Dispose(파일 비움)한 뒤에 합니다.
-  @AGT-001/S-41 @functional @csharp
+  @AGT-001/S-41 @feature @csharp
   Scenario Outline: LogLevel=Error면 프레임워크 범주의 Warning 줄도 쓰지 않는다
     Given 대체 환경 변수 PURPLEX_Agent__LogLevel=Error와 PURPLEX_Agent__LogPath=<임시 폴더>\logs\agent-.log로 읽은 설정
     And 그 설정으로 연 로그 세션과, 그 세션의 로거로 조립한 호스트
@@ -458,7 +458,7 @@ Feature: 빈 서비스는 시작·종료를 날짜별 로그 파일에 남긴다
   # 위치: Purplex.Agent.Service.Tests Features/HostLoggingFeature.cs (S-41과 같은 조립, LogLevel은 기본값 Information)
   # 이 시나리오가 지키는 것: 호스트 로깅이 에이전트 로그 파일(Serilog)에 연결되어 있다는 사실. 연결을 빼면 호스트의 ILoggerFactory에 공급자가 없어 파일에 줄이 생기지 않으므로 실패합니다.
   # "호스팅 서비스 시작 실패 → ERR 줄" 방식은 쓰지 않습니다: 하네스(AgentHarness → AgentProgram)에는 호스팅 서비스를 더할 자리가 없어 제품 코드에 테스트용 주입 지점이 필요하고, 시작 실패 때의 종료 코드·로그는 스펙에 정해져 있지 않습니다(spec Q13).
-  @AGT-001/S-42 @functional @csharp
+  @AGT-001/S-42 @feature @csharp
   Scenario: 호스트(프레임워크) 범주의 Error 줄은 에이전트 로그 파일에 남는다
     Given PURPLEX_Agent__LogPath=<임시 폴더>\logs\agent-.log 외에는 기본값으로 읽은 설정(LogLevel Information)
     And 그 설정으로 연 로그 세션과, 그 세션의 로거로 조립한 호스트
@@ -560,6 +560,6 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
     Then 종료 코드는 0이고 마지막 줄은 "빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)"다
     And install/publish/에 purplex-agent.exe, appsettings.json, appsettings.Local.json, appsettings.Dev.json, appsettings.Production.json, purplex-rules.dll, purplex-ldap.dll, purplex-rpc.dll이 있고 *-tests.exe와 VC++ 런타임 DLL이 없다
     And dumpbin /dependents로 본 네이티브 DLL 3개의 가져오기에 VC++ 런타임 DLL이 없다
-    And dumpbin /exports로 본 purplex-ldap.dll·purplex-rpc.dll의 내보내기는 0개이고, purplex-rules.dll은 purplex_rules_로 시작하는 함수 29개를 내보낸다(Phase 0의 6개 + RULE-001 12개 + RULE-002 11개, RULE-001 7절 1)
+    And dumpbin /exports로 본 purplex-ldap.dll·purplex-rpc.dll의 내보내기는 0개이고, purplex-rules.dll은 purplex_rules_로 시작하는 함수 37개를 내보낸다(Phase 0의 6개 + RULE-001 12개 + RULE-002 11개 + LDAP-001 8개, RULE-001 7절 1)
     And install\publish\purplex-agent.exe validate contracts\rules\ldap-empty.json의 종료 코드는 0이다
 ```

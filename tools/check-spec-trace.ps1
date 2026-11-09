@@ -15,7 +15,13 @@ $SpecIdPattern = '[A-Z]{2,5}-\d{3}'
 $ScenarioIdPattern = "$SpecIdPattern/S-\d{2}"
 $Statuses = @('draft', 'approved', 'implemented', 'superseded')
 $TracedStatuses = @('approved', 'implemented')
-$Levels = @('unit', 'functional', 'contract', 'manual')
+$Levels = @('unit', 'feature', 'contract', 'integration', 'functional', 'manual')
+# 등급 폴더(HAR-002 BR-58): 이 폴더의 테스트는 빌드 단계에서 돌지 않으므로 수준과 위치가 어긋나면 안 됩니다.
+$TierFolders = @{
+	integration = '^purplex-agent/tests/Purplex\.Agent\.Integration\.Tests/|^purplex-(rules|hostkit|ldap|rpc)/tests/integration/'
+	functional  = '^purplex-agent/tests/Purplex\.Agent\.Functional\.Tests/'
+}
+$UnitTierLevels = @('unit', 'feature', 'contract')
 $E2eDoc = 'docs/e2e-test-scenario.md'
 $IgnoredDirs = '(^|/)(bin|obj|build|TestResults|third_party)/'
 
@@ -142,6 +148,19 @@ function Test-ScenarioCoverage
 		$needNative = $s.Langs -contains 'native' -or $s.Levels[0] -eq 'contract'
 		if ($needCs -and -not $langs.ContainsKey('csharp')) { "[FAIL] $id C# 테스트 없음 (@$($s.Levels[0]))" }
 		if ($needNative -and -not $langs.ContainsKey('native')) { "[FAIL] $id 네이티브 테스트 없음 (@$($s.Levels[0]))" }
+		Test-TierPlacement $id $s.Levels[0] $Refs[$id].Files
+	}
+}
+
+# 외부 시스템 테스트가 빌드 단계로 새거나, 단위 테스트가 빌드에서 빠지는 일을 막습니다(HAR-002 BR-58).
+function Test-TierPlacement
+{
+	param([string]$Id, [string]$Level, [string[]]$Files)
+	$anyTier = ($TierFolders.Values -join '|')
+	foreach ($file in $Files)
+	{
+		if ($TierFolders.ContainsKey($Level) -and $file -notmatch $TierFolders[$Level]) { "[FAIL] $Id @$Level 시나리오의 테스트가 등급 폴더 밖에 있음: $file" }
+		if ($UnitTierLevels -contains $Level -and $file -match $anyTier) { "[FAIL] $Id @$Level 시나리오의 테스트가 등급 폴더 안에 있음: $file" }
 	}
 }
 

@@ -1,0 +1,20 @@
+Operation	extended
+SourceIp	10.0.0.7
+SourcePort	49200
+User	CORP\\bob
+Dn	
+Filter	
+Scope	
+Oid	1.2.840.113556.1.4.1781
+Attributes	
+Action	Blocked
+NewDn	
+RequestValueSize	128
+MatchedRuleName	확장 요청 차단
+Overrode	false
+RulesetHash	a9ee143f9e6e3aaa
+MatchedRuleJson	
+ExemptedRuleIndex	-1
+ExemptedRuleName	
+NativeEventId	20
+Timestamp	1700000001000

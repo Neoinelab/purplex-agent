@@ -20,8 +20,10 @@ description: Red→Green→Refactor 절차로 기능 추가·버그 수정·판�
 | 태그 | 테스트 | 상세 |
 | --- | --- | --- |
 | `@unit` | C# 단위 / 네이티브 단위 | `references/bdd-csharp.md`, `references/bdd-native.md` |
-| `@functional` | C# `Features/<Feature>Feature.cs` / 네이티브 `<feature>Scenarios.cpp` | 같은 문서의 "기능 테스트" 절 |
+| `@feature` | C# `Features/<Feature>Feature.cs` / 네이티브 `<feature>Scenarios.cpp` | 같은 문서의 "feature 테스트" 절 |
 | `@contract` | 양쪽 테스트가 `contracts/`의 같은 fixture를 쓰고 읽음 | 두 문서의 "계약" 절, `cross-boundary-contracts` Skill |
+| `@integration` | C# `Purplex.Agent.Integration.Tests/<시스템>/` / 네이티브 `purplex-<모듈>/tests/integration/` | 두 문서의 "등급 테스트" 절 |
+| `@functional` | C# `Purplex.Agent.Functional.Tests/UseCases/` | `references/bdd-csharp.md`의 "등급 테스트" 절 |
 | `@manual` | `docs/e2e-test-scenario.md`에 같은 ID의 항목(절차·기대 결과) 초안. 실행은 사람 | — |
 
 - 모든 테스트에 시나리오 ID를 붙입니다: C# `[Trait("Scenario", "RPC-014/S-01")]`, C++ 함수 바로 위 `// Scenario: RPC-014/S-01`.

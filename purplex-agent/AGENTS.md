@@ -72,7 +72,11 @@ Purplex.Agent.Service         컴포지션 루트. DI 등록은 Bootstrap/ 에�
 - 본문은 Arrange / Act / Assert를 빈 줄로 구분합니다. 표 케이스는 `[Theory]` + `[InlineData]`.
 - 목 라이브러리 없이 `tests/*/Fakes/`의 수작업 Fake를 씁니다.
 - 스펙 시나리오에서 온 테스트는 `[Trait("Scenario", "<ID>/S-NN")]`을 붙입니다(`tools/check-spec-trace.ps1`이 확인).
-- 기능 테스트(`@functional`)는 `Features/<Feature>Feature.cs`에 두고 본문을 `// Given`/`// When`(하나)/`// Then`으로 나눕니다. 실제 Core + 어댑터를 조립하고 OS·원격 경계만 대체합니다(`.claude/skills/tdd/references/bdd-csharp.md`).
+- feature 테스트(`@feature`)는 `Features/<Feature>Feature.cs`에 두고 본문을 `// Given`/`// When`(하나)/`// Then`으로 나눕니다. 실제 Core + 어댑터를 조립하고 OS·원격 경계만 대체합니다(`.claude/skills/tdd/references/bdd-csharp.md`).
+- 테스트는 세 등급입니다(루트 `AGENTS.md`의 "테스트 등급"). unit은 지금의 테스트 프로젝트에 둡니다.
+- `@integration`은 `tests/Purplex.Agent.Integration.Tests/`, `@functional`은 `tests/Purplex.Agent.Functional.Tests/`에 둡니다. 두 프로젝트는 기본 `dotnet test`가 돌리지 않습니다. `tools/run-integration-tests.ps1`이 `-p:PurplexRunTierTests=true`로 돌립니다.
+- 등급 테스트의 설정 값은 `Purplex.Agent.TestEnvironment`의 `IntegrationValues.Require("<값 이름>")`로 읽습니다. 값이 없으면 그 케이스만 건너뜁니다. 값이 있는데 연결이 실패하면 실패입니다. 연결 실패를 건너뜀으로 바꾸지 않습니다.
+- 제품 프로젝트는 등급 프로젝트와 `Purplex.Agent.TestEnvironment`를 참조하지 않습니다.
 
 ## 주석
 

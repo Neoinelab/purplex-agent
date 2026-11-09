@@ -1,6 +1,6 @@
 namespace Purplex.Agent.Core.Settings;
 
-/// <summary>검증이 끝난 에이전트 설정(Phase 0의 10개 키). 속성 이름은 설정 키 이름과 같다.</summary>
+/// <summary>검증이 끝난 에이전트 설정(Phase 0의 10개 키와 LDAP 통로 키 6개). 속성 이름은 설정 키 이름과 같다.</summary>
 public sealed record AgentSettings
 {
     public required string AgentId { get; init; }
@@ -22,4 +22,16 @@ public sealed record AgentSettings
     public required string LogPath { get; init; }
 
     public required int MetricsPort { get; init; }
+
+    public required int PipeEventBufferCapacity { get; init; }
+
+    public required int MaxQueueItems { get; init; }
+
+    public required int MaxEventsPerSecond { get; init; }
+
+    public required int NativeEventQueueMaxLines { get; init; }
+
+    public required int RuleCheckIntervalSec { get; init; }
+
+    public required int LdapRuleApplyTimeoutSec { get; init; }
 }

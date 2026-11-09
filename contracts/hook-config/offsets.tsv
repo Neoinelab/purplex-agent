@@ -1,0 +1,16 @@
+addRequest	1000
+delRequest	2000
+modifyRequest	3000
+modifyDNRequest	4000
+compareRequest	5000
+searchRequest	6000
+searchRequestVersion	2
+extendedRequest	8000
+extendedRequestVersion	5
+init	10000
+cleanup	11000
+setSecurityContextAtts	12000
+getUserNameA	13000
+getUserSIDFromCurrentToken	14000
+impersonateAnyClient	15000
+unImpersonateAnyClient	4294967295

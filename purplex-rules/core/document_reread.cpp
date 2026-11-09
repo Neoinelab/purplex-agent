@@ -27,6 +27,14 @@ RereadDocument refused(std::vector<std::string> reasons) {
 
 } // namespace
 
+std::string canonical_mismatch(std::span<const std::uint8_t> document, const std::string& rebuilt) {
+    const std::size_t differs = first_difference(document, rebuilt);
+    if (differs == document.size() && differs == rebuilt.size()) {
+        return {};
+    }
+    return "문서: 정규화 문서가 아닙니다 (offset " + std::to_string(differs) + "에서 다름)";
+}
+
 RereadVerdict reread_document(std::span<const std::uint8_t> document, std::int32_t expected_kind) {
     return reread_keeping_model(document, expected_kind).verdict;
 }
@@ -40,9 +48,9 @@ RereadDocument reread_keeping_model(std::span<const std::uint8_t> document, std:
     if (!normalized.report.accepted) {
         return refused(std::move(normalized.report.errors));
     }
-    const std::size_t differs = first_difference(document, normalized.report.canonical);
-    if (differs != document.size() || differs != normalized.report.canonical.size()) {
-        return refused({"문서: 정규화 문서가 아닙니다 (offset " + std::to_string(differs) + "에서 다름)"});
+    std::string mismatch = canonical_mismatch(document, normalized.report.canonical);
+    if (!mismatch.empty()) {
+        return refused({std::move(mismatch)});
     }
     // 바이트는 입력 그 자체이며 컴파일 결과가 다시 담지 않는다(RULE-002 BR-2).
     normalized.report.has_canonical = false;

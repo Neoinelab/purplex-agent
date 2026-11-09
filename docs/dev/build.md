@@ -21,6 +21,32 @@
   - 설치 파일 모음: `install/publish/`
   - MSI: `install/bin/Release/PurplexAgent-<버전>.msi`
 
+## integration test 돌리기 `tools/run-integration-tests.ps1`
+
+기본 빌드와 게이트는 unit 등급만 돌립니다. 외부 시스템과 연동하는 integration test는 사람이 이 스크립트로 돌립니다. 등급의 뜻은 `docs/harness-guide.md` 7.2절에 있습니다.
+
+처음 한 번은 설정 파일을 만듭니다. `tools/integration/integration-tests.example.json`을 같은 폴더의 `integration-tests.local.json`으로 복사하고 값을 채웁니다. 이 파일은 Git에서 빠집니다. 비밀 값은 넣지 않습니다.
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.ps1                  # C#과 네이티브 전부
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.ps1 -Target csharp   # C#만
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.ps1 -Target csharp -Scenario <ID>/S-NN
+```
+
+아래 표는 스크립트의 매개변수입니다.
+
+| 매개변수 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `-Target` | `all` | `all`, `csharp`, `native` 중 하나 |
+| `-Scenario` | 없음 | 시나리오 ID 하나만 실행. `-Target csharp`와 함께만 씁니다 |
+| `-Config` | `tools/integration/integration-tests.local.json` | 설정 파일 |
+| `-Report` | `artifacts/integration/integration-<시각>.md` | 결과 파일 |
+| `-FailOnSkip` | 꺼짐 | 건너뜀이 하나라도 있으면 실패로 봅니다 |
+
+결과 파일에는 케이스마다 결과, 시나리오 ID, 테스트 이름, 대상, 시간, 메시지가 한 줄씩 있습니다. 마지막 출력 줄이 결과 파일 경로입니다. 원본 결과는 결과 파일과 같은 이름의 폴더에 있습니다. 빌드가 실패해 판정이 `ERROR`이면 그 폴더의 `dotnet-test.log`나 `cmake-build.log`에서 원인을 봅니다.
+
+종료 코드는 0(`PASS`), 1(`FAIL`), 2(`ERROR`), 3(`NO-RUN`, 성공이 0건)입니다. 지금은 테스트가 없어서 3이 나옵니다.
+
 ## MSI 만들기 `build-msi.cmd`
 
 저장소 최상위의 `build-msi.cmd`가 `install/build.ps1`을 부릅니다. 이 실행기는 받은 인수를 그대로 넘기고, 스크립트의 종료 코드를 그대로 돌려줍니다. 어느 폴더에서 불러도 됩니다. cmd.exe가 UTF-8 한국어를 잘못 해석하지 않도록, 이 파일은 ASCII·CRLF로만 씁니다.

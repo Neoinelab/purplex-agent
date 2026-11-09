@@ -4,7 +4,7 @@
 
 표기 약속은 다음과 같습니다(`docs/harness-guide.md` 6장, `.claude/skills/tdd/references/`).
 
-- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@powershell`)입니다.
+- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@feature` / `@contract` / `@manual`), 언어(`@powershell`)입니다.
 - When은 하나만 씁니다. Then에는 확인할 수 있는 결과만 씁니다.
 - 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳입니다. 주석의 괄호 안은 테스트를 준비하는 방법입니다.
 - PowerShell 테스트에는 `# Scenario: INS-001/S-NN <시나리오 설명>`이라고 표시합니다.

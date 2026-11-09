@@ -63,5 +63,16 @@ Assert-True ((Get-TestProject 'tools/tests/Test-RunGates.ps1') -eq 'tools/tests'
 Assert-True ($null -eq (Get-TestProject 'purplex-agent/tests/Purplex.Agent.Core.Tests/bin/Release/x.cs')) '빌드 산출물 제외'
 Assert-True ($null -eq (Get-TestProject 'purplex-agent/tests/Purplex.Agent.Core.Tests/Purplex.Agent.Core.Tests.csproj')) '테스트 소스가 아니면 제외'
 
+# ---- HAR-002 등급 프로젝트 ----
+# Scenario: HAR-002/S-39 빈 뼈대는 통과하고 등급 프로젝트의 테스트 감소는 잡는다
+$functionalNew = 'purplex-agent/tests/Purplex.Agent.Functional.Tests/UseCases/EmptyUseCase.cs'
+$integrationOld = 'purplex-agent/tests/Purplex.Agent.Integration.Tests/Collector/SendTests.cs'
+$tierEmpty = "public class Empty`n{`n}`n"
+$tierWith = "public class Send`n{`n    [Fact]`n    public void Sends() { Assert.True(x); }`n}`n"
+$tierWithout = "public class Send`n{`n    public void Sends() { Assert.True(x); }`n}`n"
+$p = @(Invoke-Compare @{ $functionalNew = ''; $integrationOld = $tierWith } @{ $functionalNew = $tierEmpty; $integrationOld = $tierWithout })
+Assert-True (@($p | Where-Object { $_ -match 'Functional' }).Count -eq 0) 'S-39 새 뼈대 파일에 대한 위반은 없음' ($p -join '|')
+Assert-True (@($p | Where-Object { $_ -match 'Integration\.Tests' -and $_ -match '테스트 수 1 → 0' }).Count -eq 1) 'S-39 사라진 [Fact]는 테스트 수 위반' ($p -join '|')
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

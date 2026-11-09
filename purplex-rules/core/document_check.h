@@ -20,6 +20,7 @@ struct DocumentReport {
     std::vector<std::string> warnings;
     std::int32_t kind = 0; // 요약(BR-50): 거부되면 0 값이다.
     std::optional<std::string> version;
+    std::optional<std::string> updated_at; // 정규화 결과는 기본 시각으로 채운 값도 담는다(LDAP-001 BR-99).
     std::size_t rule_count = 0;
     std::vector<LookupEntry> lookups;
     bool has_canonical = false; // 정규화가 받아들여졌을 때만 참이다.

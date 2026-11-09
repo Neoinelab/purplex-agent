@@ -37,6 +37,8 @@ $Cases = @(
 	@{ Name = 'native-deps'; Gate = 'native-deps'; Expect = 'fault_deps'; Create = @{ 'purplex-rules/core/fault_deps.cpp' = "#include <windows.h>`nint fault_deps() { return 0; }`n" } },
 	@{ Name = 'N3'; Gate = 'native-encoding'; Expect = 'N3'; Create = @{ 'purplex-rpc/core/fault_encoding.cpp' = "int a;`n// 설명 다`nint b;`n" } },
 	@{ Name = 'spec-trace'; Gate = 'spec-trace'; Expect = 'HAR-900/S-01'; Create = @{ 'docs/specs/HAR-900-fault/spec.md' = "# HAR-900 fault`n`n상태: approved`n"; 'docs/specs/HAR-900-fault/scenarios.md' = "  @HAR-900/S-01 @unit`n  Scenario: x`n" } },
+	# 스펙 이름을 맨 뒤로 정렬되게 지었습니다. 게이트 보고서는 끝의 30줄만 보여 주므로 다른 스펙의 위반에 밀리지 않습니다(HAR-002 BR-58).
+	@{ Name = 'tier-placement'; Gate = 'spec-trace'; Expect = 'TIER-900/S-01 @integration 시나리오의 테스트가 등급 폴더 밖에 있음'; Create = @{ 'docs/specs/TIER-900-fault/spec.md' = "# TIER-900 fault`n`n상태: approved`n"; 'docs/specs/TIER-900-fault/scenarios.md' = "  @TIER-900/S-01 @integration @csharp`n  Scenario: x`n"; 'purplex-agent/tests/Purplex.Agent.Core.Tests/FaultTierTests.cs' = "public class FaultTierTests`n{`n    [Fact]`n    [Trait(`"Scenario`", `"TIER-900/S-01`")]`n    public void A() { }`n}`n" } },
 	@{ Name = 'doc-wording'; Gate = 'doc-wording'; Expect = 'docs/fault_wording\.md:1'; Create = @{ 'docs/fault_wording.md' = "이 문서가 정본입니다.`n" } },
 	# test-integrity 는 HEAD 와 비교하므로 대상은 HEAD 에 있고 작업 트리에서 바뀌지 않은 테스트 파일이어야 합니다(새 파일은 기준선이 없음).
 	@{ Name = 'test-integrity'; Gate = 'test-integrity'; Expect = 'TI '; NeedsFile = $true; Edit = @{ 'tools/tests/Test-CheckNativeDeps.ps1' = { param($t) [regex]::new('(?m)^[ \t]*Assert-\w+[^\n]*\n').Replace($t, '', 1) } } },
@@ -49,6 +51,8 @@ $Cases = @(
 	@{ Name = 'A8'; Gate = 'architecture'; Expect = '\[A8 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultCallback.cs' = "namespace Purplex.Agent.Core;`n`npublic sealed class FaultCallback`n{`n    public System.Action? OnChanged { get; set; }`n}`n" } },
 	@{ Name = 'A9'; Gate = 'architecture'; Expect = '\[A9 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/IFaultDefault.cs' = "namespace Purplex.Agent.Core;`n`npublic interface IFaultDefault`n{`n    int F() => 1;`n}`n" } },
 	@{ Name = 'A10'; Gate = 'architecture'; Expect = '\[A10 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultStopper.cs' = "namespace Purplex.Agent.Core;`n`ninternal interface IFaultStop`n{`n    void Stop();`n}`n`ninternal sealed class FaultStopper : IFaultStop`n{`n    public void Stop()`n    {`n    }`n}`n" } },
+	# 등급 프로젝트는 게이트가 실행하지 않으므로 컴파일 오류는 build 게이트가 잡아야 합니다(HAR-002 BR-17).
+	@{ Name = 'tier-build'; Gate = 'build'; Expect = 'dotnet 빌드 실패'; Full = $true; Create = @{ 'purplex-agent/tests/Purplex.Agent.Integration.Tests/FaultBroken.cs' = "namespace Purplex.Agent.Integration.Tests;`n`ninternal static class FaultBroken`n{`n    internal static int F() => MissingName;`n}`n" } },
 	# 공용 예시를 한쪽에 맞춰 바꾸면 C#·C++ 양쪽 계약 테스트가 함께 실패해야 합니다(AGT-001/S-02).
 	@{ Name = 'contract'; Gate = 'tests'; Expect = 'EmptyRuleFixtureContractTests|ldap_empty_rule_fixture_is_accepted'; Full = $true; NeedsFile = $true; Edit = @{ 'contracts/rules/ldap-empty.json' = { param($t) $t.Replace('"LdapRuleSet"', '"LdapRuleSetChanged"') } } }
 )

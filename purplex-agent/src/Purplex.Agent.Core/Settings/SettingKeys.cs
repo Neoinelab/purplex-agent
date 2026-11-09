@@ -16,6 +16,12 @@ public static class SettingKeys
     public const string LogLevel = "LogLevel";
     public const string LogPath = "LogPath";
     public const string MetricsPort = "MetricsPort";
+    public const string PipeEventBufferCapacity = "PipeEventBufferCapacity";
+    public const string MaxQueueItems = "MaxQueueItems";
+    public const string MaxEventsPerSecond = "MaxEventsPerSecond";
+    public const string NativeEventQueueMaxLines = "NativeEventQueueMaxLines";
+    public const string RuleCheckIntervalSec = "RuleCheckIntervalSec";
+    public const string LdapRuleApplyTimeoutSec = "LdapRuleApplyTimeoutSec";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -29,5 +35,11 @@ public static class SettingKeys
         LogLevel,
         LogPath,
         MetricsPort,
+        PipeEventBufferCapacity,
+        MaxQueueItems,
+        MaxEventsPerSecond,
+        NativeEventQueueMaxLines,
+        RuleCheckIntervalSec,
+        LdapRuleApplyTimeoutSec,
     ];
 }

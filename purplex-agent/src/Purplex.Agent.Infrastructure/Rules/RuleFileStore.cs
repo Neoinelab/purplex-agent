@@ -1,0 +1,101 @@
+using System.Globalization;
+using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Rules;
+
+namespace Purplex.Agent.Infrastructure.Rules;
+
+/// <summary>
+/// 규칙 파일과 그 .bak을 읽고 저장하고 되돌린다(BR-51, 52, 70). 쓰기는 모두 임시 파일에 다 쓴 뒤 이름을 바꿔서,
+/// 중간에 실패해도 원래 파일이 그대로 남는다.
+/// </summary>
+public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
+{
+    private readonly string _rulesPath;
+    private readonly string _backupPath;
+    private readonly IRuleFileSystem _files;
+
+    public RuleFileStore(string rulesPath, IRuleFileSystem files)
+    {
+        _rulesPath = rulesPath;
+        _backupPath = rulesPath + ".bak";
+        _files = files;
+    }
+
+    public RuleFileContent? ReadRulesFile() => ReadOrNull(_rulesPath);
+
+    public RuleFileContent? ReadBackup() => ReadOrNull(_backupPath);
+
+    public RuleFileContent Read() =>
+        ReadOrNull(_rulesPath) ?? throw new FileNotFoundException("규칙 파일이 없습니다", _rulesPath);
+
+    /// <summary>받은 바이트를 그대로 저장하고 이전 파일은 .bak으로 남긴다.</summary>
+    public RuleFileSaveResult Save(ReadOnlySpan<byte> bytes)
+    {
+        var content = bytes.ToArray();
+        try
+        {
+            if (_files.Exists(_rulesPath))
+            {
+                WriteAtomically(_backupPath, _files.ReadAllBytes(_rulesPath));
+            }
+
+            WriteAtomically(_rulesPath, content);
+            return new RuleFileSaveResult(true, null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new RuleFileSaveResult(false, exception.Message);
+        }
+    }
+
+    /// <summary>.bak 내용으로 규칙 파일을 되돌린다. .bak이 없거나 쓰지 못하면 파일은 그대로다.</summary>
+    public RestoreFileResult RestoreFromBackup()
+    {
+        try
+        {
+            if (!_files.Exists(_backupPath))
+            {
+                return new RestoreFileResult(false, ReadOnlyMemory<byte>.Empty);
+            }
+
+            var bytes = _files.ReadAllBytes(_backupPath);
+            WriteAtomically(_rulesPath, bytes);
+            return new RestoreFileResult(true, bytes);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new RestoreFileResult(false, ReadOnlyMemory<byte>.Empty);
+        }
+    }
+
+    private RuleFileContent? ReadOrNull(string path)
+    {
+        try
+        {
+            return _files.Exists(path)
+                ? new RuleFileContent(_files.ReadAllBytes(path), _files.GetLastWriteTime(path))
+                : null;
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new IOException(exception.Message, exception);
+        }
+    }
+
+    private void WriteAtomically(string target, byte[] bytes)
+    {
+        var temp = string.Create(CultureInfo.InvariantCulture, $"{target}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            _files.WriteAllBytes(temp, bytes);
+            _files.Replace(temp, target);
+        }
+        finally
+        {
+            if (_files.Exists(temp))
+            {
+                _files.Delete(temp);
+            }
+        }
+    }
+}

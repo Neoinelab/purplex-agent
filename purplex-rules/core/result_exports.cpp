@@ -60,6 +60,15 @@ const char* PURPLEX_RULES_CALL purplex_rules_result_version(const PurplexRulesRe
     });
 }
 
+const char* PURPLEX_RULES_CALL purplex_rules_result_updated_at(const PurplexRulesResult* result) {
+    return purplex_rules::fenced_value<const char*>(nullptr, [&]() -> const char* {
+        if (result == nullptr || !result->report.updated_at) {
+            return nullptr;
+        }
+        return result->report.updated_at->c_str();
+    });
+}
+
 size_t PURPLEX_RULES_CALL purplex_rules_result_rule_count(const PurplexRulesResult* result) {
     return purplex_rules::fenced_value<size_t>(0, [&] {
         return result != nullptr ? result->report.rule_count : size_t{0};

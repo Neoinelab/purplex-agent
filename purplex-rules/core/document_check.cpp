@@ -7,6 +7,7 @@
 #include "document_head.h"
 #include "json_reader.h"
 #include "rule_reader.h"
+#include "time_format.h"
 
 namespace purplex_rules {
 
@@ -62,6 +63,9 @@ DocumentReport accepted(const RuleDocument& document, const MessageList& warning
     report.warnings = warnings.lines(kWarningWord);
     report.kind = document.kind;
     report.version = document.version;
+    if (document.updated_at) {
+        report.updated_at = utc_text(*document.updated_at);
+    }
     report.rule_count = document.rules.size();
     report.lookups = lookup_list(document);
     return report;
@@ -92,6 +96,7 @@ NormalizedDocument normalize_keeping_model(const NormalizeRequest& request) {
     }
     DocumentReport& report = normalized.report;
     report = accepted(analysis.document, MessageList::merged(analysis.warnings, output.warnings));
+    report.updated_at = utc_text(analysis.document.updated_at.value_or(request.context.default_updated_at));
     report.has_canonical = true;
     report.canonical = std::move(output.bytes);
     report.hash = document_hash(

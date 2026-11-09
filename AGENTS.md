@@ -55,7 +55,7 @@ cmake --build --preset release
 ctest --preset release --output-on-failure
 ```
 
-- test preset `debug`·`release`는 라벨 `perf`(시간 측정 테스트)를 빼고 돕니다. 성능 측정은 Release 빌드 뒤 `ctest --preset perf`로 따로 돌립니다.
+- test preset `debug`·`release`는 라벨 `perf`(시간 측정 테스트)와 `integration`(외부 시스템 테스트)을 빼고 돕니다. 성능 측정은 Release 빌드 뒤 `ctest --preset perf`로 따로 돌립니다.
 
 ### 에이전트 (C#, .NET 8)
 
@@ -63,6 +63,8 @@ ctest --preset release --output-on-failure
 dotnet build purplex-agent/Purplex.Agent.sln
 dotnet test purplex-agent/Purplex.Agent.sln
 ```
+
+기본 `dotnet test`는 unit 등급만 돌립니다. `Purplex.Agent.Integration.Tests`와 `Purplex.Agent.Functional.Tests`는 컴파일만 합니다("테스트 등급" 절).
 
 ### 설치 (MSI)
 
@@ -128,12 +130,33 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-code-metrics.ps1
 ```
 
+## 테스트 등급
+
+테스트는 세 등급으로 나뉩니다. 외부 시스템이 필요한 테스트가 빌드에 섞이면 서버가 없는 PC에서 빌드가 깨지기 때문입니다. 기준 문서는 `docs/harness-guide.md` 7.2절과 `docs/specs/HAR-002-test-tiers/spec.md`입니다.
+
+| 등급 | 무엇을 시험하는가 | 언제 도는가 | 위치 |
+| --- | --- | --- | --- |
+| unit | 코드 한 덩어리, 또는 실제 Core와 어댑터를 조립한 동작. 외부 시스템을 쓰지 않습니다 | 빌드 단계 | 기존 테스트 프로젝트, 네이티브 `tests/` |
+| integration | 외부 시스템 하나와의 연동 | `tools/run-integration-tests.ps1` | `Purplex.Agent.Integration.Tests/`, `purplex-<모듈>/tests/integration/` |
+| functional | 업무 사용 사례 하나를 끝까지 | 지금은 코드 구조만 있음 | `Purplex.Agent.Functional.Tests/` |
+
+- 외부 시스템은 Collector, 포털, Microsoft 심볼 서버, 테스트 DC의 Active Directory, 실제 운영체제 자원(Windows 공유 메모리·Named Pipe, OS 계정 조회, 파일 시스템 감시)입니다. 임시 파일과 `purplex-rules.dll`은 외부 시스템이 아닙니다.
+- integration test의 설정은 `tools/integration/integration-tests.local.json`에 둡니다. 예시 파일을 복사해 만들고, 비밀 값은 넣지 않습니다.
+- 스크립트가 케이스별 결과를 `artifacts/integration/integration-<시각>.md`에 씁니다. 종료 코드는 0 통과, 1 실패, 2 오류, 3 시험한 것이 없음입니다.
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.ps1 -Target csharp -Scenario <ID>/S-NN
+```
+
 ## 스펙과 게이트
 
 동작을 바꾸는 중·대 변경은 **스펙(SDD) → 시나리오(BDD) → 테스트(TDD)** 순서입니다(`docs/harness-guide.md` 4~7장).
 
 - 스펙은 `docs/specs/<ID>-<slug>/spec.md`, 시나리오는 같은 폴더 `scenarios.md`. 상태 `draft` → `approved`(사람) → `implemented` → `superseded`.
 - 테스트는 `approved`·`implemented` 스펙의 시나리오만 가리킵니다: C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`, PowerShell `# Scenario: <ID>/S-NN`.
+- 수준 태그는 `@unit`, `@feature`, `@contract`, `@integration`, `@functional`, `@manual`입니다. 게이트 `spec-trace`가 수준과 테스트 파일 위치가 맞는지도 봅니다.
+- 게이트는 unit 등급만 실행합니다. 등급 프로젝트와 `purplex-<모듈>/tests/integration/`은 게이트 `build`가 컴파일만 확인합니다.
 - 게이트 기준은 `tools/run-gates.ps1` 하나입니다: metrics(R1~R3) · cleanroom · native-deps · native-design(N1·N2) · native-encoding(N3) · spec-trace · doc-wording(쉬운 말) · test-integrity · tools(하네스 자체 테스트) · architecture(A1~A12) · tests(xUnit·ctest) · build.
 - 영향 영역 매핑은 `tools/gates/AffectedTargets.ps1`로, 아래 Tests 표와 같게 유지합니다.
 
@@ -159,6 +182,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `purplex-rpc/core` | `purplex-rpc-tests` |
 | `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 라이브러리 빌드 + 리뷰 + `@manual` |
 | `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
+| `purplex-agent/tests/Purplex.Agent.Integration.Tests`·`Functional.Tests` | 게이트 `build`가 그 프로젝트만 컴파일(실행은 `tools/run-integration-tests.ps1`) + `tools/tests/Test-TestTiers.ps1` |
+| `purplex-agent/tests/Purplex.Agent.TestEnvironment` | `Purplex.Agent.Core.Tests` + 두 등급 프로젝트 컴파일 + `tools/tests/Test-TestTiers.ps1` |
+| `purplex-agent/src/`, `purplex-agent/*.props`, `*.sln`, `.editorconfig` | 위 표의 테스트에 더해 두 등급 프로젝트 컴파일 |
+| `purplex-<모듈>/tests/integration/` | `purplex-<모듈>-integration-tests` 컴파일(실행은 `tools/run-integration-tests.ps1`) |
+| `tools/run-integration-tests.ps1`, `tools/integration/`, `contracts/test-report/` | `tools/tests/Test-RunIntegrationTests.ps1` (`contracts/test-report/`는 `purplex-hostkit-tests`도) |
+| `CMakePresets.json`, `.gitignore`, `tools/integration/` | `tools/tests/Test-TestTiers.ps1` |
 | `docs/specs/`, 테스트 파일, `docs/e2e-test-scenario.md` | `tools/check-spec-trace.ps1` |
 | `docs/**/*.md`, `tools/docs/` | `tools/check-doc-wording.ps1` |
 | `tools/*`, `.claude/hooks/guard*` | 그 도구의 `tools/tests/Test-*.ps1` |

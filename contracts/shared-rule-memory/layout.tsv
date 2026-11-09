@@ -1,0 +1,12 @@
+magic	PXRULMEM
+format_version	1
+header_size	128
+slot_size	1048576
+slot_count	2
+total_size	2097280
+sequence_offset	16
+slot0_info_offset	32
+slot1_info_offset	64
+slot_info_size	32
+slot0_document_offset	128
+slot1_document_offset	1048704

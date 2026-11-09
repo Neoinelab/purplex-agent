@@ -26,7 +26,7 @@ N1(fault_barrier)·N2(쌍둥이 파일)·순수 단위 의존·인코딩은 `too
 ## RPC 쪽 차이
 
 - `purplex-rpc.dll`은 `rpcrt4.dll`을 로드한 **임의의 프로세스**에 들어갑니다. 위 규칙을 더 엄격히 적용합니다.
-- RPC 차단은 `RpcRaiseException`(SEH)으로 하므로 `fault_barrier`(C++ 예외만 잡음)를 지나갑니다. 감사 이벤트 예외는 판정 보고 안에서 끝냅니다.
+- RPC 차단은 `RpcRaiseException`(SEH)으로 하므로 `fault_barrier`(C++ 예외와 정해진 하드웨어 오류 코드만 잡음)를 지나갑니다. 감사 이벤트 예외는 판정 보고 안에서 끝냅니다.
 - 조건 없는 allow 줄, 해석할 수 없는 값이 든 줄은 규칙째 버립니다(조용히 넓어지지 않게).
 
 ## 바꾸기 전에 사람에게 묻는 것

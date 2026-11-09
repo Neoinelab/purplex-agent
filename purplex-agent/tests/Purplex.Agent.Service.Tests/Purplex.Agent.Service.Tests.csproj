@@ -19,6 +19,9 @@
   <ItemGroup>
     <Compile Include="..\Purplex.Agent.Core.Tests\Contracts\ContractSamples.cs" Link="Linked\ContractSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\TempFolder.cs" Link="Linked\TempFolder.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeEventTransport.cs" Link="Linked\FakeEventTransport.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedRules.cs" Link="Linked\ScriptedRules.cs" />
   </ItemGroup>
 
   <!-- DLL이 없으면 복사하지 않고, 필요한 테스트가 "불러올 수 없습니다" 메시지로 실패합니다(건너뛰지 않음). -->

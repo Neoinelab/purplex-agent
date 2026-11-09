@@ -5,6 +5,8 @@ $script:CsTestNames = @('Communication', 'Core', 'Injection', 'Service')
 $script:NativeModules = @('purplex-rules', 'purplex-hostkit', 'purplex-ldap', 'purplex-rpc')
 $script:NativeScriptChecks = @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1')
 $script:TestSources = '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|tools)/tests/'
+# 등급 프로젝트(HAR-002)는 게이트가 실행하지 않고 컴파일만 확인합니다. 실행은 tools/run-integration-tests.ps1 이 합니다.
+$script:TierCsProjects = @('purplex-agent/tests/Purplex.Agent.Integration.Tests', 'purplex-agent/tests/Purplex.Agent.Functional.Tests')
 
 # 네이티브 모듈 → 그 모듈 코드가 바뀌면 다시 돌려야 하는 ctest 대상. purplex-rules·purplex-hostkit 은 두 hook DLL 이 링크합니다.
 $script:NativeTestTargets = @{
@@ -25,7 +27,8 @@ $script:ContractRules = @{
 	'rpc-event'          = @('purplex-rpc-tests')
 	'rpc-injection'      = @('purplex-rpc-tests')
 	'shared-rule-memory' = @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
-	'hook-config'        = @('purplex-ldap-tests')
+	'hook-config'        = @('purplex-rules-tests', 'purplex-ldap-tests')
+	'test-report'        = @('purplex-hostkit-tests')
 }
 $script:IgnoredPath = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
 $script:NativeSource = '^purplex-(rules|hostkit|ldap|rpc)/.+\.(cpp|cc|cxx|c|h|hpp|inl)$'
@@ -45,13 +48,15 @@ $script:ToolTestRules = @(
 	@('^tools/(check-doc-wording|docs/|tests/Test-CheckDocWording)', 'tools/tests/Test-CheckDocWording.ps1'),
 	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
 	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1'),
-	@('^(install/[^/]+\.ps1$|install/(?!publish/).+\.(wxs|wxl|wxi|wixproj)$|build-msi\.cmd$|version\.props$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1')
+	@('^(install/[^/]+\.ps1$|install/(?!publish/).+\.(wxs|wxl|wxi|wixproj)$|build-msi\.cmd$|version\.props$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1'),
+	@('^(tools/run-integration-tests\.ps1$|tools/integration/|contracts/test-report/|tools/tests/Test-RunIntegrationTests)', 'tools/tests/Test-RunIntegrationTests.ps1'),
+	@('^(CMakePresets\.json$|\.gitignore$|purplex-agent/[^/]+\.(sln|slnx)$|purplex-agent/tests/Purplex\.Agent\.(Integration\.Tests|Functional\.Tests|TestEnvironment)/|tools/integration/|tools/tests/Test-TestTiers)', 'tools/tests/Test-TestTiers.ps1')
 )
 
 function New-TargetSets
 {
 	$sets = @{}
-	foreach ($name in 'CsTests', 'NativeTests', 'NativeBuilds', 'MetricFiles', 'ScriptChecks', 'CleanroomFiles')
+	foreach ($name in 'CsTests', 'CsBuilds', 'NativeTests', 'NativeBuilds', 'MetricFiles', 'ScriptChecks', 'CleanroomFiles')
 	{
 		$sets[$name] = New-Object 'System.Collections.Generic.SortedSet[string]'
 	}
@@ -66,14 +71,17 @@ function Add-CsTargets
 {
 	param([hashtable]$Sets, [string]$File)
 	$all = $script:CsTestNames | ForEach-Object { "purplex-agent/tests/Purplex.Agent.$_.Tests" }
+	$tierBuilds = { $script:TierCsProjects | ForEach-Object { [void]$Sets.CsBuilds.Add($_) } }
 	if ($File -match '^purplex-agent/[^/]+\.(props|sln|slnx)$' -or $File -eq '.editorconfig')
 	{
 		$all | ForEach-Object { [void]$Sets.CsTests.Add($_) }
 		$Sets.Architecture = $true
+		& $tierBuilds
 	}
 	elseif ($File -match '^purplex-agent/src/Purplex\.Agent\.([^/]+)/')
 	{
 		$Sets.Architecture = $true
+		& $tierBuilds
 		switch ($Matches[1])
 		{
 			'Core' { $all | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
@@ -82,6 +90,12 @@ function Add-CsTargets
 		}
 	}
 	elseif ($File -match '^purplex-agent/tests/Purplex\.Agent\.Architecture\.Tests/') { $Sets.Architecture = $true }
+	elseif ($File -match '^(purplex-agent/tests/Purplex\.Agent\.(Integration|Functional)\.Tests)/') { [void]$Sets.CsBuilds.Add($Matches[1]) }
+	elseif ($File -match '^purplex-agent/tests/Purplex\.Agent\.TestEnvironment/')
+	{
+		[void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Core.Tests')
+		& $tierBuilds
+	}
 	elseif ($File -match '^(purplex-agent/tests/Purplex\.Agent\.[^/]+\.Tests)/') { [void]$Sets.CsTests.Add($Matches[1]) }
 	elseif ($File -match '^purplex-agent/proto/') { [void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Communication.Tests') }
 }
@@ -92,6 +106,11 @@ function Add-NativeTargets
 	if ($File -in 'CMakeLists.txt', 'CMakePresets.json')
 	{
 		$script:NativeModules | ForEach-Object { [void]$Sets.NativeTests.Add("$_-tests") }
+		return
+	}
+	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/tests/integration/')
+	{
+		[void]$Sets.NativeBuilds.Add("$($Matches[1])-integration-tests")
 		return
 	}
 	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/(core|host|tests)/')
@@ -148,6 +167,8 @@ function Add-AllTargets
 	$script:CsTestNames | ForEach-Object { [void]$Sets.CsTests.Add("purplex-agent/tests/Purplex.Agent.$_.Tests") }
 	$script:NativeModules | ForEach-Object { [void]$Sets.NativeTests.Add("$_-tests") }
 	$script:HostBuildTargets.Values | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
+	$script:TierCsProjects | ForEach-Object { [void]$Sets.CsBuilds.Add($_) }
+	$script:NativeModules | ForEach-Object { [void]$Sets.NativeBuilds.Add("$_-integration-tests") }
 	$script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) }
 	$script:ToolTestRules | ForEach-Object { [void]$Sets.ScriptChecks.Add($_[1]) }
 	[void]$Sets.ScriptChecks.Add($script:DocWordingCheck)
@@ -177,6 +198,7 @@ function Get-AffectedTargets
 	$prerequisites = @(if (@($sets.CsTests | Where-Object { $script:RulesConsumerCsTests -contains $_ }).Count -gt 0) { 'purplex-rules' })
 	@{
 		CsTests        = @($sets.CsTests)
+		CsBuilds       = @($sets.CsBuilds)
 		NativePrerequisites = $prerequisites
 		Architecture   = $sets.Architecture
 		NativeTests    = @($sets.NativeTests)
@@ -194,7 +216,7 @@ function Get-AffectedTargets
 function Test-NoTargets
 {
 	param([hashtable]$Targets)
-	-not ($Targets.CsTests.Count -or $Targets.Architecture -or $Targets.NativeTests.Count -or $Targets.NativeBuilds.Count -or
+	-not ($Targets.CsTests.Count -or $Targets.CsBuilds.Count -or $Targets.Architecture -or $Targets.NativeTests.Count -or $Targets.NativeBuilds.Count -or
 		$Targets.MetricFiles.Count -or $Targets.MetricsFull -or $Targets.ScriptChecks.Count -or $Targets.SpecTrace -or
 		$Targets.TestIntegrity -or $Targets.CleanroomFiles.Count -or $Targets.CleanroomFull)
 }

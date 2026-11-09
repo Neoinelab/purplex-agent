@@ -4,7 +4,7 @@
 
 읽기 전에 알아 둘 표기 약속은 아래와 같습니다.
 
-- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@functional` / `@contract` / `@manual`), 언어(`@csharp` / `@powershell`)입니다.
+- 시나리오마다 첫 줄에 태그를 답니다. 태그는 ID 하나, 검증 수준 하나(`@unit` / `@feature` / `@contract` / `@manual`), 언어(`@csharp` / `@powershell`)입니다.
 - When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다.
 - 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳을 알려 줍니다(`docs/harness-guide.md` 6장).
 - 테스트 프로젝트는 `purplex-agent/tests/Purplex.Agent.Architecture.Tests`이고 담당은 메인 세션입니다. 테스트에는 `[Trait("Scenario", "HAR-001/S-NN")]`을 붙입니다.
@@ -19,7 +19,7 @@
 | 수준 | 수 | 시나리오 |
 | --- | --- | --- |
 | `@unit @csharp` | 33 | S-01~S-32, S-34 |
-| `@functional @csharp` | 1 | S-33 (Examples 12행, 규칙마다 테스트 하나) |
+| `@feature @csharp` | 1 | S-33 (Examples 12행, 규칙마다 테스트 하나) |
 | `@manual @powershell` | 1 | S-35 |
 | 합계 | 35 | |
 
@@ -490,7 +490,7 @@ Feature: 이벤트 종류만 다른 LDAP/RPC 쌍둥이 타입을 두지 않는�
 Feature: Phase 0 에이전트는 부채 0으로 모든 설계 규칙을 지킨다
 
   # 위치: Architecture.Tests (제품 어셈블리, 규칙마다 테스트 하나 — 12개 모두 이 시나리오 ID)
-  @HAR-001/S-33 @functional @csharp
+  @HAR-001/S-33 @feature @csharp
   Scenario Outline: 실제 제품 어셈블리는 규칙에 새 위반도 해소된 부채도 없다
     Given 검사 대상이 Purplex.Agent.Core, Purplex.Agent.Infrastructure, purplex-agent다
     And KnownDebt의 <규칙> 목록은 비어 있다
