@@ -28,6 +28,7 @@ public static class AgentSettingsFactory
             NativeEventQueueMaxLines = reader.IntAtLeast(SettingKeys.NativeEventQueueMaxLines, defaults.NativeEventQueueMaxLines, 1),
             RuleCheckIntervalSec = interval,
             LdapRuleApplyTimeoutSec = reader.IntGreaterThan(SettingKeys.LdapRuleApplyTimeoutSec, defaults.LdapRuleApplyTimeoutSec, interval),
+            SymbolSearchPath = reader.NonBlank(SettingKeys.SymbolSearchPath, defaults.SymbolSearchPath, "비어 있지 않은 심볼 경로"),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

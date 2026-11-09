@@ -17,7 +17,7 @@ using Purplex.Agent.Service.Runtime;
 namespace Purplex.Agent.Service.Bootstrap;
 
 /// <summary>
-/// LDAP 통로(규칙 적용 경로와 이벤트 경로)의 구성 요소를 등록한다. 호스트 시작 경로에는 연결하지 않는다(BR-94, 2b에서 연결).
+/// LDAP 통로(규칙 적용 경로와 이벤트 경로)의 구성 요소를 등록한다. 시작 경로의 연결은 <see cref="LdapProtectionWiring"/>이 맡는다.
 /// 등록만으로는 공유 메모리와 파이프가 생기지 않는다. 공유 메모리는 첫 쓰기 때 열리고 파이프는 서버를 돌릴 때 만들어진다.
 /// 호출하는 쪽이 <see cref="ExecutionEnvironment"/>, <see cref="AgentSettings"/>, <see cref="IAgentLog"/>를 먼저 등록해야 한다.
 /// </summary>
@@ -29,8 +29,14 @@ public static class LdapChannelWiring
 
     public static void AddLdapChannels(IServiceCollection services, IHookOffsetsSource offsets, IEventTransport transport)
     {
-        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(offsets);
+        AddLdapChannels(services, transport);
+    }
+
+    /// <summary>함수 위치 포트는 호출하는 쪽이 따로 등록한다(<see cref="LdapProtectionWiring.AddHookOffsets"/>).</summary>
+    public static void AddLdapChannels(IServiceCollection services, IEventTransport transport)
+    {
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(transport);
         AddRuleDocumentPath(services);
         AddRuleFiles(services);
@@ -111,6 +117,7 @@ public static class LdapChannelWiring
         services.AddSingleton(provider => new EventThrottle(
             provider.GetRequiredService<AgentSettings>().MaxEventsPerSecond,
             provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<RuntimeCounters>();
         services.AddSingleton<IRuntimeStatusSource, AgentRuntimeStatus>();
         services.AddSingleton(provider => new EventTailFile(
             Path.Combine(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, RecentEventsFileName),
@@ -125,6 +132,9 @@ public static class LdapChannelWiring
             HashWatch = provider.GetRequiredService<RulesetHashWatch>(),
             Status = provider.GetRequiredService<IRuntimeStatusSource>(),
             RecentEvents = provider.GetRequiredService<IRecentEventSink>(),
+            Counters = provider.GetRequiredService<RuntimeCounters>(),
+            Protection = provider.GetService<IProtectionEventSink>(),
+            Log = provider.GetRequiredService<IAgentLog>(),
         });
         services.AddSingleton<EventProducer>();
         services.AddSingleton<EventConsumer>();

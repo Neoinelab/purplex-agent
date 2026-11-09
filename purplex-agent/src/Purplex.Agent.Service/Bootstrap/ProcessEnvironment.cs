@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Security.Principal;
+using Microsoft.Extensions.Hosting.WindowsServices;
 
 namespace Purplex.Agent.Service.Bootstrap;
 
@@ -22,6 +24,14 @@ public static class ProcessEnvironment
             MachineName = Environment.MachineName,
             ProgramDataDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), ProgramDataFolderName),
+            IsService = WindowsServiceHelpers.IsWindowsService(),
+            AccountName = CurrentAccountName(),
         };
+    }
+
+    private static string CurrentAccountName()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return identity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true ? "SYSTEM" : identity.Name;
     }
 }

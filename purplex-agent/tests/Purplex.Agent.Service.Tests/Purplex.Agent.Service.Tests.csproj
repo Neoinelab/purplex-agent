@@ -22,6 +22,16 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeEventTransport.cs" Link="Linked\FakeEventTransport.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedRules.cs" Link="Linked\ScriptedRules.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ManualTimeProvider.cs" Link="Linked\ManualTimeProvider.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeApplyEffects.cs" Link="Linked\FakeApplyEffects.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeSymbols.cs" Link="Linked\FakeSymbols.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeCrashMarkerFile.cs" Link="Linked\FakeCrashMarkerFile.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeInjectionAttempt.cs" Link="Linked\FakeInjectionAttempt.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeInjectionPort.cs" Link="Linked\FakeInjectionPort.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeStartPorts.cs" Link="Linked\FakeStartPorts.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedStartupFiles.cs" Link="Linked\ScriptedStartupFiles.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\Documents.cs" Link="Linked\Documents.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\LdapEvents.cs" Link="Linked\LdapEvents.cs" />
   </ItemGroup>
 
   <!-- DLL이 없으면 복사하지 않고, 필요한 테스트가 "불러올 수 없습니다" 메시지로 실패합니다(건너뛰지 않음). -->

@@ -34,4 +34,6 @@ public sealed record AgentSettings
     public required int RuleCheckIntervalSec { get; init; }
 
     public required int LdapRuleApplyTimeoutSec { get; init; }
+
+    public required string SymbolSearchPath { get; init; }
 }

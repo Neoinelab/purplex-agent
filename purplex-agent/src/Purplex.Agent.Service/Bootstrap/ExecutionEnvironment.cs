@@ -13,4 +13,10 @@ public sealed record ExecutionEnvironment
     public required string MachineName { get; init; }
 
     public required string ProgramDataDirectory { get; init; }
+
+    /// <summary>Windows 서비스로 실행 중인지. 콘솔 실행과 명령 실행은 거짓이다(LDAP-002 BR-1).</summary>
+    public bool IsService { get; init; }
+
+    /// <summary>프로세스 계정 이름. LocalSystem이면 SYSTEM이다(LDAP-002 BR-1).</summary>
+    public string AccountName { get; init; } = string.Empty;
 }

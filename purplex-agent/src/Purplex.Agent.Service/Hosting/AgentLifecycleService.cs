@@ -1,43 +1,38 @@
 using Microsoft.Extensions.Hosting;
-using Purplex.Agent.Service.Bootstrap;
-using Serilog;
 
 namespace Purplex.Agent.Service.Hosting;
 
-/// <summary>Phase 0의 빈 서비스. 모르는 설정 키 경고와 시작·종료 줄만 남긴다(BR-28, BR-34, BR-35).</summary>
+/// <summary>
+/// 시작 줄을 쓰고 LDAP 보호 시작 경로를 배경에서 띄운 뒤 곧바로 돌아온다(LDAP-002 BR-57). 멈출 때는 시작 경로를 취소하고 일꾼을 멈춘다(BR-59).
+/// 보호 시작 경로는 서비스 모드로 조립된 호스트에만 있으므로 없을 수 있다.
+/// </summary>
 public sealed class AgentLifecycleService : IHostedService
 {
-    private readonly ILogger _log;
-    private readonly LoadedSettings _loaded;
+    private readonly AgentStartLog _startLog;
     private readonly HostStartSignal _signal;
+    private readonly LdapProtectionHost? _protection;
 
-    public AgentLifecycleService(ILogger log, LoadedSettings loaded, HostStartSignal signal)
+    public AgentLifecycleService(AgentStartLog startLog, HostStartSignal signal, LdapProtectionHost? protection = null)
     {
-        _log = log;
-        _loaded = loaded;
+        _startLog = startLog;
         _signal = signal;
+        _protection = protection;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        var settings = _loaded.Settings!;
-        foreach (var key in _loaded.UnknownKeys)
-        {
-            _log.Warning("알 수 없는 설정 키를 무시합니다: {Key}", key);
-        }
-
-        _log.Information(
-            "에이전트를 시작합니다 (에이전트 ID {AgentId}, 프로필 {Profile}, 보호 모드 {ProtectionMode})",
-            settings.AgentId,
-            _loaded.Profile?.ToString(),
-            settings.ProtectionMode.ToString());
+        _startLog.Starting();
+        _protection?.Start();
         _signal.MarkStarted();
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
-        _log.Information("에이전트를 멈춥니다");
-        return Task.CompletedTask;
+        _startLog.Stopping();
+        if (_protection is not null)
+        {
+            await _protection.StopAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 }

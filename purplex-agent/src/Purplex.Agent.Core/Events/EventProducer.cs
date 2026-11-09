@@ -50,7 +50,33 @@ public sealed class EventProducer
             _stages.Reports.HandleReport(entry);
         }
 
+        NotifyProtection(entry);
         _queue.Enqueue(normalized);
+    }
+
+    // 큐가 가득 차 이벤트가 버려져도 보호 판단은 이 알림으로 이미 전달된다. 알림 실패가 이벤트 처리를 막지 않게 잡는다.
+    private void NotifyProtection(LdapEventEntry entry)
+    {
+        if (_stages.Protection is not { } sink)
+        {
+            return;
+        }
+
+        try
+        {
+            if (entry.Operation == "protection_added")
+            {
+                sink.OnProtectionAdded();
+            }
+            else if (entry.Operation == "protection_removed")
+            {
+                sink.OnProtectionRemoved(entry.Reason);
+            }
+        }
+        catch (Exception exception)
+        {
+            _stages.Log?.Error($"보호 알림 처리 중 오류가 났습니다 ({entry.Operation}): {exception.GetType().Name}");
+        }
     }
 
     private void ProcessGeneral(LdapEventEntry entry)
@@ -64,5 +90,6 @@ public sealed class EventProducer
         _stages.HashWatch.Check(entry.RulesetHash);
         _queue.Enqueue(normalized);
         _stages.RecentEvents.Append(normalized);
+        _stages.Counters.RecordGeneral(normalized.Verdict == "block");
     }
 }
