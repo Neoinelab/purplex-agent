@@ -73,8 +73,9 @@ Feature: 에이전트는 허락된 환경에서만 LDAP 보호를 시작한다
   @LDAP-002/S-04 @unit @csharp
   Scenario: LSASS 이름은 제품 코드의 운영 조립 한 곳에만 있다
     Given purplex-agent/src의 C# 소스 파일 전부
-    When 글자 "lsass"를 대소문자 무시로 찾는다
+    When 프로세스 이름 상수 "lsass" 또는 "lsass.exe"를 대소문자 무시로 찾는다
     Then 나오는 파일은 운영 조립 파일 하나뿐이다
+    And 상태 사유에 들어 있는 LSASS 글자와 주석은 이 이름 상수 검사에서 제외한다
 ```
 
 ## 2. 함수 위치 계산
@@ -232,7 +233,7 @@ Feature: 심볼 조회는 한 번만 하고 정해진 파일만 쓴다
     And 심볼 세션을 열지 않는다
     And 경고 로그는 "symsrv.dll이 없어 심볼을 조회할 수 없습니다 (<경로>)"이다
 
-  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  # 위치: Purplex.Agent.Injection.Tests / 등급: unit
   @LDAP-002/S-17 @unit @csharp
   Scenario: 심볼 조회가 300초를 넘으면 남은 키를 찾지 못한 것으로 둔다
     Given 응답하지 않는 Fake 심볼 포트와 Fake 시계, export에 없는 키 하나

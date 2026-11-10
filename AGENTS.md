@@ -5,7 +5,7 @@
 Purplex Agent는 도메인 컨트롤러에서 LDAP·RPC를 보호하는 에이전트입니다. 요구사항은 `docs/purplex-agent-prd.md`(PRD)에 있습니다.
 **Visual Studio IDE 없이 VS Code로 개발**합니다. C++ 컴파일러는 Visual Studio 2026 Build Tools의 MSVC(v145), 빌드는 CMake, C#은 .NET 8입니다.
 
-최종 산출물(PRD 4.1절, 실행 파일 5개):
+최종 산출물(PRD 4.1절, 실행 파일 6개):
 
 ```text
 purplex-agent.exe   에이전트 Windows 서비스 (C#)
@@ -13,6 +13,7 @@ purplex-ldap.dll    LSASS 안 LDAP 보호 (C++)
 purplex-rpc.dll     RPC 프로세스 안 RPC 보호 (C++)
 purplex-rules.dll   규칙 JSON 해석·검증·정규화 (C++, 세 곳이 공유)
 symsrv.dll          Microsoft 심볼 연동 (재배포)
+dbghelp.dll         SDK 심볼 조회 (재배포, LDAP-003 승인)
 ```
 
 ### 저장소 구성 (PRD 4.2절)

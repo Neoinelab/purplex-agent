@@ -19,6 +19,10 @@ internal static class KernelObjectFactory
         Create(name, access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
             ChannelNativeMethods.CreateEventW(ref attributes, manualReset: false, initialState: false, name));
 
+    public static CreatedObject CreateManualResetEvent(string name, ChannelAccessPolicy access) =>
+        Create(name, access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
+            ChannelNativeMethods.CreateEventW(ref attributes, manualReset: true, initialState: false, name));
+
     /// <summary>NULL DACL을 피하려고 ACE마다 SID를 명시한 SDDL을 쓴다(NFR-04).</summary>
     public static string Sddl(ChannelAccessPolicy access) =>
         "D:P" + string.Concat(access.FullControl.Select(sid => $"(A;;GA;;;{sid.Value})"));

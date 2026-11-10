@@ -19,7 +19,7 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 | RPC 이벤트 파이프 `\\.\pipe\PurplexRpcEvents` (NDJSON 한 줄) | `purplex-rpc/host/event_line.cpp` | `RpcEventLineReader` → `RpcEventEntry`(Core) | `purplex-rpc-tests` + `Purplex.Agent.Core.Tests` | `contracts/rpc-event/` |
 | 규칙 적용 보고 `config_updated`/`config_rejected` (이벤트 파이프의 관리 이벤트) | `purplex-ldap/host`, `purplex-rpc/host` | 에이전트 이벤트 수신기 | 해당 모듈 `*-tests` + `Purplex.Agent.Core.Tests` | `contracts/ldap-event/`, `contracts/rpc-event/` |
 | 주입 가시성 `purplex-agent injection` 출력 | `purplex-rpc/core/injection_report.*` | `InjectionScanReader`(Core) | `purplex-rpc-tests` + `Purplex.Agent.Core.Tests` | `contracts/rpc-injection/` |
-| DLL 빼기 신호 이벤트 `Global\PurplexLdapUnload` | 에이전트(C#) | `purplex-ldap/host` | `Purplex.Agent.Injection.Tests`(@manual 보강) | — |
+| DLL 빼기 신호 이벤트 `Global\PurplexLdapUnload` | 에이전트(C#), 준비는 Communication | `purplex-ldap/host` | `Purplex.Agent.Integration.Tests`(시험용 이벤트), 실제 제거는 @manual | — |
 
 - `purplex-rules.dll`의 C 내보내기(검증=오류 목록, 정규화=canonical JSON, 요약=kind·version·규칙 수)는 **에이전트(P/Invoke)와 두 후킹 DLL(링크)이 같은 함수**를 부릅니다. 시그니처를 바꾸면 세 쪽을 한 변경에서 고칩니다(PRD D-11).
 - 공유 메모리 머리말·이중 버퍼 형식은 `purplex-hostkit/core/shared_rule_header.*` **한 곳**에서만 정의하고, LDAP·RPC 양쪽 host가 같은 파일을 컴파일합니다(N2 쌍둥이 파일 금지).

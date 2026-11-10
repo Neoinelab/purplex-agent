@@ -1,0 +1,33 @@
+using Microsoft.Extensions.DependencyInjection;
+using Purplex.Agent.Communication.Channels;
+using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.Offsets;
+using Purplex.Agent.Core.Startup;
+using Purplex.Agent.Injection.Processes;
+using Purplex.Agent.Injection.Symbols;
+
+namespace Purplex.Agent.Service.Bootstrap;
+
+/// <summary>운영 어댑터는 안전 잠금이 허락한 호스트에만 등록한다.</summary>
+internal static class WindowsProtectionWiring
+{
+    public static void AddAdapters(IServiceCollection services)
+    {
+        services.AddSingleton<INtdsaiFile, SystemDirectoryImage>();
+        services.AddSingleton<WindowsSymbolSource>(provider => new WindowsSymbolSource(
+            provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory,
+            provider.GetRequiredService<IAgentLog>()));
+        services.AddSingleton<ISymbolSource>(provider => new SymbolWorkerSource(
+            provider.GetRequiredService<WindowsSymbolSource>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IAgentLog>()));
+        services.AddSingleton<WindowsInjectionPort>();
+        services.AddSingleton<IInjectionPort>(provider => provider.GetRequiredService<WindowsInjectionPort>());
+        services.AddSingleton<LibraryLoadAttempt>();
+        services.AddSingleton<IInjectionAttempt, ServiceLibraryLoad>();
+        services.AddSingleton<IUnloadSignal>(_ => new ManualUnloadSignal(
+            @"Global\PurplexLdapUnload", ChannelProfiles.LdapProduction.Access));
+        LdapProtectionWiring.AddHookOffsets(services);
+        LdapProtectionWiring.AddLdapProtection(services);
+    }
+}

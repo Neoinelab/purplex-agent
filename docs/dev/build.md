@@ -89,7 +89,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install/build.ps1 -DryRun   
 | 2 | `purplex-ldap 빌드` | 타깃 `purplex-ldap` |
 | 3 | `purplex-rpc 빌드` | 타깃 `purplex-rpc` |
 | 4 | `에이전트 게시` | `dotnet publish` Release, `win-x64`, 자체 포함 단일 파일 → `build/agent-publish/` |
-| 5 | `설치 파일 모으기` | `install/publish/`를 비우고 파일 8개를 모은 뒤 네이티브 DLL 3개의 정적 CRT 검사 |
+| 5 | `설치 파일 모으기` | `install/publish/`를 비우고 파일 11개를 모은 뒤 네이티브 DLL 3개의 정적 CRT 검사 |
 | 6 | `코드 서명` | 건너뜀(경고, Phase 8에서 구현) |
 | 7 | `MSI 생성` | 이전 MSI 제거 → `dotnet build install/PurplexAgent.wixproj -c Release --no-incremental` → 새 MSI 존재 확인 |
 | 8 | `MSI 서명` | 건너뜀(경고, Phase 8에서 구현) |
@@ -102,7 +102,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install/build.ps1 -DryRun   
 - `install/publish/`는 `purplex-agent.exe`, `appsettings.json`, `appsettings.Local.json`, `appsettings.Dev.json`, `appsettings.Production.json`, `purplex-rules.dll`, `purplex-ldap.dll`, `purplex-rpc.dll`로 이루어집니다. `purplex-rules.dll`은 exe에 묶지 않고 exe 옆에 별도 파일로 둡니다. 두 hook DLL도 같은 파일을 쓰기 때문입니다.
 - 7단계의 `--no-incremental`은 빼면 안 됩니다. WiX SDK는 MSI를 `obj`에 만들어 `bin`으로 복사합니다. 다시 만들지 판단할 때도 `obj`를 기준으로 삼습니다. 그래서 이 옵션을 빼면 오래된 MSI가 복사될 수 있습니다.
 - 7단계는 첫 빌드 때 `WixToolset.Sdk` 5.0.2를 NuGet에서 복원합니다. 패키지 정의는 `install/PurplexAgent.wixproj`·`install/PurplexAgent.wxs`입니다. 이 파일들은 솔루션과 CMake에 넣지 않습니다. `dotnet test`와 게이트가 WiX 복원을 요구하지 않게 하려는 것입니다.
-- 지금 MSI는 `install/publish/`의 파일 8개만 `C:\Program Files\PurpleXAgent`에 복사합니다. 서명되지 않았고, 서비스를 등록하지 않으며, `symsrv.dll`이 없습니다. 그래서 테스트 VM 전용입니다.
+- 지금 MSI는 `install/publish/`의 파일 11개를 `C:\Program Files\PurpleXAgent`에 복사합니다. Windows SDK의 x64 `symsrv.dll`·`dbghelp.dll`과 Detours 라이선스 고지도 포함합니다. 서명과 서비스 등록은 Phase 8에서 추가하므로 테스트 VM 전용입니다.
 - 빌드할 때 ICE61 경고가 하나 나오는데 정상입니다. 같은 버전으로 다시 빌드한 MSI가 이전 제품을 대체하도록 정한 결과입니다(INS-001 Q1).
 - 스크립트는 서명 인수를 받지 않습니다(Phase 8에서 추가). 스크립트 테스트는 `tools/tests/Test-InstallBuild.ps1`입니다.
 - 자체 포함 단일 파일 설정은 .NET 런타임까지 exe 하나에 넣는 설정입니다. `Purplex.Agent.Service.csproj`는 이 설정을 게시할 때만(`_IsPublishing`) 켭니다. 일반 빌드에서 켜면 테스트 프로젝트가 exe를 참조할 수 없습니다.

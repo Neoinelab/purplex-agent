@@ -266,10 +266,10 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-20 @unit @powershell
-  Scenario: 설치 파일은 8개를 하나씩 적은 명시 목록이다
+  Scenario: 설치 파일은 명시 목록이다
     Given install/PurplexAgent.wxs
     When File 요소를 모두 읽는다
-    Then Source는 정확히 "publish\purplex-agent.exe", "publish\appsettings.json", "publish\appsettings.Local.json", "publish\appsettings.Dev.json", "publish\appsettings.Production.json", "publish\purplex-rules.dll", "publish\purplex-ldap.dll", "publish\purplex-rpc.dll"의 8개다
+    Then Source는 정확히 "publish\purplex-agent.exe", "publish\appsettings.json", "publish\appsettings.Local.json", "publish\appsettings.Dev.json", "publish\appsettings.Production.json", "publish\purplex-rules.dll", "publish\purplex-ldap.dll", "publish\purplex-rpc.dll", "publish\symsrv.dll", "publish\dbghelp.dll", "publish\THIRD-PARTY-NOTICES.txt"의 11개다
     And 어느 Source에도 "*"와 "?"가 없다
     And Files 요소가 없다
 
@@ -297,7 +297,7 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     Then 요소 이름과 속성 이름은 spec 4.5절 표 밖의 것이 없다
     And Property, StandardDirectory, Directory는 각각 한 개이고 StandardDirectory의 Id는 "ProgramFiles64Folder"다
     And Feature의 Level은 "1"이고 ComponentGroup의 Directory는 "INSTALLFOLDER"다
-    And Component는 8개이고 속성이 없다
+    And Component는 11개이고 속성이 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-37 @unit @powershell
@@ -451,8 +451,8 @@ Feature: 빌드 담당자는 설치하지 않고 실제 MSI의 내용을 확인�
     Then <expected>
     Examples:
       | target                           | expected                                                                                                   |
-      | File 표                          | 8행이고 FileName의 긴 이름(세로줄 뒤, 없으면 전체)이 spec 4.4절의 8개와 같다                               |
-      | Component 표                     | 8행이고 모든 Attributes에 64비트 비트(256)가 켜져 있다                                                     |
+      | File 표                          | 11행이고 FileName의 긴 이름(세로줄 뒤, 없으면 전체)이 spec 4.4절의 11개와 같다                               |
+      | Component 표                     | 11행이고 모든 Attributes에 64비트 비트(256)가 켜져 있다                                                     |
       | Directory 표                     | 부모가 ProgramFiles64Folder인 행의 DefaultDir 긴 이름이 PurpleXAgent이고 Directory가 INSTALLFOLDER다       |
       | Property 표                      | ProductName=Purplex Agent, Manufacturer=Purplex, ProductVersion=<버전>, ALLUSERS=1, REBOOT=ReallySuppress다 |
       | Property 표의 UpgradeCode        | {176BF79E-2964-4F88-B701-31F5E140411D}다                                                                   |
@@ -509,7 +509,7 @@ Feature: 시험 담당자는 파일만 복사하는 MSI를 테스트 VM에서 �
     Given Purplex Agent가 설치되지 않은 테스트 VM
     When 관리자 권한으로 msiexec /i PurplexAgent-<버전>.msi /qn /l*v install.log를 실행한다
     Then 종료 코드는 0 또는 3010이다
-    And C:\Program Files\PurpleXAgent에 spec 4.4절 파일 8개만 있다
+    And C:\Program Files\PurpleXAgent에 spec 4.4절 파일 11개만 있다
     And sc query PurplexAgent는 서비스가 없다고 답한다
     And lsass.exe의 모듈 목록에 purplex-ldap.dll이 없고 어느 프로세스에도 purplex-rpc.dll이 없다
     And VM이 재부팅되지 않는다

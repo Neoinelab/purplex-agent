@@ -39,3 +39,4 @@
 | [LDAP-001](LDAP-001-ldap-channels/spec.md) | LDAP 통로와 계약 (Phase 2a: 공유 메모리 머리말, 이벤트 줄, 후킹 설정 문서 ABI, 에이전트 쓰기·수신, producer/consumer와 메모리 큐) | implemented | PRD 0.5·5.1·5.6·7장, 부록 A.10, `docs/dev/rules-abi.md` |
 | [HAR-002](HAR-002-test-tiers/spec.md) | 테스트 등급 unit·integration·functional (프로젝트·라벨 나누기, `tools/run-integration-tests.ps1`, 전용 설정, md 결과) | implemented | `docs/harness-guide.md`, PRD 9.1 |
 | [LDAP-002](LDAP-002-ldap-injection/spec.md) | 함수 주소 확보와 LSASS 주입 (Phase 2b: 함수 위치, 주입과 재시도, 크래시 반복 방지, 시작 경로 연결) | approved | `docs/purplex-agent-prd.md` FR-LDAP-01~06, D-30~D-33 |
+| [LDAP-003](LDAP-003-ldap-hooks/spec.md) | LDAP 후킹과 실제 서버 확인 (Phase 2c: DLL 실행 경로, 요청 판정·차단, 규칙 교체, 이벤트 전송, 제거) | approved | PRD FR-LDAP-08~18, LDAP-001·LDAP-002 |

@@ -16,7 +16,7 @@
       <Directory Id="INSTALLFOLDER" Name="PurpleXAgent" />
     </StandardDirectory>
 
-    <!-- 설치 파일 8개를 하나씩 적는다. install/build.ps1 5단계가 모으는 목록과 같아야 한다. -->
+    <!-- 설치 파일은 명시 목록이며 install/build.ps1 5단계와 같아야 한다. -->
     <ComponentGroup Id="AgentFiles" Directory="INSTALLFOLDER">
       <Component><File Source="publish\purplex-agent.exe" /></Component>
       <Component><File Source="publish\appsettings.json" /></Component>
@@ -26,6 +26,9 @@
       <Component><File Source="publish\purplex-rules.dll" /></Component>
       <Component><File Source="publish\purplex-ldap.dll" /></Component>
       <Component><File Source="publish\purplex-rpc.dll" /></Component>
+      <Component><File Source="publish\symsrv.dll" /></Component>
+      <Component><File Source="publish\dbghelp.dll" /></Component>
+      <Component><File Source="publish\THIRD-PARTY-NOTICES.txt" /></Component>
     </ComponentGroup>
 
     <Feature Id="Main" Level="1">

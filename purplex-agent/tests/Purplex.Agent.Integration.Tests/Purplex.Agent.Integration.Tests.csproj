@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
     <ProjectReference Include="..\..\src\Purplex.Agent.Infrastructure\Purplex.Agent.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Purplex.Agent.Communication\Purplex.Agent.Communication.csproj" />
+    <ProjectReference Include="..\..\src\Purplex.Agent.Injection\Purplex.Agent.Injection.csproj" />
     <ProjectReference Include="..\Purplex.Agent.TestEnvironment\Purplex.Agent.TestEnvironment.csproj" />
   </ItemGroup>
 

@@ -35,7 +35,7 @@
 | `RpcPlatformFiltersPath` | `<ProgramData>\rules\rpc-platform-filters.json` | 절대 경로 | 읽고 검증만 |
 | `LdapHookDllPath` | `<ProgramFiles>\purplex-ldap.dll` | 절대 경로 | 읽고 검증만 |
 | `RpcHookDllPath` | `<ProgramFiles>\purplex-rpc.dll` | 절대 경로 | 읽고 검증만 |
-| `SymbolSearchPath` | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 공백만이 아닌 글자 | 읽고 검증만 |
+| `SymbolSearchPath` | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 공백만이 아닌 글자 | 서비스 시작 때 함수 위치 계산에 사용 |
 | `LogLevel` | `Information` | `Debug, Information, Warning, Error` (대소문자 무관) | 로그 수준 |
 | `LogPath` | `<ProgramData>\logs\agent-.log` | 절대 경로 | 로그 파일 |
 | `MetricsPort` | `9101` (Production 프로필 `0`) | `0~65535` | 읽고 검증만(포트는 열지 않음) |
@@ -97,6 +97,26 @@
 | --- | --- |
 | `<ProgramData>\rule-apply-history.json` | DLL이 적용했다고 확인된 문서의 이력입니다. 최근 100개를 두고, 새 항목이 맨 앞입니다 |
 | `<ProgramData>\recent-events.jsonl` | 최근 일반 이벤트입니다. 한 줄에 이벤트 하나를 씁니다. 2,000줄을 넘으면 최근 1,000줄만 남깁니다. 이 파일에는 요청의 `dn`과 `filter` 값이 들어갑니다 |
+
+### LDAP 보호 시작과 크래시 방지 표시
+
+에이전트는 SYSTEM 계정의 서비스 모드에서만 LDAP 보호를 시작합니다. 콘솔 실행과 읽기 전용 명령은 DLL을 주입하지 않습니다. 함수 위치 계산, 첫 규칙 쓰기, 파이프 준비 뒤에 주입합니다. DLL이 이미 있으면 다시 넣지 않고 이벤트 통로에 다시 연결합니다.
+
+에이전트는 현재 시스템의 `ntdsai.dll` 파일을 읽습니다. export 목록에 없는 함수는 설치 폴더의 SDK `dbghelp.dll`과 `symsrv.dll`로 찾습니다. MSI는 같은 SDK 폴더의 x64 두 파일을 포함합니다. 시스템 폴더의 DLL은 교체하지 않습니다. 심볼 조회가 300초를 넘거나 함수 하나라도 없으면 새로 주입하지 않습니다. 폐쇄망에서는 `SymbolSearchPath`를 `srv*C:\Symbols`로 바꾸고 해당 서버 버전의 PDB 캐시를 미리 준비합니다. 빈 캐시만으로는 함수 위치를 찾지 못합니다.
+
+LDAP DLL은 Release 빌드에서만 후킹합니다. Debug DLL은 후킹하지 않고 `protection_removed`에 사유를 보냅니다. DLL은 첫 규칙을 받은 뒤 보호 시작과 적용 보고를 순서대로 보냅니다. 새 문서가 잘못됐으면 이전 규칙을 유지하고 거부 보고를 보냅니다.
+
+요청자의 이름은 bind에서 기록한 값이 우선입니다. 그 값이 없으면 배경 조회 캐시를 확인합니다. 캐시에 없으면 그 요청에는 SID를 쓰고 조회를 예약합니다. 조회가 끝나기 전에는 이름으로 적은 사용자 조건이 맞지 않을 수 있습니다. 요청 스레드는 계정 조회나 이벤트 파이프 전송을 기다리지 않습니다.
+
+LDAP 규칙의 `settings.debug`를 true로 두면 DLL이 상세 진단을 후킹 설정의 로그 경로(기본 `<ProgramData>\ldap-hook.log`)에 남깁니다. 기록에는 사용자·DN·검색 조건이 들어갈 수 있습니다. false인 정책의 요청은 기록하지 않습니다. 요청 스레드는 최대 1,024줄·1MiB 큐에 넣기만 하고 배경 스레드가 파일을 씁니다. 경로를 바꾸기 전에 만든 진단은 원래 경로로 갑니다. 넘친 진단과 쓰지 못한 진단은 버리고 유실 수를 늘립니다. 이 실패는 요청 판정을 바꾸지 않습니다.
+
+진단 파일은 로컬 고정 디스크의 절대경로만 사용합니다. 새 파일은 SYSTEM과 Administrators만 접근할 수 있게 만듭니다. 기존 파일의 소유자나 권한이 안전하지 않거나 리파스·다중 하드링크 파일이면 DLL은 기록하지 않습니다. 일반 사용자에게 파일을 공개하려고 권한을 넓히면 이후 진단을 쓰지 못합니다.
+
+새 주입 전에는 `<ProgramData>\ldap-start-marker.json`에 연속 시작 수를 씁니다. 파일은 SYSTEM과 Administrators만 다룰 수 있게 만듭니다. 표시가 남은 채 시작해 수가 3 이상이거나, 표시가 손상됐거나, 표시를 쓰지 못하면 주입하지 않습니다. 보호 시작 보고 뒤 10분 동안 보호가 유지되면 표시를 지웁니다. DLL이 이미 있는 재연결 경로는 수를 늘리지 않습니다.
+
+`DLL not injected into LSASS: 크래시 반복이 의심되어 주입을 건너뛰었습니다 ...` 사유가 보이면 관리자가 먼저 서버 장애 원인을 확인합니다. 원인을 해결한 뒤 표시 파일을 지우고 서비스를 다시 시작합니다. 접근 거부로 주입이 확실히 실패하면 에이전트가 표시를 이전 값으로 되돌립니다. `RunAsPPL 확인 필요`가 붙으면 서버의 보호 프로세스 설정을 확인합니다.
+
+새 주입은 파이프 연결만으로 성공으로 보지 않습니다. 30초 안에 `protection_added` 보고가 없으면 사유를 남깁니다. 늦게 보고를 받아도 사유는 회복됩니다. 재연결의 30초 시간 초과는 경고만 남깁니다. 서비스를 멈출 때는 DLL을 남겨 두며 제거 신호를 켜지 않습니다.
 
 ## 명령 출력과 종료 코드
 

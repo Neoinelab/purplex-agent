@@ -8,7 +8,7 @@
 - 크기: **대**입니다. 설치 영역을 건드리고, 빌드 스크립트의 단계 동작과 AGT-001의 기대값이 바뀌며, 저장소에 MSI 패키지 정의가 처음 들어오기 때문입니다.
 - 이번 MSI는 **파일만 복사**합니다. 서비스를 등록하지 않으므로 DC에 설치해도 주입(실행 중인 프로세스에 DLL을 불러들이는 일)이 일어나지 않습니다.
 - 관련 기준 문서: PRD 5.10절(FR-INSTALL-01·02·06·09·10), 14장 "MSI 파일" 행, `docs/dev/build.md`, AGT-001 3.6절(BR-39~BR-44)·4.6절, `docs/harness-guide.md` 8.5절.
-- 의존: AGT-001이 만든 8단계 구조와 `install/publish/` 파일 8개를 그대로 씁니다. 이 스펙 때문에 바뀌는 기대값은 10장에 적습니다.
+- 의존: AGT-001이 만든 8단계 구조와 `install/publish/` 파일 11개를 그대로 씁니다. 이 스펙 때문에 바뀌는 기대값은 10장에 적습니다.
 - clean-room(기존 제품을 베끼지 않고 새로 설계하는 규칙): 기존 제품의 WiX 파일을 열어 보지 않고 값을 정했습니다. 기존 실행기의 여러 단계 구조도 옮기지 않으며, MSI가 있는지 확인하는 일은 `build.ps1` 7단계가 맡습니다. 파일 이름 `build-msi.cmd`만 사용자가 지정해서 기존 제품과 같습니다(8장).
 
 ## 1. 목표 / 범위 밖
@@ -19,7 +19,7 @@
 2. `install/build.ps1`의 7단계 `MSI 생성`을 구현합니다. 이 단계는 이전 MSI를 지우고, WiX 프로젝트를 빌드하고, 새 MSI가 있는지 확인합니다. 이전 빌드의 MSI가 남아 있어서 성공처럼 보이면 안 됩니다.
 3. 최소 WiX 패키지를 만듭니다. 패키지는 다음과 같습니다.
    - 64비트이고 per-machine(사용자 한 명이 아니라 컴퓨터 전체에 설치)입니다.
-   - `C:\Program Files\PurpleXAgent`에 `install/publish/` 파일 8개를 복사합니다.
+   - `C:\Program Files\PurpleXAgent`에 `install/publish/` 파일 11개를 복사합니다.
    - major upgrade(새 MSI가 이전 제품을 제거하고 설치되는 방식)를 씁니다.
    - 새 UpgradeCode(MSI가 같은 제품인지 알아보는 GUID)를 씁니다.
    - `REBOOT=ReallySuppress`로 자동 재부팅을 막습니다.
@@ -34,7 +34,7 @@
 | 서비스 등록·시작(FR-INSTALL-05), Custom Action(설치 중에 실행하는 코드, FR-INSTALL-04·08) | Phase 8 |
 | 설치 화면·MSI 속성(FR-INSTALL-03·07) | Phase 8 |
 | 코드 서명·MSI 서명(FR-INSTALL-11). 6·8단계는 지금처럼 건너뜀 | Phase 8 |
-| `symsrv.dll`, 인증서 샘플, 규칙 예시 파일(FR-INSTALL-01 일부), ProgramData 폴더 생성 | Phase 2·8 |
+| 인증서 샘플, 규칙 예시 파일(FR-INSTALL-01 일부), ProgramData 폴더 생성 | Phase 8 |
 | 버전 올리기 자동화(FR-INSTALL-09) | Phase 8 |
 | `install/*.ps1`과 `build-msi.cmd`가 아닌 `.cmd`의 clean-room 내용 검사, `GateOwners.ps1` 담당 표시 | 9장 Q6 |
 | 읽기 전용 MSI 표 확인 도구를 저장소에 두기(지금은 e2e S-30 행의 절차) | Phase 8. 도구를 넣으면 그 도구의 자체 테스트까지 필요함. 허용 목록은 `.wxs`·`.wixproj`에 요소·속성을 더하는 결함만 빌드 없이 잡음 |
@@ -88,7 +88,7 @@
   - `dotnet test`와 게이트 `build`가 WiX 복원(NuGet에서 WiX 패키지를 받아 오는 일)을 요구하지 않게 하기 위해서입니다.
 - BR-17: 프로젝트는 `<Project Sdk="WixToolset.Sdk/5.0.2">`로 SDK를 고정하고 `InstallerPlatform`을 `x64`로 둡니다. WiX 확장 패키지와 `PackageReference`는 쓰지 않습니다.
 - BR-18: 패키지 값은 4.3절 표와 같습니다.
-- BR-19: 설치 파일은 4.4절의 8개를 `File` 요소로 하나씩 적습니다. `Files` 요소, `HarvestDirectory`, `Source`의 `*`·`?`로 파일을 모으지 않습니다.
+- BR-19: 설치 파일은 4.4절의 11개를 `File` 요소로 하나씩 적습니다. `Files` 요소, `HarvestDirectory`, `Source`의 `*`·`?`로 파일을 모으지 않습니다.
 - BR-20: 4.4절 파일이 `install/publish/`에 하나라도 없으면 WiX 빌드가 0이 아닌 코드로 끝납니다.
 - BR-21: 더 낮은 버전과 같은 버전의 설치 제품은 새 MSI가 먼저 제거한 뒤 설치합니다. 더 높은 버전이 설치되어 있으면 `A newer version of Purplex Agent is already installed.`로 설치를 거부합니다(확인 질문 Q1).
   - 이렇게 하려고 major upgrade를 쓰고 `AllowSameVersionUpgrades="yes"`를 둡니다.
@@ -140,7 +140,7 @@
 | --- | --- | --- | --- |
 | 실행기 → 빌드 스크립트(인수, 종료 코드) | `build-msi.cmd` | `install/build.ps1` | 신설 |
 | 빌드 스크립트 → WiX 프로젝트(4.2절 명령) | `install/build.ps1` | `install/PurplexAgent.wixproj` | 신설 |
-| 설치 파일 8개(4.4절) | `install/build.ps1`의 5단계 | `install/PurplexAgent.wxs` | 신설. 양쪽 목록이 같아야 함(S-21) |
+| 설치 파일 11개(4.4절) | `install/build.ps1`의 5단계 | `install/PurplexAgent.wxs` | 신설. 양쪽 목록이 같아야 함(S-21) |
 | 빌드 끝 줄(명령줄 출력) | `install/build.ps1` | 사람, AGT-001 S-36 | 변경(10장) |
 | 게이트 매핑 | `tools/gates/AffectedTargets.ps1` | `tools/run-gates.ps1`, Stop hook, `tools/check-cleanroom.ps1` | 변경 |
 
@@ -201,7 +201,7 @@ dotnet build <WixProject> -c Release --no-incremental
 
 ### 4.4 설치 파일 (AGT-001 4.6절과 같음)
 
-`File/@Source`는 프로젝트 기준 `publish\<파일 이름>`입니다. `symsrv.dll`은 Phase 2에서 더합니다.
+`File/@Source`는 프로젝트 기준 `publish\<파일 이름>`입니다. `symsrv.dll`·`dbghelp.dll`과 Detours 고지는 LDAP-003에서 추가했습니다.
 
 ```text
 purplex-agent.exe
@@ -212,6 +212,9 @@ appsettings.Production.json
 purplex-rules.dll
 purplex-ldap.dll
 purplex-rpc.dll
+symsrv.dll
+dbghelp.dll
+THIRD-PARTY-NOTICES.txt
 ```
 
 ### 4.5 패키지 정의 허용 목록 (BR-26a)
@@ -228,7 +231,7 @@ purplex-rpc.dll
 | `StandardDirectory` | `Id` | 한 개만, `ProgramFiles64Folder` |
 | `Directory` | `Id`, `Name` | 한 개만, 4.3절 |
 | `ComponentGroup` | `Id`, `Directory` | `Directory`=`INSTALLFOLDER` |
-| `Component` | (없음) | 8개 |
+| `Component` | (없음) | 11개 |
 | `File` | `Source` | 4.4절 |
 | `Feature` | `Id`, `Level` | `Level`=`1` |
 | `ComponentGroupRef` | `Id` | |
@@ -244,7 +247,7 @@ purplex-rpc.dll
 ## 5. 비기능·안전
 
 - **fail 방향**: 이 변경에는 규칙 적용과 hook 경로(요청마다 hook 안에서 실행되는 코드)가 없습니다. 그래서 fail-open/closed(문제가 생겼을 때 요청을 허용할지 차단할지 정하는 방향)를 새로 정하거나 바꾸지 않습니다. 파일만 복사하므로 설치만으로는 LSASS(로그인을 처리하는 프로세스)·RPC 프로세스에 DLL이 들어가지 않습니다.
-- **배포 금지**: 이 MSI는 서명되지 않았고, 서비스도 등록하지 않으며, `symsrv.dll`이 없습니다. 테스트 VM 전용이며 Phase 8 전에 운영 DC에 배포하지 않습니다.
+- **배포 금지**: 이 MSI는 서명되지 않았고, 서비스도 등록하지 않습니다. 테스트 VM 전용이며 Phase 8 전에 운영 DC에 배포하지 않습니다.
 - **재부팅**: `REBOOT=ReallySuppress`로 자동 재부팅이 없습니다. 파일 잠금이 있으면 종료 코드 3010(설치는 됐지만 재부팅이 필요하다는 뜻)이 나올 수 있고, 이 코드는 성공으로 봅니다(FR-INSTALL-06).
 - **거짓 성공**: 7단계 전에 실패하면 이전 MSI는 남지만 종료 코드는 1이고 끝 줄을 쓰지 않습니다. 성공 판단은 종료 코드로 합니다. 7단계에서 이전 MSI를 지우지 못하면 이전 MSI는 남습니다(BR-9). 이전 MSI를 지운 뒤 실패하면 이전 MSI는 사라진 상태입니다.
 - **빌드 환경**:
@@ -277,11 +280,11 @@ purplex-rpc.dll
 - AC-9: `-DryRun`은 이전 MSI를 건드리지 않고 WiX 빌드를 하지 않습니다 → S-15
 - AC-10: 성공의 끝 줄은 `빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)`입니다 → S-16, S-29
 - AC-11: 프로젝트와 패키지 값이 BR-16~BR-18·BR-21·BR-22·BR-24·BR-26, 4.3절과 같습니다 → S-17, S-18, S-19, S-29, S-30
-- AC-12: 설치 파일 8개가 명시 목록이고 5단계가 모으는 목록과 같으며, 하나라도 없으면 빌드가 실패합니다 → S-20, S-21, S-30, S-32
+- AC-12: 설치 파일 11개가 명시 목록이고 5단계가 모으는 목록과 같으며, 하나라도 없으면 빌드가 실패합니다 → S-20, S-21, S-30, S-32
 - AC-13: 패키지에 서비스·Custom Action·확장이 없습니다 → S-22, S-30
 - AC-14: 금지어가 든 `.wxs`·`.wxl`·`.wxi`·`.wixproj`·`build-msi.cmd`·`version.props`가 게이트 `cleanroom`에 걸리고, 대상 밖 파일은 전과 같습니다 → S-23, S-24, S-25, S-28
 - AC-15: 새 파일 종류가 `Test-InstallBuild.ps1`과 clean-room에 연결되고 산출물은 제외됩니다 → S-26, S-27
-- AC-16: 테스트 VM에 설치하면 파일 8개가 복사되고 서비스·주입·재부팅이 없습니다 → S-33
+- AC-16: 테스트 VM에 설치하면 파일 11개가 복사되고 서비스·주입·재부팅이 없습니다 → S-33
 - AC-17: 높은 버전과 같은 버전의 MSI는 이전 제품을 대체해 설치 항목이 하나이고, 낮은 버전은 거부됩니다 → S-34
 - AC-18: 제거하면 설치 폴더가 사라집니다 → S-35
 - AC-19: 패키지 정의의 요소와 속성이 4.5절 허용 목록 그대로이고, 프로젝트 속성과 정의 파일 수가 정해진 값과 같습니다 → S-36, S-37, S-38
@@ -328,7 +331,7 @@ Core(C#)와 네이티브는 변경이 없습니다(core-engineer·native-enginee
 - WiX 라이선스 MS-RL
 - 파일 이름이 기존 제품과 같은 `build-msi.cmd`(사용자 지정)
 - Phase 8 전에 파일만 복사하는 불완전한 MSI를 만든다는 점
-- `symsrv.dll` 미포함
+- SDK `symsrv.dll`·`dbghelp.dll`과 Detours 고지 포함(LDAP-003)
 - 제품 버전 초기값
 - 제조사 표기
 - UpgradeCode 출처(Q7)
@@ -402,3 +405,5 @@ BR-41~BR-44, S-34, S-35, AGT-001 4.6절은 바뀌지 않습니다. AGT-001 9장 
 | 2026-11-05 | 문장만 쉽게 고침(동작·값·시나리오 변경 없음). "쉽게 말하면" 문단 추가, "정본"을 "기준 문서"로 통일 | 사용자 지시: 초보 개발자도 이해할 수 있게 풀어서 설명 |
 | 2026-11-05 | 문장만 고침(동작·테스트 변경 없음): 시나리오 수(`@unit` 28, 합계 42), S-28 "다섯 사례", `@manual` 설명과 11장에 S-42, 목표 4·AC-14에 `version.props`, 5장 "이전 MSI"를 BR-9와 맞춤, 9장 Q1·Q3·Q7에 지금 값과 결과 | 문서 대조에서 찾은 낡은 값 |
 | 2026-11-05 | 태그 이름만 바꿈: `@functional`을 `@feature`로 바꿨습니다(1줄). 시나리오 문장, 테스트, 동작은 그대로입니다 | HAR-002 BR-56: `@functional`이 새 등급 이름이 되어 지금 태그의 이름을 바꿈 |
+| 2026-11-09 | LDAP-003에 따라 SDK x64 symsrv.dll과 Detours 라이선스 고지를 포함. 설치 파일·컴포넌트 수를 10개로 변경 | 승인된 Phase 2c 구현과 배포 의존성 반영 |
+| 2026-11-10 | SDK dbghelp.dll을 추가해 설치 파일과 컴포넌트를 11개로 변경 | LDAP-003의 사용자 승인. 실행 파일 6개·설정 4개·고지 1개 |

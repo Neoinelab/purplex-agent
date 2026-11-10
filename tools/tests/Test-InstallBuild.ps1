@@ -322,10 +322,10 @@ try
 	$shown = if ($package) { "$($package.GetAttribute('Name'))$($package.GetAttribute('Manufacturer'))$downgradeMessage" } else { '' }
 	Assert-True ($shown.Length -gt 0 -and $downgradeMessage.Length -gt 0 -and @($shown.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }).Count -eq 0) 'S-19 MSI에 들어가는 문자열은 ASCII'
 
-	# Scenario: INS-001/S-20 설치 파일은 8개를 하나씩 적은 명시 목록이다
-	$expectedSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll')
+	# Scenario: INS-001/S-20 설치 파일은 명시 목록이다
+	$expectedSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll', 'publish\symsrv.dll', 'publish\dbghelp.dll', 'publish\THIRD-PARTY-NOTICES.txt')
 	$sources = @(Get-Nodes $pkg 'File' | ForEach-Object { $_.GetAttribute('Source') })
-	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 8개'
+	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 11개'
 	Assert-True ($sources.Count -gt 0 -and @($sources | Where-Object { $_ -match '[*?]' }).Count -eq 0) 'S-20 Source에 * ? 가 없음'
 	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Files').Count -eq 0) 'S-20 Files 요소가 없음'
 
@@ -374,7 +374,7 @@ try
 	$groups = @(Get-Nodes $pkg 'ComponentGroup')
 	Assert-True ($groups.Count -ge 1 -and @($groups | Where-Object { $_.GetAttribute('Directory') -cne 'INSTALLFOLDER' }).Count -eq 0) 'S-36 ComponentGroup의 Directory는 INSTALLFOLDER'
 	$components = @(Get-Nodes $pkg 'Component')
-	Assert-True ($components.Count -eq 8 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 8개이고 속성이 없음' "개수 $($components.Count)"
+	Assert-True ($components.Count -eq 11 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 11개이고 속성이 없음' "개수 $($components.Count)"
 
 	# Scenario: INS-001/S-37 WiX 프로젝트의 속성은 정해진 셋뿐이다
 	$projChildren = if ($proj) { @($proj.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName }) } else { @('<읽기 실패>') }
@@ -565,18 +565,42 @@ try
 	$lastLine = if ($case.Lines.Count -gt 0) { $case.Lines[-1] } else { '<출력 없음>' }
 	Assert-True ($lastLine -ceq '빌드 완료: install/bin/Release/PurplexAgent-9.8.7.msi (건너뛴 단계 2개)') 'S-16 마지막 줄' "실제 '$lastLine'"
 
+	# Scenario: LDAP-003/S-11 설치에는 x64 디버그 도구만 선택한다
+	$debuggerCase = Join-Path $tmpRoot 'debugger-selection'
+	New-Item -ItemType Directory -Path $debuggerCase | Out-Null
+	$debuggerPath = Join-Path $debuggerCase 'symsrv.dll'
+	$peBytes = New-Object byte[] 128
+	$peBytes[0] = 0x4D; $peBytes[1] = 0x5A; $peBytes[0x3C] = 64
+	$peBytes[64] = 0x50; $peBytes[65] = 0x45
+	$peBytes[68] = 0x64; $peBytes[69] = 0x86
+	[IO.File]::WriteAllBytes($debuggerPath, $peBytes)
+	Assert-True ((Get-DebuggerBinary 'symsrv.dll' $debuggerCase) -ceq $debuggerPath) 'S-11 x64 PE 파일 선택'
+	foreach ($badCase in 'x86', 'broken', 'missing')
+	{
+		if ($badCase -eq 'x86') { $peBytes[68] = 0x4C; $peBytes[69] = 0x01 }
+		if ($badCase -eq 'broken') { $peBytes[0] = 0 }
+		[IO.File]::WriteAllBytes($debuggerPath, $peBytes)
+		$name = if ($badCase -eq 'missing') { 'missing.dll' } else { 'symsrv.dll' }
+		$rejected = $false
+		try { $null = Get-DebuggerBinary $name $debuggerCase } catch { $rejected = $true }
+		Assert-True $rejected "S-11 $badCase 거부"
+	}
+
 	# Scenario: INS-001/S-21 5단계가 모으는 파일과 패키지의 파일 목록이 같다
 	$s21 = Join-Path $tmpRoot 's21'
 	$layout = @{
 		RepoRoot = $s21; NativeBin = (Join-Path $s21 'native'); AgentStage = (Join-Path $s21 'stage')
 		Publish = (Join-Path $s21 'publish'); SettingsDir = (Join-Path $s21 'settings')
+		Notices = (Join-Path $s21 'THIRD-PARTY-NOTICES.txt')
 	}
 	foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
-	'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
+	'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll', 'symsrv.dll', 'dbghelp.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
+	[IO.File]::WriteAllText($layout.Notices, 'license')
 	[IO.File]::WriteAllText((Join-Path $layout.AgentStage 'purplex-agent.exe'), 'x')
 	'appsettings.json', 'appsettings.Local.json', 'appsettings.Dev.json', 'appsettings.Production.json' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.SettingsDir $_), '{}') }
 	$script:FakePaths = $layout
 	function Get-PeImportNames { param([string]$Path) ,@() }
+	function Get-DebuggerBinary { param([string]$Name, [string]$Directory) Join-Path $script:FakePaths.NativeBin $Name }
 	$collected = try { @(& $realPublishCollect) } catch { @("예외: $($_.Exception.Message)") }
 	$collectCodes = @($collected | Where-Object { $_ -is [int] })
 	Assert-True ($collectCodes.Count -gt 0 -and $collectCodes[-1] -eq 0) 'S-21 설치 파일 모으기 종료 코드 0' "출력: $($collected -join ' | ')"

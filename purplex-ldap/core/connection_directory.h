@@ -1,0 +1,52 @@
+#pragma once
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace purplex_ldap {
+
+struct ConnectionFacts { std::string address; std::string port; std::string user; };
+
+template <std::size_t Size> class AtomicText {
+  public:
+    void write(std::string_view value) {
+        for (std::size_t at = 0; at < Size; ++at) {
+            bytes_[at].store(at < value.size() && at + 1 < Size ? value[at] : '\0');
+        }
+    }
+    std::string read() const {
+        std::array<char, Size> text{};
+        for (std::size_t at = 0; at < Size; ++at) { text[at] = bytes_[at].load(); }
+        return std::string(text.data());
+    }
+  private:
+    std::array<std::atomic<char>, Size> bytes_{};
+};
+
+class ConnectionDirectory {
+  public:
+    explicit ConnectionDirectory(std::size_t capacity = 8192);
+    void remember_address(std::uintptr_t key, const ConnectionFacts& facts);
+    void remember_user(std::uintptr_t key, std::string_view user);
+    void forget(std::uintptr_t key);
+    ConnectionFacts find(std::uintptr_t key) const;
+  private:
+    struct Cell {
+        std::atomic<std::uint64_t> version{0};
+        std::atomic<std::uintptr_t> key{0};
+        AtomicText<64> address;
+        AtomicText<8> port;
+        AtomicText<1024> user;
+    };
+    struct Change { std::uintptr_t key; const ConnectionFacts* address = nullptr; std::string_view user; bool remove = false; bool set_user = false; };
+    void change(const Change& change);
+    void apply(Cell& cell, const Change& change, bool fresh);
+    std::size_t position(std::uintptr_t key, std::size_t probe) const;
+    std::size_t capacity_;
+    std::unique_ptr<Cell[]> cells_;
+};
+
+} // namespace purplex_ldap

@@ -12,6 +12,7 @@ public sealed class HookConfigContractTests
     // Scenario: LDAP-001/S-11 같은 입력이면 C#과 네이티브가 같은 문서를 얻는다
     [Theory]
     [Trait("Scenario", "LDAP-001/S-11")]
+    [Trait("Scenario", "LDAP-003/S-02")]
     [InlineData("ldap-empty", "ldap-empty")]
     [InlineData("appendix-b/b1-1", "b1-1")]
     public void Build_ContractInputs_ProducesTheSampleDocumentAndHash(string rules, string document)

@@ -29,6 +29,7 @@
     <ProjectReference Include="..\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
     <ProjectReference Include="..\Purplex.Agent.Infrastructure\Purplex.Agent.Infrastructure.csproj" />
     <ProjectReference Include="..\Purplex.Agent.Communication\Purplex.Agent.Communication.csproj" />
+    <ProjectReference Include="..\Purplex.Agent.Injection\Purplex.Agent.Injection.csproj" />
   </ItemGroup>
 
   <ItemGroup>

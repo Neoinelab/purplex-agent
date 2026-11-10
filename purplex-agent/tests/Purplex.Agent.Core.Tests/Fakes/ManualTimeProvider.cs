@@ -7,6 +7,11 @@ public sealed class ManualTimeProvider : TimeProvider
     private readonly List<ManualTimer> _timers = [];
     private DateTimeOffset _now = new(2026, 11, 5, 0, 0, 0, TimeSpan.Zero);
 
+    public int ActiveTimerCount
+    {
+        get { lock (_gate) { return _timers.Count; } }
+    }
+
     public override DateTimeOffset GetUtcNow()
     {
         lock (_gate)
@@ -23,8 +28,8 @@ public sealed class ManualTimeProvider : TimeProvider
         {
             var step = remaining > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : remaining;
             remaining -= step;
-            FireDue(step);
-            if (amount > TimeSpan.FromMilliseconds(1500))
+            var fired = FireDue(step);
+            if ((fired || amount <= TimeSpan.FromMinutes(1)) && amount > TimeSpan.FromMilliseconds(1500))
             {
                 Thread.Sleep(15);
             }
@@ -43,7 +48,7 @@ public sealed class ManualTimeProvider : TimeProvider
         return timer;
     }
 
-    private void FireDue(TimeSpan step)
+    private bool FireDue(TimeSpan step)
     {
         List<ManualTimer> due;
         lock (_gate)
@@ -56,6 +61,8 @@ public sealed class ManualTimeProvider : TimeProvider
         {
             timer.Fire(GetUtcNow());
         }
+
+        return due.Count > 0;
     }
 
     private sealed class ManualTimer : ITimer

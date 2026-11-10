@@ -18,6 +18,11 @@ class RetryBackoff {
         failures_ = 0;
     }
 
+    std::uint32_t failure_delay_ms() {
+        record_failure();
+        return next_delay_ms();
+    }
+
     std::uint32_t next_delay_ms() const {
         if (failures_ == kFailuresAtCap) {
             return kMaxDelayMs;

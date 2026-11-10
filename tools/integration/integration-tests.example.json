@@ -8,6 +8,10 @@
     "ldapChannels.pipePrefix": "PurplexIt",
     "accounts.adminsName": "BUILTIN\\Administrators",
     "accounts.systemName": "NT AUTHORITY\\SYSTEM",
-    "accounts.missingName": "PURPLEXIT\\no-such-group"
+    "accounts.missingName": "PURPLEXIT\\no-such-group",
+    "symbols.searchPath": "srv*C:\\Symbols*https://msdl.microsoft.com/download/symbols",
+    "symbols.symsrvPath": "",
+    "symbols.imagePath": "C:\\Windows\\System32\\ntdll.dll",
+    "symbols.knownName": "LdrpInitializeProcess"
   }
 }

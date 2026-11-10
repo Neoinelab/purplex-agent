@@ -1,0 +1,69 @@
+using Purplex.Agent.Core.Startup;
+
+namespace Purplex.Agent.Core.Tests.Startup;
+
+internal sealed class RecordingLoadPort : IInjectionPort
+{
+    private int _moduleReads;
+
+    public string? Failure { get; set; }
+
+    public bool AlreadyLoaded { get; init; }
+
+    public WaitOutcome Wait { get; init; } = WaitOutcome.Finished;
+
+    public List<string> Calls { get; } = [];
+
+    public List<long> Closed { get; } = [];
+
+    public byte[]? WrittenBytes { get; private set; }
+
+    public IReadOnlyList<ProcessInfo> ListProcesses() => throw new NotSupportedException();
+
+    public ModuleList ReadModules(int processId)
+    {
+        Calls.Add(AttemptSteps.ReadModules);
+        if (Failure == AttemptSteps.ReadModules)
+        {
+            return new ModuleList(null, 5);
+        }
+
+        var loaded = AlreadyLoaded || (++_moduleReads > 1 && Failure != AttemptSteps.CheckModule);
+        return new ModuleList(loaded ? ["PURPLEX-LDAP.DLL"] : [], 0);
+    }
+
+    public PortResult OpenTarget(int processId) => Result(AttemptSteps.OpenTarget, 10);
+
+    public PortResult Allocate(long target, int byteCount) => Result(AttemptSteps.Allocate, 20);
+
+    public int WritePath(long target, long address, byte[] bytes)
+    {
+        WrittenBytes = bytes;
+        return Result(AttemptSteps.WritePath, 0).ErrorCode;
+    }
+
+    public PortResult GetLoadLibraryAddress() => Result(AttemptSteps.GetAddress, 40);
+
+    public PortResult CreateThread(long target, long entry, long argument) => Result(AttemptSteps.CreateThread, 30);
+
+    public WaitResult WaitForThread(long thread, TimeSpan timeout)
+    {
+        Calls.Add(AttemptSteps.WaitThread);
+        Assert.Equal(TimeSpan.FromSeconds(30), timeout);
+        return new WaitResult(Wait, Wait == WaitOutcome.Failed ? 5 : 0);
+    }
+
+    public int Free(long target, long address)
+    {
+        Calls.Add("메모리 해제");
+        return 0;
+    }
+
+    public void Close(long handle) => Closed.Add(handle);
+
+    private PortResult Result(string step, long value)
+    {
+        Calls.Add(step);
+        return Failure == step ? new PortResult(0, 5) : new PortResult(value, 0);
+    }
+}

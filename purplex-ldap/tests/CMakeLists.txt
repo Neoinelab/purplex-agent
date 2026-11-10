@@ -4,6 +4,12 @@
 add_executable(purplex-ldap-tests
     main.cpp
     event_line_tests.cpp
+    hook_policy_tests.cpp
+    request_decode_tests.cpp
+    requester_names_tests.cpp
+    review_regression_tests.cpp
+    request_fault_tests.cpp
+    diagnostic_journal_tests.cpp
 )
 target_link_libraries(purplex-ldap-tests PRIVATE purplex-ldap-core purplex-hostkit)
 

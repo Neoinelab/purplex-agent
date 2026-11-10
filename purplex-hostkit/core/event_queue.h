@@ -37,6 +37,7 @@ class LineLane {
     std::size_t line_count() const {
         return lines_.load(std::memory_order_relaxed);
     }
+    void set_line_limit(std::size_t maximum) { max_lines_.store(maximum, std::memory_order_relaxed); }
 
   private:
     struct Node {
@@ -47,7 +48,7 @@ class LineLane {
     bool reserve(std::size_t bytes) noexcept;
     void release(std::size_t bytes) noexcept;
 
-    const std::size_t max_lines_;
+    std::atomic<std::size_t> max_lines_;
     const std::size_t max_bytes_;
     std::atomic<std::size_t> lines_{0};
     std::atomic<std::size_t> bytes_{0};
@@ -63,6 +64,7 @@ class EventQueue {
 
     PushResult push(std::string_view line) noexcept;
     PushResult push_management(std::string_view line) noexcept;
+    void set_line_limit(std::size_t maximum) { general_.set_line_limit(maximum); }
 
     // 전송 스레드에서만 부릅니다. 빼기 전까지는 같은 줄을 다시 돌려주어 실패한 줄이 그대로 재전송됩니다.
     std::optional<std::string> peek() const;
@@ -74,6 +76,7 @@ class EventQueue {
     std::uint64_t lost_count() const {
         return lost_.load(std::memory_order_relaxed);
     }
+    std::size_t management_line_count() const { return management_.line_count(); }
 
   private:
     PushResult counted(PushResult result) noexcept;

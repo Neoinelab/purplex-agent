@@ -1,0 +1,52 @@
+#include "host_runtime.h"
+#include "object_trust.h"
+#include "retry_backoff.h"
+
+namespace purplex_ldap {
+namespace {
+
+bool write_event(HANDLE pipe, const std::string& line) {
+    KernelResource complete(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!complete) { return false; }
+    std::size_t at = 0;
+    while (at < line.size()) {
+        OVERLAPPED operation{}; operation.hEvent = complete.get();
+        ResetEvent(complete.get());
+        DWORD written = 0;
+        if (!WriteFile(pipe, line.data() + at, static_cast<DWORD>(line.size() - at), &written, &operation)) {
+            if (GetLastError() != ERROR_IO_PENDING) { return false; }
+            if (WaitForSingleObject(complete.get(), 1000) != WAIT_OBJECT_0) {
+                CancelIoEx(pipe, &operation);
+                GetOverlappedResult(pipe, &operation, &written, TRUE);
+                return false;
+            }
+            if (!GetOverlappedResult(pipe, &operation, &written, FALSE)) { return false; }
+        }
+        if (written == 0) { return false; }
+        at += written;
+    }
+    return true;
+}
+
+} // namespace
+
+void transmit_events(HostRuntime& state) {
+    KernelResource pipe;
+    purplex_hostkit::RetryBackoff retry;
+    while (!state.stopping.load(std::memory_order_acquire)) {
+        try {
+            if (!pipe) {
+                pipe.reset(CreateFileW(L"\\\\.\\pipe\\PurplexLdapEvents", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+                if (pipe && !trusted_pipe_server(pipe.get())) { pipe.reset(); }
+                if (!pipe) { WaitForSingleObject(state.sender_wake.get(), retry.failure_delay_ms()); continue; }
+            }
+            const auto line = state.events.peek();
+            if (!line) { WaitForSingleObject(state.sender_wake.get(), 10); continue; }
+            if (write_event(pipe.get(), *line)) { state.events.pop(); retry.record_success(); }
+            else { pipe.reset(); WaitForSingleObject(state.sender_wake.get(), retry.failure_delay_ms()); }
+        } catch (...) {
+            state.count_lost(); pipe.reset(); Sleep(100);
+        }
+    }
+}
+} // namespace purplex_ldap

@@ -27,7 +27,8 @@ public sealed class ContractSamplesTests
     public void Read_NoContractsFolderAbove_FailsWithStartLocationInMessage()
     {
         using var folder = new TempFolder();
-        var start = folder.CreateDirectory("work/deep");
+        // 샌드박스의 임시 폴더가 저장소 안에 있어도 상위 contracts를 찾지 않게 한다.
+        var start = Path.GetPathRoot(folder.Root)!;
 
         var exception = Assert.Throws<DirectoryNotFoundException>(() => ContractSamples.ReadText("sample/a.txt", start));
 

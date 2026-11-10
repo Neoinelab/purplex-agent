@@ -31,6 +31,7 @@ function Get-BuildPaths
 		Publish      = Join-Path $repoRoot 'install\publish'
 		ServiceProj  = Join-Path $repoRoot 'purplex-agent\src\Purplex.Agent.Service\Purplex.Agent.Service.csproj'
 		SettingsDir  = Join-Path $repoRoot 'purplex-agent\src\Purplex.Agent.Service'
+		Notices      = Join-Path $repoRoot 'install\THIRD-PARTY-NOTICES.txt'
 		Msi          = Join-Path $repoRoot "install\bin\Release\PurplexAgent-$version.msi"
 		WixProject   = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
 	}
@@ -156,7 +157,26 @@ function Test-StaticCrtImports
 	[pscustomobject]@{ Passed = $true; Message = '' }
 }
 
-# install\publish를 비우고 4.6절 파일 8개를 모은 뒤 네이티브 DLL 3개의 CRT 가져오기를 검사한다.
+# Debugging Tools의 x64 바이너리만 선택한다. 시스템 폴더의 DLL은 배포에 쓰지 않는다.
+function Get-DebuggerBinary
+{
+	param([string]$Name, [string]$Directory = '')
+	$candidates = if ($Directory) { @((Join-Path $Directory $Name)) } else {
+		@(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ } | ForEach-Object { Join-Path $_ "Windows Kits\10\Debuggers\x64\$Name" }
+	}
+	foreach ($candidate in $candidates)
+	{
+		if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+		$bytes = [IO.File]::ReadAllBytes($candidate)
+		if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes, 0) -ne 0x5A4D) { throw "디버그 도구의 PE 파일이 아닙니다: $candidate" }
+		$peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+		if ($peOffset -lt 64 -or $peOffset -gt $bytes.Length - 6 -or [BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw "디버그 도구의 x64 파일이 아닙니다: $candidate" }
+		return [IO.Path]::GetFullPath($candidate)
+	}
+	throw "Debugging Tools for Windows의 x64 파일을 찾지 못했습니다: $Name"
+}
+
+# 명시한 파일을 모은 뒤 제품 네이티브 DLL 3개의 CRT 가져오기를 검사한다.
 function Invoke-PublishCollect
 {
 	$paths = Get-BuildPaths
@@ -172,6 +192,10 @@ function Invoke-PublishCollect
 	)
 	$nativeNames = 'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll'
 	$sources += $nativeNames | ForEach-Object { Join-Path $paths.NativeBin $_ }
+	$serverSource = Get-DebuggerBinary -Name 'symsrv.dll'
+	$sources += $serverSource
+	$sources += Get-DebuggerBinary -Name 'dbghelp.dll' -Directory (Split-Path -Parent $serverSource)
+	$sources += $paths.Notices
 	foreach ($source in $sources)
 	{
 		if (-not (Test-Path -LiteralPath $source -PathType Leaf))

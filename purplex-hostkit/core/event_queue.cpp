@@ -10,7 +10,7 @@ namespace {
 bool try_add(std::atomic<std::size_t>& counter, std::size_t amount, std::size_t limit) noexcept {
     std::size_t current = counter.load(std::memory_order_relaxed);
     do {
-        if (amount > limit - current) {
+        if (current > limit || amount > limit - current) {
             return false;
         }
     } while (!counter.compare_exchange_weak(current, current + amount, std::memory_order_relaxed));
@@ -30,7 +30,7 @@ LineLane::~LineLane() {
 }
 
 bool LineLane::reserve(std::size_t bytes) noexcept {
-    if (!try_add(lines_, 1, max_lines_)) {
+    if (!try_add(lines_, 1, max_lines_.load(std::memory_order_relaxed))) {
         return false;
     }
     if (!try_add(bytes_, bytes, max_bytes_)) {

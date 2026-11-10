@@ -34,5 +34,6 @@ public sealed class HostWiringFeature : IDisposable
 
         var registered = host.Services.GetService(typeof(ApplyTracker)) is not null;
         Assert.Equal(wired, registered);
+        Assert.Equal(wired, host.Services.GetService(typeof(LdapProtectionHost)) is not null);
     }
 }
