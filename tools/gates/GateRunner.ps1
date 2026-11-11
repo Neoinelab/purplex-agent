@@ -223,7 +223,11 @@ function Invoke-Gates
 		if ((& $want 'architecture') -and $t.Architecture) { Invoke-CsTestGate $root 'purplex-agent/tests/Purplex.Agent.Architecture.Tests' 'architecture' }
 		if (& $want 'tests') { foreach ($p in $t.CsTests) { Invoke-CsTestGate $root $p 'tests' } }
 		if (& $want 'build') { foreach ($p in $t.CsBuilds) { Invoke-CsBuildGate $root $p } }
-		if ((& $want 'tests') -or (& $want 'build')) { Invoke-NativeGates $root $t }
+		# -Only build 면 hook DLL 빌드만, -Only tests 면 ctest 만 돌려 결함 주입이 게이트 하나를 따로 확인할 수 있게 합니다.
+		$native = $t.Clone()
+		if (-not (& $want 'tests')) { $native.NativeTests = @() }
+		if (-not (& $want 'build')) { $native.NativeBuilds = @() }
+		Invoke-NativeGates $root $native
 	}
 	finally { Pop-Location }
 }

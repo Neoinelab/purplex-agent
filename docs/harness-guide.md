@@ -42,7 +42,7 @@
 | --- | --- | --- |
 | `purplex-rules/core`, `purplex-*/core`(순수 판정·해석) | 있음(ctest) | 높음 — 단위·feature·계약 테스트 |
 | `purplex-agent` Core·어댑터 | 있음(xUnit) | 높음 |
-| `purplex-*/host`(hook 껍데기) | 없음 | 빌드 + 코드 리뷰 + `@manual` 실제 서버 시험 |
+| `purplex-*/host`(hook 껍데기) | 없음 | 게이트 `build`의 DLL 빌드 + 코드 리뷰 + `@manual` 실제 서버 시험 |
 | 설치(MSI) | 일부 | custom action 단위 + `@manual` |
 | 외부 시스템과 맞닿는 코드 | 있음(별도 스크립트) | 사람이 `tools/run-integration-tests.ps1`로 돌린 integration test. 빌드 단계는 컴파일만 확인 |
 
@@ -276,6 +276,13 @@ Skill은 특정 작업의 절차를 적어 둔 안내서입니다. 모두 9개�
 
 게이트 목록의 기준은 `tools/run-gates.ps1` 하나입니다. Stop hook과 `quality-gate` Agent가 같은 모듈(`tools/gates/`)을 쓰므로 어디서 돌려도 결과가 같습니다.
 
+게이트 `build`는 테스트 없이 컴파일만 확인하는 대상을 빌드합니다. 그중 하나가 hook DLL(`purplex-ldap.dll`·`purplex-rpc.dll`, CMake 대상 이름 `purplex-ldap`·`purplex-rpc`)입니다.
+
+- 왜 필요한가: 네이티브 테스트 exe는 `core/`만 컴파일하고 `host/`는 컴파일하지 않습니다. 그래서 `core/` 헤더를 바꿔 `host/`의 코드가 깨져도 테스트는 통과합니다. 실제로 RPC-001 작업에서 `core/` 헤더를 바꾼 뒤 `host/`의 함수 호출이 모호해져(오류 C2668) DLL만 빌드에 실패했고, 게이트는 PASS를 냈습니다.
+- 언제 빌드하는가: `host/`가 바뀌면 그 모듈의 DLL을 빌드합니다. DLL이 링크하는 `core/`가 바뀌어도 빌드합니다. `purplex-ldap/core`는 `purplex-ldap`, `purplex-rpc/core`는 `purplex-rpc`, 두 DLL이 함께 쓰는 `purplex-hostkit/core`·`purplex-rules/core`는 두 DLL을 모두 빌드합니다. 모듈의 `CMakeLists.txt`·`*.cmake`와 최상위 `CMakeLists.txt`·`CMakePresets.json`도 같습니다. `tests/`만 바뀌면 DLL은 빌드하지 않습니다.
+- `-All`은 두 DLL을 늘 빌드합니다.
+- `-Only build`는 빌드 대상만, `-Only tests`는 테스트만 돌립니다. 결함 주입이 게이트 하나만 따로 확인할 때 씁니다.
+
 ### 13.3 hooks와 권한
 
 hook은 AI가 도구를 쓸 때 자동으로 실행되는 스크립트입니다. `.claude/settings.json`에 아래와 같이 설정되어 있습니다.
@@ -314,7 +321,7 @@ hook은 AI가 도구를 쓸 때 자동으로 실행되는 스크립트입니다.
 
 ### 14.1 결함 주입 회귀 테스트 (형식적인 검사 방지)
 
-게이트가 있어도 실제로 문제를 잡지 못하면 소용이 없습니다. 그래서 `tools/fault-injection.ps1`이 임시 worktree(저장소의 임시 복사본)에 결함을 하나씩 넣고, 해당 게이트가 실제로 잡는지 확인합니다. 하네스 규칙을 바꾸면 이 도구를 돌립니다. `-Full`을 붙이면 빌드가 필요한 사례까지 돌립니다. 등급 규칙은 사례 `tier-placement`(시나리오 수준과 테스트 위치가 어긋남)와 `tier-build`(등급 프로젝트의 컴파일 오류, `-Full`)가 확인합니다.
+게이트가 있어도 실제로 문제를 잡지 못하면 소용이 없습니다. 그래서 `tools/fault-injection.ps1`이 임시 worktree(저장소의 임시 복사본)에 결함을 하나씩 넣고, 해당 게이트가 실제로 잡는지 확인합니다. 하네스 규칙을 바꾸면 이 도구를 돌립니다. `-Full`을 붙이면 빌드가 필요한 사례까지 돌립니다. 등급 규칙은 사례 `tier-placement`(시나리오 수준과 테스트 위치가 어긋남)와 `tier-build`(등급 프로젝트의 컴파일 오류, `-Full`)가 확인합니다. hook DLL 빌드는 사례 `hook-build`(`-Full`)가 확인합니다. 이 사례는 `purplex-ldap/core/event_line.h`에 `host/`에서만 컴파일되는 모호한 호출을 넣고, 테스트는 통과하는데 게이트 `build`가 `purplex-ldap` 빌드 실패(C2668)로 잡는지 봅니다.
 
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/fault-injection.ps1
