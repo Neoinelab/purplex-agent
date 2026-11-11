@@ -87,3 +87,14 @@
 | RPC-003/S-41 | 시작·LSASS 주입 안정성 | WS2022·WS2016에서 LDAP DLL 먼저, RPC DLL 먼저 두 순서로 주입하고 허용·차단을 실행하며 다섯 번 재부팅합니다 | 두 DLL 모두 protection_added·config_updated를 보내고 판정이 규칙과 같으며 LSASS 크래시는 0회입니다 |
 | RPC-003/S-42 | 시작·주입 안정성 | 32비트 RPC 프로세스와 PPL 프로세스가 도는 상태에서 에이전트를 시작하고 한 조사 주기 뒤 injection 명령을 실행합니다 | x64 RPC 프로세스는 injected, 32비트는 wow64, PPL은 protected로 세고, injected 프로세스마다 config_updated가 도착합니다 |
 | RPC-003/S-43 | 운영 기능 | RPC DLL이 든 Print Spooler 서비스를 멈췄다가 다시 시작합니다 | 서비스가 시간 안에 멈추고 Windows 오류 보고가 없으며, 다시 시작한 프로세스는 RPC-002 규칙대로 주입됩니다 |
+
+### Phase 3b RPC 주입 가시성
+
+아래 시험은 테스트 DC(WS2022)에서 사람이 실행합니다. 근거 스펙은 RPC-002입니다. S-47은 `injection` 명령만 쓰므로 언제든 할 수 있습니다. S-48~S-50은 조사 작업이 서비스 시작 경로에 이어진 뒤(RPC-002 3.7절, Q8)에만 할 수 있습니다. 그 전에는 상태 사유가 생기지 않습니다. "시험용 RPC 서비스"는 에이전트 서비스가 아니라, 시험을 위해 따로 만든 RPC 서버 서비스입니다.
+
+| 시나리오 ID | 영역 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| RPC-002/S-47 | 운영 기능 | 1) 에이전트가 RPC 보호 중인 테스트 DC에서 관리자 콘솔을 엽니다. 2) `purplex-agent.exe injection`을 실행합니다. 3) Process Explorer로 `purplex-rpc.dll`이 든 프로세스 수를 셉니다. 4) 보안 제품(EDR)의 LSASS 읽기 경고를 확인합니다. | 첫 줄이 `injection: `으로 시작하고 missing이 0이며 종료 코드는 0입니다. 3)의 수가 injected 수와 같습니다. EDR 경고가 있었는지 결과에 적습니다. |
+| RPC-002/S-48 | 운영 기능 | 1) `RpcInjectionProbeIntervalSec`을 60으로 둡니다. 2) 주입을 막아 둔 시험용 RPC 서비스를 시작하고 3분을 기다립니다. 3) 그 서비스를 멈추고 다시 3분을 기다립니다. | 2) 뒤 상태 사유에 `RPC protection not injected: <그 서비스 이름>(<PID>)`이 있습니다. 3) 뒤 두 조사 안에 그 사유가 사라집니다. |
+| RPC-002/S-49 | 운영 기능 | 1) RunAsPPL이 켜진 테스트 DC를 준비합니다. 2) `purplex-agent.exe injection`을 실행합니다. 3) 상태 사유를 봅니다. | `protected: <PID> lsass.exe` 줄이 있습니다. 상태 사유에 lsass.exe가 없습니다. |
+| RPC-002/S-50 | 운영 기능 | 1) `ProtectionMode`를 `Ldap`으로 둡니다. 2) 주입을 막아 둔 시험용 RPC 서비스를 시작하고 3분을 기다립니다. 3) 상태 사유를 봅니다. | `RPC protection not injected: `나 `RPC injection status unknown: `으로 시작하는 사유가 없습니다. |

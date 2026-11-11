@@ -12,6 +12,7 @@ public static class StageWiring
     {
         services.AddSingleton<AgentLogOpener>();
         services.AddSingleton<AgentHostFactory>();
+        services.AddSingleton<InjectionCommand>();
         services.AddSingleton<CommandRunner>();
         services.AddSingleton<HostRunner>();
     }

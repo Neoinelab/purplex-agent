@@ -14,6 +14,7 @@ public static class AgentSettingDefaults
     public const int RpcEventBufferCapacity = 10000;
     public const int RpcPipeMaxInstances = 32;
     public const int RpcNativeEventQueueMaxLines = 8192;
+    public const int RpcInjectionProbeIntervalSec = 60;
     public const string SymbolSearchPath = @"srv*C:\Symbols*https://msdl.microsoft.com/download/symbols";
 
     public static AgentSettings For(SettingsContext context) => new()
@@ -38,5 +39,6 @@ public static class AgentSettingDefaults
         RpcEventBufferCapacity = RpcEventBufferCapacity,
         RpcPipeMaxInstances = RpcPipeMaxInstances,
         RpcNativeEventQueueMaxLines = RpcNativeEventQueueMaxLines,
+        RpcInjectionProbeIntervalSec = RpcInjectionProbeIntervalSec,
     };
 }

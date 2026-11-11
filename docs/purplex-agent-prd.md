@@ -384,8 +384,8 @@ Windows 내장 RPC 필터는 우리 DLL이 아니라 Windows가 직접 판정하
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-RPC-09 | 에이전트 안의 주입 상태 조사 작업이 `RpcInjectionProbeIntervalSec`(기본 60초, 0 이하면 끔) 간격으로 RPC 프로세스들을 훑어 주입 여부를 셉니다(injected / missing / protected / wow64 / unreadable). 같은 프로세스(PID+이름)가 **두 번 연속** 빠져 있을 때만 "확정 공백"으로 보고 상태를 fail로 바꿉니다. 막 시작한 프로세스는 몇 초 뒤 주입되므로 한 번은 봐주는 것입니다. 메시지는 `RPC protection not injected: spoolsv.exe(1234), …`입니다. PID 순으로 5개까지 적고 나머지는 `(+n more)`로 적습니다. 조사 자체가 실패하면 `RPC injection status unknown: <원인>`으로 따로 보고합니다. 보호 프로세스(PPL), 32비트(WOW64) 프로세스, 정보를 읽지 못한 프로세스는 fail이 아닙니다. LDAP 전용 모드면 조사하지 않습니다. | M |
-| FR-RPC-10 | 운영자가 수동으로 확인할 수 있게 `purplex-agent.exe injection` 하위 명령을 둡니다(5.10절). 출력 형식(계약)은 이렇습니다. 첫 줄은 `injection: injected=<n> missing=<n> protected=<n> wow64=<n> unreadable=<n>`입니다. 그다음에 `missing: <pid> <이름>` 줄들과 `protected: <pid> <이름>` 줄들이 옵니다. 종료 코드는 항상 0입니다. 출력을 읽는 쪽은 모르는 줄을 무시합니다. 이 명령은 에이전트 자신을 세지 않습니다. 서비스는 상태 값을 구할 때 이 명령을 실행하지 않고, FR-RPC-09의 조사 작업이 구한 캐시에서 읽습니다. | M |
+| FR-RPC-09 | 에이전트 안의 주입 상태 조사 작업이 `RpcInjectionProbeIntervalSec`(기본 60초, 0 이하면 끔) 간격으로 RPC 프로세스들을 훑어 주입 여부를 셉니다(injected / missing / protected / wow64 / unreadable). 같은 프로세스(PID+이름)가 **두 번 연속** 빠져 있을 때만 "확정 공백"으로 보고 상태를 fail로 바꿉니다. 막 시작한 프로세스는 몇 초 뒤 주입되므로 한 번은 봐주는 것입니다. 같은 이유로 첫 조사는 시작하고 한 주기 뒤에 하고, 조사가 실패하면 기억을 비워 다시 두 번 연속 빠져야 확정합니다(RPC-002 BR-9·BR-15). 메시지는 `RPC protection not injected: spoolsv.exe(1234), …`입니다. PID 순으로 5개까지 적고 나머지는 `(+n more)`로 적습니다. 조사 자체가 실패하면 `RPC injection status unknown: <원인>`으로 따로 보고합니다. 보호 프로세스(PPL), 32비트(WOW64) 프로세스, 정보를 읽지 못한 프로세스는 fail이 아닙니다. LDAP 전용 모드면 조사하지 않습니다. | M |
+| FR-RPC-10 | 운영자가 수동으로 확인할 수 있게 `purplex-agent.exe injection` 하위 명령을 둡니다(5.10절). 출력 형식(계약)은 이렇습니다. 첫 줄은 `injection: injected=<n> missing=<n> protected=<n> wow64=<n> unreadable=<n>`입니다. 그다음에 `missing: <pid> <이름>` 줄들과 `protected: <pid> <이름>` 줄들이 옵니다. 종료 코드는 항상 0입니다. 조사 자체가 실패하면 `injection-error: <원인>` 한 줄만 씁니다. 출력을 읽는 쪽은 모르는 줄을 무시합니다. 이 명령은 설정 파일을 읽지 않으므로 우리 DLL을 언제나 `purplex-rpc.dll`로 봅니다(RPC-002 BR-38). 이 명령은 에이전트 자신을 세지 않습니다. 서비스는 상태 값을 구할 때 이 명령을 실행하지 않고, FR-RPC-09의 조사 작업이 구한 캐시에서 읽습니다. | M |
 | FR-RPC-11 | 상태를 계산하는 코드는 프로세스를 새로 띄우지 않습니다. 이 코드는 주기 루프가 미리 구해 둔 조사 결과(캐시)를 읽습니다. | M |
 
 ### 5.3 규칙 (FR-RULE)
@@ -823,7 +823,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | GrpcInsecureSkipVerify / PortalInsecureSkipVerify | false / 없음 | 인증서 검증 생략(운영에서 금지) |
 | TlsCaCertPath | "" | 포털 TLS 검증용 CA |
 | HeartbeatIntervalSec / HealthCheckIntervalSec / RestHeartbeatIntervalSec | 30 / 30 / 5 | 각종 주기(초) |
-| RpcInjectionProbeIntervalSec | 60 | RPC 주입 조사 주기(0 이하면 끔) |
+| RpcInjectionProbeIntervalSec | 60 | RPC 주입 조사 주기(0 이하면 끔, 상한 86400) |
 | SymbolSearchPath | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 함수 주소를 찾을 때 쓰는 심볼 경로. 공백만 있는 값은 거부. 폐쇄망에서는 미리 받아 둔 캐시 폴더로 바꿈 |
 | RuleCheckIntervalSec | 1 | DLL이 변경 알림을 놓쳤을 때를 대비해 일련번호를 확인하는 주기(초). 공유 메모리 칸 정보로 DLL에 전달. 1 이상 |
 | LdapRuleApplyTimeoutSec | 10 | 에이전트가 LDAP DLL의 적용 보고를 기다리는 시간(초). `RuleCheckIntervalSec`보다 커야 함 |

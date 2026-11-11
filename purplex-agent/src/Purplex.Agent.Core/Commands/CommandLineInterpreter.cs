@@ -4,6 +4,7 @@ namespace Purplex.Agent.Core.Commands;
 public static class CommandLineInterpreter
 {
     private const string ValidateCommand = "validate";
+    private const string InjectionCommand = "injection";
 
     public static ExecutionPlan Interpret(IReadOnlyList<string> arguments)
     {
@@ -21,6 +22,11 @@ public static class CommandLineInterpreter
         if (first == ValidateCommand)
         {
             return arguments.Count == 2 ? ExecutionPlan.Validate(arguments[1]) : ExecutionPlan.UsageError();
+        }
+
+        if (first == InjectionCommand)
+        {
+            return arguments.Count == 1 ? ExecutionPlan.Injection() : ExecutionPlan.UsageError();
         }
 
         // 설정 인수·명령 혼합이나 '=' 없는 옵션은 잘못된 사용이고, 옵션이 아닌 첫 단어만 모르는 명령이다.

@@ -19,6 +19,8 @@ public sealed record ExecutionPlan
     public static ExecutionPlan Validate(string filePath) =>
         new() { Kind = ExecutionKind.Validate, FilePath = filePath };
 
+    public static ExecutionPlan Injection() => new() { Kind = ExecutionKind.Injection };
+
     public static ExecutionPlan UsageError() => new() { Kind = ExecutionKind.UsageError };
 
     public static ExecutionPlan Unknown(string command) =>

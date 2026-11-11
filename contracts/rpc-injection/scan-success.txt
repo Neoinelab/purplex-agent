@@ -1,0 +1,5 @@
+injection: injected=2 missing=2 protected=2 wow64=1 unreadable=1
+missing: 1234 spoolsv.exe
+missing: 2210 svchost.exe
+protected: 612 lsass.exe
+protected: 700 csrss.exe

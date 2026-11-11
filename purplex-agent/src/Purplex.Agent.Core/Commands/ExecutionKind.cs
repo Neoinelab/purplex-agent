@@ -8,4 +8,5 @@ public enum ExecutionKind
     Validate,
     UsageError,
     UnknownCommand,
+    Injection,
 }

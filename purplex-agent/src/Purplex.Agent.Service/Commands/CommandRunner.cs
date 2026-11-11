@@ -9,17 +9,20 @@ public sealed class CommandRunner
 {
     private readonly ConsoleStreams _console;
     private readonly IRuleDocumentValidator _validator;
+    private readonly InjectionCommand _injection;
 
-    public CommandRunner(ConsoleStreams console, IRuleDocumentValidator validator)
+    public CommandRunner(ConsoleStreams console, IRuleDocumentValidator validator, InjectionCommand injection)
     {
         _console = console;
         _validator = validator;
+        _injection = injection;
     }
 
     public int Run(ExecutionPlan plan) => plan.Kind switch
     {
         ExecutionKind.Help => WriteHelp(_console.Output),
         ExecutionKind.Validate => Validate(plan.FilePath!),
+        ExecutionKind.Injection => _injection.Run(),
         ExecutionKind.UnknownCommand => RejectUnknown(plan.UnknownCommand!),
         _ => WriteUsageError(),
     };
