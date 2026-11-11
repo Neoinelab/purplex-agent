@@ -1,0 +1,8 @@
+missing	2210	svchost.exe
+injected	900	svchost.exe
+protected	700	csrss.exe
+wow64	4100	legacy32.exe
+missing	1234	spoolsv.exe
+protected	612	lsass.exe
+unreadable	5200	svc5200.exe
+injected	1100	dns.exe

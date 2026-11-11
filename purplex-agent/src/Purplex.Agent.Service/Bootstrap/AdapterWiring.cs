@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Purplex.Agent.Core.Probing;
+using Purplex.Agent.Injection.Processes;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Infrastructure.Rules;
 
@@ -10,6 +12,7 @@ public static class AdapterWiring
     public static void AddAgentInfrastructure(IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IProcessInfoPort, WindowsProcessInfoPort>();
         services.AddSingleton<IRuleDocumentValidator>(provider =>
             new NativeRuleDocumentValidator(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
     }

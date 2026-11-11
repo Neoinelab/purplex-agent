@@ -6,6 +6,9 @@ public static class AgentSettingsFactory
     // Windows는 255를 "인스턴스 수 제한 없음"이라는 특별한 값으로 쓰므로 254까지만 허용한다.
     private const int MaxPipeInstances = 254;
 
+    // .NET 타이머가 받는 간격에는 상한이 있어 아주 큰 값이면 조사 작업이 예외로 멈춘다. 하루보다 긴 주기는 쓸모도 없다(RPC-002 BR-32).
+    private const int MaxProbeIntervalSec = 86400;
+
     public static AgentSettingsResult Create(IReadOnlyDictionary<string, string?> values, SettingsContext context)
     {
         var defaults = AgentSettingDefaults.For(context);
@@ -35,6 +38,7 @@ public static class AgentSettingsFactory
             RpcEventBufferCapacity = reader.IntAtLeast(SettingKeys.RpcEventBufferCapacity, defaults.RpcEventBufferCapacity, 1),
             RpcPipeMaxInstances = reader.IntInRange(SettingKeys.RpcPipeMaxInstances, defaults.RpcPipeMaxInstances, new IntRange(1, MaxPipeInstances)),
             RpcNativeEventQueueMaxLines = reader.IntAtLeast(SettingKeys.RpcNativeEventQueueMaxLines, defaults.RpcNativeEventQueueMaxLines, 1),
+            RpcInjectionProbeIntervalSec = reader.SignedIntAtMost(SettingKeys.RpcInjectionProbeIntervalSec, defaults.RpcInjectionProbeIntervalSec, MaxProbeIntervalSec),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

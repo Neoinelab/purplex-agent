@@ -26,6 +26,7 @@ public static class SettingKeys
     public const string RpcEventBufferCapacity = "RpcEventBufferCapacity";
     public const string RpcPipeMaxInstances = "RpcPipeMaxInstances";
     public const string RpcNativeEventQueueMaxLines = "RpcNativeEventQueueMaxLines";
+    public const string RpcInjectionProbeIntervalSec = "RpcInjectionProbeIntervalSec";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -49,5 +50,6 @@ public static class SettingKeys
         RpcEventBufferCapacity,
         RpcPipeMaxInstances,
         RpcNativeEventQueueMaxLines,
+        RpcInjectionProbeIntervalSec,
     ];
 }

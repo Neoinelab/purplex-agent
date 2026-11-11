@@ -42,4 +42,7 @@ public sealed record AgentSettings
     public required int RpcPipeMaxInstances { get; init; }
 
     public required int RpcNativeEventQueueMaxLines { get; init; }
+
+    /// <summary>주입 조사 주기(초). 0 이하면 조사를 끈다(RPC-002 BR-32).</summary>
+    public required int RpcInjectionProbeIntervalSec { get; init; }
 }

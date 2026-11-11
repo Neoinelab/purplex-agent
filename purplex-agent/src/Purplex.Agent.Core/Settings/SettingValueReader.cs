@@ -120,6 +120,23 @@ internal sealed class SettingValueReader
         return fallback;
     }
 
+    /// <summary>부호를 허용하는 정수로, 상한 이하만 받는다. 0 이하를 어떻게 다룰지는 쓰는 쪽이 정한다.</summary>
+    public int SignedIntAtMost(string key, int fallback, int maximum)
+    {
+        if (!TryGet(key, out var value))
+        {
+            return fallback;
+        }
+
+        if (int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) && number <= maximum)
+        {
+            return number;
+        }
+
+        Reject(key, value, $"{maximum.ToString(CultureInfo.InvariantCulture)} 이하의 정수, 0 이하면 끔");
+        return fallback;
+    }
+
     public int IntInRange(string key, int fallback, IntRange range)
     {
         if (!TryGet(key, out var value))

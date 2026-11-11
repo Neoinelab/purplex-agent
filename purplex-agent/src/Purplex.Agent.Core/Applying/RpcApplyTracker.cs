@@ -117,6 +117,25 @@ public sealed class RpcApplyTracker : IRpcReportHandler
         }
     }
 
+    /// <summary>
+    /// 현재 문서 일련번호가 기대값과 같을 때만 <see cref="UpdateMissing"/>과 같이 반영한다. 반영했으면 true.
+    /// 확인과 반영을 한 잠금 구간에서 해야, 그 사이에 쓰인 새 문서 직후 "적용 보고 없음"이 켜지지 않는다(RPC-002 BR-25, RPC-001 BR-48·BR-58).
+    /// </summary>
+    public bool UpdateMissingIfCurrent(ulong expectedSequence, IReadOnlyList<RpcProcess> injected)
+    {
+        lock (_gate)
+        {
+            if (_current is not { } current || current.Sequence != expectedSequence)
+            {
+                return false;
+            }
+
+            _missing = FindMissingLocked(injected);
+            ApplyReason();
+            return true;
+        }
+    }
+
     private IAgentLog LogFor(RpcLogKind kind) => _options.Gate?.For(kind) ?? _options.Log;
 
     private T Locked<T>(Func<T> read)

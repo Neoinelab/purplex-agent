@@ -4,25 +4,28 @@
 
 규칙: 시나리오마다 첫 줄 태그에 ID 하나, 검증 수준 하나, 언어(`@csharp`)를 적습니다. When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다. 각 시나리오 위의 `# 위치:` 주석은 테스트를 둘 곳과 등급입니다.
 
-- `@unit`과 `@feature`는 unit 등급이고 빌드 단계에서 돕니다. `@integration`은 `tools/run-integration-tests.ps1`로만 돕니다. `@manual`은 사람이 테스트 DC에서 실행합니다.
+- `@unit`과 `@feature`는 unit 등급이고 빌드 단계에서 돕니다. `@feature` 테스트는 그 프로젝트의 `Features/` 폴더에 둡니다. `@integration`은 `tools/run-integration-tests.ps1`로만 돕니다. `@manual`은 사람이 테스트 DC에서 실행합니다.
 - 자동 시험은 어떤 프로세스에도 주입하지 않습니다. 조사는 Fake 프로세스 정보 포트로만 흐름을 시험합니다.
-- 출력 형식은 C#만 쓰므로 `@contract`가 아니라 fixture를 읽는 `@unit`입니다.
+- 출력 형식은 C#만 쓰므로 `@contract`가 아니라 예시 파일을 읽는 `@unit`입니다.
+- 조사 작업은 서비스 시작 경로에 없습니다(spec BR-37). 그래서 조사 작업을 다루는 `@feature`는 호스트가 아니라 등록 함수로 조립한 서비스 목록에서 조사 작업을 꺼내 시작하고 멈춥니다.
 - 3.7절(주입 대상·시도)의 시나리오는 사람이 S-60부터 씁니다.
 
 표기 약속입니다.
 
-- "Fake 정보 포트"는 프로세스마다 BR-1의 정보를 시험이 정해 돌려줍니다. 목록 읽기를 오류 코드로 실패시키거나 예외를 던질 수 있습니다.
+- "Fake 정보 포트"는 프로세스마다 spec BR-1의 정보를 시험이 정해 돌려줍니다. 목록 읽기를 오류 코드로 실패시키거나 예외를 던질 수 있고, 목록을 읽은 횟수와 시각을 셉니다.
 - "Fake 시계"는 테스트가 시간을 직접 옮기는 `TimeProvider`입니다.
 - 프로세스 표의 `모듈`에서 `R`은 `rpcrt4.dll`, `P`는 `purplex-rpc.dll`, `X`는 읽지 못함입니다.
 - "자기"는 조사하는 프로세스(PID 500, 경로 `C:\Program Files\PurpleXAgent\purplex-agent.exe`)입니다.
+- "RPC 적용 추적기"는 RPC-001이 만든 Core의 실제 추적기입니다. "일련번호 n 문서를 썼다"는 그 추적기에 쓰기 성공을 알렸다는 뜻입니다. "적용 집합에 (pid, 이름)이 있다"는 그 프로세스의 같은 일련번호 `config_updated`를 추적기에 넣었다는 뜻입니다.
+- "RPC 적용 실패 사유"는 상태 사유 중 `RPC rules not applied by hook: `로 시작하는 자리입니다.
 
 | 수준 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 38 | S-01~S-11, S-14, S-15, S-17~S-28, S-30~S-42 |
-| `@feature @csharp` | unit | 4 | S-12, S-13, S-16, S-29 |
+| `@unit @csharp` | unit | 43 | S-01~S-11, S-14, S-15, S-17~S-28, S-30~S-42, S-53~S-57 |
+| `@feature @csharp` | unit | 6 | S-12, S-13, S-16, S-29, S-51, S-52 |
 | `@integration @csharp` | integration | 4 | S-43~S-46 |
 | `@manual @csharp` | 등급 밖 | 4 | S-47~S-50 |
-| 합계 | | 50 | |
+| 합계 | | 57 | |
 
 ## 1. 분류
 
@@ -59,7 +62,7 @@ Feature: 주입 조사는 프로세스를 다섯 분류 중 하나로 나눈다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-03 @unit @csharp
-  Scenario: 우리 DLL 이름은 RpcHookDllPath의 파일 이름을 따른다
+  Scenario: 조사 작업의 우리 DLL 이름은 RpcHookDllPath의 파일 이름을 따른다
     Given RpcHookDllPath가 "D:\pk\custom-rpc.dll"이고 모듈이 rpcrt4.dll, custom-rpc.dll인 프로세스
     When 분류한다
     Then 분류는 injected이다
@@ -137,17 +140,18 @@ Feature: 조사 자체의 실패는 원인 글자로 따로 알린다
 
 ## 3. 주입 조사 작업
 
-이 절은 조사 작업이 언제 돌고 언제 돌지 않는지, 겹치지 않는지, 끝날 때 캐시를 어떻게 다루는지 확인합니다. 근거는 BR-8~13입니다.
+이 절은 조사 작업이 언제 돌고 언제 돌지 않는지, 겹치지 않는지, 멈출 때와 예외 뒤에 캐시를 어떻게 다루는지 확인합니다. 근거는 BR-8~13, BR-37입니다.
 
 ```gherkin
 Feature: 조사 작업은 정해진 모드와 주기로만 돈다
 
-  # 위치: Purplex.Agent.Service.Tests / 등급: unit
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-002/S-12 @feature @csharp
-  Scenario Outline: 보호 모드와 주기에 따라 조사 작업을 돌린다
-    Given ProtectionMode <mode>, RpcInjectionProbeIntervalSec <sec>로 시작한 서비스 호스트와 Fake 시계
-    When Fake 시계를 120초 옮긴다
-    Then 조사 횟수는 <count>이다
+  Scenario Outline: 보호 모드와 주기에 따라 조사하거나 조사하지 않는다
+    Given ProtectionMode <mode>, RpcInjectionProbeIntervalSec <sec>인 설정과 Fake 정보 포트, Fake 시계로 등록 함수가 조립한 조사 작업
+    And 조사 작업을 시작했다
+    When Fake 시계를 60초씩 두 번 옮긴다
+    Then Fake 정보 포트가 프로세스 목록을 읽은 횟수는 <count>이다
 
     Examples:
       | mode | sec | count |
@@ -157,20 +161,20 @@ Feature: 조사 작업은 정해진 모드와 주기로만 돈다
       | Both | 0   | 0     |
       | Both | -5  | 0     |
 
-  # 위치: Purplex.Agent.Service.Tests / 등급: unit
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-002/S-13 @feature @csharp
   Scenario: 첫 조사는 시작하고 한 주기 뒤에 한다
-    Given 주기 60초로 시작한 조사 작업과 Fake 시계
+    Given 주기 60초로 등록 함수가 조립하고 시작한 조사 작업과 Fake 시계
     When Fake 시계를 59초 옮긴다
-    Then 조사 횟수는 0이다
+    Then Fake 정보 포트가 프로세스 목록을 읽은 횟수는 0이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-14 @unit @csharp
   Scenario: 조사가 주기보다 길어도 겹치지 않는다
-    Given 주기 60초이고 조사 한 번에 90초가 걸리는 Fake 정보 포트
-    When Fake 시계를 300초 옮긴다
-    Then 동시에 진행된 조사는 언제나 1개 이하이다
-    And 두 번째 조사는 첫 조사가 끝나고 60초 뒤에 시작한다
+    Given 주기 60초로 시작한 조사 작업과, 목록을 읽을 때마다 Fake 시계를 90초 옮기는 Fake 정보 포트
+    When Fake 시계가 300초에 이를 때까지 옮긴다
+    Then 목록 읽기가 시작된 시각은 60초와 210초이다
+    And 동시에 진행된 조사는 언제나 1개 이하이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-15 @unit @csharp
@@ -179,19 +183,20 @@ Feature: 조사 작업은 정해진 모드와 주기로만 돈다
     When 조사가 끝난다
     Then 캐시는 새 결과와 조사를 마친 시각을 가진다
 
-  # 위치: Purplex.Agent.Service.Tests / 등급: unit
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-002/S-16 @feature @csharp
-  Scenario: 서비스가 끝나면 진행 중인 조사를 취소하고 캐시를 바꾸지 않는다
-    Given 조사가 진행 중인 서비스 호스트와 이전 캐시
-    When 호스트를 멈춘다
-    Then 조사 작업은 끝나고 캐시는 이전 값이다
+  Scenario: 조사 작업을 멈추면 진행 중인 조사를 취소하고 캐시를 바꾸지 않는다
+    Given 첫 조사(60초)는 missing 2로 끝나고 두 번째 조사(120초)는 취소될 때까지 기다리는 Fake 정보 포트
+    And 등록 함수가 조립하고 시작한 조사 작업에서 Fake 시계를 120초 옮겨 두 번째 조사가 진행 중이다
+    When 조사 작업을 멈춘다
+    Then 조사 작업은 끝나고 캐시는 missing 2인 첫 조사 결과이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-17 @unit @csharp
   Scenario: 조사 작업의 예외는 다음 주기를 막지 않는다
-    Given 첫 조사에서 예외를 던지고 두 번째부터 정상인 Fake 정보 포트
-    When 두 주기가 지난다
-    Then 첫 결과는 조사 실패이고 두 번째 결과는 성공이다
+    Given 첫 목록 읽기에서 InvalidOperationException을 던지고 두 번째부터 정상인 Fake 정보 포트와 주기 60초로 시작한 조사 작업
+    When Fake 시계를 60초씩 두 번 옮긴다
+    Then 목록 읽기 횟수는 2이고 캐시는 성공 결과이다
 ```
 
 ## 4. 확정 공백
@@ -232,7 +237,7 @@ Feature: 같은 프로세스가 두 번 연속 빠질 때만 확정 공백이다
 
 ## 5. 상태 사유
 
-이 절은 사유 문구가 PRD와 글자까지 같은지, 언제 켜지고 꺼지는지 확인합니다. 근거는 BR-17~22입니다.
+이 절은 사유 문구가 PRD·RPC-001과 글자까지 같은지, 언제 켜지고 꺼지는지, 어느 자리에 놓이는지 확인합니다. 근거는 BR-17~22, BR-36입니다.
 
 ```gherkin
 Feature: 주입 조사 결과는 정해진 문구의 상태 사유가 된다
@@ -261,21 +266,26 @@ Feature: 주입 조사 결과는 정해진 문구의 상태 사유가 된다
   Scenario: 조사 실패는 모름 사유를 켜고 공백 사유를 끈다
     Given 공백 사유가 켜진 상태
     When "프로세스 목록을 읽지 못했습니다 (오류 5)" 원인의 실패 결과를 넣는다
-    Then 사유는 "RPC injection status unknown: 프로세스 목록을 읽지 못했습니다 (오류 5)" 하나이다
+    Then 주입 조사 사유는 "RPC injection status unknown: 프로세스 목록을 읽지 못했습니다 (오류 5)" 하나이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-25 @unit @csharp
-  Scenario: 조사를 끄거나 첫 조사 전이면 두 사유가 모두 꺼져 있다
-    Given 조사를 끈 설정, 또는 아직 조사하지 않은 캐시
-    When 사유를 계산한다
-    Then "RPC protection not injected"와 "RPC injection status unknown" 사유는 없다
+  Scenario Outline: 조사를 끄거나 첫 조사 전이면 두 사유가 모두 꺼져 있다
+    Given <state>
+    When 상태 사유 목록을 읽는다
+    Then "RPC protection not injected: "나 "RPC injection status unknown: "으로 시작하는 사유가 없다
+
+    Examples:
+      | state                                                   |
+      | 주기 0으로 시작하고 Fake 시계를 120초 옮긴 조사 작업    |
+      | 주기 60으로 시작하고 Fake 시계를 59초 옮긴 조사 작업    |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-26 @unit @csharp
   Scenario: protected, wow64, unreadable은 사유를 켜지 않는다
-    Given protected 3, wow64 2, unreadable 4, missing 0인 두 번 연속 조사 결과
-    When 사유를 계산한다
-    Then 주입 관련 사유는 없다
+    Given protected 3, wow64 2, unreadable 4, missing 0인 조사 결과 두 개
+    When 두 결과를 차례로 넣는다
+    Then 주입 조사 사유는 없다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-27 @unit @csharp
@@ -286,9 +296,9 @@ Feature: 주입 조사 결과는 정해진 문구의 상태 사유가 된다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-28 @unit @csharp
-  Scenario Outline: 상태 정보의 주입 수
-    Given 캐시 <cache>
-    When 상태 정보의 RPC 주입 수를 읽는다
+  Scenario Outline: 캐시가 내놓는 주입 수
+    Given 조사 캐시 <cache>
+    When 캐시에서 주입된 수와 빠진 수를 읽는다
     Then 주입된 수는 <inj>이고 빠진 수는 <miss>이다
 
     Examples:
@@ -296,26 +306,40 @@ Feature: 주입 조사 결과는 정해진 문구의 상태 사유가 된다
       | 성공(injected 41, missing 2)   | 41   | 2    |
       | 실패                           | null | null |
       | 아직 없음                      | null | null |
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-55 @unit @csharp
+  Scenario: 이름이 빈 확정 공백은 물음표로 적는다
+    Given 확정 공백 (1234, 빈 이름)
+    When 사유를 만든다
+    Then 사유는 "RPC protection not injected: ?(1234)"이다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-57 @unit @csharp
+  Scenario: 확정 공백 사유는 RPC 적용 실패 사유 뒤에 놓인다
+    Given RPC 적용 실패 사유 "RPC rules not applied by hook: 해시 불일치 (일련번호 7, 프로세스 spoolsv.exe(1234))"와 확정 공백 사유 "RPC protection not injected: spoolsv.exe(1234)"가 켜져 있다
+    When 상태 사유 목록을 읽는다
+    Then 목록에서 RPC 적용 실패 사유가 확정 공백 사유보다 앞에 있다
 ```
 
-## 6. 캐시만 읽는 상태 계산
+## 6. 캐시만 읽는 상태
 
-이 절은 상태 계산이 프로세스를 새로 띄우거나 직접 조사하지 않는지 확인합니다. 근거는 BR-11, FR-RPC-11입니다.
+이 절은 상태 사유와 캐시를 읽는 일이 조사를 일으키지 않는지 확인합니다. 근거는 BR-11, FR-RPC-11입니다.
 
 ```gherkin
-Feature: 상태 계산은 조사 캐시만 읽는다
+Feature: 상태를 읽어도 조사가 일어나지 않는다
 
-  # 위치: Purplex.Agent.Service.Tests / 등급: unit
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-002/S-29 @feature @csharp
-  Scenario: 상태를 여러 번 계산해도 조사와 프로세스 실행이 늘지 않는다
-    Given 조사 캐시가 채워진 서비스 호스트와 호출을 세는 Fake 정보 포트·Fake 프로세스 실행기
-    When 상태를 10번 계산한다
-    Then Fake 정보 포트의 호출 수와 Fake 프로세스 실행기의 호출 수는 변하지 않는다
+  Scenario: 상태를 여러 번 읽어도 프로세스 정보 포트 호출이 늘지 않는다
+    Given 등록 함수가 조립하고 시작해 한 번 조사를 마친 조사 작업과 호출을 세는 Fake 정보 포트
+    When 상태 사유 목록과 캐시의 주입 수를 10번 읽는다
+    Then Fake 정보 포트의 호출 수는 읽기 전과 같다
 ```
 
 ## 7. 적용 보고와 injected 비교
 
-이 절은 RPC-001의 적용 보고 집합과 조사 결과를 비교해 상태에만 표시하는지 확인합니다. 근거는 BR-23~27, D-36·D-37입니다.
+이 절은 RPC-001의 적용 보고 집합과 조사 결과를 언제 비교하는지, 상태에만 표시하는지 확인합니다. 시험은 Core의 실제 RPC 적용 추적기와 상태 사유 모음을 씁니다. 근거는 BR-23~27, BR-35, D-36·D-37입니다.
 
 ```gherkin
 Feature: 적용을 보고하지 않은 injected 프로세스를 상태로 표시한다
@@ -323,61 +347,76 @@ Feature: 적용을 보고하지 않은 injected 프로세스를 상태로 표시
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-30 @unit @csharp
   Scenario: 두 번 연속 injected인데 보고가 없으면 사유를 켠다
-    Given 현재 문서(일련번호 7)가 마지막 조사보다 먼저 쓰였고 적용 보고 집합이 {(2210, svchost.exe)}이다
-    And 직전 조사와 이번 조사 모두 injected가 {(1234, spoolsv.exe), (2210, svchost.exe)}이다
-    When 비교한다
-    Then 판단에 넘긴 목록은 (1234, spoolsv.exe), (2210, svchost.exe)이다
-    And 사유는 "RPC rules not applied by hook: 적용 보고 없음 (일련번호 7, 프로세스 spoolsv.exe(1234))"이다
+    Given 일련번호 7 문서를 썼고 직전 조사 때도 현재 문서는 일련번호 7이었다
+    And 적용 집합에 (2210, svchost.exe)가 있다
+    And 직전 조사의 injected가 {(1234, spoolsv.exe), (2210, svchost.exe)}이다
+    When injected {(1234, spoolsv.exe), (2210, svchost.exe)}인 조사 결과로 비교한다
+    Then RPC 적용 실패 사유는 "RPC rules not applied by hook: 적용 보고 없음 (일련번호 7, 프로세스 spoolsv.exe(1234))"이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-31 @unit @csharp
   Scenario: 이번에 처음 injected인 프로세스는 한 번 봐준다
-    Given 적용 보고 집합이 비어 있고 직전 injected가 비어 있다
+    Given 일련번호 7 문서를 썼고 직전 조사 때도 일련번호 7이었으며 적용 집합과 직전 injected가 비어 있다
     When 이번 injected {(1234, spoolsv.exe)}로 비교한다
-    Then 적용 보고 없음 사유는 없다
+    Then RPC 적용 실패 사유는 없다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-32 @unit @csharp
-  Scenario: 새 문서가 마지막 조사보다 늦게 쓰였으면 비교하지 않는다
-    Given 마지막 조사 10:00:00, 새 문서 10:00:30, 적용 보고 집합이 비어 있다
-    When 10:01:00 조사 결과로 비교한다
-    Then 적용 보고 없음 판단을 부르지 않고 사유는 이전 값 그대로이다
+  Scenario: 직전 조사 뒤 새 문서를 썼으면 이번에는 비교하지 않는다
+    Given 직전 조사 때 현재 문서가 일련번호 7이었고 그 뒤 일련번호 8 문서를 썼다
+    And 직전 조사의 injected가 {(1234, spoolsv.exe)}이고 적용 집합은 비어 있다
+    When injected {(1234, spoolsv.exe)}인 조사 결과로 비교한다
+    Then RPC 적용 실패 사유는 없다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-54 @unit @csharp
+  Scenario: 새 문서 때문에 건너뛴 다음 조사에서는 비교한다
+    Given S-32의 비교를 마쳐 일련번호 8을 기억했고 적용 집합은 비어 있다
+    When 다음 조사 결과(injected {(1234, spoolsv.exe)})로 비교한다
+    Then RPC 적용 실패 사유는 "RPC rules not applied by hook: 적용 보고 없음 (일련번호 8, 프로세스 spoolsv.exe(1234))"이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-33 @unit @csharp
-  Scenario: 비교는 규칙 파일과 공유 메모리를 건드리지 않는다
-    Given 호출을 기록하는 Fake 규칙 파일·Fake 공유 메모리와 보고 없는 injected 프로세스
+  Scenario: 비교는 현재 문서와 세 집합을 바꾸지 않는다
+    Given 일련번호 7 문서를 썼고 보고 없는 (1234, spoolsv.exe)가 두 번 연속 injected이다
     When 비교한다
-    Then 두 Fake의 쓰기 호출 수는 0이다
+    Then 현재 RPC 문서의 일련번호·해시와 적용·거부·불일치 집합은 비교 전과 같다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-34 @unit @csharp
   Scenario: 모두 보고하면 사유가 꺼진다
-    Given 적용 보고 없음 사유가 켜진 상태
-    When 비교 대상 전부가 적용 보고 집합에 있는 결과로 비교한다
-    Then 적용 보고 없음 사유는 없다
+    Given "적용 보고 없음 (일련번호 7, 프로세스 spoolsv.exe(1234))" 사유가 켜진 뒤 적용 집합에 (1234, spoolsv.exe)가 들어갔다
+    When 같은 injected {(1234, spoolsv.exe)}인 조사 결과로 다시 비교한다
+    Then RPC 적용 실패 사유는 없다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-35 @unit @csharp
-  Scenario: RPC 문서가 없거나 조사를 끄면 비교하지 않고 사유를 끈다
-    Given 적용 보고 없음 사유가 켜진 상태
-    When RPC 문서가 없는 상태로 비교한다
-    Then 판단 결과로 빈 목록을 넘기고 적용 보고 없음 사유는 없다
+  Scenario: RPC 문서가 없으면 비교하지 않는다
+    Given 쓰기에 성공한 RPC 문서가 없고 직전 조사의 injected가 {(1234, spoolsv.exe)}이다
+    When injected {(1234, spoolsv.exe)}인 조사 결과로 비교한다
+    Then RPC 적용 실패 사유는 없다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-53 @unit @csharp
+  Scenario: 조사가 실패한 뒤 첫 성공 조사에서는 사유를 그대로 둔다
+    Given 일련번호 7에서 "RPC rules not applied by hook: 적용 보고 없음 (일련번호 7, 프로세스 spoolsv.exe(1234))" 사유가 켜져 있다
+    When 실패한 조사, injected {(1234, spoolsv.exe), (2210, svchost.exe)}인 조사를 차례로 넣는다 (2210은 적용 보고가 없는 프로세스)
+    Then RPC 적용 실패 사유는 "RPC rules not applied by hook: 적용 보고 없음 (일련번호 7, 프로세스 spoolsv.exe(1234))" 그대로이다
 ```
 
 ## 8. `injection` 하위 명령
 
-이 절은 명령의 출력이 fixture와 바이트까지 같은지, 종료 코드가 언제나 0인지 확인합니다. 근거는 BR-28~31, 4.2절입니다.
+이 절은 명령의 출력이 예시 파일과 바이트까지 같은지, 종료 코드가 언제나 0인지, 명령 해석과 도움말이 맞는지 확인합니다. 근거는 BR-28~31, BR-38, 4.2·4.3절입니다.
 
 ```gherkin
 Feature: injection 명령은 정해진 형식으로 현황을 출력한다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-36 @unit @csharp
-  Scenario: 성공 조사의 출력이 fixture와 같다
-    Given contracts/rpc-injection/sample-scan.input의 조사 결과
+  Scenario: 성공 조사의 출력이 예시 파일과 같다
+    Given contracts/rpc-injection/scan-success.tsv의 조사 결과
     When 출력 글자를 만든다
-    Then 결과는 contracts/rpc-injection/sample-scan.txt와 바이트까지 같다
+    Then 결과는 contracts/rpc-injection/scan-success.txt와 바이트까지 같다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-002/S-37 @unit @csharp
@@ -391,7 +430,7 @@ Feature: injection 명령은 정해진 형식으로 현황을 출력한다
   Scenario: 실패 조사의 출력은 한 줄이다
     Given 원인 "프로세스 목록을 읽지 못했습니다 (오류 5)"의 실패 결과
     When 출력 글자를 만든다
-    Then 결과는 "injection-error: 프로세스 목록을 읽지 못했습니다 (오류 5)\n"이다
+    Then 결과는 contracts/rpc-injection/scan-failure.txt와 바이트까지 같다("injection-error: 프로세스 목록을 읽지 못했습니다 (오류 5)\n")
 
   # 위치: Purplex.Agent.Service.Tests / 등급: unit
   @RPC-002/S-39 @unit @csharp
@@ -409,7 +448,7 @@ Feature: injection 명령은 정해진 형식으로 현황을 출력한다
   @RPC-002/S-40 @unit @csharp
   Scenario: 인수가 더 있으면 잘못된 사용이다
     Given 명령줄 "injection extra"
-    When 명령을 해석한다
+    When 명령을 실행한다
     Then 종료 코드는 2이고 도움말이 표준 오류에 나온다
 
   # 위치: Purplex.Agent.Service.Tests / 등급: unit
@@ -417,12 +456,19 @@ Feature: injection 명령은 정해진 형식으로 현황을 출력한다
   Scenario: 도움말에 injection 줄이 있다
     Given 명령줄 "--help"
     When 명령을 실행한다
-    Then 출력에 "  injection         RPC 프로세스의 DLL 주입 현황을 출력합니다 (언제나 0)" 줄이 있다
+    Then 출력에 "        purplex-agent injection" 줄과 "  injection       RPC 프로세스의 DLL 주입 현황을 출력합니다 (언제나 0)" 줄이 있다
+
+  # 위치: Purplex.Agent.Service.Tests / 등급: unit
+  @RPC-002/S-56 @unit @csharp
+  Scenario: injection 명령은 우리 DLL을 purplex-rpc.dll로 본다
+    Given 모듈이 rpcrt4.dll, purplex-rpc.dll인 PID 1234 spoolsv.exe와 모듈이 rpcrt4.dll, custom-rpc.dll인 PID 2210 svchost.exe를 돌려주는 Fake 정보 포트
+    When "injection" 인수로 명령을 실행한다
+    Then 표준 출력의 첫 줄은 "injection: injected=1 missing=1 protected=0 wow64=0 unreadable=0"이다
 ```
 
 ## 9. 설정 키
 
-이 절은 `RpcInjectionProbeIntervalSec`의 기본값과 오류 문구를 확인합니다. 근거는 BR-32입니다.
+이 절은 `RpcInjectionProbeIntervalSec`의 기본값, 상한, 오류 문구를 확인합니다. 근거는 BR-32입니다.
 
 ```gherkin
 Feature: 주입 조사 주기 설정을 읽는다
@@ -435,17 +481,43 @@ Feature: 주입 조사 주기 설정을 읽는다
     Then 결과는 <result>이다
 
     Examples:
-      | value  | result                                                                                                   |
-      | (없음) | 60                                                                                                       |
-      | 0      | 0                                                                                                        |
-      | -1     | -1                                                                                                       |
-      | 120    | 120                                                                                                      |
-      | abc    | 오류 "설정 오류: Agent:RpcInjectionProbeIntervalSec 값 'abc'이(가) 올바르지 않습니다 (허용: 정수, 0 이하면 끔)" |
+      | value  | result                                                                                                                   |
+      | (없음) | 60                                                                                                                       |
+      | 0      | 0                                                                                                                        |
+      | -1     | -1                                                                                                                       |
+      | 120    | 120                                                                                                                      |
+      | 86400  | 86400                                                                                                                    |
+      | 86401  | 오류 "설정 오류: Agent:RpcInjectionProbeIntervalSec 값 '86401'이(가) 올바르지 않습니다 (허용: 86400 이하의 정수, 0 이하면 끔)" |
+      | abc    | 오류 "설정 오류: Agent:RpcInjectionProbeIntervalSec 값 'abc'이(가) 올바르지 않습니다 (허용: 86400 이하의 정수, 0 이하면 끔)"   |
+      | 1.5    | 오류 "설정 오류: Agent:RpcInjectionProbeIntervalSec 값 '1.5'이(가) 올바르지 않습니다 (허용: 86400 이하의 정수, 0 이하면 끔)"   |
 ```
 
-## 10. 실제 Windows에서 읽기 (integration)
+## 10. 조사 작업의 조립
 
-이 절은 어댑터가 실제 Windows에서 프로세스 정보를 읽는지 확인합니다. 어떤 프로세스에도 주입하지 않습니다. 근거는 BR-1, BR-34입니다.
+이 절은 조사 작업이 호스트 기본 조립과 시작 경로에 들어가지 않는지, 등록 함수가 RPC 통로와 같은 적용 추적기와 상태 사유 모음을 쓰는지 확인합니다. 근거는 BR-37입니다.
+
+```gherkin
+Feature: 조사 작업은 등록 함수까지만 있고 RPC 통로와 같은 상태를 쓴다
+
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
+  @RPC-002/S-51 @feature @csharp
+  Scenario: 기본 호스트 조립에는 조사 작업이 없다
+    Given 서비스 모드, ProtectionMode Both, SYSTEM 계정으로 조립한 호스트
+    When 호스트의 서비스 목록에서 주입 조사 작업을 찾는다
+    Then 찾을 수 없다
+
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
+  @RPC-002/S-52 @feature @csharp
+  Scenario: 조사 작업은 RPC 통로의 적용 추적기와 상태 사유 모음을 함께 쓴다
+    Given RPC 통로 등록 함수와 조사 작업 등록 함수로 조립한 서비스 목록, 두 조사 모두 injected {(1234, spoolsv.exe)}를 돌려주는 Fake 정보 포트, Fake 시계
+    And 서비스 목록의 RPC 적용 추적기에 일련번호 7 문서를 썼다고 알린 뒤 조사 작업을 시작했다
+    When Fake 시계를 60초씩 두 번 옮긴다
+    Then 서비스 목록의 상태 사유 모음에 "RPC rules not applied by hook: 적용 보고 없음 (일련번호 7, 프로세스 spoolsv.exe(1234))"가 있다
+```
+
+## 11. 실제 Windows에서 읽기 (integration)
+
+이 절은 어댑터가 실제 Windows에서 프로세스 정보를 읽는지 확인합니다. 외부 시스템은 실제 Windows의 프로세스 목록과 프로세스 정보이고, 설정 값은 필요 없습니다. 어떤 프로세스에도 주입하지 않고 다른 프로세스의 메모리를 쓰지 않습니다. 시험이 띄운 32비트 프로세스는 읽기만 하고 시험이 끝나면 끕니다. 근거는 BR-1, BR-4, BR-34입니다.
 
 ```gherkin
 Feature: 실제 Windows에서 프로세스 정보를 읽는다
@@ -480,9 +552,9 @@ Feature: 실제 Windows에서 프로세스 정보를 읽는다
     Then 결과는 "프로세스가 없음"이다
 ```
 
-## 11. 실제 DC 확인 (manual)
+## 12. 실제 DC 확인 (manual)
 
-이 절은 실제 RPC 프로세스가 많은 테스트 DC에서 사람이 확인합니다. RPC-003의 DC 시험과 같은 환경에서 하고 `docs/e2e-test-scenario.md`에 같은 ID로 둡니다.
+이 절은 실제 RPC 프로세스가 많은 테스트 DC에서 사람이 확인합니다. RPC-003의 DC 시험과 같은 환경에서 하고 `docs/e2e-test-scenario.md`에 같은 ID로 둡니다. 조사 작업은 3.7절이 시작 경로에 이은 뒤에야 서비스 안에서 돌므로, 서비스 상태를 보는 단계(S-48, S-49의 상태 부분, S-50)는 그 뒤에 실행합니다. `injection` 명령만 쓰는 단계는 지금도 실행할 수 있습니다.
 
 ```gherkin
 Feature: 테스트 DC에서 주입 가시성이 실제와 맞는다
@@ -494,6 +566,7 @@ Feature: 테스트 DC에서 주입 가시성이 실제와 맞는다
     When 관리자 콘솔에서 purplex-agent.exe injection을 실행한다
     Then 첫 줄이 "injection: "으로 시작하고 missing이 0이며 종료 코드는 0이다
     And Process Explorer로 본 purplex-rpc.dll이 든 프로세스 수가 injected 수와 같다
+    And 보안 제품(EDR)이 LSASS 읽기 경고를 남겼는지 기록한다
 
   # 위치: docs/e2e-test-scenario.md / 등급: manual
   @RPC-002/S-48 @manual @csharp
@@ -514,11 +587,11 @@ Feature: 테스트 DC에서 주입 가시성이 실제와 맞는다
   # 위치: docs/e2e-test-scenario.md / 등급: manual
   @RPC-002/S-50 @manual @csharp
   Scenario: LDAP 전용 모드에서는 조사하지 않는다
-    Given ProtectionMode Ldap인 테스트 DC
+    Given ProtectionMode Ldap인 테스트 DC와 주입을 막아 둔 시험용 RPC 서비스 하나
     When 서비스를 시작하고 3분을 기다린다
-    Then 로그에 주입 조사 기록이 없고 상태 정보의 RPC 주입 수는 null이다
+    Then 상태 사유에 "RPC protection not injected: "나 "RPC injection status unknown: "으로 시작하는 사유가 없다
 ```
 
-## 12. 주입 대상 선정과 시도 (사람 작성 자리)
+## 13. 주입 대상 선정과 시도 (사람 작성 자리)
 
 S-60~S-79는 spec 3.7절과 함께 사람이 씁니다.

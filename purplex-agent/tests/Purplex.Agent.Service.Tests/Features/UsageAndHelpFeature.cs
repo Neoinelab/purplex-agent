@@ -5,7 +5,8 @@ namespace Purplex.Agent.Service.Tests.Features;
 /// <summary>Feature: 운영자는 도움말을 보고, 잘못된 명령은 종료 코드 2와 안내를 받는다. 대체: 콘솔(문자열). 실제 purplex-rules.dll을 쓴다.</summary>
 public sealed class UsageAndHelpFeature : IDisposable
 {
-    private static readonly string[] PhaseLaterCommands = ["injection", "filters", "offsets", "status"];
+    // injection은 RPC-002 BR-30이 만든 명령이라 도움말에 나온다(AGT-001 BR-17의 예외).
+    private static readonly string[] PhaseLaterCommands = ["filters", "offsets", "status"];
 
     private readonly AgentHarness _harness = AgentHarness.WithRulesLibrary();
 
