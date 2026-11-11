@@ -53,6 +53,11 @@ $Cases = @(
 	@{ Name = 'A10'; Gate = 'architecture'; Expect = '\[A10 '; Full = $true; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultStopper.cs' = "namespace Purplex.Agent.Core;`n`ninternal interface IFaultStop`n{`n    void Stop();`n}`n`ninternal sealed class FaultStopper : IFaultStop`n{`n    public void Stop()`n    {`n    }`n}`n" } },
 	# 등급 프로젝트는 게이트가 실행하지 않으므로 컴파일 오류는 build 게이트가 잡아야 합니다(HAR-002 BR-17).
 	@{ Name = 'tier-build'; Gate = 'build'; Expect = 'dotnet 빌드 실패'; Full = $true; Create = @{ 'purplex-agent/tests/Purplex.Agent.Integration.Tests/FaultBroken.cs' = "namespace Purplex.Agent.Integration.Tests;`n`ninternal static class FaultBroken`n{`n    internal static int F() => MissingName;`n}`n" } },
+	# core 헤더만 바꿨는데 hook DLL(host/)의 호출이 모호해져 DLL 빌드만 깨지는 경우입니다(RPC-001 에서 실제로 있었던 C2668).
+	# 모호한 호출은 CMake 가 공유 라이브러리 purplex-ldap 을 컴파일할 때만 정의하는 purplex_ldap_EXPORTS 로 감쌉니다(테스트 exe 도 windows.h 를
+	# 포함하므로 _WINDOWS_ 로는 나눌 수 없음). 그래서 ctest 는 통과하고 게이트 build 만 실패해야 합니다.
+	# Expect 는 "build 실패 + tests 통과 + C2668" 세 가지를 함께 확인합니다.
+	@{ Name = 'hook-build'; Gate = 'tests,build'; Expect = '(?s)실패: build purplex-ldap → .+통과: tests purplex-ldap-tests .+C2668'; Full = $true; NeedsFile = $true; Edit = @{ 'purplex-ldap/core/event_line.h' = { param($t) $t + "`n#ifdef purplex_ldap_EXPORTS`nnamespace purplex_ldap {`ninline int fault_pick(long) { return 0; }`ninline int fault_pick(unsigned long) { return 1; }`ninline int fault_ambiguous() { return fault_pick(0); }`n}  // namespace purplex_ldap`n#endif`n" } } },
 	# 공용 예시를 한쪽에 맞춰 바꾸면 C#·C++ 양쪽 계약 테스트가 함께 실패해야 합니다(AGT-001/S-02).
 	@{ Name = 'contract'; Gate = 'tests'; Expect = 'EmptyRuleFixtureContractTests|ldap_empty_rule_fixture_is_accepted'; Full = $true; NeedsFile = $true; Edit = @{ 'contracts/rules/ldap-empty.json' = { param($t) $t.Replace('"LdapRuleSet"', '"LdapRuleSetChanged"') } } }
 )
