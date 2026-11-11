@@ -36,6 +36,33 @@ internal static partial class KernelNative
         }
     }
 
+    /// <summary>이름 있는 이벤트를 지정한 접근 권한 값만으로 연다. 권한이 모자라면 UnauthorizedAccessException.</summary>
+    public static WaitHandle OpenEventWithAccess(string name, uint access)
+    {
+        var handle = OpenEventW(access, 0, name);
+        if (handle == 0)
+        {
+            var error = Marshal.GetLastWin32Error();
+            throw error == 5 ? new UnauthorizedAccessException($"이벤트를 열 수 없습니다 ({name}, 오류 {error})") : new InvalidOperationException($"이벤트 열기 실패 (오류 {error})");
+        }
+
+        return new ManualResetEvent(false) { SafeWaitHandle = new Microsoft.Win32.SafeHandles.SafeWaitHandle(handle, true) };
+    }
+
+    /// <summary>named pipe를 지정한 접근 권한 값만으로 연다(CreateFile). 권한이 모자라면 UnauthorizedAccessException.</summary>
+    public static System.IO.Pipes.NamedPipeClientStream OpenPipeWithAccess(string fullName, uint access)
+    {
+        var handle = CreateFileW(fullName, access, 0, 0, 3, 0, 0);
+        if (handle == new nint(InvalidHandleValue))
+        {
+            var error = Marshal.GetLastWin32Error();
+            throw error == 5 ? new UnauthorizedAccessException($"파이프를 열 수 없습니다 ({fullName}, 오류 {error})") : new InvalidOperationException($"파이프 열기 실패 (오류 {error})");
+        }
+
+        return new System.IO.Pipes.NamedPipeClientStream(
+            System.IO.Pipes.PipeDirection.Out, false, true, new Microsoft.Win32.SafeHandles.SafePipeHandle(handle, true));
+    }
+
     public static void Close(nint handle) => CloseHandle(handle);
 
     /// <summary>커널 객체 핸들의 소유자와 DACL을 읽는다. 핸들에 READ_CONTROL이 있어야 한다.</summary>
@@ -70,6 +97,12 @@ internal static partial class KernelNative
 
     [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CreateFileMappingW(nint file, ref SecurityAttributes attributes, uint protect, uint sizeHigh, uint sizeLow, string name);
+
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreateFileW(string name, uint access, uint share, nint attributes, uint disposition, uint flags, nint template);
+
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint OpenEventW(uint access, int inherit, string name);
 
     [LibraryImport("advapi32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial int ConvertStringSecurityDescriptorToSecurityDescriptorW(string sddl, uint revision, out nint descriptor, out uint size);

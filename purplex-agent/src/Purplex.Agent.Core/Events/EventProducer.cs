@@ -22,20 +22,7 @@ public sealed class EventProducer
     /// <summary>버퍼에 쌓인 이벤트를 모두 처리하고 처리한 수를 돌려준다.</summary>
     public int ProcessAvailable()
     {
-        var processed = 0;
-        while (_intake.TryTakeManagement(out var management) && management is not null)
-        {
-            ProcessManagement(management);
-            processed++;
-        }
-
-        while (_intake.TryTakeGeneral(out var general) && general is not null)
-        {
-            ProcessGeneral(general);
-            processed++;
-        }
-
-        return processed;
+        return EntryDrain.Run(_intake, ProcessManagement, ProcessGeneral);
     }
 
     private void ProcessManagement(LdapEventEntry entry)

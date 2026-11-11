@@ -1,0 +1,1 @@
+{"Operation":"config_rejected","User":"SYSTEM","Action":"Allowed","ProcessID":3000,"ProcessName":"dns.exe","ConfigSequence":3,"DocumentHash":"e40008502180ff09","Reason":"문서 해시가 머리말과 다릅니다","NativeEventId":3,"Timestamp":1700000000200}

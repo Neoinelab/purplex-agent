@@ -120,6 +120,22 @@ internal sealed class SettingValueReader
         return fallback;
     }
 
+    public int IntInRange(string key, int fallback, IntRange range)
+    {
+        if (!TryGet(key, out var value))
+        {
+            return fallback;
+        }
+
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= range.Minimum && number <= range.Maximum)
+        {
+            return number;
+        }
+
+        Reject(key, value, $"{range.Minimum.ToString(CultureInfo.InvariantCulture)}~{range.Maximum.ToString(CultureInfo.InvariantCulture)}");
+        return fallback;
+    }
+
     /// <summary>다른 키(기준)보다 커야 하는 정수. 값 하나가 아니라 두 키의 관계가 틀린 경우라 허용 문구에 기준 값을 보인다.</summary>
     public int IntGreaterThan(string key, int fallback, int baseline)
     {

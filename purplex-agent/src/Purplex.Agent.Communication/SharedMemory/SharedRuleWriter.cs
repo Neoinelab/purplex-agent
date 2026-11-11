@@ -39,11 +39,11 @@ public sealed class SharedRuleWriter : ISharedRuleWriter, IDisposable
         MappedRuleWindow? window = null;
         try
         {
-            VerifyIfPreExisting(memory, names.MemoryName, profile.Access);
+            VerifyIfPreExisting(memory, new ChannelObjectTarget(names.MemoryName, ChannelObjectKind.Memory), profile.Access);
             window = MapWindow(memory, names.MemoryName);
             var created = KernelObjectFactory.CreateAutoResetEvent(names.ChangeSignalName, profile.Access);
             signal = created.Handle;
-            VerifyIfPreExisting(created, names.ChangeSignalName, profile.Access);
+            VerifyIfPreExisting(created, new ChannelObjectTarget(names.ChangeSignalName, ChannelObjectKind.Signal), profile.Access);
             return new SharedRuleWriter(new OpenedObjects(memory.Handle, signal, window), settings);
         }
         catch
@@ -64,7 +64,7 @@ public sealed class SharedRuleWriter : ISharedRuleWriter, IDisposable
         _memory.Dispose();
     }
 
-    private static void VerifyIfPreExisting(KernelObjectFactory.CreatedObject created, string name, ChannelAccessPolicy policy)
+    private static void VerifyIfPreExisting(KernelObjectFactory.CreatedObject created, ChannelObjectTarget target, ChannelAccessPolicy policy)
     {
         if (!created.AlreadyExisted)
         {
@@ -75,7 +75,7 @@ public sealed class SharedRuleWriter : ISharedRuleWriter, IDisposable
         created.Handle.DangerousAddRef(ref added);
         try
         {
-            ObjectSecurityGuard.Verify(created.Handle.DangerousGetHandle(), name, policy);
+            ObjectSecurityGuard.Verify(created.Handle.DangerousGetHandle(), target, policy);
         }
         finally
         {

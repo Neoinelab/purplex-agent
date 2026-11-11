@@ -1,7 +1,7 @@
 namespace Purplex.Agent.Core.Events;
 
 /// <summary>파이프 줄을 읽어 일반 이벤트는 수신 버퍼로, 관리 이벤트는 관리 버퍼로 나눈다(BR-84).</summary>
-public sealed class EventIntake
+public sealed class EventIntake : IBufferedEntries<LdapEventEntry>
 {
     private readonly LdapEventLineReader _reader;
     private readonly ReceiveBuffer _general;

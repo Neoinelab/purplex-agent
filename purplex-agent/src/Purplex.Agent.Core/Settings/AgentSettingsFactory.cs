@@ -3,6 +3,9 @@ namespace Purplex.Agent.Core.Settings;
 /// <summary>평탄화한 구성 값(키 "Agent:LogLevel")을 검증해 AgentSettings로 만든다. 키가 없으면 기본값.</summary>
 public static class AgentSettingsFactory
 {
+    // Windows는 255를 "인스턴스 수 제한 없음"이라는 특별한 값으로 쓰므로 254까지만 허용한다.
+    private const int MaxPipeInstances = 254;
+
     public static AgentSettingsResult Create(IReadOnlyDictionary<string, string?> values, SettingsContext context)
     {
         var defaults = AgentSettingDefaults.For(context);
@@ -29,6 +32,9 @@ public static class AgentSettingsFactory
             RuleCheckIntervalSec = interval,
             LdapRuleApplyTimeoutSec = reader.IntGreaterThan(SettingKeys.LdapRuleApplyTimeoutSec, defaults.LdapRuleApplyTimeoutSec, interval),
             SymbolSearchPath = reader.NonBlank(SettingKeys.SymbolSearchPath, defaults.SymbolSearchPath, "비어 있지 않은 심볼 경로"),
+            RpcEventBufferCapacity = reader.IntAtLeast(SettingKeys.RpcEventBufferCapacity, defaults.RpcEventBufferCapacity, 1),
+            RpcPipeMaxInstances = reader.IntInRange(SettingKeys.RpcPipeMaxInstances, defaults.RpcPipeMaxInstances, new IntRange(1, MaxPipeInstances)),
+            RpcNativeEventQueueMaxLines = reader.IntAtLeast(SettingKeys.RpcNativeEventQueueMaxLines, defaults.RpcNativeEventQueueMaxLines, 1),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

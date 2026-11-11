@@ -15,6 +15,8 @@
   <!-- Core.Tests의 시계·로그 대역을 링크해서 씁니다(테스트 프로젝트끼리 참조하지 않음). -->
   <ItemGroup>
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ManualTimeProvider.cs" Link="Linked\ManualTimeProvider.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\RpcEvents.cs" Link="Linked\RpcEvents.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\SettableClock.cs" Link="Linked\SettableClock.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
   </ItemGroup>
 

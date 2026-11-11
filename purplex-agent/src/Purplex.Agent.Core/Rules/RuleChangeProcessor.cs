@@ -60,7 +60,7 @@ public sealed class RuleChangeProcessor
         {
             // 실패한 내용은 기준으로 삼지 않는다. 운영자가 이전 내용으로 되돌려 저장하면 건너뛰어도 DLL의 규칙과 같다.
             _options.Baseline.Update(file.Bytes);
-            _options.Reasons.Clear(StatusReasonSlot.RulesFileInvalid);
+            _options.Reasons.Clear(_options.InvalidSlot);
             return;
         }
 

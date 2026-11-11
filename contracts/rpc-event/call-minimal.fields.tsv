@@ -1,0 +1,21 @@
+Operation	call
+FunctionName	
+ProcessID	4294967295
+ProcessName	
+Protocol	
+Endpoint	
+SourceAddress	
+UuidString	
+OpNum	65535
+ClientName	
+AuthnLevel	-1
+AuthnSvc	-1
+SrcPort	
+DestAddress	
+DstPort	
+ClientSID	
+Action	Allowed
+MatchedRuleName	
+RulesetHash	
+NativeEventId	1
+Timestamp	1700000000000

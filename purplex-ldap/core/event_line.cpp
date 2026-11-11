@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "json_line.h"
+#include "management_line.h"
 
 namespace purplex_ldap {
 
@@ -15,7 +16,6 @@ using purplex_hostkit::JsonLine;
 constexpr std::size_t kMaxAttributes = 1024;
 // 키 이름과 구두점, 숫자 값의 크기입니다. 줄 버퍼가 커지지 않을 만큼만 넉넉히 잡습니다.
 constexpr std::size_t kRequestLineFrame = 512;
-constexpr std::size_t kManagementLineFrame = 256;
 constexpr std::size_t kAttributeFrame = 3;
 
 std::size_t expected_request_bytes(const RequestEvent& event) {
@@ -40,34 +40,6 @@ std::size_t expected_request_bytes(const RequestEvent& event) {
         total += attribute.size() + kAttributeFrame;
     }
     return total;
-}
-
-std::string_view operation_of(ManagementKind kind) {
-    switch (kind) {
-    case ManagementKind::protection_added:
-        return "protection_added";
-    case ManagementKind::protection_removed:
-        return "protection_removed";
-    case ManagementKind::config_updated:
-        return "config_updated";
-    default:
-        return "config_rejected";
-    }
-}
-
-void write_management_body(JsonLine& line, const ManagementEvent& event) {
-    if (event.kind == ManagementKind::protection_removed) {
-        line.text("Reason", event.reason);
-        return;
-    }
-    line.unsigned_number("ConfigSequence", event.config_sequence);
-    line.hash("DocumentHash", event.document_hash);
-    if (event.kind == ManagementKind::config_rejected) {
-        line.text("Reason", event.reason);
-        return;
-    }
-    line.hash("RulesetHash", event.ruleset_hash);
-    line.unsigned_number("RuleCount", event.rule_count);
 }
 
 } // namespace
@@ -106,17 +78,6 @@ LineResult build_request_line(const RequestEvent& event) {
         return LineResult{};
     }
     return LineResult{LineStatus::built, std::move(finished)};
-}
-
-std::string build_management_line(const ManagementEvent& event) {
-    JsonLine line(kManagementLineFrame + event.reason.size());
-    line.text("Operation", operation_of(event.kind));
-    line.text("User", "SYSTEM");
-    line.text("Action", "Allowed");
-    write_management_body(line, event);
-    line.unsigned_number("NativeEventId", event.native_event_id);
-    line.signed_number("Timestamp", event.timestamp);
-    return line.finish();
 }
 
 } // namespace purplex_ldap

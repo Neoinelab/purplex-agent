@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "management_line.h"
+
 namespace purplex_ldap {
 
 struct RequestEvent {
@@ -45,26 +47,12 @@ struct LineResult {
 // 끝에 줄바꿈이 붙은 한 줄을 만듭니다. 속성이 1,025개 이상이거나 줄이 상한을 넘으면 버림입니다.
 LineResult build_request_line(const RequestEvent& event);
 
-enum class ManagementKind {
-    protection_added,
-    protection_removed,
-    config_updated,
-    config_rejected
-};
+// 형식은 LDAP·RPC가 같아야 해서 hostkit 정의를 그대로 씁니다.
+using ManagementKind = purplex_hostkit::ManagementKind;
+using ManagementEvent = purplex_hostkit::ManagementEvent;
 
-struct ManagementEvent {
-    ManagementKind kind = ManagementKind::protection_added;
-    std::uint64_t config_sequence = 0;
-    std::uint64_t document_hash = 0;
-    std::uint64_t ruleset_hash = 0;
-    std::uint32_t rule_count = 0;
-    std::string reason;
-    std::uint64_t native_event_id = 0;
-    std::int64_t timestamp = 0;
-};
-
-// 종류별로 정해진 키만 씁니다. User와 Action은 고정 값입니다(BR-30).
+// 줄 만들기도 hostkit 함수 하나를 그대로 씁니다. 래퍼를 따로 두면 ADL 때문에 호출이 모호해집니다.
 // 줄이 상한을 넘으면 빈 문자열을 돌려주고, 호출자가 유실로 셉니다(BR-29).
-std::string build_management_line(const ManagementEvent& event);
+using purplex_hostkit::build_management_line;
 
 } // namespace purplex_ldap

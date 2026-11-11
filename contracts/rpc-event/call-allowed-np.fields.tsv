@@ -1,0 +1,21 @@
+Operation	call
+FunctionName	NdrServerCall2
+ProcessID	2048
+ProcessName	spoolsv.exe
+Protocol	ncacn_np
+Endpoint	\\pipe\\spoolss
+SourceAddress	WS01
+UuidString	12345678-1234-abcd-ef00-0123456789ab
+OpNum	0
+ClientName	NT AUTHORITY\\SYSTEM
+AuthnLevel	2
+AuthnSvc	9
+SrcPort	
+DestAddress	
+DstPort	
+ClientSID	S-1-5-18
+Action	Allowed
+MatchedRuleName	
+RulesetHash	1b50c4c536c5b731
+NativeEventId	18
+Timestamp	1700000000200

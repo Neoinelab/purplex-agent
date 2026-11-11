@@ -71,4 +71,8 @@ internal static partial class ChannelNativeMethods
 
     [LibraryImport("advapi32.dll")]
     internal static partial uint GetSecurityDescriptorLength(nint descriptor);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetNamedPipeClientProcessId(SafeHandle pipe, out uint clientProcessId);
 }

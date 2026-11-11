@@ -12,24 +12,27 @@ internal static class KernelObjectFactory
     private const int InvalidHandleValue = -1;
 
     public static CreatedObject CreateMapping(string name, uint size, ChannelAccessPolicy access) =>
-        Create(name, access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
+        Create(new ChannelObjectTarget(name, ChannelObjectKind.Memory), access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
             ChannelNativeMethods.CreateFileMappingW(new nint(InvalidHandleValue), ref attributes, PageReadWrite, 0, size, name));
 
     public static CreatedObject CreateAutoResetEvent(string name, ChannelAccessPolicy access) =>
-        Create(name, access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
+        Create(new ChannelObjectTarget(name, ChannelObjectKind.Signal), access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
             ChannelNativeMethods.CreateEventW(ref attributes, manualReset: false, initialState: false, name));
 
     public static CreatedObject CreateManualResetEvent(string name, ChannelAccessPolicy access) =>
-        Create(name, access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
+        Create(new ChannelObjectTarget(name, ChannelObjectKind.Signal), access, (ref ChannelNativeMethods.SecurityAttributes attributes) =>
             ChannelNativeMethods.CreateEventW(ref attributes, manualReset: true, initialState: false, name));
 
-    /// <summary>NULL DACL을 피하려고 ACE마다 SID를 명시한 SDDL을 쓴다(NFR-04).</summary>
-    public static string Sddl(ChannelAccessPolicy access) =>
-        "D:P" + string.Concat(access.FullControl.Select(sid => $"(A;;GA;;;{sid.Value})"));
+    /// <summary>NULL DACL을 피하려고 ACE마다 SID를 명시한 SDDL을 쓴다(NFR-04). 읽기 주체는 종류별 권한 값을 16진수로 적는다.</summary>
+    public static string Sddl(ChannelAccessPolicy access, ChannelObjectKind kind) =>
+        "D:P"
+        + string.Concat(access.FullControl.Select(sid => $"(A;;GA;;;{sid.Value})"))
+        + string.Concat(access.Readers.Select(reader => $"(A;;0x{reader.AccessFor(kind):X};;;{reader.Principal.Value})"));
 
-    private static CreatedObject Create(string name, ChannelAccessPolicy access, CreateCall create)
+    private static CreatedObject Create(ChannelObjectTarget target, ChannelAccessPolicy access, CreateCall create)
     {
-        if (!ChannelNativeMethods.ConvertStringSecurityDescriptorToSecurityDescriptorW(Sddl(access), 1, out var descriptor, out _))
+        var name = target.Name;
+        if (!ChannelNativeMethods.ConvertStringSecurityDescriptorToSecurityDescriptorW(Sddl(access, target.Kind), 1, out var descriptor, out _))
         {
             throw ChannelOpenException.OsFailure(name, Marshal.GetLastWin32Error());
         }

@@ -1,0 +1,21 @@
+Operation	call
+FunctionName	NdrServerCall2
+ProcessID	77
+ProcessName	my\\app"1.exe
+Protocol	ncacn_np
+Endpoint	\\pipe\\a/b
+SourceAddress	WS02
+UuidString	e3514235-4b06-11d1-ab04-00c04fc2dcd2
+OpNum	1
+ClientName	CORP\\o'neil"x"\nline2\u0001end\ttab/한글😀
+AuthnLevel	-1
+AuthnSvc	-1
+SrcPort	
+DestAddress	
+DstPort	
+ClientSID	
+Action	Allowed
+MatchedRuleName	
+RulesetHash	
+NativeEventId	21
+Timestamp	1700000002000

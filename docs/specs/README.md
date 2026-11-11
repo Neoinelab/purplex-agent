@@ -40,3 +40,6 @@
 | [HAR-002](HAR-002-test-tiers/spec.md) | 테스트 등급 unit·integration·functional (프로젝트·라벨 나누기, `tools/run-integration-tests.ps1`, 전용 설정, md 결과) | implemented | `docs/harness-guide.md`, PRD 9.1 |
 | [LDAP-002](LDAP-002-ldap-injection/spec.md) | 함수 주소 확보와 LSASS 주입 (Phase 2b: 함수 위치, 주입과 재시도, 크래시 반복 방지, 시작 경로 연결) | approved | `docs/purplex-agent-prd.md` FR-LDAP-01~06, D-30~D-33 |
 | [LDAP-003](LDAP-003-ldap-hooks/spec.md) | LDAP 후킹과 실제 서버 확인 (Phase 2c: DLL 실행 경로, 요청 판정·차단, 규칙 교체, 이벤트 전송, 제거) | approved | PRD FR-LDAP-08~18, LDAP-001·LDAP-002 |
+| [RPC-001](RPC-001-rpc-channels/spec.md) | RPC 통로와 계약 (Phase 3a: RPC 통로 프로필·읽기 주체 권한, 정규화 RpcRuleSet 공유 메모리, 바인딩 문자열 해석, RPC 이벤트 줄·번호, 파이프 여러 개와 연결 PID 확인, 되돌리지 않는 적용 보고, RPC 입력 로그 빈도 제한·글자 다듬기) | implemented | PRD FR-RPC-02·03·03a·07, FR-RULE-32·32a·32b, D-36·D-37, LDAP-001 |
+| [RPC-002](RPC-002-rpc-injection/spec.md) | RPC 주입과 주입 가시성 (Phase 3b: 다섯 분류, 확정 공백, 조사 캐시, `injection` 명령, 적용 보고 비교 시점. 주입 대상·시도 절은 사람이 작성) | draft | PRD FR-RPC-01·09·10·11, D-38, `docs/dev/rpc-injection.md`, LDAP-002 |
+| [RPC-003](RPC-003-rpc-hooks/spec.md) | RPC 후킹과 실제 서버 확인 (Phase 3c: 공용 host 부품, rpcrt4 진입점 후킹, 호출 정보·토큰, 로컬 호출 처리, ACCESS_DENIED 차단, 파이프 서버 확인, DC 시험) | draft(검토 완료) | PRD FR-RPC-03·03a·07·08, 5.11, 9.2, LDAP-003 |
