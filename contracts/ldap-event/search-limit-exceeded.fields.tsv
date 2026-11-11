@@ -1,0 +1,21 @@
+Operation	search
+SourceIp	10.0.0.5
+SourcePort	49152
+User	CORP\\alice
+Dn	DC=corp,DC=example
+Filter	
+Scope	subtree
+Oid	
+Attributes	
+Action	Blocked
+NewDn	
+RequestValueSize	0
+MatchedRuleName	
+Overrode	false
+RulesetHash	a9ee143f9e6e3aaa
+MatchedRuleJson	
+ExemptedRuleIndex	-1
+ExemptedRuleName	
+InputLimit	filter_depth
+NativeEventId	18
+Timestamp	1700000000456

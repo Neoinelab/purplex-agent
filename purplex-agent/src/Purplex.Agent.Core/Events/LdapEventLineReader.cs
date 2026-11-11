@@ -26,8 +26,14 @@ public sealed class LdapEventLineReader
             throw new JsonException("알 수 없는 Operation 또는 Action");
         }
 
+        var counters = operation == "dll_counters";
         return new LdapEventEntry
         {
+            ConnectionsDropped = counters ? fields.RequiredCount("ConnectionsDropped") : 0,
+            EventsLost = counters ? fields.RequiredCount("EventsLost") : 0,
+            OtherLost = counters ? fields.RequiredCount("OtherLost") : 0,
+            DiagnosticsLost = counters ? fields.RequiredCount("DiagnosticsLost") : 0,
+            FaultsCaught = counters ? fields.RequiredCount("FaultsCaught") : 0,
             Operation = operation,
             Action = action,
             NativeEventId = fields.RequiredNumber("NativeEventId"),
@@ -48,6 +54,7 @@ public sealed class LdapEventLineReader
             MatchedRuleJson = fields.Text("MatchedRuleJson"),
             ExemptedRuleIndex = fields.Has("ExemptedRuleIndex") ? (int)fields.Number("ExemptedRuleIndex") : -1,
             ExemptedRuleName = fields.Text("ExemptedRuleName"),
+            InputLimit = fields.Text("InputLimit"),
             ConfigSequence = IsApplyReport(operation) ? fields.RequiredNumber("ConfigSequence") : fields.Number("ConfigSequence"),
             DocumentHash = fields.Text("DocumentHash"),
             RuleCount = (int)fields.Number("RuleCount"),

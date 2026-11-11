@@ -127,6 +127,21 @@ PURPLEX_TEST(escape_sample_line_matches_byte_for_byte) {
     check_sample_line("escape");
 }
 
+// Scenario: LDAP-004/S-06 상한 초과 이벤트 예시를 양쪽이 같게 만들고 읽는다.
+PURPLEX_TEST(search_limit_exceeded_sample_line_matches_byte_for_byte_with_input_limit_after_exempted_rule_name) {
+    check_sample_line("search-limit-exceeded");
+    // InputLimit 키는 ExemptedRuleName 바로 뒤, NativeEventId 앞에 있다.
+    const std::string line = purplex_ldap::build_request_line(ldap_test::request_from(ldap_test::read_fields("search-limit-exceeded"))).line;
+    check_that(line.find("\"ExemptedRuleName\":\"\",\"InputLimit\":\"filter_depth\",\"NativeEventId\":") != std::string::npos);
+}
+
+// Scenario: LDAP-004/S-06 상한 초과 이벤트 예시를 양쪽이 같게 만들고 읽는다.
+PURPLEX_TEST(a_judged_request_writes_an_empty_input_limit) {
+    RequestEvent event = plain_search();
+    const std::string line = purplex_ldap::build_request_line(event).line;
+    check_that(line.find("\"ExemptedRuleName\":\"\",\"InputLimit\":\"\",\"NativeEventId\":") != std::string::npos);
+}
+
 // Scenario: LDAP-001/S-20 문자열을 RULE-001 표기로 쓰고 잘못된 UTF-8은 대체 문자로 바꾼다.
 PURPLEX_TEST(a_double_quote_in_dn_is_written_with_a_backslash) {
     check_that(with_dn("a\"b") == "a\\\"b");

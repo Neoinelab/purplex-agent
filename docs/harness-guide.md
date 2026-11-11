@@ -113,7 +113,7 @@
 
 테스트에는 어떤 시나리오를 확인하는지 표시를 답니다. 게이트가 이 표시로 스펙과 테스트를 이어 봅니다.
 
-- C#은 `[Trait("Scenario", "<ID>/S-NN")]`, C++는 함수 바로 위에 `// Scenario: <ID>/S-NN`, PowerShell은 `# Scenario: <ID>/S-NN`으로 씁니다.
+- C#은 `[Trait("Scenario", "<ID>/S-NN")]`, C++는 함수 바로 위에 `// Scenario: <ID>/S-NN`, PowerShell은 `# Scenario: <ID>/S-NN`으로 씁니다. `NN`은 두 자리 번호이고, S-99를 넘으면 세 자리(S-100)로 이어 갑니다.
 - 시나리오 표시 주석에는 ID 뒤에 `scenarios.md`의 시나리오 설명(`Scenario:` 문장)을 함께 적습니다. C#은 특성 위에 `// Scenario: <ID>/S-NN <설명>`으로 적습니다.
 - 테스트 코드의 주석은 모두 한국어입니다. 표시에 쓰는 낱말 `Scenario:`·`Given`·`When`·`Then`·`And`만 영어로 둡니다. 세부 규칙은 `.claude/skills/tdd/references/`에 있습니다.
 - 네이티브 테스트는 `PURPLEX_TEST(이름)` / `check_that(조건)` / `PURPLEX_SKIP(이름)`으로 씁니다.

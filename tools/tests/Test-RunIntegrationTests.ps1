@@ -123,7 +123,8 @@ $badArgs = @(
 	@('-Target web', '-Target 값이 올바르지 않습니다: web (all, csharp, native 중 하나)'),
 	@('-Scenario HAR-900/S-01', '-Scenario는 -Target csharp와 함께 씁니다'),
 	@('-Target native -Scenario HAR-900/S-01', '-Scenario는 -Target csharp와 함께 씁니다'),
-	@('-Target csharp -Scenario S-01', '-Scenario 형식이 올바르지 않습니다: S-01')
+	@('-Target csharp -Scenario S-01', '-Scenario 형식이 올바르지 않습니다: S-01'),
+	@('-Target csharp -Scenario HAR-900/S-1000', '-Scenario 형식이 올바르지 않습니다: HAR-900/S-1000')
 )
 foreach ($row in $badArgs)
 {
@@ -134,6 +135,16 @@ foreach ($row in $badArgs)
 		Assert-True ($r.Text.Contains($row[1])) "S-10 [$($row[0])] 안내 문구" $r.Text
 		Assert-True ((Get-Mds $root).Count -eq 0) "S-10 [$($row[0])] md를 만들지 않음"
 	}
+}
+
+# Scenario: HAR-002/S-10 잘못된 매개변수는 실행 전에 거부한다
+Test-Case 'S-10 세 자리 시나리오 번호는 거부하지 않음' {
+	$root = New-Root $validConfig
+	$fake = New-Executor @{}
+	$r = Invoke-Run $root $fake @{ Target = 'csharp'; Scenario = 'HAR-900/S-100' }
+	Assert-True (-not (($r.Output -join "`n").Contains('-Scenario 형식이 올바르지 않습니다'))) 'S-10 [S-100] 형식 오류 문구 없음' ($r.Output -join '|')
+	$dotnet = @($fake.Log | Where-Object { $_.Kind -eq 'dotnet-test' })
+	Assert-True ($dotnet.Count -eq 1 -and (Has-Pair @($dotnet[0].Arguments) '--filter' 'Scenario=HAR-900/S-100')) 'S-10 [S-100] 해당 시나리오로 dotnet test를 실행함'
 }
 
 # ---- 종료 코드 ----

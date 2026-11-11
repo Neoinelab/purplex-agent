@@ -31,6 +31,9 @@ public sealed class FakeCrashMarkerFile : ICrashMarkerFile
 
     public int DeleteCalls { get; private set; }
 
+    /// <summary>LDAP-004: <c>Read()</c>를 부른 횟수. 보호 프로세스일 때 표시를 읽지도 않는지 본다.</summary>
+    public int ReadCalls { get; private set; }
+
     public static FakeCrashMarkerFile WithValue(int? value)
     {
         var marker = new FakeCrashMarkerFile();
@@ -44,7 +47,11 @@ public sealed class FakeCrashMarkerFile : ICrashMarkerFile
 
     public void SetRaw(string text) => _bytes = Encoding.UTF8.GetBytes(text);
 
-    public MarkerFileRead Read() => new(_bytes, OwnerAllowed);
+    public MarkerFileRead Read()
+    {
+        ReadCalls++;
+        return new(_bytes, OwnerAllowed);
+    }
 
     public void Write(byte[] bytes)
     {

@@ -7,9 +7,9 @@
 #include <stdexcept>
 #include <string>
 
-namespace purplex_ldap {
+#include "input_limit.h"
 
-inline constexpr std::size_t kMaxFieldBytes = 1048576;
+namespace purplex_ldap {
 
 class RequestMemory {
   public:
@@ -42,7 +42,7 @@ inline std::string request_text(const RequestMemory& memory, MemoryField field) 
     const auto length = request_field<std::uint64_t>(memory, field);
     const auto pointer = request_field<std::uintptr_t>(memory, {field.object, field.offset + 8});
     if (pointer == 0) { return {}; }
-    if (length > kMaxFieldBytes) { throw std::runtime_error("요청 문자열 상한 초과"); }
+    if (length > kMaxFieldBytes) { throw InputLimitExceeded(InputLimit::string_bytes); }
     std::string result(static_cast<std::size_t>(length), '\0');
     memory.read(pointer, std::as_writable_bytes(std::span<char>(result.data(), result.size())));
     return result;

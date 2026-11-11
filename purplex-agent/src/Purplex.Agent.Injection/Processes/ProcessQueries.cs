@@ -12,6 +12,7 @@ internal static class ProcessQueries
     public const uint QueryLimited = 0x1000;
     public const uint QueryAndRead = 0x0410;
     private const uint SnapshotProcess = 0x2;
+    private const int ProcessProtectionInformation = 61;
 
     /// <summary>프로세스 번호와 OS가 준 이미지 이름. 실패하면 목록 대신 오류 코드를 돌려준다.</summary>
     public static unsafe (List<(int Id, string Name)>? Entries, int ErrorCode) Enumerate(CancellationToken cancellationToken)
@@ -59,6 +60,18 @@ internal static class ProcessQueries
         return readable.IsInvalid
             ? new ModuleList(null, Marshal.GetLastWin32Error())
             : ProcessModuleNames.Read(readable, filter);
+    }
+
+    /// <summary>열린 핸들의 보호 수준을 읽는다. 실패 코드는 NTSTATUS를 Win32 오류 코드로 바꾼 값이다(LDAP-004 BR-10).</summary>
+    public static ProtectionRead ReadProtection(SafeProcessHandle process)
+    {
+        var status = ProbeNativeMethods.NtQueryInformationProcess(process, ProcessProtectionInformation, out var level, 1, out _);
+        if (status < 0)
+        {
+            return ProtectionRead.Unknown(checked((int)ProbeNativeMethods.RtlNtStatusToDosError(status)));
+        }
+
+        return level != 0 ? ProtectionRead.Yes : ProtectionRead.No;
     }
 
     public static Win32Exception ListFailure(int errorCode) => new(errorCode);

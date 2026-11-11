@@ -99,6 +99,7 @@ inline purplex_ldap::RequestEvent request_from(const FieldMap& fields) {
     event.matched_rule_json = fields.at("MatchedRuleJson");
     event.exempted_rule_index = std::stoll(fields.at("ExemptedRuleIndex"));
     event.exempted_rule_name = fields.at("ExemptedRuleName");
+    event.input_limit = fields.at("InputLimit");
     event.native_event_id = std::stoull(fields.at("NativeEventId"));
     event.timestamp = std::stoll(fields.at("Timestamp"));
     return event;
@@ -114,12 +115,15 @@ inline purplex_ldap::ManagementKind management_kind_of(const std::string& operat
     if (operation == "config_updated") {
         return purplex_ldap::ManagementKind::config_updated;
     }
+    if (operation == "dll_counters") {
+        return purplex_ldap::ManagementKind::dll_counters;
+    }
     return purplex_ldap::ManagementKind::config_rejected;
 }
 
 inline bool is_management(const FieldMap& fields) {
     const std::string& operation = fields.at("Operation");
-    return operation.rfind("protection_", 0) == 0 || operation.rfind("config_", 0) == 0;
+    return operation.rfind("protection_", 0) == 0 || operation.rfind("config_", 0) == 0 || operation == "dll_counters";
 }
 
 // 이 종류에 없는 키는 값을 읽지 않고 기본값으로 둡니다.
@@ -136,6 +140,8 @@ inline purplex_ldap::ManagementEvent management_from(const FieldMap& fields) {
     event.document_hash = hash("DocumentHash");
     event.ruleset_hash = hash("RulesetHash");
     event.rule_count = static_cast<std::uint32_t>(number("RuleCount"));
+    event.counters = purplex_hostkit::DllCounters{
+            number("ConnectionsDropped"), number("EventsLost"), number("OtherLost"), number("DiagnosticsLost"), number("FaultsCaught")};
     event.reason = fields.count("Reason") != 0 ? fields.at("Reason") : std::string();
     event.native_event_id = number("NativeEventId");
     event.timestamp = static_cast<std::int64_t>(number("Timestamp"));

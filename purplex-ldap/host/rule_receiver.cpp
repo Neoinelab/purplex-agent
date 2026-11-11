@@ -36,7 +36,7 @@ bool RuleReceiver::open() {
 }
 
 ReceiveStatus RuleReceiver::reject(const purplex_hostkit::SharedReadResult& read, std::string reason, bool first) {
-    if (first) { state_.management({ManagementKind::protection_removed, 0, 0, 0, 0, reason}); }
+    if (first) { state_.announce_removal(reason); }
     state_.management({ManagementKind::config_rejected, read.sequence, read.document_hash, 0, 0, std::move(reason)});
     return first ? ReceiveStatus::failed : ReceiveStatus::waiting;
 }
@@ -68,7 +68,6 @@ ReceiveStatus RuleReceiver::poll(bool first) {
     attempted_applied_ = true;
     const auto milliseconds = static_cast<std::uint64_t>(read.check_interval_sec) * 1000;
     interval_ms_ = static_cast<DWORD>(milliseconds < MAXDWORD ? milliseconds : MAXDWORD - 1);
-    state_.queue_limit.store(read.queue_line_limit, std::memory_order_relaxed);
     state_.events.set_line_limit(read.queue_line_limit);
     if (!first) { state_.management({ManagementKind::config_updated, read.sequence, read.document_hash, hash, count}); }
     else {

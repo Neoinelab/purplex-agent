@@ -33,6 +33,13 @@ internal readonly struct EntryFields
 
     public long Number(string name) => _root.TryGetProperty(name, out var value) ? ReadNumber(name, value) : 0;
 
+    /// <summary>필수이며 0 이상인 정수. 음수나 정수가 아닌 값은 줄을 버리게 던진다.</summary>
+    public long RequiredCount(string name)
+    {
+        var number = RequiredNumber(name);
+        return number >= 0 ? number : throw Wrong(name);
+    }
+
     public long RequiredNumber(string name) =>
         _root.TryGetProperty(name, out var value) ? ReadNumber(name, value) : throw Missing(name);
 

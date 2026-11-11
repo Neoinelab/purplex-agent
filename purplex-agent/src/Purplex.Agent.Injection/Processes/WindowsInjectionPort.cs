@@ -19,6 +19,18 @@ public sealed class WindowsInjectionPort : IInjectionPort, IDisposable
 
     public ModuleList ReadModules(int processId) => WindowsProcessCatalog.ReadModules(processId);
 
+    /// <summary>PROCESS_QUERY_LIMITED_INFORMATION으로만 열어 보호 수준을 읽는다(LDAP-004 BR-8).</summary>
+    public ProtectionRead ReadProtection(int processId)
+    {
+        using var process = ProcessNativeMethods.OpenProcess(ProcessQueries.QueryLimited, false, processId);
+        if (process.IsInvalid)
+        {
+            return ProtectionRead.Unknown(Marshal.GetLastWin32Error());
+        }
+
+        return ProcessQueries.ReadProtection(process);
+    }
+
     public PortResult OpenTarget(int processId)
     {
         if (!WindowsServiceHelpers.IsWindowsService())

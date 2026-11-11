@@ -110,7 +110,8 @@ public static class LdapChannelWiring
     private static void AddEventPath(IServiceCollection services)
     {
         services.AddSingleton<LdapEventLineReader>();
-        services.AddSingleton(provider => new ReceiveBuffer(provider.GetRequiredService<AgentSettings>().PipeEventBufferCapacity));
+        services.AddSingleton(provider => new ReceiveBuffer(
+            provider.GetRequiredService<AgentSettings>().PipeEventBufferCapacity, provider.GetRequiredService<IAgentLog>()));
         services.AddSingleton(provider => new ManagementBuffer(ManagementBufferCapacity, provider.GetRequiredService<IAgentLog>()));
         services.AddSingleton<EventIntake>();
         services.AddSingleton(provider => new EventMemoryQueue(provider.GetRequiredService<AgentSettings>().MaxQueueItems));

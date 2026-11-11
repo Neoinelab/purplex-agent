@@ -6,7 +6,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | 폴더 | 계약 | 쓰는 쪽(ctest) | 읽는 쪽(C#) |
 | --- | --- | --- | --- |
 | `rules/` | 규칙 JSON 문서(검증·정규화). PRD 부록 B 예시 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
-| `ldap-event/` | LDAP 이벤트 NDJSON 한 줄 | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
+| `ldap-event/` | LDAP 이벤트 NDJSON 한 줄(일반 이벤트의 `InputLimit` 칸, 관리 이벤트 `dll_counters` 포함) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
 | `rpc-event/` | RPC 이벤트 NDJSON 한 줄. 예시마다 `<id>.jsonl`(줄)과 `<id>.fields.tsv`(키와 값 표) 두 파일입니다 | `purplex-rpc-tests`(일반 이벤트는 `purplex-rpc/core`, 관리 이벤트는 `purplex-hostkit/core`의 코드) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼. LDAP은 `sample-seq*.hex`, RPC는 `rpc-seq1.hex`(문서는 `rules/appendix-b/b2-1.canonical.json`) | `Purplex.Agent.Core.Tests`(C# 쓰기) | `purplex-hostkit-tests`(읽기, LDAP·RPC가 같은 헤더를 컴파일), RPC 예시는 `purplex-rpc-tests`도 읽고 정책 해시를 확인 |
 | `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-rules-tests`(ABI로 만들기), `Purplex.Agent.Core.Tests`(P/Invoke로 만들기) | `purplex-rules-tests`(해석) |
@@ -45,3 +45,9 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 - `<id>.fields.tsv`: 줄을 만든 필드 값입니다. 줄마다 `<키>` 탭 `<값>`이고, 줄 순서가 `.jsonl`의 키 순서입니다.
 - 문자열 값은 역슬래시 두 개(역슬래시 하나), `\n`(줄바꿈), `\t`(탭), `\u00xx`(제어 문자)만 풀어 읽습니다.
 - `Attributes`는 이름을 `|`로 잇고, 빈 값은 빈 목록입니다. `RulesetHash`와 `DocumentHash`는 16자리 소문자 16진수이고 `RulesetHash`의 빈 값은 해시 없음입니다. 불리언은 `true`/`false`입니다.
+
+LDAP-004 추가분 (`ldap-event/`)
+
+- 일반 이벤트 줄에 키 `InputLimit`(문자열)이 늘 있습니다. `ExemptedRuleName` 바로 뒤, `NativeEventId` 앞이며 평소 값은 `""`입니다. 기존 예시 `search-blocked`, `add-allowed`, `modifydn`, `extended`, `escape`에 `"InputLimit":""`를 더했습니다.
+- `search-limit-exceeded.jsonl`·`.fields.tsv`: 검색 조건 깊이가 상한을 넘어 판정 없이 막은 검색입니다. `InputLimit`이 `filter_depth`이고 `Filter`는 `""`, `Attributes`는 빈 목록입니다. 쓰는 쪽은 `purplex-ldap-tests`, 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.
+- `dll-counters.jsonl`·`.fields.tsv`: 관리 이벤트 `dll_counters`입니다. 키 순서는 `Operation`, `User`, `Action`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `NativeEventId`, `Timestamp`이고 다섯 값은 0 이상의 정수입니다. 쓰는 쪽은 `purplex-ldap-tests`(줄 만들기는 `purplex-hostkit/core`의 코드), 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.

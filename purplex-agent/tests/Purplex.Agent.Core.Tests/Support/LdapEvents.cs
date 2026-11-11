@@ -55,6 +55,24 @@ internal static class LdapEvents
         return Encoding.UTF8.GetBytes(JsonSerializer.Serialize(fields, Relaxed));
     }
 
+    /// <summary>관리 이벤트 dll_counters 줄. 값 다섯 개는 (연결 기록, 이벤트, 그 밖, 진단, 잡은 오류) 순서다.</summary>
+    public static byte[] CountersLine(long dropped, long events, long other, long diagnostics, long faults) =>
+        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
+            new Dictionary<string, object>
+            {
+                ["Operation"] = "dll_counters",
+                ["User"] = "SYSTEM",
+                ["Action"] = "Allowed",
+                ["ConnectionsDropped"] = dropped,
+                ["EventsLost"] = events,
+                ["OtherLost"] = other,
+                ["DiagnosticsLost"] = diagnostics,
+                ["FaultsCaught"] = faults,
+                ["NativeEventId"] = 42L,
+                ["Timestamp"] = 1700000060000L,
+            },
+            Relaxed));
+
     public static LdapEventEntry Search(string dn = "", long id = 1, string rulesetHash = "") => new()
     {
         Operation = "search",

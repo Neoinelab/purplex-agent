@@ -14,7 +14,7 @@ class FilterText {
     }
   private:
     void append(std::string_view text) {
-        if (text.size() > kMaxFieldBytes - text_.size()) { throw std::runtime_error("검색 조건 크기 상한 초과"); }
+        if (text.size() > kMaxFilterBytes - text_.size()) { throw InputLimitExceeded(InputLimit::filter_bytes); }
         text_.append(text);
     }
     void value(std::string_view text) {
@@ -29,6 +29,9 @@ class FilterText {
             }
         }
     }
+    void count_item() {
+        if (++nodes_ > kMaxFilterItems) { throw InputLimitExceeded(InputLimit::filter_items); }
+    }
     void linked(std::uintptr_t link, unsigned depth) {
         while (link != 0) {
             single(field_address(link, 8), depth);
@@ -37,7 +40,8 @@ class FilterText {
         }
     }
     void single(std::uintptr_t node, unsigned depth) {
-        if (depth > 32 || ++nodes_ > 65536) { throw std::runtime_error("검색 조건 깊이 또는 개수 상한 초과"); }
+        if (depth > kMaxFilterDepth) { throw InputLimitExceeded(InputLimit::filter_depth); }
+        count_item();
         const auto kind = request_value<std::uint64_t>(memory_, node);
         const auto body = field_address(node, 8);
         append("(");
@@ -60,7 +64,7 @@ class FilterText {
         auto part = request_field<std::uintptr_t>(memory_, {body, 16});
         bool first = true;
         while (part != 0) {
-            if (++nodes_ > 65536) { throw std::runtime_error("부분 문자열 개수 상한 초과"); }
+            count_item();
             const auto kind = request_field<std::uint64_t>(memory_, {part, 8});
             if (kind < 1 || kind > 3 || (kind == 1 && !first)) { throw std::runtime_error("부분 문자열 종류 오류"); }
             if (first && kind != 1) { append("*"); }

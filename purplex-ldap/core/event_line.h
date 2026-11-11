@@ -30,6 +30,7 @@ struct RequestEvent {
     std::string matched_rule_json;
     std::int64_t exempted_rule_index = -1;
     std::string exempted_rule_name;
+    std::string input_limit; // 상한 초과로 막은 요청만 값이 있습니다(LDAP-004 4.1절).
     std::uint64_t native_event_id = 0;
     std::int64_t timestamp = 0;
 };

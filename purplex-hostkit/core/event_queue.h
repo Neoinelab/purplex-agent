@@ -74,19 +74,23 @@ class EventQueue {
         return general_.line_count();
     }
     std::uint64_t lost_count() const {
-        return lost_.load(std::memory_order_relaxed);
+        return general_lost_count() + management_lost_count();
     }
+    // 일반 줄(상한: 줄 수 설정값, 줄 수, 바이트)과 관리 줄의 유실을 따로 셉니다. 보고 칸이 다릅니다(LDAP-004 BR-26).
+    std::uint64_t general_lost_count() const { return general_lost_.load(std::memory_order_relaxed); }
+    std::uint64_t management_lost_count() const { return management_lost_.load(std::memory_order_relaxed); }
     std::size_t management_line_count() const { return management_.line_count(); }
 
   private:
-    PushResult counted(PushResult result) noexcept;
+    static PushResult counted(PushResult result, std::atomic<std::uint64_t>& lost) noexcept;
 
     // peek은 호출자에게 읽기로 보이지만 넣기 목록을 전송 쪽 목록으로 옮기는 일을 함께 합니다.
     mutable LineLane general_;
     mutable LineLane management_;
     // 보낸 줄과 빼는 줄이 같아야 합니다. 그 사이에 관리 줄이 들어와도 그 줄을 지우면 안 됩니다.
     mutable LineLane* peeked_ = nullptr;
-    std::atomic<std::uint64_t> lost_{0};
+    std::atomic<std::uint64_t> general_lost_{0};
+    std::atomic<std::uint64_t> management_lost_{0};
 };
 
 } // namespace purplex_hostkit

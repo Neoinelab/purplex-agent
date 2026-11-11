@@ -16,5 +16,6 @@ RulesetHash
 MatchedRuleJson	
 ExemptedRuleIndex	-1
 ExemptedRuleName	
+InputLimit	
 NativeEventId	21
 Timestamp	1700000002000

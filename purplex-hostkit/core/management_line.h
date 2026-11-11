@@ -13,12 +13,22 @@ enum class ManagementKind {
     protection_added,
     protection_removed,
     config_updated,
-    config_rejected
+    config_rejected,
+    dll_counters
 };
 
 struct ProcessStamp {
     std::uint32_t process_id = 0;
     std::string process_name;
+};
+
+// DLL이 로드된 뒤의 누적 수입니다. 줄어들지 않습니다(LDAP-004 BR-26).
+struct DllCounters {
+    std::uint64_t connections_dropped = 0;
+    std::uint64_t events_lost = 0;
+    std::uint64_t other_lost = 0;
+    std::uint64_t diagnostics_lost = 0;
+    std::uint64_t faults_caught = 0;
 };
 
 struct ManagementEvent {
@@ -31,6 +41,7 @@ struct ManagementEvent {
     std::uint64_t native_event_id = 0;
     std::int64_t timestamp = 0;
     std::optional<ProcessStamp> process;
+    DllCounters counters; // dll_counters 종류만 씁니다.
 };
 
 // 종류별로 정해진 키만 씁니다. User와 Action은 고정 값이고, 프로세스 키는 Action 바로 뒤에 옵니다.

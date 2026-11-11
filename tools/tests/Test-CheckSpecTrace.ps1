@@ -135,5 +135,15 @@ foreach ($level in 'integration', 'functional')
 	Assert-True ($p.Count -eq 1 -and $p[0] -ceq "[FAIL] RPC-014/S-01 테스트 없음 (@$level)") "S-43 [$level] 테스트 없음 위반" ($p -join '|')
 }
 
+# 시나리오 번호가 S-99를 넘으면 세 자리(S-100)로 이어 간다. 한 자리·네 자리는 형식 오류다.
+Assert-True ((Invoke-Trace (Merge (SpecFiles 'approved' '@RPC-014/S-100 @unit @csharp'), @{ $cs = (CsTest 'RPC-014/S-100') })).Count -eq 0) '세 자리 시나리오 번호와 그 테스트를 인식'
+$p = @(Invoke-Trace (SpecFiles 'approved' '@RPC-014/S-100 @unit @csharp'))
+Assert-True ($p.Count -eq 1 -and $p[0] -ceq '[FAIL] RPC-014/S-100 테스트 없음 (@unit)') '세 자리 번호 시나리오도 테스트가 없으면 실패' ($p -join '|')
+foreach ($bad in @('S-1', 'S-1000'))
+{
+	$p = @(Invoke-Trace (SpecFiles 'draft' "@RPC-014/$bad @unit"))
+	Assert-True ($p.Count -eq 1 -and $p[0] -match '찾은 수 0') "$bad 형식은 시나리오 ID로 인정하지 않음" ($p -join '|')
+}
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

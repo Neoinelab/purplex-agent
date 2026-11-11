@@ -33,7 +33,8 @@ std::size_t expected_request_bytes(const RequestEvent& event) {
           &event.new_dn,
           &event.matched_rule_name,
           &event.matched_rule_json,
-          &event.exempted_rule_name}) {
+          &event.exempted_rule_name,
+          &event.input_limit}) {
         total += text->size();
     }
     for (const std::string& attribute : event.attributes) {
@@ -71,6 +72,7 @@ LineResult build_request_line(const RequestEvent& event) {
     line.text("MatchedRuleJson", event.matched_rule_json);
     line.signed_number("ExemptedRuleIndex", event.exempted_rule_index);
     line.text("ExemptedRuleName", event.exempted_rule_name);
+    line.text("InputLimit", event.input_limit);
     line.unsigned_number("NativeEventId", event.native_event_id);
     line.signed_number("Timestamp", event.timestamp);
     std::string finished = line.finish();

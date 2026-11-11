@@ -8,6 +8,16 @@ internal sealed class RecordingLoadPort : IInjectionPort
 
     public string? Failure { get; set; }
 
+    /// <summary>실패하는 단계가 돌려줄 오류 코드. 기본 5.</summary>
+    public int ErrorCode { get; set; } = 5;
+
+    /// <summary>true이면 스레드가 끝난 뒤(8단계)의 모듈 목록 읽기만 실패한다. 첫 단계 읽기는 성공한다.</summary>
+    public bool FailLaterRead { get; init; }
+
+    public ProtectionRead Protection { get; init; } = ProtectionRead.No;
+
+    public ProtectionRead ReadProtection(int processId) => Protection;
+
     public bool AlreadyLoaded { get; init; }
 
     public WaitOutcome Wait { get; init; } = WaitOutcome.Finished;
@@ -23,9 +33,9 @@ internal sealed class RecordingLoadPort : IInjectionPort
     public ModuleList ReadModules(int processId)
     {
         Calls.Add(AttemptSteps.ReadModules);
-        if (Failure == AttemptSteps.ReadModules)
+        if (Failure == AttemptSteps.ReadModules || (FailLaterRead && _moduleReads > 0))
         {
-            return new ModuleList(null, 5);
+            return new ModuleList(null, ErrorCode);
         }
 
         var loaded = AlreadyLoaded || (++_moduleReads > 1 && Failure != AttemptSteps.CheckModule);
@@ -64,6 +74,6 @@ internal sealed class RecordingLoadPort : IInjectionPort
     private PortResult Result(string step, long value)
     {
         Calls.Add(step);
-        return Failure == step ? new PortResult(0, 5) : new PortResult(value, 0);
+        return Failure == step ? new PortResult(0, ErrorCode) : new PortResult(value, 0);
     }
 }
