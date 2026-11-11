@@ -1,6 +1,7 @@
 #include "native_test.h"
 #include "requester_names.h"
 #include "event_queue.h"
+#include <stdexcept>
 
 namespace {
 // Scenario: LDAP-003/S-09 이름 캐시는 조회 전 SID를 쓰고 큐 상한 변경은 새 이벤트에 적용한다.
@@ -35,5 +36,26 @@ PURPLEX_TEST(lower_event_limit_never_discards_already_queued_lines) {
     check_that(queue.peek() == "two\n"); queue.pop();
     queue.set_line_limit(5);
     check_that(queue.push("next\n") == purplex_hostkit::PushResult::accepted);
+}
+// Scenario: LDAP-003/S-20 계정 이름 조회 하나가 예외로 끝나도 다음 예약 조회는 진행된다.
+PURPLEX_TEST(failed_lookup_leaves_queue_and_next_lookup_fills_cache) {
+    purplex_ldap::ActiveReaders readers;
+    purplex_ldap::RequesterNames names(readers);
+    {
+        purplex_ldap::ActiveReaders::Pin pin(readers);
+        names.name_or_sid("S-1-5-21-1");
+        names.name_or_sid("S-1-5-21-2");
+    }
+    bool thrown = false;
+    try {
+        names.resolve_next([](const std::string&) -> std::string { throw std::runtime_error("lookup failed"); });
+    } catch (const std::runtime_error&) { thrown = true; }
+    check_that(thrown);
+    check_that(names.resolve_next([](const std::string&) { return std::string("CORP-bob"); }));
+    purplex_ldap::ActiveReaders::Pin pin(readers);
+    check_that(names.name_or_sid("S-1-5-21-2") == "CORP-bob");
+    check_that(names.name_or_sid("S-1-5-21-1") == "S-1-5-21-1");
+    check_that(names.pending() != nullptr);
+    check_that(*names.pending() == "S-1-5-21-1");
 }
 } // namespace

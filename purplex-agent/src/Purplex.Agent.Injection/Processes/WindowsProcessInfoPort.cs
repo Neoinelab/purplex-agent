@@ -12,7 +12,6 @@ namespace Purplex.Agent.Injection.Processes;
 /// </summary>
 public sealed class WindowsProcessInfoPort : IProcessInfoPort
 {
-    private const int ProcessProtectionInformation = 61;
     private const int InvalidParameter = 87;
     private const uint StillActive = 259;
 
@@ -63,7 +62,5 @@ public sealed class WindowsProcessInfoPort : IProcessInfoPort
         ProbeNativeMethods.IsWow64Process(process, out var wow64) ? wow64 : null;
 
     private static bool? ReadProtected(SafeProcessHandle process) =>
-        ProbeNativeMethods.NtQueryInformationProcess(process, ProcessProtectionInformation, out var level, 1, out _) >= 0
-            ? level != 0
-            : null;
+        ProcessQueries.ReadProtection(process).IsProtected;
 }

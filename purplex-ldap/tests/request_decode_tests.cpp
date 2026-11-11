@@ -1,4 +1,5 @@
 #include "native_test.h"
+#include "input_limit.h"
 #include "request_decode.h"
 #include "request_memory_fixture.h"
 #include "connection_directory.h"
@@ -58,10 +59,11 @@ PURPLEX_TEST(deep_filter_is_rejected_before_evaluation) {
         arena.put<std::uint64_t>(offset, 3);
         arena.put<std::uintptr_t>(offset + 8, arena.at(offset + 80));
     }
-    bool failed = false;
+    // LDAP-004 BR-1: 깊이 33은 해석 오류가 아니라 상한 초과(filter_depth)다.
+    bool exceeded = false;
     try { purplex_ldap::decode_search_filter(arena, arena.at(0)); }
-    catch (const std::runtime_error&) { failed = true; }
-    check_that(failed);
+    catch (const purplex_ldap::InputLimitExceeded& error) { exceeded = error.limit == purplex_ldap::InputLimit::filter_depth; }
+    check_that(exceeded);
 }
 
 // Scenario: LDAP-003/S-06 너무 깊은 검색 조건과 너무 많은 속성에는 상한을 적용한다.

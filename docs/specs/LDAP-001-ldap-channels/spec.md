@@ -57,7 +57,7 @@
 - **규칙 묶음 해시**: 규칙 묶음 바이트의 해시입니다. 정규화 해시, RULE-002의 정책 해시와 같은 값입니다.
 - **해시 글자**: 64비트 해시를 16자리 소문자 16진수로 쓴 글자입니다. 예: `00c1a2b3d4e5f607`.
 - **NDJSON**: 한 줄에 JSON 객체 하나를 쓰는 형식입니다. 줄 끝은 `\n` 하나입니다.
-- **관리 이벤트**: 요청이 아니라 DLL 상태를 알리는 이벤트입니다. `protection_added`, `protection_removed`, `config_updated`, `config_rejected` 넷입니다.
+- **관리 이벤트**: 요청이 아니라 DLL 상태를 알리는 이벤트입니다. `protection_added`, `protection_removed`, `config_updated`, `config_rejected`, `dll_counters`(LDAP-004에서 더함) 다섯입니다.
 - **적용 보고**: 관리 이벤트 중 `config_updated`와 `config_rejected`입니다.
 - **출처**: 문서를 쓰게 된 이유입니다. 시작, 운영자 편집, 포털 배포, 되돌림 넷 중 하나입니다.
 - **마지막 적용 문서**: DLL이 적용했다고 보고해 확인된 가장 최근 후킹 설정 문서입니다. 에이전트가 메모리에 바이트로 들고 있습니다.
@@ -350,6 +350,9 @@
 
 - BR-79: producer는 파이프 줄을 읽어 버퍼에 넣는 일부터 메모리 큐에 넣는 일까지입니다. consumer는 메모리 큐에서 꺼내 전송 창구로 넘기는 일입니다.
 - BR-80: 수신 버퍼가 가득 차면 새 이벤트를 버리고 실패 수를 1 늘리고 상태를 `Queue full`로 켭니다. 적재량이 용량의 90% 아래로 내려가면 끕니다. 예: 용량이 10이면 8개가 됐을 때 끕니다.
+  - 에이전트는 `Queue full`이 켜질 때 경고 로그 `이벤트 수신 버퍼가 가득 차 새 이벤트를 버립니다 (상한 <용량>개)`를 한 번 남깁니다. 가득 찬 동안 더 버려도 다시 남기지 않습니다. 로그가 넘치지 않게 하려는 것입니다(2026-11-11 추가).
+  - 꺼질 때는 정보 로그 `이벤트 수신 버퍼가 다시 이벤트를 받습니다 (가득 찬 동안 버린 이벤트 <수>개)`를 한 번 남깁니다. 예: 용량 2인 버퍼에 이벤트 4개를 넣으면 경고가 한 번 남고, 1개를 꺼내 1개가 남으면(용량의 90% 아래) "버린 이벤트 2개"로 정보 로그가 한 번 남습니다. 그 뒤 다시 가득 차면 경고 로그를 다시 한 번 남깁니다.
+  - 이 로그는 LDAP 일반 이벤트 버퍼에만 남깁니다. 관리 버퍼는 BR-84의 오류 로그를 그대로 씁니다. 상태 응답에 보여 주는 일은 Phase 7입니다.
 - BR-81: 처리는 FR-PIPE-05의 단계 번호를 그대로 씁니다. ⑤는 Phase 6이므로 비워 둡니다.
 
   | 단계 | 일반 이벤트 | 관리 이벤트 |
@@ -361,7 +364,7 @@
   | ⑤ AD 정보 보강 | Phase 6 | Phase 6 |
   | ⑥ 출력 | 메모리 큐 → 최근 이벤트 파일 | 메모리 큐 |
 
-- BR-82: 정규화는 `AgentId`를 넣고, `Operation`을 이벤트 번호로 바꾸고, `Action`의 `"Blocked"`·`"Allowed"`를 `"block"`·`"allow"`로 바꿉니다. 번호는 아래 표입니다. 267은 이 스펙에서 새로 정합니다(Q15).
+- BR-82: 정규화는 `AgentId`를 넣고, `Operation`을 이벤트 번호로 바꾸고, `Action`의 `"Blocked"`·`"Allowed"`를 `"block"`·`"allow"`로 바꿉니다. 번호는 아래 표입니다. 267은 이 스펙에서 새로 정합니다(Q15). 268은 LDAP-004에서 정합니다.
 
   | `Operation` | 번호 |
   | --- | --- |
@@ -376,6 +379,7 @@
   | `extended` | 265 |
   | `config_updated` | 266 |
   | `config_rejected` | 267 |
+  | `dll_counters` | 268 |
 
 - BR-83: `MaxEventsPerSecond`가 0이면 제한이 없습니다. 1 이상이면 1초 창마다 그 수까지 통과시키고, 넘는 이벤트는 버리고 실패 수를 1 늘립니다. 시간은 `TimeProvider`에서 읽습니다.
 - BR-84: 관리 이벤트는 수신 버퍼를 거치지 않고 관리 버퍼로 갑니다. 관리 버퍼의 상한은 1,024개이고, 넘으면 새 이벤트를 버리고 실패 수를 1 늘리고 오류 로그를 남깁니다.
@@ -579,8 +583,9 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | 16 | `MatchedRuleJson` | 문자열 | `""` | 맞은 규칙의 JSON 한 줄을 문자열로 담음 |
 | 17 | `ExemptedRuleIndex` | 숫자 | `-1` | 면제 대표 번호 |
 | 18 | `ExemptedRuleName` | 문자열 | `""` | 면제 대표 이름 |
-| 19 | `NativeEventId` | 숫자 | 없음(필수) | BR-38 |
-| 20 | `Timestamp` | 숫자 | 없음(필수) | Unix 밀리초 |
+| 19 | `InputLimit` | 문자열 | `""` | 상한 초과로 막은 요청의 상한 이름(LDAP-004 BR-1 표). 에이전트는 값을 검사하지 않고 옮김 |
+| 20 | `NativeEventId` | 숫자 | 없음(필수) | BR-38 |
+| 21 | `Timestamp` | 숫자 | 없음(필수) | Unix 밀리초 |
 
 관리 이벤트의 키와 순서입니다.
 
@@ -590,6 +595,7 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | `config_updated` | 위와 같음 |
 | `config_rejected` | `Operation`, `User`, `Action`, `ConfigSequence`, `DocumentHash`, `Reason`, `NativeEventId`, `Timestamp` |
 | `protection_removed` | `Operation`, `User`, `Action`, `Reason`, `NativeEventId`, `Timestamp` |
+| `dll_counters` | `Operation`, `User`, `Action`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `NativeEventId`, `Timestamp` (다섯 값은 0 이상의 정수, LDAP-004 4.2절) |
 
 `ConfigSequence`와 `RuleCount`는 숫자, `DocumentHash`와 `RulesetHash`는 해시 글자, `Reason`은 문자열입니다.
 
@@ -601,7 +607,7 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | --- | --- | --- | --- |
 | `contracts/shared-rule-memory/` | `layout.tsv`, `sample-seq1.hex`, `sample-seq2.hex`(머리말 128바이트), `sample-seq1.doc`, `sample-seq2.doc` | `Purplex.Agent.Core.Tests`(같은 입력을 바이트 배열에 써서 비교) | `purplex-hostkit-tests` |
 | `contracts/hook-config/` | `offsets.tsv`, `log-path.txt`, `ldap-empty.hook-config.json`, `b1-1.hook-config.json`, 각 `.hash`, 거부 예시와 `.errors.txt` | `Purplex.Agent.Core.Tests`(P/Invoke로 만들기), `purplex-rules-tests`(ABI로 만들기) | `purplex-rules-tests`(해석) |
-| `contracts/ldap-event/` | `<id>.jsonl`, `<id>.fields.tsv`. id는 `search-blocked`, `add-allowed`, `modifydn`, `extended`, `protection-added`, `protection-removed`, `config-updated`, `config-rejected`, `escape` | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests` |
+| `contracts/ldap-event/` | `<id>.jsonl`, `<id>.fields.tsv`. id는 `search-blocked`, `add-allowed`, `modifydn`, `extended`, `protection-added`, `protection-removed`, `config-updated`, `config-rejected`, `escape`, `search-limit-exceeded`, `dll-counters`(뒤 둘은 LDAP-004) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests` |
 
 ### 4.6 `rule-apply-history.json`
 
@@ -677,6 +683,7 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 - AC-39: 옛 클라이언트가 연결을 쥐고 있어도 파이프를 바로 다시 만들어 연결을 기다리고, 옛 클라이언트가 닫은 뒤 다음 클라이언트의 줄을 받습니다 → S-97
 - AC-40: 운영자의 새 문서가 대기 중이면 실패 처리한 일련번호의 늦은 보고를 무시합니다 → S-98
 - AC-41: 일련번호를 공개한 뒤 알림만 실패하면 쓰기는 성공이고 경고가 돌아옵니다 → S-99
+- AC-42: 수신 버퍼가 가득 찰 때와 다시 받을 때 로그가 한 번씩 남고, 다시 가득 차면 경고가 다시 남습니다. 서비스가 조립한 수신 버퍼도 같은 로그를 남깁니다 → S-100, S-101, S-102.
 
 ## 7. 영향 경계와 담당
 
@@ -779,3 +786,6 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | 2026-11-05 | BR-45·BR-46·AC-39·S-97 변경: `CreateNamedPipe` 직접 호출 결정을 철회. S-97의 기대를 "재시도 대기"에서 "만들기 성공, 연결 대기"로 바꿈. S-74 예시에 `-1` 행 추가 | 테스트 실행 결과: 서버 쪽 핸들이 닫히면 옛 클라이언트가 남아 있어도 접근 거부 없이 새 인스턴스가 만들어짐. 리뷰의 "첫 인스턴스만" 걱정은 이 경로에서 재현되지 않음. 기대값은 측정 결과에 맞춰 더 엄격해짐(실패 없음을 요구). 사용자 위임으로 메인 세션 결정 |
 | 2026-11-05 | BR-74: 쓰기 실패 사유는 실패 뒤에 쓴 문서의 확인으로만 사라짐, S-94 예시 1행. BR-6: 알림 실패 경고를 로그에 남김, S-99 Then 1줄. BR-23: 1~3단계 실패 때 함수 위치로 가지 않음, S-43 Then 1줄. BR-46 둘째 항목을 측정 결과에 맞춤. `EventStages.RateLimiter`를 `Throttle`로 바꿈(clean-room) | Phase 2a 재확인 리뷰 R1~R5. 사용자 위임으로 메인 세션 결정. 기존 예시의 기대값은 그대로 |
 | 2026-11-05 | implemented. 범위 밖 표에 2b 일 4줄 추가 | 게이트 32/32, integration 27/27, 결함 주입 25/25, 최종 재확인 리뷰 Blocker 0·Major 0. Minor 3건과 미확정 2건은 2b의 시작 경로 연결과 함께 처리 |
+| 2026-11-11 | BR-80에 `Queue full`이 켜지고 꺼질 때의 로그 두 줄 추가, AC-42와 시나리오 S-100·S-101 추가 | Phase 2 PRD 점검: 가득 참 표시를 읽는 코드가 없어 운영자가 볼 수 없었음(PRD FR-PIPE-04). 상태 응답 표시는 Phase 7(PRD D-41). 사용자 지시 2026-11-11 |
+| 2026-11-11 | BR-80 예시 숫자를 고침(1개를 꺼내면 꺼짐), 다시 가득 차면 경고를 다시 남김을 적음, AC-42에 서비스 조립 확인을 더하고 시나리오 S-102 추가, S-100에 서비스 조립 확인 한 줄 | 리뷰(`artifacts/final/review-phase2-tidy.md`) Minor 5·6·7. 사용자 지시 2026-11-11 범위 안의 정리 |
+| 2026-11-11 | 일반 이벤트 키 `InputLimit`(19번, 뒤 두 키 번호가 하나씩 밀림), 관리 이벤트 `dll_counters`(번호 268), 예시 id 두 개 추가. 기존 예시 다섯 개(`search-blocked`·`add-allowed`·`modifydn`·`extended`·`escape`)에 `"InputLimit":""`가 들어가 S-19 기대 바이트가 바뀜 | LDAP-004 승인(결정 1·6, 사용자 지시 "권장안대로", 위임 승인) |

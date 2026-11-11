@@ -24,10 +24,12 @@ std::string lookup_sid(const std::string& sid_text) {
 void resolve_requester_names(HostRuntime& state) {
     while (!state.stopping.load(std::memory_order_acquire)) {
         try {
-            if (const auto* sid = state.names.pending()) { state.names.complete(*sid, state.names.needs_lookup(*sid) ? lookup_sid(*sid) : std::string{}); }
-            else { Sleep(100); }
+            // 예약이 없거나 새 캐시를 공개하지 못했으면 예약을 남긴 채 100ms 뒤 다시 처리한다(LDAP-004 BR-17).
+            if (!state.names.resolve_next(lookup_sid)) {
+                Sleep(100);
+            }
         } catch (...) {
-            // 조회 실패는 SID 판정을 유지한다. 다음 예약을 처리할 수 있게 항목을 끝낸다.
+            // 조회 실패는 SID 판정을 유지한다. resolve_next가 이미 그 예약을 뺐으므로 다음 예약으로 넘어간다.
             state.count_lost();
             Sleep(100);
         }

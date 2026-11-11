@@ -8,6 +8,7 @@
 #include "request_decode.h"
 #include "request_memory_fixture.h"
 #include "enforcement.h"
+#include "request_flow.h"
 
 namespace {
 class DamagedMemory : public purplex_ldap::RequestMemory {
@@ -82,6 +83,36 @@ PURPLEX_TEST(search_mask_access_fault_unwinds_and_keeps_block_result) {
     check_that(result == 50);
     check_that(originals == 0);
     check_that(live == 0);
+    check_that(faults.caught() == 1);
+}
+
+// Scenario: LDAP-004/S-04 요청을 읽다 메모리 접근 오류가 나면 지금처럼 원래 함수를 부른다.
+PURPLEX_TEST(access_fault_while_reading_dn_calls_the_original_once_counts_a_fault_and_sends_no_event) {
+    DamagedMemory damaged;
+    // DN의 포인터가 읽을 수 없는 주소(0x1000 아래)를 가리킨다.
+    damaged.arena.put<std::uint64_t>(16, 10);
+    damaged.arena.put<std::uintptr_t>(24, 0x10);
+    purplex_ldap::CheckedRequestMemory memory(damaged);
+    purplex_hostkit::FaultCounter faults;
+    int originals = 0;
+    int judged = 0;
+    int events = 0;
+    const auto result = purplex_hostkit::fault_barrier(faults, [&] { ++originals; return 7; }, [&](auto& call) {
+        return purplex_ldap::process_request(
+                call,
+                purplex_ldap::RequestSource{memory, {5, damaged.arena.at(0)}},
+                purplex_ldap::RequestHandlers{
+                        [&](const purplex_ldap::DecodedRequest&) {
+                            ++judged;
+                            return purplex_ldap::RequestVerdict{purplex_ldap::EnforcementDecision{true, true, true}, {}};
+                        },
+                        [] {},
+                        [&](const purplex_ldap::RequestEvent&) { ++events; }});
+    });
+    check_that(result == 7);
+    check_that(originals == 1);
+    check_that(judged == 0);
+    check_that(events == 0);
     check_that(faults.caught() == 1);
 }
 } // namespace

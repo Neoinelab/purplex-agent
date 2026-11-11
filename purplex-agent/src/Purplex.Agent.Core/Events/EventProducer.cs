@@ -9,6 +9,7 @@ public sealed class EventProducer
     private readonly EventIntake _intake;
     private readonly EventStages _stages;
     private readonly EventMemoryQueue _queue;
+    private readonly DllCounterWatch _counterWatch = new();
 
     public EventProducer(EventIntake intake, EventStages stages, EventMemoryQueue queue)
     {
@@ -28,6 +29,19 @@ public sealed class EventProducer
     private void ProcessManagement(LdapEventEntry entry)
     {
         var normalized = EventNormalizer.Normalize(entry, _stages.AgentId);
+        if (entry.Operation == "dll_counters")
+        {
+            // 누적 수 보고는 적용 보고도 보호 알림도 아니므로 경고 판단 뒤 바로 큐에 넣는다(LDAP-004 BR-28).
+            _counterWatch.Observe(entry, _stages.Log);
+            _queue.Enqueue(normalized);
+            return;
+        }
+
+        if (entry.Operation == "protection_added")
+        {
+            _counterWatch.Reset();
+        }
+
         if (EventOperations.CarriesStatus(entry.Operation))
         {
             normalized = normalized with { Status = _stages.Status.Current() };

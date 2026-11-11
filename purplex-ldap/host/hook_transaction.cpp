@@ -1,24 +1,12 @@
 #include "request_hooks.h"
 #include <detours.h>
 #include <tlhelp32.h>
-#include <psapi.h>
 #include <malloc.h>
 #include <vector>
 
 namespace purplex_ldap {
 namespace {
 struct TrackedThread { KernelResource handle; bool in_module = false; };
-
-struct ModuleRange {
-    std::uintptr_t base = 0;
-    DWORD size = 0;
-    bool contains(DWORD64 address) const { return address >= base && address - base < size; }
-};
-ModuleRange module_range(HMODULE module) {
-    MODULEINFO info{};
-    if (!GetModuleInformation(GetCurrentProcess(), module, &info, sizeof info)) { return {}; }
-    return {reinterpret_cast<std::uintptr_t>(module), info.SizeOfImage};
-}
 
 class CrtHeapGuard {
   public:
@@ -43,7 +31,7 @@ class HookTransaction {
         MEMORY_BASIC_INFORMATION memory{};
         if (VirtualQuery(reinterpret_cast<const void*>(&update_hooks), &memory, sizeof memory) == 0) { return; }
         module_ = module_range(static_cast<HMODULE>(memory.AllocationBase));
-        prepared_ = module_.size != 0;
+        prepared_ = module_.end != 0;
     }
     bool begin() {
         if (!prepared_ || !heap_.acquire()) { return false; }
@@ -100,34 +88,13 @@ class HookTransaction {
     }
     std::vector<TrackedThread> threads_;
     std::vector<KernelResource>* pending_;
-    ModuleRange module_;
+    ModuleRange module_{};
     CrtHeapGuard heap_;
     bool started_ = false;
     bool failed_ = false;
     bool prepared_ = false;
 };
-
-class ThreadPause {
-  public:
-    explicit ThreadPause(HANDLE thread) : thread_(thread), held_(SuspendThread(thread) != MAXDWORD) {}
-    ~ThreadPause() { if (held_) { ResumeThread(thread_); } }
-    bool held() const { return held_; }
-  private:
-    HANDLE thread_;
-    bool held_;
-};
 } // namespace
-
-bool thread_left_module(HANDLE thread, HMODULE module) {
-    const auto range = module_range(module);
-    if (range.size == 0) { return false; }
-    DWORD exit_code = STILL_ACTIVE;
-    if (GetExitCodeThread(thread, &exit_code) && exit_code != STILL_ACTIVE) { return true; }
-    ThreadPause pause(thread);
-    if (!pause.held()) { return false; }
-    CONTEXT context{}; context.ContextFlags = CONTEXT_CONTROL;
-    return GetThreadContext(thread, &context) && !range.contains(context.Rip);
-}
 
 static bool apply_transaction(HookTransaction& transaction, FunctionBindings& functions, bool attach) {
     if (!transaction.begin() || !transaction.enlist_threads()) { return false; }

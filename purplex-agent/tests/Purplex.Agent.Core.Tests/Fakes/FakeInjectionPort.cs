@@ -29,6 +29,11 @@ public sealed class FakeInjectionPort : IInjectionPort
     /// <summary>대상 프로세스에 DLL이 이미 올라와 있는지.</summary>
     public bool DllLoaded { get; set; }
 
+    /// <summary>LDAP-004: <c>IInjectionPort.ReadProtection(int processId)</c>가 돌려줄 값. 기본은 "아니요"다.</summary>
+    public ProtectionRead Protection { get; set; } = ProtectionRead.No;
+
+    public ProtectionRead ReadProtection(int processId) => Protection;
+
     public IReadOnlyList<ProcessInfo> ListProcesses()
     {
         _order.Add("후보 프로세스 읽기");

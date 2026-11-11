@@ -12,12 +12,14 @@ public sealed class LibraryLoadAttempt : IInjectionAttempt
         _port = port;
     }
 
+    public ProtectionRead ReadProtection(InjectionRequest request) => _port.ReadProtection(request.ProcessId);
+
     public AttemptResult Run(InjectionRequest request)
     {
         var modules = _port.ReadModules(request.ProcessId);
         if (modules.Names is null)
         {
-            return AttemptResult.Failure(AttemptSteps.ReadModules, modules.ErrorCode);
+            return AttemptResult.FirstReadFailure(modules.ErrorCode);
         }
 
         if (ContainsDll(modules, request.DllPath))

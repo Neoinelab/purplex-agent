@@ -28,10 +28,17 @@ public static class InjectionReasons
     {
         ArgumentNullException.ThrowIfNull(last);
         var text = string.Create(CultureInfo.InvariantCulture, $"주입 실패 (단계 {last.Step}, 오류 {last.ErrorCode}");
-        // 접근 거부로 대상을 열지 못하면 RunAsPPL 서버일 수 있다(NFR-05).
-        var ppl = last.Step == AttemptSteps.OpenTarget && last.ErrorCode == 5 ? ", RunAsPPL 확인 필요" : string.Empty;
+        // 대상을 열기 전 접근 거부만 RunAsPPL 서버일 수 있다. 스레드 뒤 읽기 오류는 결과를 모르므로 붙이지 않는다(NFR-05).
+        var beforeOpen = last.Step == AttemptSteps.OpenTarget || (last.Step == AttemptSteps.ReadModules && last.IsCertainFailure);
+        var ppl = beforeOpen && last.ErrorCode == 5 ? ", RunAsPPL 확인 필요" : string.Empty;
         return text + ppl + ")";
     }
+
+    public const string ProtectedTarget = "LSASS가 보호 프로세스라 주입을 건너뛰었습니다 (RunAsPPL 확인 필요)";
+    public const string ProtectedWarning = "LSASS가 보호 프로세스로 실행 중이라 DLL을 주입하지 않습니다. 서버의 RunAsPPL 설정을 확인하세요";
+
+    public static string ProtectionUnknownWarning(int errorCode) =>
+        string.Create(CultureInfo.InvariantCulture, $"LSASS의 보호 여부를 읽지 못했습니다 (오류 {errorCode}). 주입을 시도합니다");
 
     public static string Released(string reason) => $"DLL이 보호를 해제했습니다 ({reason})";
 

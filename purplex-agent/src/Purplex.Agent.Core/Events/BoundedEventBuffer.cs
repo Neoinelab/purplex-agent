@@ -11,6 +11,7 @@ public sealed class BoundedEventBuffer<TEntry>
     private readonly Queue<TEntry> _items = new();
     private readonly int _capacity;
     private long _droppedCount;
+    private long _droppedBeforeFull;
     private bool _queueFull;
 
     public BoundedEventBuffer(int capacity)
@@ -52,14 +53,25 @@ public sealed class BoundedEventBuffer<TEntry>
         }
     }
 
-    public bool TryAdd(TEntry entry)
+    public bool TryAdd(TEntry entry) => TryAddTracked(entry, out _);
+
+    public bool TryTake(out TEntry? entry) => TryTakeTracked(out entry, out _);
+
+    internal bool TryAddTracked(TEntry entry, out BufferTransition transition)
     {
         lock (_gate)
         {
+            transition = BufferTransition.None;
             if (_items.Count >= _capacity)
             {
+                if (!_queueFull)
+                {
+                    _queueFull = true;
+                    _droppedBeforeFull = _droppedCount;
+                    transition = new BufferTransition(BufferTransitionKind.BecameFull, 0);
+                }
+
                 _droppedCount++;
-                _queueFull = true;
                 return false;
             }
 
@@ -68,14 +80,16 @@ public sealed class BoundedEventBuffer<TEntry>
         }
     }
 
-    public bool TryTake(out TEntry? entry)
+    internal bool TryTakeTracked(out TEntry? entry, out BufferTransition transition)
     {
         lock (_gate)
         {
+            transition = BufferTransition.None;
             var taken = _items.TryDequeue(out entry);
             if (_queueFull && (long)_items.Count * 10 < (long)_capacity * 9)
             {
                 _queueFull = false;
+                transition = new BufferTransition(BufferTransitionKind.Recovered, _droppedCount - _droppedBeforeFull);
             }
 
             return taken;

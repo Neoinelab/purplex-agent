@@ -167,7 +167,8 @@ public sealed class CrashMarkerKeeperTests
     [InlineData(null, "대상 열기,대상 열기,대상 열기", null)]
     [InlineData(2, "모듈 확인,모듈 확인,모듈 확인", 2)]
     [InlineData(null, "대상 열기,스레드 대기,대상 열기", 1)]
-    [InlineData(null, "대상 열기,모듈 목록 읽기,대상 열기", 1)]
+    [InlineData(null, "대상 열기,8단계 읽기,대상 열기", 1)]
+    [InlineData(null, "대상 열기,시도 첫 단계 읽기,대상 열기", null)]
     public void InjectAsync_ThreeFailures_RevertsMarkerOnlyWhenAllFailuresAreCertain(int? before, string steps, int? after)
     {
         var rig = new PathRig(FakeCrashMarkerFile.WithValue(before), FakeInjectionAttempt.FailingAt(steps.Split(',')));

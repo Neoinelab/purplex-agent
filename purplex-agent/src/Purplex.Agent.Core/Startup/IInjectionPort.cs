@@ -19,12 +19,35 @@ public enum WaitOutcome
 
 public sealed record WaitResult(WaitOutcome Outcome, int ErrorCode);
 
+/// <summary>대상의 보호 여부 읽기 결과(LDAP-004 BR-8). 읽지 못하면 <see cref="Unknown"/>과 오류 코드다.</summary>
+public sealed record ProtectionRead
+{
+    private ProtectionRead(bool? isProtected, int errorCode)
+    {
+        IsProtected = isProtected;
+        ErrorCode = errorCode;
+    }
+
+    public static ProtectionRead No { get; } = new(false, 0);
+
+    public static ProtectionRead Yes { get; } = new(true, 0);
+
+    /// <summary>true 보호됨, false 보호 아님, null 읽지 못함.</summary>
+    public bool? IsProtected { get; }
+
+    public int ErrorCode { get; }
+
+    public static ProtectionRead Unknown(int errorCode) => new(null, errorCode);
+}
+
 /// <summary>후보 프로세스와 모듈 목록을 읽는 일(BR-34의 1, 2).</summary>
 public interface IProcessInspector
 {
     IReadOnlyList<ProcessInfo> ListProcesses();
 
     ModuleList ReadModules(int processId);
+
+    ProtectionRead ReadProtection(int processId);
 }
 
 /// <summary>대상을 열고 대상 안의 메모리를 다루는 일(BR-34의 3, 4, 5, 9).</summary>

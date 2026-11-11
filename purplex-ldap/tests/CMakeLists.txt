@@ -11,6 +11,12 @@ add_executable(purplex-ldap-tests
     request_fault_tests.cpp
     diagnostic_journal_tests.cpp
     management_line_tests.cpp
+    connection_directory_tests.cpp
+    input_limit_tests.cpp
+    request_flow_tests.cpp
+    requester_name_expiry_tests.cpp
+    unload_policy_tests.cpp
+    counter_report_tests.cpp
 )
 target_link_libraries(purplex-ldap-tests PRIVATE purplex-ldap-core purplex-hostkit)
 

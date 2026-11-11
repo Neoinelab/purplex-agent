@@ -16,5 +16,6 @@ RulesetHash	a9ee143f9e6e3aaa
 MatchedRuleJson	{"name":"LAPS 비밀번호 읽기 차단","action":"block","audit":true,"match":{"operations":["search"],"attributes":["ms-Mcs-AdmPwd"]}}
 ExemptedRuleIndex	-1
 ExemptedRuleName	
+InputLimit	
 NativeEventId	17
 Timestamp	1700000000123

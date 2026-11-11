@@ -90,19 +90,19 @@ void LineLane::pop_front() {
     release(reclaimed->line.size());
 }
 
-PushResult EventQueue::counted(PushResult result) noexcept {
+PushResult EventQueue::counted(PushResult result, std::atomic<std::uint64_t>& lost) noexcept {
     if (result == PushResult::dropped) {
-        lost_.fetch_add(1, std::memory_order_relaxed);
+        lost.fetch_add(1, std::memory_order_relaxed);
     }
     return result;
 }
 
 PushResult EventQueue::push(std::string_view line) noexcept {
-    return counted(general_.push(line));
+    return counted(general_.push(line), general_lost_);
 }
 
 PushResult EventQueue::push_management(std::string_view line) noexcept {
-    return counted(management_.push(line));
+    return counted(management_.push(line), management_lost_);
 }
 
 std::optional<std::string> EventQueue::peek() const {

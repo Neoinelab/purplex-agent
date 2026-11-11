@@ -33,7 +33,17 @@ class ConnectionDirectory {
     void remember_user(std::uintptr_t key, std::string_view user);
     void forget(std::uintptr_t key);
     ConnectionFacts find(std::uintptr_t key) const;
+    // 기록하지 못한 변경 수. 탐색 구간이 다른 연결로 가득 찼거나 재시도 상한에 걸린 경우를 센다.
+    std::uint64_t dropped_count() const;
+
   private:
+    enum class Step {
+        done,
+        retry,
+        busy,
+        next,
+        full
+    };
     struct Cell {
         std::atomic<std::uint64_t> version{0};
         std::atomic<std::uintptr_t> key{0};
@@ -41,12 +51,20 @@ class ConnectionDirectory {
         AtomicText<8> port;
         AtomicText<1024> user;
     };
+    struct Patience;
     struct Change { std::uintptr_t key; const ConnectionFacts* address = nullptr; std::string_view user; bool remove = false; bool set_user = false; };
     void change(const Change& change);
-    void apply(Cell& cell, const Change& change, bool fresh);
+    Step place(const Change& change, Patience& patience);
+    Step update(Cell& cell, const Change& change, Patience& patience);
+    Step claim(Cell& cell, const Change& change);
+    Step occupy(Cell& cell, const Change& change, std::uint64_t version);
+    bool held_elsewhere(const Cell& own, std::uintptr_t key) const;
+    static void fill(Cell& cell, const Change& change, bool fresh);
     std::size_t position(std::uintptr_t key, std::size_t probe) const;
+    std::size_t window() const;
     std::size_t capacity_;
     std::unique_ptr<Cell[]> cells_;
+    std::atomic<std::uint64_t> dropped_{0};
 };
 
 } // namespace purplex_ldap

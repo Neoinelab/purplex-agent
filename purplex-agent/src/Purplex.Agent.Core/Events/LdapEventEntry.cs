@@ -39,6 +39,19 @@ public sealed record LdapEventEntry
 
     public string ExemptedRuleName { get; init; } = string.Empty;
 
+    /// <summary>입력 상한을 넘어 막힌 요청이면 상한 이름, 아니면 빈 문자열(LDAP-004 BR-1).</summary>
+    public string InputLimit { get; init; } = string.Empty;
+
+    public long ConnectionsDropped { get; init; }
+
+    public long EventsLost { get; init; }
+
+    public long OtherLost { get; init; }
+
+    public long DiagnosticsLost { get; init; }
+
+    public long FaultsCaught { get; init; }
+
     public long NativeEventId { get; init; }
 
     public long Timestamp { get; init; }

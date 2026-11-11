@@ -12,7 +12,8 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $SpecIdPattern = '[A-Z]{2,5}-\d{3}'
-$ScenarioIdPattern = "$SpecIdPattern/S-\d{2}"
+# 번호는 두 자리부터 쓰고, S-99를 넘으면 세 자리로 이어 갑니다.
+$ScenarioIdPattern = "$SpecIdPattern/S-\d{2,3}"
 $Statuses = @('draft', 'approved', 'implemented', 'superseded')
 $TracedStatuses = @('approved', 'implemented')
 $Levels = @('unit', 'feature', 'contract', 'integration', 'functional', 'manual')

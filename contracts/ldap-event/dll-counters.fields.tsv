@@ -1,0 +1,10 @@
+Operation	dll_counters
+User	SYSTEM
+Action	Allowed
+ConnectionsDropped	3
+EventsLost	120
+OtherLost	2
+DiagnosticsLost	0
+FaultsCaught	1
+NativeEventId	42
+Timestamp	1700000060000

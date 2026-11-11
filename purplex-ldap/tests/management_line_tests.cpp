@@ -43,3 +43,8 @@ PURPLEX_TEST(shared_management_line_keeps_the_ldap_config_updated_bytes) {
 PURPLEX_TEST(shared_management_line_keeps_the_ldap_config_rejected_bytes) {
     check_ldap_management_sample("config-rejected");
 }
+
+// Scenario: LDAP-004/S-20 누적 수 보고 예시를 양쪽이 같게 만들고 읽는다.
+PURPLEX_TEST(shared_management_line_builds_the_dll_counters_bytes) {
+    check_ldap_management_sample("dll-counters");
+}

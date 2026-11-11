@@ -18,11 +18,12 @@ internal static class EventOperations
         "extended" => 265,
         "config_updated" => 266,
         "config_rejected" => 267,
+        "dll_counters" => 268,
         _ => 0,
     };
 
     public static bool IsManagement(string operation) =>
-        operation is "protection_added" or "protection_removed" or "config_updated" or "config_rejected";
+        operation is "protection_added" or "protection_removed" or "config_updated" or "config_rejected" or "dll_counters";
 
     public static bool CarriesStatus(string operation) => operation is "protection_added" or "protection_removed";
 }

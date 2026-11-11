@@ -20,12 +20,26 @@ std::string_view operation_of(ManagementKind kind) {
         return "protection_removed";
     case ManagementKind::config_updated:
         return "config_updated";
+    case ManagementKind::dll_counters:
+        return "dll_counters";
     default:
         return "config_rejected";
     }
 }
 
+void write_counters(JsonLine& line, const DllCounters& counters) {
+    line.unsigned_number("ConnectionsDropped", counters.connections_dropped);
+    line.unsigned_number("EventsLost", counters.events_lost);
+    line.unsigned_number("OtherLost", counters.other_lost);
+    line.unsigned_number("DiagnosticsLost", counters.diagnostics_lost);
+    line.unsigned_number("FaultsCaught", counters.faults_caught);
+}
+
 void write_body(JsonLine& line, const ManagementEvent& event) {
+    if (event.kind == ManagementKind::dll_counters) {
+        write_counters(line, event.counters);
+        return;
+    }
     if (event.kind == ManagementKind::protection_removed) {
         line.text("Reason", event.reason);
         return;

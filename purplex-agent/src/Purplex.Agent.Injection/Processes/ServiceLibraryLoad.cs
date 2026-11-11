@@ -25,4 +25,6 @@ public sealed class ServiceLibraryLoad : IInjectionAttempt
         using var lifetime = _port.RetainAttempt();
         return _attempt.Run(request);
     }
+
+    public ProtectionRead ReadProtection(InjectionRequest request) => _attempt.ReadProtection(request);
 }

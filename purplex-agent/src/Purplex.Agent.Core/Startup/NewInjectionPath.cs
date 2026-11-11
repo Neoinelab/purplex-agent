@@ -26,6 +26,11 @@ public sealed class NewInjectionPath
     {
         // 중지 요청 뒤에는 표시 값을 늘리지도 주입하지도 않는다(BR-59).
         cancellationToken.ThrowIfCancellationRequested();
+        if (SkipBecauseProtected(request))
+        {
+            return false;
+        }
+
         var blocked = _ports.Marker.BeginInjection();
         if (blocked is not null)
         {
@@ -44,7 +49,7 @@ public sealed class NewInjectionPath
                 return true;
             }
 
-            allCertain &= AttemptSteps.IsCertainFailure(last.Step);
+            allCertain &= last.IsCertainFailure;
             _services.Log.Warning($"DLL 주입 시도 {number}/{MaxAttempts} 실패 (단계 {last.Step}, 오류 {last.ErrorCode})");
             if (number < MaxAttempts && !await WaitBeforeRetryAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -56,6 +61,25 @@ public sealed class NewInjectionPath
         if (allCertain)
         {
             _ports.Marker.RevertToBefore();
+        }
+
+        return false;
+    }
+
+    /// <summary>표시를 쓰기 전에 보호 여부를 보고, 보호 프로세스이면 사유와 경고만 남기고 건너뛴다(LDAP-004 BR-8, BR-9).</summary>
+    private bool SkipBecauseProtected(InjectionRequest request)
+    {
+        var read = _ports.Attempt.ReadProtection(request);
+        if (read.IsProtected is true)
+        {
+            _services.SetInjectionReason(InjectionReasons.ProtectedTarget);
+            _services.Log.Warning(InjectionReasons.ProtectedWarning);
+            return true;
+        }
+
+        if (read.IsProtected is null)
+        {
+            _services.Log.Warning(InjectionReasons.ProtectionUnknownWarning(read.ErrorCode));
         }
 
         return false;

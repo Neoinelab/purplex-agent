@@ -37,6 +37,9 @@ internal static partial class ProbeNativeMethods
     // metrics:allow-params NtQueryInformationProcess의 OS 시그니처가 인자 5개다
     [LibraryImport("ntdll.dll")]
     internal static partial int NtQueryInformationProcess(SafeProcessHandle process, int informationClass, out byte information, uint length, out uint returned);
+
+    [LibraryImport("ntdll.dll")]
+    internal static partial uint RtlNtStatusToDosError(int status);
 }
 
 /// <summary>PROCESSENTRY32W와 같은 배치. 이미지 이름은 OS가 준 글자 그대로다.</summary>
