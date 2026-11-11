@@ -80,6 +80,27 @@ Assert-Set $t.NativeTests @('purplex-rpc-tests') 'purplex-rpc/core 변경은 rpc
 $t = Targets 'purplex-ldap/host/entry.cpp'
 Assert-Set $t.NativeBuilds @('purplex-ldap') 'host/ 만 바뀌면 라이브러리 빌드만(자동 테스트 없음)'
 Assert-Set $t.NativeTests @() 'host/ 만 바뀌면 테스트 대상 없음'
+Assert-Set (Targets 'purplex-rpc/host/rpc_module.cpp').NativeBuilds @('purplex-rpc') 'rpc host/ 변경은 purplex-rpc DLL 빌드'
+
+# hook DLL 빌드: ctest 는 host/ 를 컴파일하지 않으므로, DLL 이 링크하는 core 가 바뀌면 DLL 도 빌드합니다(RPC-001 하네스 후속).
+$hookRows = @(
+	@('purplex-ldap/core/event_line.h', @('purplex-ldap')),
+	@('purplex-rpc/core/policy_index.cpp', @('purplex-rpc')),
+	@('purplex-hostkit/core/event_queue.h', @('purplex-ldap', 'purplex-rpc')),
+	@('purplex-rules/core/rule_reader.cpp', @('purplex-ldap', 'purplex-rpc')),
+	@('purplex-ldap/CMakeLists.txt', @('purplex-ldap')),
+	@('purplex-ldap/detours.cmake', @('purplex-ldap')),
+	@('purplex-rules/CMakeLists.txt', @('purplex-ldap', 'purplex-rpc')),
+	@('CMakeLists.txt', @('purplex-ldap', 'purplex-rpc')),
+	@('CMakePresets.json', @('purplex-ldap', 'purplex-rpc')),
+	@('purplex-ldap/tests/event_line_tests.cpp', @()),
+	@('purplex-hostkit/tests/event_queue_tests.cpp', @()),
+	@('contracts/ldap-event/allow.jsonl', @())
+)
+foreach ($row in $hookRows) { Assert-Set (Targets $row[0]).NativeBuilds $row[1] "hook DLL 빌드 대상: $($row[0])" }
+$t = Targets 'purplex-ldap/core/event_line.h'
+Assert-Set $t.NativeTests @('purplex-ldap-tests') 'core 변경은 테스트도 그대로 실행(빌드만으로 바꾸지 않음)'
+
 $t = Targets 'purplex-ldap/tests/decision_tests.cpp'
 Assert-Set $t.NativeTests @('purplex-ldap-tests') '네이티브 테스트 변경은 그 모듈 테스트'
 Assert-True $t.SpecTrace '네이티브 테스트 변경은 스펙 추적 검사'
@@ -158,6 +179,7 @@ Assert-True ($t.CsTests.Count -eq 4) 'S-08 C# 테스트 대상은 4개' "실제 
 Assert-True ($t.NativeTests.Count -eq 4) 'S-08 네이티브 테스트 대상은 4개' "실제 $($t.NativeTests.Count)"
 Assert-True (($t.CsBuilds -contains (& $tier 'Integration.Tests')) -and ($t.CsBuilds -contains (& $tier 'Functional.Tests'))) 'S-08 C# 빌드 대상에 두 등급 프로젝트'
 Assert-True ($t.NativeBuilds -contains 'purplex-rpc-integration-tests') 'S-08 네이티브 빌드 대상에 purplex-rpc-integration-tests'
+Assert-True (($t.NativeBuilds -contains 'purplex-ldap') -and ($t.NativeBuilds -contains 'purplex-rpc')) '-All은 두 hook DLL도 빌드'
 
 # ---- 담당 ----
 $owners = @{

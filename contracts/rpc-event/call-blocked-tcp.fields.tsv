@@ -1,0 +1,21 @@
+Operation	call
+FunctionName	NdrServerCall2
+ProcessID	712
+ProcessName	lsass.exe
+Protocol	ncacn_ip_tcp
+Endpoint	49667
+SourceAddress	10.0.0.9
+UuidString	e3514235-4b06-11d1-ab04-00c04fc2dcd2
+OpNum	3
+ClientName	CORP\\alice
+AuthnLevel	6
+AuthnSvc	10
+SrcPort	50123
+DestAddress	10.0.0.1
+DstPort	49667
+ClientSID	S-1-5-21-1111111111-2222222222-3333333333-1105
+Action	Blocked
+MatchedRuleName	DRSUAPI 차단 - 그 밖
+RulesetHash	1b50c4c536c5b731
+NativeEventId	17
+Timestamp	1700000000123

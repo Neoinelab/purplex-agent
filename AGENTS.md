@@ -177,11 +177,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `purplex-agent/src/Purplex.Agent.Injection` | `Purplex.Agent.Injection.Tests` + Architecture |
 | `purplex-agent/src/Purplex.Agent.Service` | `Purplex.Agent.Service.Tests` + Architecture |
 | C# 설계 변경(의존 방향·static·P/Invoke·인터페이스) | `Purplex.Agent.Architecture.Tests` — 부채는 `KnownDebt.cs`, 줄어들기만 |
-| `purplex-rules/core` | `purplex-rules-tests` + 이를 링크하는 `purplex-ldap-tests`·`purplex-rpc-tests` + P/Invoke로 부르는 `Purplex.Agent.Core.Tests`·`Service.Tests`(게이트가 `purplex-rules`를 먼저 빌드) |
-| `purplex-hostkit/core` | `purplex-hostkit-tests` + 테스트 헤더를 함께 쓰는 `purplex-rules-tests` + `purplex-ldap-tests`·`purplex-rpc-tests` |
-| `purplex-ldap/core` | `purplex-ldap-tests` |
-| `purplex-rpc/core` | `purplex-rpc-tests` |
-| `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 라이브러리 빌드 + 리뷰 + `@manual` |
+| `purplex-rules/core` | `purplex-rules-tests` + 이를 링크하는 `purplex-ldap-tests`·`purplex-rpc-tests` + P/Invoke로 부르는 `Purplex.Agent.Core.Tests`·`Service.Tests`(게이트가 `purplex-rules`를 먼저 빌드) + 게이트 `build`가 hook DLL `purplex-ldap`·`purplex-rpc`를 빌드 |
+| `purplex-hostkit/core` | `purplex-hostkit-tests` + 테스트 헤더를 함께 쓰는 `purplex-rules-tests` + `purplex-ldap-tests`·`purplex-rpc-tests` + 게이트 `build`가 hook DLL `purplex-ldap`·`purplex-rpc`를 빌드 |
+| `purplex-ldap/core` | `purplex-ldap-tests` + 게이트 `build`가 hook DLL `purplex-ldap`를 빌드 |
+| `purplex-rpc/core` | `purplex-rpc-tests` + 게이트 `build`가 hook DLL `purplex-rpc`를 빌드 |
+| `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 게이트 `build`가 그 hook DLL(`purplex-ldap`·`purplex-rpc`)을 빌드 + 리뷰 + `@manual` |
+| 모듈 `CMakeLists.txt`·`*.cmake`, 최상위 `CMakeLists.txt`·`CMakePresets.json` | 그 모듈의 테스트 + 그 모듈을 링크하는 hook DLL 빌드(최상위는 네이티브 테스트 전부와 두 hook DLL) |
 | `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
 | `purplex-agent/tests/Purplex.Agent.Integration.Tests`·`Functional.Tests` | 게이트 `build`가 그 프로젝트만 컴파일(실행은 `tools/run-integration-tests.ps1`) + `tools/tests/Test-TestTiers.ps1` |
 | `purplex-agent/tests/Purplex.Agent.TestEnvironment` | `Purplex.Agent.Core.Tests` + 두 등급 프로젝트 컴파일 + `tools/tests/Test-TestTiers.ps1` |

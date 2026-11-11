@@ -15,8 +15,16 @@ $script:NativeTestTargets = @{
 	'purplex-ldap'    = @('purplex-ldap-tests')
 	'purplex-rpc'     = @('purplex-rpc-tests')
 }
-# host/ 만 바뀐 모듈은 자동 테스트가 없는 hook 껍데기이므로 라이브러리 빌드만 합니다(@manual).
-$script:HostBuildTargets = @{ 'purplex-ldap' = 'purplex-ldap'; 'purplex-rpc' = 'purplex-rpc' }
+# hook DLL(host/ 껍데기를 담은 CMake 대상). 자동 테스트가 없으므로(@manual) 게이트 build 가 컴파일만 확인합니다.
+$script:HookDlls = @('purplex-ldap', 'purplex-rpc')
+# 모듈 → 그 모듈 코드를 링크하는 hook DLL. ctest 는 host/ 를 컴파일하지 않으므로 core 만 바뀌어도 DLL 이 깨질 수 있습니다
+# (RPC-001 에서 core 헤더를 바꾼 뒤 host 의 호출이 모호해져 DLL 만 빌드에 실패한 일이 있음).
+$script:HookDllTargets = @{
+	'purplex-rules'   = $script:HookDlls
+	'purplex-hostkit' = $script:HookDlls
+	'purplex-ldap'    = @('purplex-ldap')
+	'purplex-rpc'     = @('purplex-rpc')
+}
 # purplex-rules.dll 을 P/Invoke 로 부르는 C# 테스트. 규칙 코어가 바뀌면 함께 돌리고, 돌리기 전에 DLL 을 빌드합니다(csproj 가 빌드 출력에서 복사).
 $script:RulesConsumerCsTests = @('purplex-agent/tests/Purplex.Agent.Core.Tests', 'purplex-agent/tests/Purplex.Agent.Service.Tests')
 
@@ -103,9 +111,11 @@ function Add-CsTargets
 function Add-NativeTargets
 {
 	param([hashtable]$Sets, [string]$File)
+	$addHookDlls = { param($module) $script:HookDllTargets[$module] | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) } }
 	if ($File -in 'CMakeLists.txt', 'CMakePresets.json')
 	{
 		$script:NativeModules | ForEach-Object { [void]$Sets.NativeTests.Add("$_-tests") }
+		$script:HookDlls | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
 		return
 	}
 	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/tests/integration/')
@@ -117,21 +127,21 @@ function Add-NativeTargets
 	{
 		$module = $Matches[1]
 		$sub = $Matches[3]
-		if ($sub -eq 'host' -and $script:HostBuildTargets.ContainsKey($module))
-		{
-			[void]$Sets.NativeBuilds.Add($script:HostBuildTargets[$module])
-		}
-		else
+		# host/ 는 자동 테스트가 없어 DLL 빌드만, core/ 는 테스트와 그 core 를 링크하는 DLL 빌드, tests/ 는 테스트만 합니다.
+		if ($sub -ne 'host' -or $script:HookDlls -notcontains $module)
 		{
 			$script:NativeTestTargets[$module] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
 		}
+		if ($sub -ne 'tests') { & $addHookDlls $module }
 		if ($module -eq 'purplex-rules' -and $sub -eq 'core') { $script:RulesConsumerCsTests | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
 		return
 	}
-	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/CMakeLists\.txt$')
+	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/(CMakeLists\.txt|[^/]+\.cmake)$')
 	{
-		$script:NativeTestTargets[$Matches[1]] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
-		if ($Matches[1] -eq 'purplex-rules') { $script:RulesConsumerCsTests | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
+		$module = $Matches[1]
+		$script:NativeTestTargets[$module] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
+		& $addHookDlls $module
+		if ($module -eq 'purplex-rules') { $script:RulesConsumerCsTests | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
 		return
 	}
 	if ($File -match '^contracts/([^/]+)/')
@@ -166,7 +176,7 @@ function Add-AllTargets
 	param([hashtable]$Sets)
 	$script:CsTestNames | ForEach-Object { [void]$Sets.CsTests.Add("purplex-agent/tests/Purplex.Agent.$_.Tests") }
 	$script:NativeModules | ForEach-Object { [void]$Sets.NativeTests.Add("$_-tests") }
-	$script:HostBuildTargets.Values | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
+	$script:HookDlls | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
 	$script:TierCsProjects | ForEach-Object { [void]$Sets.CsBuilds.Add($_) }
 	$script:NativeModules | ForEach-Object { [void]$Sets.NativeBuilds.Add("$_-integration-tests") }
 	$script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) }

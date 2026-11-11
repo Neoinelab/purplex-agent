@@ -23,6 +23,9 @@ public static class SettingKeys
     public const string RuleCheckIntervalSec = "RuleCheckIntervalSec";
     public const string LdapRuleApplyTimeoutSec = "LdapRuleApplyTimeoutSec";
     public const string SymbolSearchPath = "SymbolSearchPath";
+    public const string RpcEventBufferCapacity = "RpcEventBufferCapacity";
+    public const string RpcPipeMaxInstances = "RpcPipeMaxInstances";
+    public const string RpcNativeEventQueueMaxLines = "RpcNativeEventQueueMaxLines";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -43,5 +46,8 @@ public static class SettingKeys
         RuleCheckIntervalSec,
         LdapRuleApplyTimeoutSec,
         SymbolSearchPath,
+        RpcEventBufferCapacity,
+        RpcPipeMaxInstances,
+        RpcNativeEventQueueMaxLines,
     ];
 }

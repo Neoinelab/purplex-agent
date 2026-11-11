@@ -24,7 +24,7 @@ public sealed class ManualUnloadSignal : IUnloadSignal, IDisposable
             using var candidate = new CandidateSignal(KernelObjectFactory.CreateManualResetEvent(_name, _access));
             if (candidate.Object.AlreadyExisted)
             {
-                ObjectSecurityGuard.Verify(candidate.Object.Handle.DangerousGetHandle(), _name, _access);
+                ObjectSecurityGuard.Verify(candidate.Object.Handle.DangerousGetHandle(), new ChannelObjectTarget(_name, ChannelObjectKind.Signal), _access);
             }
 
             if (!ChannelNativeMethods.ResetEvent(candidate.Object.Handle.DangerousGetHandle()))

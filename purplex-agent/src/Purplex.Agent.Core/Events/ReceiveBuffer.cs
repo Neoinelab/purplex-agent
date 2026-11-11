@@ -1,83 +1,22 @@
 namespace Purplex.Agent.Core.Events;
 
-/// <summary>
-/// 파이프 읽기와 처리 사이의 버퍼(BR-80). 가득 차면 새 이벤트를 버려 파이프 읽기가 멈추지 않게 한다.
-/// 적재량이 용량의 90% 아래로 내려가야 가득 참 표시를 끈다. 경계에서 켜짐과 꺼짐이 번갈지 않게 하려는 것이다.
-/// </summary>
+/// <summary>LDAP 이벤트용 수신 버퍼(BR-80). 가득 참 규칙은 RPC와 같은 <see cref="BoundedEventBuffer{TEntry}"/>가 가진다.</summary>
 public sealed class ReceiveBuffer
 {
-    private readonly object _gate = new();
-    private readonly Queue<LdapEventEntry> _items = new();
-    private readonly int _capacity;
-    private long _droppedCount;
-    private bool _queueFull;
+    private readonly BoundedEventBuffer<LdapEventEntry> _inner;
 
     public ReceiveBuffer(int capacity)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
-        _capacity = capacity;
+        _inner = new BoundedEventBuffer<LdapEventEntry>(capacity);
     }
 
-    public int Count
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _items.Count;
-            }
-        }
-    }
+    public int Count => _inner.Count;
 
-    public long DroppedCount
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _droppedCount;
-            }
-        }
-    }
+    public long DroppedCount => _inner.DroppedCount;
 
-    public bool QueueFull
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _queueFull;
-            }
-        }
-    }
+    public bool QueueFull => _inner.QueueFull;
 
-    public bool TryAdd(LdapEventEntry entry)
-    {
-        lock (_gate)
-        {
-            if (_items.Count >= _capacity)
-            {
-                _droppedCount++;
-                _queueFull = true;
-                return false;
-            }
+    public bool TryAdd(LdapEventEntry entry) => _inner.TryAdd(entry);
 
-            _items.Enqueue(entry);
-            return true;
-        }
-    }
-
-    public bool TryTake(out LdapEventEntry? entry)
-    {
-        lock (_gate)
-        {
-            var taken = _items.TryDequeue(out entry);
-            if (_queueFull && (long)_items.Count * 10 < (long)_capacity * 9)
-            {
-                _queueFull = false;
-            }
-
-            return taken;
-        }
-    }
+    public bool TryTake(out LdapEventEntry? entry) => _inner.TryTake(out entry);
 }

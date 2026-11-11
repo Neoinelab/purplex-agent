@@ -11,6 +11,9 @@ public static class AgentSettingDefaults
     public const int NativeEventQueueMaxLines = 65536;
     public const int RuleCheckIntervalSec = 1;
     public const int LdapRuleApplyTimeoutSec = 10;
+    public const int RpcEventBufferCapacity = 10000;
+    public const int RpcPipeMaxInstances = 32;
+    public const int RpcNativeEventQueueMaxLines = 8192;
     public const string SymbolSearchPath = @"srv*C:\Symbols*https://msdl.microsoft.com/download/symbols";
 
     public static AgentSettings For(SettingsContext context) => new()
@@ -32,5 +35,8 @@ public static class AgentSettingDefaults
         RuleCheckIntervalSec = RuleCheckIntervalSec,
         LdapRuleApplyTimeoutSec = LdapRuleApplyTimeoutSec,
         SymbolSearchPath = SymbolSearchPath,
+        RpcEventBufferCapacity = RpcEventBufferCapacity,
+        RpcPipeMaxInstances = RpcPipeMaxInstances,
+        RpcNativeEventQueueMaxLines = RpcNativeEventQueueMaxLines,
     };
 }

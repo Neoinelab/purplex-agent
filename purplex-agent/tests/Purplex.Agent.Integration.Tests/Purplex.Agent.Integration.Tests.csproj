@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Include="..\Purplex.Agent.Core.Tests\Contracts\ContractSamples.cs" Link="Linked\ContractSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\TempFolder.cs" Link="Linked\TempFolder.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\RpcEvents.cs" Link="Linked\RpcEvents.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
   </ItemGroup>
 

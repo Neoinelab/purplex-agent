@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
-using System.Security.Principal;
 using Purplex.Agent.Communication.Channels;
 
 namespace Purplex.Agent.Communication.Native;
@@ -13,47 +12,20 @@ internal static class ObjectSecurityGuard
 {
     private const int SeKernelObject = 6;
     private const uint OwnerAndDacl = 0x1 | 0x4;
-    private const int GenericAll = 0x10000000;
-    private const int StandardRightsRequired = 0xF0000;
 
-    public static void Verify(nint handle, string name, ChannelAccessPolicy policy)
+    public static void Verify(nint handle, ChannelObjectTarget target, ChannelAccessPolicy policy)
     {
-        var descriptor = Read(handle, name);
+        var descriptor = Read(handle, target.Name);
         if (descriptor.Owner is null || !policy.AllowedOwners.Contains(descriptor.Owner))
         {
-            throw ChannelOpenException.OwnerNotAllowed(name);
+            throw ChannelOpenException.OwnerNotAllowed(target.Name);
         }
 
-        if (!DaclMatches(descriptor, policy.FullControl))
+        if (ChannelAclComparer.Compare(descriptor, policy, target) is not null)
         {
-            throw ChannelOpenException.AclMismatch(name);
+            throw ChannelOpenException.AclMismatch(target.Name);
         }
     }
-
-    private static bool DaclMatches(RawSecurityDescriptor descriptor, IReadOnlyList<SecurityIdentifier> expected)
-    {
-        var dacl = descriptor.DiscretionaryAcl;
-        if (dacl is null || !descriptor.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclProtected) || dacl.Count != expected.Count)
-        {
-            return false;
-        }
-
-        var seen = new HashSet<SecurityIdentifier>();
-        foreach (var entry in dacl)
-        {
-            if (entry is not CommonAce { AceQualifier: AceQualifier.AccessAllowed } ace
-                || !expected.Contains(ace.SecurityIdentifier)
-                || !IsFullControl(ace.AccessMask)
-                || !seen.Add(ace.SecurityIdentifier))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool IsFullControl(int mask) => (mask & GenericAll) != 0 || (mask & StandardRightsRequired) == StandardRightsRequired;
 
     private static RawSecurityDescriptor Read(nint handle, string name)
     {

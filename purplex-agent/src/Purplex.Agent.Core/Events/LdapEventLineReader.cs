@@ -1,36 +1,21 @@
-using System.Globalization;
 using System.Text.Json;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Events;
 
-/// <summary>NDJSON 한 줄을 이벤트로 읽는다. 읽지 못한 줄은 내용을 로그에 남기지 않고(개인 정보) 바이트 길이만 남긴다.</summary>
+/// <summary>NDJSON 한 줄을 LDAP 이벤트로 읽는다. 읽는 흐름은 RPC와 공통이고 여기서는 LDAP 줄의 규칙만 가진다.</summary>
 public sealed class LdapEventLineReader
 {
-    private readonly IAgentLog _log;
-    private long _failedCount;
+    private readonly EventLineParser<LdapEventEntry> _parser;
 
     public LdapEventLineReader(IAgentLog log)
     {
-        _log = log;
+        _parser = new EventLineParser<LdapEventEntry>(log, Build);
     }
 
-    public long FailedCount => Interlocked.Read(ref _failedCount);
+    public long FailedCount => _parser.FailedCount;
 
-    public bool TryRead(ReadOnlySpan<byte> line, out LdapEventEntry? entry)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(line.ToArray());
-            entry = Build(new EntryFields(document.RootElement));
-            return true;
-        }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
-        {
-            // 값에 잘못된 UTF-8이 있으면 GetString이 InvalidOperationException을 던진다.
-            return Drop(line.Length, out entry);
-        }
-    }
+    public bool TryRead(ReadOnlySpan<byte> line, out LdapEventEntry? entry) => _parser.TryRead(line, out entry);
 
     private static LdapEventEntry Build(EntryFields fields)
     {
@@ -71,12 +56,4 @@ public sealed class LdapEventLineReader
     }
 
     private static bool IsApplyReport(string operation) => operation is "config_updated" or "config_rejected";
-
-    private bool Drop(int length, out LdapEventEntry? entry)
-    {
-        Interlocked.Increment(ref _failedCount);
-        _log.Warning($"읽지 못한 이벤트 줄을 버렸습니다 ({length.ToString(CultureInfo.InvariantCulture)}바이트)");
-        entry = null;
-        return false;
-    }
 }

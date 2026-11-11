@@ -10,6 +10,7 @@ add_executable(purplex-ldap-tests
     review_regression_tests.cpp
     request_fault_tests.cpp
     diagnostic_journal_tests.cpp
+    management_line_tests.cpp
 )
 target_link_libraries(purplex-ldap-tests PRIVATE purplex-ldap-core purplex-hostkit)
 

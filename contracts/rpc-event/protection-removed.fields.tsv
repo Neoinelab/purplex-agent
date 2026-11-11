@@ -1,0 +1,8 @@
+Operation	protection_removed
+User	SYSTEM
+Action	Allowed
+ProcessID	712
+ProcessName	lsass.exe
+Reason	DLL을 내립니다
+NativeEventId	99
+Timestamp	1700000009999

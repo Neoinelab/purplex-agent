@@ -1,0 +1,21 @@
+Operation	call
+FunctionName	NdrAsyncServerCall
+ProcessID	3000
+ProcessName	dns.exe
+Protocol	ncacn_ip_tcp
+Endpoint	49668
+SourceAddress	2001:db8::1
+UuidString	e3514235-4b06-11d1-ab04-00c04fc2dcd2
+OpNum	12
+ClientName	CORP\\bob
+AuthnLevel	6
+AuthnSvc	16
+SrcPort	445
+DestAddress	2001:db8::10
+DstPort	49668
+ClientSID	S-1-5-21-1111111111-2222222222-3333333333-1106
+Action	Allowed
+MatchedRuleName	IPv6 허용
+RulesetHash	1b50c4c536c5b731
+NativeEventId	19
+Timestamp	1700000000300

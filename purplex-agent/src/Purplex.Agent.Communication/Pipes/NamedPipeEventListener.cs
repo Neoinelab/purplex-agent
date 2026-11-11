@@ -2,8 +2,8 @@ using System.IO.Pipes;
 
 namespace Purplex.Agent.Communication.Pipes;
 
-/// <summary>실제 named pipe 서버 인스턴스.</summary>
-public sealed class NamedPipeEventListener : IEventPipeListener
+/// <summary>실제 named pipe 서버 인스턴스. RPC 인스턴스가 이어받아 연결 PID 묻기만 더한다.</summary>
+public class NamedPipeEventListener : IEventPipeListener
 {
     private readonly NamedPipeServerStream _stream;
 
@@ -21,5 +21,9 @@ public sealed class NamedPipeEventListener : IEventPipeListener
 
     public void Disconnect() => _stream.Disconnect();
 
-    public void Dispose() => _stream.Dispose();
+    public void Dispose()
+    {
+        _stream.Dispose();
+        GC.SuppressFinalize(this);
+    }
 }
