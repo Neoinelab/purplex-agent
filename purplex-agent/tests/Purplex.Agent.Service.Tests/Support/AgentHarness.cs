@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Purplex.Agent.Core.Tests.Support;
 using Purplex.Agent.Service.Bootstrap;
 using Purplex.Agent.Service.Tests.Fakes;
@@ -58,6 +59,10 @@ public sealed class AgentHarness : IDisposable
     /// <summary>명령 실행(validate·도움말·사용 오류)을 끝까지 돌리고 종료 코드를 돌려준다.</summary>
     public Task<int> RunAsync(params string[] arguments) =>
         new AgentProgram(CreateEnvironment(), Captured.Streams).RunAsync(arguments, CancellationToken.None);
+
+    /// <summary>명령 실행을 끝까지 돌리되, 조립이 끝난 컨테이너 등록 위에 <paramref name="overrides"/>를 얹는다(예: Fake 필터 엔진). 뒤의 등록이 이긴다.</summary>
+    public Task<int> RunWithServicesAsync(Action<IServiceCollection> overrides, params string[] arguments) =>
+        new AgentProgram(CreateEnvironment(), Captured.Streams, overrides).RunAsync(arguments, CancellationToken.None);
 
     /// <summary>호스트를 시작하고, 시작되면 취소 토큰으로 멈춘 뒤 종료 코드를 돌려준다. 시작하지 못하고 끝나면 그 종료 코드다.</summary>
     public async Task<int> RunHostUntilStoppedAsync(params string[] arguments)

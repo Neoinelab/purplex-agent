@@ -44,8 +44,15 @@ public sealed class AgentHostFactory
         builder.Services.AddSingleton(loaded);
         builder.Services.AddSingleton(_signal);
         builder.Services.AddSingleton<AgentStartLog>();
-        AddServiceModeParts(builder.Services, loaded, log);
+        var serviceMode = AddServiceModeParts(builder.Services, loaded, log);
+        if (serviceMode)
+        {
+            // 호스트는 등록의 반대 순서로 멈춘다. 먼저 등록해 보호 경로가 먼저 멈추고 내장 필터는 남은 종료 시간만 기다리게 한다(RPC-005 BR-33).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<PlatformFilterService>());
+        }
+
         builder.Services.AddHostedService<AgentLifecycleService>();
+
         _overrides?.Invoke(builder.Services);
         return builder.Build();
     }
@@ -54,7 +61,7 @@ public sealed class AgentHostFactory
     /// 두 안전 잠금을 한 번씩 판단해, 허락한 보호의 통로만 조립한다(LDAP-002 BR-71, RPC-004 BR-8). 서비스 모드가 아니면 등록 함수를 부르지 않는다.
     /// 거절 로그는 LDAP 잠금 것을 먼저 남긴다.
     /// </summary>
-    private void AddServiceModeParts(IServiceCollection services, LoadedSettings loaded, Serilog.ILogger log)
+    private bool AddServiceModeParts(IServiceCollection services, LoadedSettings loaded, Serilog.ILogger log)
     {
         var settings = loaded.Settings!;
         var inputs = new StartInputs(_environment.IsService, settings.ProtectionMode, _environment.AccountName);
@@ -63,7 +70,7 @@ public sealed class AgentHostFactory
         ReportRefusals(services, [(ldap, StatusReasonSlot.Injection), (rpc, StatusReasonSlot.RpcRulesNotApplied)], log);
         if (!ldap.ShouldStart && !rpc.ShouldStart)
         {
-            return;
+            return false;
         }
 
         services.AddSingleton(_environment);
@@ -81,6 +88,10 @@ public sealed class AgentHostFactory
             RpcChannelWiring.AddRpcChannels(services);
             RpcProtectionWiring.AddRpcProtection(services);
         }
+
+        // 내장 필터 서비스는 두 잠금 중 하나라도 허락하면 등록한다. 무엇을 할지는 같은 두 판정으로 서비스가 정한다(RPC-005 BR-29·30).
+        PlatformFilterWiring.AddPlatformFilters(services);
+        return true;
     }
 
     /// <summary>

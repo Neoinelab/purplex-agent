@@ -198,6 +198,7 @@ IP 조건에는 주소 하나나 CIDR을 씁니다. CIDR은 주소와 접두 길
 | `protocol` (`RpcPlatformFilterSet`) | `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote`(대소문자 무관) | 소문자 (BR-44) |
 | `sid` | SID 문자열 또는 SDDL 별칭(대문자 두 글자, 대소문자 구분) | SID 표준형. 별칭은 SID 표로 바꾸고, 못 바꾸면 문서 거부 (BR-46·54) |
 
+- `RpcPlatformFilterSet`의 조건을 에이전트가 어떤 Windows 필터 조건으로 옮기고 Windows가 어떻게 판정하는지는 스펙 RPC-005 3.2절(BR-7)과 4.3절에 있습니다.
 - RPC 문자열 조건(`uuid`, `ip`, `protocol`, `sid`)에 공백 문자(U+0020, U+0009, U+000A, U+000D)가 있으면 형식 검사 전에 거부합니다 (BR-43).
 - **SID 문자열**의 형식은 `S-1-<식별자 권한>(-<하위 권한>){1,15}`입니다. 첫 글자는 `S`/`s`이고, 식별자 권한은 0~2^48−1, 하위 권한은 0~4294967295입니다. 숫자는 모두 앞자리 0 없는 십진수입니다. 정규화 문서에는 `S`를 대문자로 적습니다 (BR-45).
 - **SDDL 별칭 65개**(RULE-001 스펙 4.6절): `AA AC AN AO AP AS AU BA BG BO BU CA CD CG CN CO CY DA DC DD DG DU EA ED EK ER ES HA HI IS IU KA LA LG LS LU LW ME MP MU NO NS NU OW PA PO PS PU RA RC RD RE RM RO RS RU SA SI SO SS SU SY UD WD WR`. Windows SDK `sddl.h`에 있는 `MS`·`HO`·`SH`는 넣지 않았습니다. 넣으면 받는 입력이 넓어지므로 사람이 확인해야 하는 변경이기 때문입니다.

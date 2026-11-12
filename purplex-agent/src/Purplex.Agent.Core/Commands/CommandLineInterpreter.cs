@@ -5,6 +5,7 @@ public static class CommandLineInterpreter
 {
     private const string ValidateCommand = "validate";
     private const string InjectionCommand = "injection";
+    private const string FiltersCommand = "filters";
 
     public static ExecutionPlan Interpret(IReadOnlyList<string> arguments)
     {
@@ -29,9 +30,21 @@ public static class CommandLineInterpreter
             return arguments.Count == 1 ? ExecutionPlan.Injection() : ExecutionPlan.UsageError();
         }
 
+        if (first == FiltersCommand)
+        {
+            return InterpretFilters(arguments);
+        }
+
         // 설정 인수·명령 혼합이나 '=' 없는 옵션은 잘못된 사용이고, 옵션이 아닌 첫 단어만 모르는 명령이다.
         return first.StartsWith('-') ? ExecutionPlan.UsageError() : ExecutionPlan.Unknown(first);
     }
+
+    private static ExecutionPlan InterpretFilters(IReadOnlyList<string> arguments) => arguments.Count switch
+    {
+        1 => ExecutionPlan.Filters(),
+        2 when arguments[1] == "remove" => ExecutionPlan.FiltersRemove(),
+        _ => ExecutionPlan.UsageError(),
+    };
 
     /// <summary>"--키=값" 형태. 키가 비어 있으면 설정 인수가 아니다.</summary>
     private static bool IsSettingArgument(string argument)

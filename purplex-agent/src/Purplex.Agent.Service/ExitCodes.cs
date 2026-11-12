@@ -8,4 +8,5 @@ public static class ExitCodes
     public const int SettingsError = 1;
     public const int UsageError = 2;
     public const int RulesLibraryError = 3;
+    public const int PlatformFilterError = 4;
 }

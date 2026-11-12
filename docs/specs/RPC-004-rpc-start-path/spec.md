@@ -70,6 +70,7 @@ LDAP-001·RPC-001·LDAP-002의 용어(통로, 공유 메모리, 변경 알림, �
   - 예: 설정이 `Rpc`이고 SYSTEM 계정의 서비스로 시작하면, 에이전트는 LSASS를 건드리지 않고 RPC 공유 메모리와 RPC 파이프 서버만 엽니다.
   - 예: 설정이 `Ldap`이면 에이전트는 지금과 똑같이 LDAP만 보호하고 RPC 객체를 하나도 만들지 않습니다.
 - BR-2: `ProtectionMode`가 `Ldap`인 호스트의 동작은 이 스펙 전과 같습니다. 로그 줄, 상태 사유, 만드는 객체, 기존 테스트의 기대값이 모두 그대로입니다. 에이전트는 RPC에 관한 로그를 한 줄도 남기지 않고, RPC 객체를 만들지 않고, `rpc-rules.json`을 읽지 않습니다(RPC-001 10절의 약속).
+  - 예외: Windows 내장 RPC 필터(RPC-005)는 `Ldap` 모드에서 우리 필터를 지웁니다(RPC-005 BR-30). 그 결과로 남는 것은 이 약속에서 뺍니다. RPC 통로·후킹과 관계없는 Phase 4 동작이기 때문입니다. 빼는 것은 세 가지입니다. `Windows 내장 RPC 필터`로 시작하는 로그(RPC-005 로그 L4·L8), 지우기에 실패했을 때 켜지는 내장 필터 자리의 상태 사유(RPC-005 R4, 앞머리 `RPC platform filters not applied: `), 그리고 그 사유가 켜질 때 남는 `상태 사유: RPC platform filters` 로그 줄입니다.
 - BR-3: `ProtectionMode`가 `Rpc`이면 LDAP 쪽은 아래와 같습니다.
   - 에이전트는 LDAP 안전 잠금의 표 2행 로그 `보호 모드가 Rpc여서 LDAP 보호를 시작하지 않습니다`(INF)를 지금처럼 한 번 남깁니다. 문구는 바꾸지 않습니다.
   - 에이전트는 LDAP 객체(`Global\PurplexLdapRules`, `Global\PurplexLdapRulesChanged`, `\\.\pipe\PurplexLdapEvents`, `Global\PurplexLdapUnload`)를 만들지 않습니다. 심볼을 조회하지 않고, LSASS를 열지 않고, `ldap-rules.json`을 감시하지 않고, `ldap-start-marker.json`을 읽거나 쓰지 않습니다.
@@ -247,7 +248,7 @@ C#↔C++ 형식(공유 메모리 머리말·문서, 이벤트 NDJSON, `purplex-r
 ## 6. 수락 기준
 
 - AC-1: 서비스 모드·SYSTEM 계정에서 `ProtectionMode`의 세 값마다 BR-1 표의 부분만 켜진다 → S-01
-- AC-2: `Ldap` 모드는 RPC 로그·사유·객체가 하나도 없고, LDAP 쪽 기존 시나리오(LDAP-002/S-01, LDAP-002/S-71)가 기대값을 바꾸지 않고 통과한다 → S-02
+- AC-2: `Ldap` 모드는 RPC 로그·사유·객체가 하나도 없고(Windows 내장 RPC 필터의 지우기 결과는 BR-2 예외), LDAP 쪽 기존 시나리오(LDAP-002/S-01, LDAP-002/S-71)가 기대값을 바꾸지 않고 통과한다 → S-02
 - AC-3: `Rpc` 모드는 LDAP 로그 `보호 모드가 Rpc여서 LDAP 보호를 시작하지 않습니다`만 남기고 LDAP 객체·심볼·주입·파일을 건드리지 않으며, LDAP 적용 추적을 조립하지 않는다 → S-03
 - AC-4: 어떤 모드에서도 주입 조사 작업이 시작 경로에 없다(RPC-002/S-51 기대값 그대로) → S-04
 - AC-5: RPC 안전 잠금은 모드·서비스 모드·계정 순으로 보고 BR-6 표의 로그와 사유를 글자 그대로 돌려준다 → S-05
@@ -392,6 +393,7 @@ RPC-001 AC-30과 S-57의 새 문장입니다.
 
 | 날짜 | 변경 | 사유 |
 | --- | --- | --- |
+| 2026-11-12 | BR-2와 S-02에 RPC-005 예외를 둠: `Ldap` 모드의 "RPC 로그·사유 없음"에서 내장 필터 지우기 결과(로그 L4·L8, 지우기 실패 때의 사유 R4와 그 `상태 사유:` 로그 줄)를 뺌. AC-2에도 같은 단서. 시험의 로그 확인은 `Windows 내장 RPC 필터`로 시작하는 줄만 빼고(시험은 지우기 성공 경로만 돌림) 나머지 기대값은 그대로 | RPC-005(Phase 4)를 develop과 병합할 때 RPC-005 BR-30(`Ldap` 모드에서 우리 필터를 지우고 로그 L4를 남김)과 부딪힘. 운영자가 지운 사실을 알아야 해서 RPC-005 쪽을 유지함(사용자 위임, 사람 확인 권장) |
 | 2026-11-12 | implemented | 게이트 PASS 13/13(Core 627, Communication 42, Service 147, Injection 6, Architecture 87). code-reviewer 1회차 Major 1·Minor 8을 고치고 재확인 1회차에서 Blocker·Major 0. 남은 Minor(설정 값 배선 시험, 해제 예외 시험, RPC 로그 앞머리 두 곳)는 후속. `@manual` S-29~S-34는 테스트 DC에서 사람이 함 |
 | 2026-11-12 | BR-18의 취소 하위 항목을 구현에 맞춤: 멈춤 요청 뒤의 예외는 종류와 관계없이 오류가 아님, LDAP 경로와의 차이를 적음 | code-reviewer 재확인 1회차 Minor 2. 동작은 AC-25·S-38과 같고 문장이 좁았음 |
 | 2026-11-12 | AC-24~AC-26과 시나리오 S-35~S-40 추가. `IRpcPipeStarter`의 서버 수 인자를 없앰(받는 쪽이 이미 설정 값을 가짐). S-08의 서버 수 확인은 S-35로 옮김 | code-reviewer Major·Minor 후속(artifacts/final/review-report.md). 동작 규칙(BR)은 그대로이고 확인할 시험만 더함 |

@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using Purplex.Agent.Core.Commands;
 using Purplex.Agent.Service.Bootstrap;
+using Purplex.Agent.Service.Commands;
 using Purplex.Agent.Service.Hosting;
 
 namespace Purplex.Agent.Service;
@@ -9,12 +11,17 @@ public sealed class AgentProgram
 {
     private readonly ExecutionEnvironment _environment;
     private readonly ConsoleStreams _console;
+    private readonly Action<IServiceCollection>? _portOverrides;
     private readonly HostStartSignal _signal = new();
 
-    public AgentProgram(ExecutionEnvironment environment, ConsoleStreams console)
+    /// <param name="environment">실행 환경.</param>
+    /// <param name="console">표준 출력·오류.</param>
+    /// <param name="portOverrides">조립이 끝난 등록 위에 덮어쓸 포트. 시험이 Windows 필터 엔진 대신 Fake를 끼울 때 쓴다.</param>
+    public AgentProgram(ExecutionEnvironment environment, ConsoleStreams console, Action<IServiceCollection>? portOverrides = null)
     {
         _environment = environment;
         _console = console;
+        _portOverrides = portOverrides;
     }
 
     /// <summary>호스트 실행에서 시작 로그를 쓴 뒤 완료된다. 설정 오류로 끝나면 완료되지 않는다.</summary>
@@ -23,10 +30,14 @@ public sealed class AgentProgram
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken stopToken)
     {
         var plan = CommandLineInterpreter.Interpret(arguments);
-        await using var composition = AgentComposition.Create(_environment, _console, _signal);
+        await using var composition = AgentComposition.Create(_environment, _console, new CompositionOptions(_signal, _portOverrides));
 
-        return plan.Kind == ExecutionKind.Host
-            ? await composition.Host.RunAsync(plan.SettingsArguments, stopToken)
-            : composition.Commands.Run(plan);
+        return plan.Kind switch
+        {
+            ExecutionKind.Host => await composition.Host.RunAsync(plan.SettingsArguments, stopToken),
+            ExecutionKind.Filters => composition.Filters.List(),
+            ExecutionKind.FiltersRemove => composition.Filters.Remove(),
+            _ => composition.Commands.Run(plan),
+        };
     }
 }

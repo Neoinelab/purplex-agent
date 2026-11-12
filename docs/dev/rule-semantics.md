@@ -6,7 +6,7 @@
 
 이 문서의 출처는 스펙 `docs/specs/RULE-001-rule-document`(1·2절)와 `docs/specs/RULE-002-rule-evaluation`(3절 이후)입니다. 괄호 안 BR 번호는 각 스펙의 규칙입니다(RULE-001은 `R1 BR-n`, RULE-002는 `R2 BR-n`). 값 표기는 `docs/dev/rule-format.md`, 함수 호출은 `docs/dev/rules-abi.md`에 있습니다.
 
-판정은 `purplex-rules.dll`의 네이티브 엔진 하나가 합니다. 후킹 DLL(`purplex-ldap.dll`·`purplex-rpc.dll`)이 요청마다 이 엔진을 부르고, 에이전트(C#)는 판정하지 않습니다(D-1). `RpcPlatformFilterSet`은 Windows가 판정하므로 이 엔진이 컴파일하지 않습니다(Phase 4).
+판정은 `purplex-rules.dll`의 네이티브 엔진 하나가 합니다. 후킹 DLL(`purplex-ldap.dll`·`purplex-rpc.dll`)이 요청마다 이 엔진을 부르고, 에이전트(C#)는 판정하지 않습니다(D-1). `RpcPlatformFilterSet`은 Windows가 판정하므로 이 엔진이 컴파일하지 않습니다(Phase 4). 에이전트가 이 문서를 Windows 필터로 옮기는 규칙은 스펙 RPC-005 3.2절에 있습니다. RPC DLL 판정과 다른 점(`ip` 조건이 named pipe 호출에 맞지 않음, 어느 규칙에도 맞지 않는 호출은 기록하지 않음, opnum 조건을 받지 않는 Windows에서는 opnum 규칙을 뺌)도 그 절에 있습니다.
 
 ## 1. "조건 없음"
 

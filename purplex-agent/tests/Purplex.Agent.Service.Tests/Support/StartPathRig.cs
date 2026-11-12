@@ -27,6 +27,9 @@ public sealed record RigOptions
     public bool RealLoops { get; init; }
 
     public bool BlockFirstSend { get; init; }
+
+    /// <summary>참이면 규칙 검증·정규화·SID 조회에 Fake를 끼우지 않고 실제 purplex-rules.dll을 쓴다(RPC-005 내장 필터 문서).</summary>
+    public bool RealRules { get; init; }
 }
 
 /// <summary>
@@ -93,6 +96,11 @@ public sealed class StartPathRig : IDisposable
 
     public FakeRuleWatch RpcWatch { get; }
 
+    /// <summary>Windows 내장 RPC 필터의 OS 경계 Fake(필터 엔진, 감사 정책, 파일 감시).</summary>
+    public PlatformFilterFakes PlatformFilters { get; } = new();
+
+    public string PlatformFiltersPath => Path.Combine(_harness.ProgramDataDirectory, "rules", "rpc-platform-filters.json");
+
     public string RpcRulesPath => Path.Combine(_harness.ProgramDataDirectory, "rules", "rpc-rules.json");
 
     public string LdapRulesPath => Path.Combine(_harness.ProgramDataDirectory, "rules", "ldap-rules.json");
@@ -145,10 +153,18 @@ public sealed class StartPathRig : IDisposable
     }
 
     /// <summary>멈추라는 요청을 하고, 끝날 때까지 가짜 시계를 1초씩 옮긴다. 옮긴 가짜 초를 돌려준다.</summary>
-    public int StopAndMeasure()
+    public int StopAndMeasure() => FinishStop(BeginStop());
+
+    /// <summary>멈추라는 요청만 하고 기다리지 않는다. 가짜 시계도 옮기지 않는다.</summary>
+    public Task BeginStop()
     {
         _stopped = true;
-        var stop = Host.StopAsync(CancellationToken.None);
+        return Task.Run(() => Host.StopAsync(CancellationToken.None));
+    }
+
+    /// <summary><see cref="BeginStop"/>의 멈춤이 끝날 때까지 가짜 시계를 1초씩 옮긴다. 옮긴 가짜 초를 돌려준다.</summary>
+    public int FinishStop(Task stop)
+    {
         var seconds = 0;
         while (!stop.Wait(TimeSpan.FromMilliseconds(20)) && seconds < 120)
         {
@@ -226,7 +242,12 @@ public sealed class StartPathRig : IDisposable
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IAgentLog>(Log);
         services.AddSingleton<IEventTransport>(Transport);
-        AddRuleFakes(services);
+        if (!_options.RealRules)
+        {
+            AddRuleFakes(services);
+        }
+
+        PlatformFilters.Register(services);
         AddLdapFakes(services);
         AddRpcFakes(services);
         if (!_options.RealLoops)

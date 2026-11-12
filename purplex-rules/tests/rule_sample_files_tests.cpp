@@ -22,6 +22,7 @@ std::string base_path(const std::string& id) {
 } // namespace
 
 // Scenario: RULE-001/S-44 부록 B의 통과 예시.
+// Scenario: RPC-005/S-01 부록 B.3의 정규화 문서로 판정 필터 3개와 기록 필터 3개를 계획한다.
 PURPLEX_TEST(appendix_b_accepted_examples_give_the_recorded_bytes_hash_summary_and_lookups) {
     // Given 목록의 받아야 할 모든 행과 공유 정규화 컨텍스트.
     const NormalizeContext context = standard_context();

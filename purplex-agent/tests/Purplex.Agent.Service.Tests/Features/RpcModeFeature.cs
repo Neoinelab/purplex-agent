@@ -83,7 +83,10 @@ public sealed class RpcModeFeature
         rig.WaitForPaths();
         rig.StopAndMeasure();
         // Then
-        Assert.DoesNotContain(rig.Log.All, line => line.Contains("RPC", StringComparison.Ordinal));
+        // Windows 내장 RPC 필터는 Ldap 모드에서 자기 필터를 지우므로(RPC-005 BR-30) 그 줄은 RPC 통로의 로그가 아니다.
+        Assert.DoesNotContain(
+            rig.Log.All,
+            line => line.Contains("RPC", StringComparison.Ordinal) && !line.StartsWith("Windows 내장 RPC 필터", StringComparison.Ordinal));
         Assert.Null(rig.Reason(StatusReasonSlot.RpcRulesNotApplied));
         Assert.Null(rig.Reason(StatusReasonSlot.RpcRulesFileInvalid));
         Assert.Equal(0, rig.RpcWriter.Calls);

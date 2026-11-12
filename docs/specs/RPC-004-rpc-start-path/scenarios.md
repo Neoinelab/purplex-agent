@@ -56,7 +56,7 @@ Feature: 에이전트는 보호 모드가 켠 쪽만 시작한다
   Scenario Outline: Ldap 모드에는 RPC 로그도 사유도 객체도 없다
     Given 서비스 모드, ProtectionMode Ldap, 계정 <account>로 만든 서비스 호스트
     When 호스트를 시작하고 켜진 시작 경로가 끝나기를 기다린 뒤 멈춘다
-    Then 메시지에 "RPC"가 들어간 로그 줄이 없다
+    Then 메시지에 "RPC"가 들어간 로그 줄이 없다(단, "Windows 내장 RPC 필터"로 시작하는 줄은 RPC-005의 지우기 로그라 뺀다, spec.md BR-2)
     And RPC 적용 실패 자리와 RPC 규칙 파일 자리는 비어 있다
     And RPC 문서 쓰기와 RPC 파이프 시작은 모두 0번이다
     And 주입 자리의 사유는 "<ldapreason>"이다

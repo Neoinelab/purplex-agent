@@ -5,7 +5,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 
 | 폴더 | 계약 | 쓰는 쪽(ctest) | 읽는 쪽(C#) |
 | --- | --- | --- | --- |
-| `rules/` | 규칙 JSON 문서(검증·정규화). PRD 부록 B 예시 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
+| `rules/` | 규칙 JSON 문서(검증·정규화). PRD 부록 B 예시 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests`. `appendix-b/b3.canonical.json`은 Windows 내장 RPC 필터 계획 만들기(`Purplex.Agent.Core/PlatformFilters/`)도 읽음(RPC-005 S-01) |
 | `ldap-event/` | LDAP 이벤트 NDJSON 한 줄(일반 이벤트의 `InputLimit` 칸, 관리 이벤트 `dll_counters` 포함) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
 | `rpc-event/` | RPC 이벤트 NDJSON 한 줄. 예시마다 `<id>.jsonl`(줄)과 `<id>.fields.tsv`(키와 값 표) 두 파일입니다 | `purplex-rpc-tests`(일반 이벤트는 `purplex-rpc/core`, 관리 이벤트는 `purplex-hostkit/core`의 코드) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `rpc-event/dll-counters.*` | RPC 관리 이벤트 `dll_counters`(누적 유실·오류 수, 프로세스 정보 포함, RPC-003 4.2·4.3절). 위 `rpc-event/` 설명과 같은 규칙입니다 | `purplex-rpc-tests`(줄 만들기는 `purplex-hostkit/core`) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |

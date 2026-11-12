@@ -19,6 +19,9 @@ description: C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 또는 프�
 | RPC 이벤트 파이프 `\\.\pipe\PurplexRpcEvents` (NDJSON 한 줄) | `purplex-rpc/core/call_event_line.*`(일반 이벤트), `purplex-hostkit/core/management_line.*`(관리 이벤트, LDAP과 함께 씀) | `RpcEventLineReader` → `RpcEventEntry`(Core) | `purplex-rpc-tests` + `Purplex.Agent.Core.Tests` | `contracts/rpc-event/` |
 | 규칙 적용 보고 `config_updated`/`config_rejected` (이벤트 파이프의 관리 이벤트) | `purplex-hostkit/core/management_line.*`(LDAP·RPC가 함께 씀) | 에이전트 이벤트 수신기 | 해당 모듈 `*-tests` + `Purplex.Agent.Core.Tests` | `contracts/ldap-event/`, `contracts/rpc-event/` |
 | 주입 가시성 `purplex-agent injection` 출력 | 에이전트 Core(출력 형식) + `Purplex.Agent.Service` 명령 | 운영자·모니터링 스크립트(코드 없음) | `Purplex.Agent.Core.Tests` | `contracts/rpc-injection/` |
+| 정규화된 `RpcPlatformFilterSet` 바이트 → Windows 내장 RPC 필터 계획 | `purplex-rules/core/canonical_writer.cpp`(`purplex-rules.dll`) | 에이전트 Core `PlatformFilters/`(`CanonicalRuleReader` → `PlatformFilterPlanner`) | `purplex-rules-tests` + `Purplex.Agent.Core.Tests`(RPC-005 S-01) | `contracts/rules/appendix-b/b3.*` |
+| Windows 필터 엔진 객체(우리 공급자·하위 계층·판정 필터·기록 필터, RPC-005 4.2·4.3절) | 에이전트 Infrastructure `PlatformFilters/`(`fwpuclnt.dll` P/Invoke, `*NativeMethods.cs`) | Windows, `purplex-agent filters` 명령, 제품 제거(Phase 8) | `Purplex.Agent.Core.Tests`(조건 옮기기·구조체 배치), `Purplex.Agent.Integration.Tests`(동적 세션만), 실제 DC는 @manual | — |
+| `purplex-agent filters`·`filters remove` 출력과 종료 코드 4(RPC-005 4.5절) | `Purplex.Agent.Service` 명령(글자는 Core) | 운영자·제품 제거 Custom Action(Phase 8) | `Purplex.Agent.Core.Tests`(명령줄 해석) + `Purplex.Agent.Service.Tests` | — |
 | DLL 빼기 신호 이벤트 `Global\PurplexLdapUnload` | 에이전트(C#), 준비는 Communication | `purplex-ldap/host` | `Purplex.Agent.Integration.Tests`(시험용 이벤트), 실제 제거는 @manual | — |
 
 - `purplex-rules.dll`의 C 내보내기(검증=오류 목록, 정규화=canonical JSON, 요약=kind·version·규칙 수)는 **에이전트(P/Invoke)와 두 후킹 DLL(링크)이 같은 함수**를 부릅니다. 시그니처를 바꾸면 세 쪽을 한 변경에서 고칩니다(PRD D-11).
