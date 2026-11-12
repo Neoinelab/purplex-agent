@@ -2,12 +2,13 @@
 #include <optional>
 #include <vector>
 
+#include "module_range.h"
 #include "native_test.h"
 #include "unload_policy.h"
 
 namespace {
 
-using purplex_ldap::ModuleRange;
+using purplex_hostkit::ModuleRange;
 using purplex_ldap::ThreadPosition;
 using purplex_ldap::UnhookAction;
 using purplex_ldap::UnloadVerdict;

@@ -1,5 +1,5 @@
 #include "rule_receiver.h"
-#include "object_trust.h"
+#include "rule_channel.h"
 #include <vector>
 
 namespace purplex_ldap {
@@ -19,19 +19,17 @@ void RuleReceiver::report_receive_failure() {
     state_.management({ManagementKind::config_rejected, attempted_sequence_, attempted_hash_, 0, 0, "규칙 문서를 읽다가 오류가 났습니다"});
 }
 
+// 여는 권한과 신뢰 확인 절차는 purplex-hostkit/host/rule_channel.* 가 맡고, LDAP은 이름과 프로필만 넘긴다(RPC-003 BR-4).
 bool RuleReceiver::open() {
     if (view_) { return true; }
-    KernelResource mapping(OpenFileMappingW(FILE_MAP_READ | READ_CONTROL, FALSE, L"Global\\PurplexLdapRules"));
-    KernelResource changed(OpenEventW(SYNCHRONIZE | READ_CONTROL, FALSE, L"Global\\PurplexLdapRulesChanged"));
-    KernelResource unload(OpenEventW(SYNCHRONIZE | READ_CONTROL, FALSE, L"Global\\PurplexLdapUnload"));
-    if (!mapping || !changed || !unload || !trusted_kernel_object(mapping.get()) ||
-        !trusted_kernel_object(changed.get()) || !trusted_kernel_object(unload.get())) { return false; }
-    MemoryView view(MapViewOfFile(mapping.get(), FILE_MAP_READ, 0, 0, purplex_hostkit::kSharedTotalSize));
-    if (!view) { return false; }
-    mapping_ = std::move(mapping);
-    view_ = std::move(view);
-    state_.changed = std::move(changed);
-    state_.unload = std::move(unload);
+    const auto profile = purplex_hostkit::ldap_object_profile();
+    auto opened = purplex_hostkit::open_rule_channel({{L"Global\\PurplexLdapRules", profile},
+        {L"Global\\PurplexLdapRulesChanged", profile}, {L"Global\\PurplexLdapUnload", profile}});
+    if (!opened) { return false; }
+    mapping_ = std::move(opened->mapping);
+    view_ = std::move(opened->view);
+    state_.changed = std::move(opened->changed);
+    state_.unload = std::move(opened->unload);
     return true;
 }
 

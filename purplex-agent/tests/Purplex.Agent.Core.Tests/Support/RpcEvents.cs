@@ -98,6 +98,26 @@ internal static class RpcEvents
         Timestamp = 1700000000000L,
     };
 
+    /// <summary>
+    /// RPC <c>dll_counters</c> 관리 이벤트 줄(RPC-003 4.2절). 키 순서는
+    /// Operation, User, Action, ProcessID, ProcessName, 다섯 값, NativeEventId, Timestamp이다.
+    /// </summary>
+    public static byte[] CountersLine(RpcProcess process, DllCounterValues values) => Serialize(new Dictionary<string, object>
+    {
+        ["Operation"] = "dll_counters",
+        ["User"] = "SYSTEM",
+        ["Action"] = "Allowed",
+        ["ProcessID"] = process.ProcessId,
+        ["ProcessName"] = process.Name,
+        ["ConnectionsDropped"] = values.ConnectionsDropped,
+        ["EventsLost"] = values.EventsLost,
+        ["OtherLost"] = values.OtherLost,
+        ["DiagnosticsLost"] = values.DiagnosticsLost,
+        ["FaultsCaught"] = values.FaultsCaught,
+        ["NativeEventId"] = 42L,
+        ["Timestamp"] = 1700000060000L,
+    });
+
     private static Dictionary<string, object> ManagementFields(string operation, RpcProcess process, RpcPublishedDocument document)
     {
         var fields = new Dictionary<string, object>
@@ -131,3 +151,6 @@ internal static class RpcEvents
         return fields;
     }
 }
+
+/// <summary>dll_counters의 다섯 값(ConnectionsDropped, EventsLost, OtherLost, DiagnosticsLost, FaultsCaught).</summary>
+internal sealed record DllCounterValues(long ConnectionsDropped, long EventsLost, long OtherLost, long DiagnosticsLost, long FaultsCaught);

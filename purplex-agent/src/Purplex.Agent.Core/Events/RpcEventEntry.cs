@@ -51,6 +51,17 @@ public sealed record RpcEventEntry
 
     public string Reason { get; init; } = string.Empty;
 
+    /// <summary>dll_counters의 누적 수. 다른 줄에서는 0이다(RPC-003 BR-74).</summary>
+    public long ConnectionsDropped { get; init; }
+
+    public long EventsLost { get; init; }
+
+    public long OtherLost { get; init; }
+
+    public long DiagnosticsLost { get; init; }
+
+    public long FaultsCaught { get; init; }
+
     public long NativeEventId { get; init; }
 
     public long Timestamp { get; init; }

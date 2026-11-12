@@ -11,20 +11,10 @@
 #include "fault_barrier.h"
 #include "diagnostic_journal.h"
 #include "counter_report.h"
+#include "host_clock.h"
 #include <atomic>
 
 namespace purplex_ldap {
-
-class WindowsUnixClock : public purplex_hostkit::UnixClock {
-  public:
-    std::int64_t now_unix_ms() const override;
-};
-
-// 이름 캐시 만료용 단조 시계다. 벽시계 조정이 만료를 앞당기거나 미루지 않게 한다(LDAP-004 BR-18).
-class WindowsTickClock : public purplex_hostkit::UnixClock {
-  public:
-    std::int64_t now_unix_ms() const override { return static_cast<std::int64_t>(GetTickCount64()); }
-};
 
 class HostRuntime {
   public:
@@ -37,14 +27,15 @@ class HostRuntime {
     void audit(RequestEvent& event);
     void diagnostic(const PolicyDocument& policy, RequestEvent& event);
     void count_lost() { extra_lost.fetch_add(1, std::memory_order_relaxed); }
-    ActiveReaders readers;
-    QuiescentValue<PolicyDocument> policy;
+    purplex_hostkit::ActiveReaders readers;
+    purplex_hostkit::QuiescentValue<PolicyDocument> policy;
     ConnectionDirectory connections;
-    WindowsTickClock ticks;
+    // 이름 캐시 만료용 단조 시계다(LDAP-004 BR-18).
+    purplex_hostkit::TickClock ticks;
     RequesterNames names;
     FunctionBindings functions;
     purplex_hostkit::FaultCounter faults;
-    WindowsUnixClock clock;
+    purplex_hostkit::SystemUnixClock clock;
     purplex_hostkit::EventStamper stamps;
     purplex_hostkit::EventQueue events;
     DiagnosticJournal diagnostics;

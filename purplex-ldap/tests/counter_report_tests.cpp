@@ -9,7 +9,7 @@
 
 namespace {
 
-using purplex_ldap::CounterReportSchedule;
+using purplex_hostkit::CounterReportSchedule;
 
 class StepClock : public purplex_hostkit::UnixClock {
   public:
@@ -35,7 +35,7 @@ std::int64_t number_after(const std::string& line, const std::string& key) {
 std::vector<std::string> removal_lines(const std::string& reason) {
     StepClock clock;
     purplex_hostkit::EventStamper stamper(clock);
-    return purplex_ldap::build_removal_lines(purplex_hostkit::DllCounters{1, 0, 0, 0, 2}, reason, stamper);
+    return purplex_hostkit::build_removal_lines(purplex_hostkit::DllCounters{1, 0, 0, 0, 2}, reason, stamper);
 }
 
 void check_removal_pair(const std::string& reason) {

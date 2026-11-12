@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | 리뷰 Major 1(파이프 식별 수준), Major 5(연결 표 경합) | LDAP-003(2026-11-11 반영) | 사람 결정이 필요 없어 이미 고쳤습니다 |
 | 리뷰 Major 7·Q6(수동 시험 절차), Q7(승인 기록), Q9(SDK 재배포), 남은 Nit | 따로 | 사용자 입력의 범위 밖입니다(`artifacts/00-input.md`) |
-| RPC DLL이 같은 누적 수 보고를 보낼지 | RPC-003 | 이 스펙은 LDAP DLL만 다룹니다. 관리 이벤트를 만드는 공용 코드에 종류가 늘지만 RPC DLL은 보내지 않습니다 |
+| RPC DLL이 같은 누적 수 보고를 보낼지 | RPC-003 | 이 스펙은 LDAP DLL만 다룹니다. RPC DLL도 보내기로 했습니다(RPC-003 3.14절, `ProcessID`·`ProcessName` 포함, 번호 518) |
 | 누적 수를 Collector로 보내기, gRPC 필드 번호 | Phase 6 | 지금 Collector 전송은 인터페이스뿐입니다(D-34) |
 | 누적 수를 상태 응답에 보여 주기, `failedCount`에 넣기 | Phase 5·7 | 상태 응답과 포털 응답이 아직 없습니다(D-41) |
 | `recent-events.jsonl`에 `InputLimit` 싣기 | 따로 | 파일 키(LDAP-001 BR-89)를 바꾸는 일이라 이 결정과 묶지 않습니다 |
@@ -249,7 +249,7 @@ LDAP-001 4.4절 표의 19번 자리에 아래 키를 넣고, `NativeEventId`와 
 | --- | --- |
 | `dll_counters` | `Operation`, `User`, `Action`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `NativeEventId`, `Timestamp` |
 
-다섯 값은 JSON 숫자(0 이상의 정수)입니다. `User`는 `"SYSTEM"`, `Action`은 `"Allowed"`입니다(LDAP-001 BR-30). RPC DLL은 이 종류를 보내지 않으므로 공용 코드에 `ProcessID`·`ProcessName`을 붙이는 경우는 없습니다.
+다섯 값은 JSON 숫자(0 이상의 정수)입니다. `User`는 `"SYSTEM"`, `Action`은 `"Allowed"`입니다(LDAP-001 BR-30). LDAP 줄에는 `ProcessID`·`ProcessName`이 없습니다. RPC DLL이 보내는 같은 종류의 줄은 두 키를 `Action` 바로 뒤에 붙입니다(RPC-003 4.2절).
 
 ### 4.3 `contracts/ldap-event/` 예시 파일
 
@@ -399,3 +399,4 @@ LDAP-002/S-77 행의 새 기대 결과: `매번 주입을 시도하지 않고 �
 | 2026-11-11 | 승인(approved). 확인 질문 Q1~Q10을 모두 권장안으로 정함 | 사용자 위임(2026-11-04)과 사용자 지시 "권장안대로"(2026-11-11). Q1·Q2는 보호 여부를 읽지 못해도 BR-11이 표시를 되돌려 잘못된 크래시 반복 사유를 막고, Q3·Q4는 기존 `protection_removed` 형식과 키를 늘 쓰는 약속(LDAP-001 BR-25)을 지키며, Q5~Q7·Q9는 LSASS를 멈추거나 죽이지 않는 쪽, Q8은 Phase 6·7 전 운영자가 볼 곳이 로그뿐이라서, Q10은 요청 경로에 쓰기를 두지 않으려고 고름 |
 | 2026-11-11 | 리뷰 Minor 반영(동작 변경 없음): BR-10에 `<코드>`는 늘 Win32 오류 코드이고 NTSTATUS는 바꿔 적는다고 밝힘, BR-26 `OtherLost`에 관리 줄 차선 유실을 적음, `ntdsai`·트램펄린 풀이. PRD 5.11절 "제품 제거" 행을 FR-LDAP-17에 맞춤 | `artifacts/final/review-ldap004.md` Minor 2·3·4·5 |
 | 2026-11-11 | 구현 완료(implemented). 게이트 `run-gates.ps1 -All` PASS 34/34, code-reviewer 통과(Blocker 0, Major 0, Minor 5 반영). `@manual` S-07·S-19·S-27과 LDAP-002/S-77은 테스트 DC에서 사람이 확인할 일로 남음 | `artifacts/30-review/gate-ldap004.md`, `artifacts/final/review-ldap004.md` |
+| 2026-11-12 | RPC-003 승인 후속(사실 정정, 상태는 implemented 그대로): 1절 범위 밖 표의 "RPC DLL은 보내지 않음"을 "RPC DLL도 보냄(RPC-003 3.14절, 번호 518)"으로, 4.2절의 "RPC DLL은 이 종류를 보내지 않음" 문장을 "RPC 줄은 `ProcessID`·`ProcessName`을 `Action` 바로 뒤에 붙임"으로 고침. LDAP 동작은 바뀌지 않음 | RPC-003 승인(2026-11-12): RPC DLL도 `dll_counters`를 보내기로 함(RPC-003 Q17). 문장은 `artifacts/20-agent-outputs/spec-rpc003.md` 5.4절 |

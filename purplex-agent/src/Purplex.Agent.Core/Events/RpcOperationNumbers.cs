@@ -10,6 +10,7 @@ internal static class RpcOperationNumbers
         "protection_removed" => 515,
         "config_updated" => 516,
         "config_rejected" => 517,
+        "dll_counters" => 518,
         _ => 0,
     };
 }

@@ -34,8 +34,9 @@ struct DllCounters {
 struct ManagementEvent {
     ManagementKind kind = ManagementKind::protection_added;
     std::uint64_t config_sequence = 0;
-    std::uint64_t document_hash = 0;
-    std::uint64_t ruleset_hash = 0;
+    // 값이 없으면 빈 글자를 씁니다. RPC DLL이 첫 문서 전에 보내는 protection_added가 씁니다(RPC-003 BR-11).
+    std::optional<std::uint64_t> document_hash = 0;
+    std::optional<std::uint64_t> ruleset_hash = 0;
     std::uint32_t rule_count = 0;
     std::string reason;
     std::uint64_t native_event_id = 0;

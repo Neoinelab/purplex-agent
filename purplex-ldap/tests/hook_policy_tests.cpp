@@ -14,11 +14,11 @@
 
 namespace {
 
-struct EscapedOriginal { purplex_ldap::ActiveReaders readers; purplex_hostkit::FaultCounter faults; int calls = 0; };
+struct EscapedOriginal { purplex_hostkit::ActiveReaders readers; purplex_hostkit::FaultCounter faults; int calls = 0; };
 
 bool original_seh_escapes(EscapedOriginal& state) {
     __try {
-        purplex_ldap::with_readers(state.readers, [&] {
+        purplex_hostkit::with_readers(state.readers, [&] {
             return purplex_hostkit::fault_barrier(state.faults, [&] {
                 ++state.calls; RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr); return 7;
             }, [](auto& call) { return call.call_original(); });
@@ -43,8 +43,8 @@ PURPLEX_TEST(rejected_hook_policy_keeps_published_document) {
     const auto text = contract_samples::read_text("hook-config/b1-1.hook-config.json");
     auto read = purplex_ldap::read_policy_document(std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
     check_that(read.document != nullptr);
-    purplex_ldap::ActiveReaders readers;
-    purplex_ldap::QuiescentValue<purplex_ldap::PolicyDocument> versions(readers);
+    purplex_hostkit::ActiveReaders readers;
+    purplex_hostkit::QuiescentValue<purplex_ldap::PolicyDocument> versions(readers);
     const auto hash = read.document->hash;
     check_that(versions.replace(std::move(read.document)));
     const auto invalid = contract_samples::read_text("hook-config/reject-version.json");
@@ -85,11 +85,11 @@ PURPLEX_TEST(search_audit_fault_keeps_original_zero_result) {
 
 // Scenario: LDAP-003/S-02 잘못된 새 문서는 이전 정책을 바꾸지 않는다.
 PURPLEX_TEST(old_policy_stays_alive_and_retirement_has_limit) {
-    purplex_ldap::ActiveReaders readers;
-    purplex_ldap::QuiescentValue<int> values(readers);
+    purplex_hostkit::ActiveReaders readers;
+    purplex_hostkit::QuiescentValue<int> values(readers);
     check_that(values.replace(std::make_unique<int>(7)));
     {
-        purplex_ldap::ActiveReaders::Pin pin(readers);
+        purplex_hostkit::ActiveReaders::Pin pin(readers);
         const auto* previous = values.get();
         for (int at = 0; at < 64; ++at) { check_that(values.replace(std::make_unique<int>(at))); }
         check_that(*previous == 7);

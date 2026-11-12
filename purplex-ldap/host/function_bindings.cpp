@@ -3,13 +3,6 @@
 #include <array>
 
 namespace purplex_ldap {
-bool supported_hook_build() {
-#if defined(_DEBUG)
-    return false;
-#else
-    return true;
-#endif
-}
 namespace {
 bool executable_address(HMODULE module, std::uint32_t offset, DWORD size) {
     if (offset == 0 || offset >= size) { return false; }

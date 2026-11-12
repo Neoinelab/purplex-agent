@@ -28,6 +28,13 @@ public sealed class RpcEventProducer
             normalized = normalized with { Status = _stages.Status.Current() };
         }
 
+        if (entry.Operation == "dll_counters")
+        {
+            RpcCounterWarning.Check(entry, _stages.CounterLog);
+            _queue.Enqueue(normalized);
+            return;
+        }
+
         ReportSafely(entry);
         _queue.Enqueue(normalized);
     }

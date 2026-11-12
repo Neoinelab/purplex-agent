@@ -108,6 +108,7 @@ public static class RpcChannelWiring
             Status = provider.GetRequiredService<RpcRuntimeStatus>(),
             Counters = provider.GetRequiredKeyedService<RuntimeCounters>(Key),
             Log = provider.GetRequiredService<IAgentLog>(),
+            CounterLog = provider.GetRequiredService<RpcLogGate>().For(RpcLogKind.DllCounters),
         });
         services.AddSingleton<RpcEventProducer>();
     }

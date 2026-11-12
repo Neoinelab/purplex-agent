@@ -128,7 +128,8 @@ function Add-NativeTargets
 		$module = $Matches[1]
 		$sub = $Matches[3]
 		# host/ 는 자동 테스트가 없어 DLL 빌드만, core/ 는 테스트와 그 core 를 링크하는 DLL 빌드, tests/ 는 테스트만 합니다.
-		if ($sub -ne 'host' -or $script:HookDlls -notcontains $module)
+		# purplex-hostkit/host 는 두 hook DLL 이 함께 링크하는 Win32 부품이라 두 DLL 을 빌드합니다(RPC-003 BR-1).
+		if ($sub -ne 'host')
 		{
 			$script:NativeTestTargets[$module] | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
 		}

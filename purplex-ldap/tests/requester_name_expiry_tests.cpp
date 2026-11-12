@@ -8,7 +8,7 @@
 
 namespace {
 
-using purplex_ldap::ActiveReaders;
+using purplex_hostkit::ActiveReaders;
 using purplex_ldap::RequesterNames;
 
 constexpr const char* kSid = "S-1-5-21-7";

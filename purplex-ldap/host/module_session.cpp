@@ -1,31 +1,10 @@
 #include "module_session.h"
-#include <array>
-#include <filesystem>
+#include "background_work.h"
+#include "detour_batch.h"
 #include <stdexcept>
-#include <delayimp.h>
 
 namespace purplex_ldap {
 namespace {
-constexpr DWORD kDelayLoadFailures[] = {
-    static_cast<DWORD>(VcppException(ERROR_SEVERITY_ERROR, ERROR_MOD_NOT_FOUND)),
-    static_cast<DWORD>(VcppException(ERROR_SEVERITY_ERROR, ERROR_PROC_NOT_FOUND)),
-    static_cast<DWORD>(VcppException(ERROR_SEVERITY_ERROR, ERROR_INVALID_PARAMETER)),
-};
-
-int delay_load_filter(DWORD code) {
-    for (const auto failure : kDelayLoadFailures) {
-        if (code == failure) { return EXCEPTION_EXECUTE_HANDLER; }
-    }
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
-// 요청 스레드가 첫 규칙 함수 호출에서 지연 로드 도우미를 돌리지 않게 작업 스레드에서 미리 연결한다.
-// 함수가 없으면 도우미는 SEH 예외를 올리고 fault_barrier는 이를 잡지 않으므로 여기서 실패 값으로 바꾼다.
-HRESULT bind_rules_functions() {
-    __try { return __HrLoadAllImportsForDll(kRulesDllName); }
-    __except (delay_load_filter(GetExceptionCode())) { return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND); }
-}
-
 std::int64_t tick_now() { return static_cast<std::int64_t>(GetTickCount64()); }
 
 // 풀기에 성공한 뒤 스레드 위치를 확인하고도 남는 짧은 창(Detours 트램펄린 등)을 덮는 유예다(LDAP-004 Q9).
@@ -41,20 +20,16 @@ void ModuleSession::run() {
             purplex_hostkit::fault_barrier(state_.faults, [] { return 0; }, [&](auto&) { transmit_events(state_); return 0; });
         }
     });
-    if (!supported_hook_build()) {
+    if (!purplex_hostkit::hooking_build()) {
         state_.announce_removal("Debug DLL은 후킹을 시작하지 않습니다. Release DLL을 사용하세요");
         return;
     }
     diagnostic_writer_ = std::jthread([this] {
         purplex_hostkit::fault_barrier(state_.faults, [] { return 0; }, [&](auto&) { write_diagnostics(state_); return 0; });
     });
-    std::array<wchar_t, 32768> path{};
-    const auto length = GetModuleFileNameW(module_, path.data(), static_cast<DWORD>(path.size()));
-    if (length == 0 || length >= path.size()) { throw std::runtime_error("LDAP DLL 경로를 읽지 못했습니다"); }
-    const auto rules_path = std::filesystem::path(std::wstring_view(path.data(), length)).parent_path() / kRulesDllName;
-    rules_.reset(LoadLibraryExW(rules_path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
+    rules_ = purplex_hostkit::load_rules_library(module_);
     if (!rules_) { throw std::runtime_error("규칙 DLL을 불러오지 못했습니다"); }
-    if (FAILED(bind_rules_functions())) { throw std::runtime_error("규칙 DLL 함수를 미리 연결하지 못했습니다"); }
+    if (!purplex_hostkit::bind_rules_functions()) { throw std::runtime_error("규칙 DLL 함수를 미리 연결하지 못했습니다"); }
     const auto deadline = GetTickCount64() + 25000;
     bool received = false;
     while (GetTickCount64() < deadline) {
@@ -78,7 +53,7 @@ void ModuleSession::run() {
 
 // 규칙 확인 주기와 누적 수 보고 주기(protection_added 뒤 60초마다, LDAP-004 BR-27) 중 먼저 오는 때에 깬다.
 void ModuleSession::watch_rules() {
-    CounterReportSchedule reports(tick_now());
+    purplex_hostkit::CounterReportSchedule reports(tick_now());
     auto next_poll = tick_now() + receiver_.wait_ms();
     const HANDLE events[] = {state_.unload.get(), state_.changed.get()};
     for (;;) {
@@ -139,18 +114,11 @@ void ModuleSession::announce_removal(std::string_view reason) noexcept {
 
 // 관리 이벤트가 실제 전송되어 큐에서 빠질 때까지 기다리되 끊긴 파이프는 5초로 제한한다.
 void ModuleSession::drain_management() noexcept {
-    const auto drain_deadline = GetTickCount64() + 5000;
-    while (state_.events.management_line_count() != 0 && GetTickCount64() < drain_deadline) { Sleep(10); }
+    purplex_hostkit::wait_management_drained(state_.events, purplex_hostkit::kManagementDrainLimitMs);
 }
 
 void ModuleSession::stop_workers() noexcept {
-    state_.stopping.store(true, std::memory_order_release);
-    SetEvent(state_.sender_wake.get());
-    for (auto* worker : {&sender_, &resolver_, &diagnostic_writer_}) {
-        while (worker->joinable()) {
-            try { worker->join(); } catch (...) { Sleep(1000); }
-        }
-    }
+    purplex_hostkit::stop_background(state_.stopping, state_.sender_wake.get(), {&sender_, &resolver_, &diagnostic_writer_});
 }
 
 // 순서는 LDAP-004 BR-22다. 판정을 먼저 멈춰 풀기 동안 들어온 요청은 원래 함수로만 간다(BR-19).

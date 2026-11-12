@@ -37,13 +37,13 @@ class SteadyMilliseconds final : public purplex_hostkit::UnixClock {
 // 읽기는 요청의 Pin 안에서, 채우기는 계정 조회 스레드 하나에서 한다. 요청 경로는 캐시에 쓰지 않는다(LDAP-003 BR-24).
 class RequesterNames {
   public:
-    explicit RequesterNames(ActiveReaders& readers) :
+    explicit RequesterNames(purplex_hostkit::ActiveReaders& readers) :
         clock_(own_clock_),
         snapshots_(readers),
         pending_(1024, 1048576) {
         start();
     }
-    RequesterNames(ActiveReaders& readers, const purplex_hostkit::UnixClock& clock) :
+    RequesterNames(purplex_hostkit::ActiveReaders& readers, const purplex_hostkit::UnixClock& clock) :
         clock_(clock),
         snapshots_(readers),
         pending_(1024, 1048576) {
@@ -142,7 +142,7 @@ class RequesterNames {
 
     SteadyMilliseconds own_clock_;
     const purplex_hostkit::UnixClock& clock_;
-    QuiescentValue<NameSnapshot> snapshots_;
+    purplex_hostkit::QuiescentValue<NameSnapshot> snapshots_;
     purplex_hostkit::LineLane pending_;
     // 가장 먼저 넣은 SID가 앞이다. 조회 스레드만 만진다(BR-16).
     std::vector<std::string> order_;

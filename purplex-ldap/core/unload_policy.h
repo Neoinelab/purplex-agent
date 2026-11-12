@@ -5,6 +5,8 @@
 #include <optional>
 #include <vector>
 
+#include "module_range.h"
+
 namespace purplex_ldap {
 
 inline constexpr std::int64_t kUnhookGiveUpMs = 10000;
@@ -43,15 +45,6 @@ struct ThreadPosition {
     std::optional<std::uintptr_t> instruction;
 };
 
-// [begin, end)
-struct ModuleRange {
-    std::uintptr_t begin;
-    std::uintptr_t end;
-    constexpr bool contains(std::uintptr_t address) const {
-        return address >= begin && address < end;
-    }
-};
-
 enum class UnloadVerdict {
     may_unload,
     must_wait
@@ -60,7 +53,9 @@ enum class UnloadVerdict {
 // 위치를 모르는 스레드는 안으로 본다. 모를 때 DLL을 내리지 않는 쪽이 LSASS를 죽이지 않는다.
 // 작업 스레드는 DLL을 내리는 주체라 보지 않는다.
 inline UnloadVerdict judge_threads(
-        const std::vector<ThreadPosition>& threads, const ModuleRange& module, std::uint32_t worker_thread_id
+        const std::vector<ThreadPosition>& threads,
+        const purplex_hostkit::ModuleRange& module,
+        std::uint32_t worker_thread_id
 ) {
     for (const ThreadPosition& thread : threads) {
         if (thread.thread_id == worker_thread_id || thread.finished) {

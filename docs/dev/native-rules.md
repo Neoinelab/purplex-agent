@@ -37,7 +37,7 @@ clean-room은 기존 제품을 참고하되 이름과 소스 구조를 베끼지
 
 같은 코드와 같은 형식 해석이 여러 곳에 생기지 않게 하는 규칙입니다.
 
-- **`purplex-ldap/`와 `purplex-rpc/` 사이에 파일을 복사하지 않습니다.** 두 쪽에 필요한 코드(이벤트 전송, 재시도 큐, 공유 메모리 머리말, 예외 울타리)는 `purplex-hostkit/core/` 하나에 둡니다. 이름이 같고 내용이 85% 이상 같은 파일은 N2가 잡습니다.
+- **`purplex-ldap/`와 `purplex-rpc/` 사이에 파일을 복사하지 않습니다.** 두 쪽에 필요한 코드는 Windows가 필요 없으면 `purplex-hostkit/core/`(재시도 큐, 공유 메모리 머리말, 예외 울타리, 정책 교체), Win32·Detours가 필요하면 `purplex-hostkit/host/`(이벤트 전송, Detours 트랜잭션, 객체 열기) 하나에 둡니다. 이름이 같고 내용이 85% 이상 같은 파일은 N2가 잡습니다.
 - **공유하는 형식의 파서는 하나만 둡니다.** 공유 메모리 머리말은 `purplex-hostkit/core/shared_rule_header.*`만 만들고 읽습니다. LDAP·RPC host는 이 같은 파일을 컴파일합니다.
 - 제품(MSI)에 들어가지 않는 실행 파일과 코드는 저장소에 두지 않습니다.
 

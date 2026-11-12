@@ -1,11 +1,11 @@
 #pragma once
 #include "rule_receiver.h"
+#include "rules_library.h"
 #include <thread>
 
 namespace purplex_ldap {
 
-// 지연 로드 도우미는 이 이름을 import 표의 이름과 대소문자까지 똑같이 비교한다.
-inline constexpr char kRulesDllName[] = "purplex-rules.dll";
+using purplex_hostkit::kRulesDllName;
 
 class ModuleSession {
   public:

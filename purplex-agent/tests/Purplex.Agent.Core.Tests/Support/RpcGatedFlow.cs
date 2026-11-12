@@ -32,6 +32,7 @@ internal sealed class RpcGatedFlow
                 Status = new RpcRuntimeStatus(Tracker, Counters, Clock),
                 Counters = Counters,
                 Log = Log,
+                CounterLog = Gate.For(RpcLogKind.DllCounters),
             },
             queue);
     }

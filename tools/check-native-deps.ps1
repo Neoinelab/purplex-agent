@@ -3,6 +3,7 @@
   네이티브 "순수 로직 단위"가 hook 프레임워크나 Win32 헤더에 의존하지 않는지 검사합니다 (functional core / imperative shell).
 .DESCRIPTION
   순수 단위: 네이티브 모듈마다 core/ 폴더 (purplex-rules/core, purplex-hostkit/core, purplex-ldap/core, purplex-rpc/core)
+  host/ 폴더(purplex-hostkit/host 포함)는 Win32·Detours를 써도 되는 껍데기라 검사하지 않습니다(RPC-003 BR-1).
   - 금지(예외 없음): detours / easyhook / minhook 등 hook 프레임워크 헤더 include
   - Win32 헤더(windows.h, winsock2.h ...): 아래 $KnownDebt 에 있는 파일만 허용 (새 저장소라 비어 있고, 줄어들기만 함).
     목록에 있는데 더 이상 include 하지 않으면 실패 — 목록에서 지우세요.

@@ -1,6 +1,7 @@
 // DLL을 내리기 전에 다른 스레드가 DLL 코드를 떠났는지 확인한다(LDAP-003 BR-19, LDAP-004 BR-22·BR-23).
 // 판단 규칙은 core의 judge_threads가 정하고, 여기서는 스레드 목록과 명령 위치만 읽는다.
 #include "function_bindings.h"
+#include "detour_batch.h"
 #include <tlhelp32.h>
 #include <psapi.h>
 #include <optional>
@@ -56,21 +57,14 @@ bool read_positions(std::vector<ThreadPosition>& positions, DWORD worker) {
 }
 
 bool threads_outside(std::vector<ThreadPosition>& positions, HMODULE module) {
-    const auto range = module_range(module);
+    const auto range = purplex_hostkit::module_range(module);
     const auto worker = GetCurrentThreadId();
     return range.end != 0 && read_positions(positions, worker) && judge_threads(positions, range, worker) == UnloadVerdict::may_unload;
 }
 } // namespace
 
-ModuleRange module_range(HMODULE module) {
-    MODULEINFO info{};
-    if (!GetModuleInformation(GetCurrentProcess(), module, &info, sizeof info)) { return {0, 0}; }
-    const auto base = reinterpret_cast<std::uintptr_t>(module);
-    return {base, base + info.SizeOfImage};
-}
-
 bool thread_left_module(HANDLE thread, HMODULE module) {
-    const auto range = module_range(module);
+    const auto range = purplex_hostkit::module_range(module);
     if (range.end == 0) { return false; }
     DWORD exit_code = STILL_ACTIVE;
     if (GetExitCodeThread(thread, &exit_code) && exit_code != STILL_ACTIVE) { return true; }
