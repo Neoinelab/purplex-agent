@@ -19,7 +19,7 @@ public sealed class InjectionRetryTests
         var attempt = new FakeInjectionAttempt(results);
         var clock = new ManualTimeProvider();
         var log = new ListAgentLog();
-        var services = new PathServices(clock, log, new StatusReasons());
+        var services = new PathServices(clock, log, new StatusReasons(log));
         var keeper = new CrashMarkerKeeper(FakeCrashMarkerFile.WithValue(null), services);
         var path = new NewInjectionPath(new NewPathPorts(attempt, keeper, new ProtectionWaiter(services)), services);
         var running = path.InjectAsync(new InjectionRequest(42, @"C:\purplex-ldap.dll"), CancellationToken.None);

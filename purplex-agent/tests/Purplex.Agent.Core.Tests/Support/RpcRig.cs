@@ -34,7 +34,7 @@ internal sealed class RpcRig : IDisposable
 
     public ListAgentLog Log { get; } = new();
 
-    public StatusReasons Reasons { get; } = new();
+    public StatusReasons Reasons { get; } = new(new ListAgentLog());
 
     public RulesetHashWatch HashWatch { get; }
 

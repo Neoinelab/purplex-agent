@@ -14,7 +14,7 @@ public sealed class StartupRuleSelectorTests : IDisposable
     private const string EmptyReason = "LDAP rules file invalid: 빈 규칙으로 시작했습니다";
 
     private readonly TempFolder _folder = new();
-    private readonly StatusReasons _reasons = new();
+    private readonly StatusReasons _reasons = new(new ListAgentLog());
 
     public void Dispose() => _folder.Dispose();
 

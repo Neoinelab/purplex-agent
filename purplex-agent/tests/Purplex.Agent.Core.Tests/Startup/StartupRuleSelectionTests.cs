@@ -21,7 +21,7 @@ public sealed class StartupRuleSelectionTests
     private const string OffsetsFailure = "LDAP rules not applied by hook: 함수 위치를 구하지 못했습니다";
     private const string EmptyReason = "LDAP rules file invalid: 빈 규칙으로 시작했습니다";
 
-    private readonly StatusReasons _reasons = new();
+    private readonly StatusReasons _reasons = new(new ListAgentLog());
     private readonly ListAgentLog _log = new();
 
     private StartupRuleSelector SelectorOver(IStartupRuleFiles files, IHookOffsetsSource? offsets = null, string? emptyFailure = null)

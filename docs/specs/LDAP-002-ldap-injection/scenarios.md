@@ -923,3 +923,33 @@ Feature: 실제 서버에서 함수 위치와 주입이 동작한다
     And 크래시 방지 표시 파일이 생기지 않는다
     And 크래시 반복 사유로 건너뛰지 않는다
 ```
+
+## 15. 상태 사유 로그
+
+이 절은 Phase 7 전까지 운영자가 상태 사유를 로그로 볼 수 있는지 확인합니다. 사유를 켜거나 바꾸면 경고, 지우면 정보 로그가 한 번 남고, 같은 사유를 되풀이해 켜도 로그가 쌓이지 않아야 합니다. 근거는 BR-99입니다.
+
+```gherkin
+Feature: 상태 사유가 바뀌면 운영자가 로그로 본다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @LDAP-002/S-78 @unit @csharp
+  Scenario Outline: 상태 사유를 켜고 바꾸고 지울 때 바뀐 때만 로그가 남는다
+    Given 주입 자리가 "<before>"인 상태 사유 모음
+    When 주입 자리에 "<action>"을 한다
+    Then 경고 로그는 "<warning>"이고 정보 로그는 "<info>"이다
+
+    Examples:
+      | before | action    | warning     | info             |
+      | 비어 있음 | A로 켜기   | 상태 사유: A | 없음              |
+      | A      | A로 켜기   | 없음         | 없음              |
+      | A      | B로 켜기   | 상태 사유: B | 없음              |
+      | A      | 지우기     | 없음         | 상태 사유 해제: A |
+      | 비어 있음 | 지우기     | 없음         | 없음              |
+
+  # 위치: Purplex.Agent.Service.Tests / 등급: unit
+  @LDAP-002/S-79 @feature @csharp
+  Scenario: 서비스 모드 호스트의 상태 사유는 에이전트 로그에 남는다
+    Given 에이전트 로그를 등록하고 LDAP 통로를 등록한 서비스 구성
+    When 그 구성의 상태 사유 모음에 주입 사유 "DLL not injected into LSASS: protection_added 시간 초과 (30초)"를 켠다
+    Then 에이전트 로그에 경고 "상태 사유: DLL not injected into LSASS: protection_added 시간 초과 (30초)"가 한 번 남는다
+```

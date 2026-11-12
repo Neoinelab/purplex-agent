@@ -28,7 +28,7 @@ public sealed class RuleFileWatchStarterTests : IDisposable
 
     private static RuleChangeProcessor NewProcessor()
     {
-        var options = new RuleChangeOptions { Clock = new ManualTimeProvider(), Reasons = new StatusReasons(), Log = new ListAgentLog() };
+        var options = new RuleChangeOptions { Clock = new ManualTimeProvider(), Reasons = new StatusReasons(new ListAgentLog()), Log = new ListAgentLog() };
         return new RuleChangeProcessor(new NeverReads(), new NeverApplies(), options);
     }
 

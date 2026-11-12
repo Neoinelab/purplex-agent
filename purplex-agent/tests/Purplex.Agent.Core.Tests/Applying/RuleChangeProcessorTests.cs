@@ -10,7 +10,7 @@ public sealed class RuleChangeProcessorTests : IDisposable
     private readonly TempFolder _folder = new();
     private readonly ManualTimeProvider _clock = new();
     private readonly ListAgentLog _log = new();
-    private readonly StatusReasons _reasons = new();
+    private readonly StatusReasons _reasons = new(new ListAgentLog());
     private readonly RuleFileBaseline _baseline = new();
 
     public void Dispose() => _folder.Dispose();

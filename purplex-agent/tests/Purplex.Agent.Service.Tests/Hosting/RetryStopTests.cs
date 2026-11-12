@@ -11,7 +11,7 @@ public sealed class RetryStopTests
     public async Task Runner_StopDuringRetry_DoesNotAttemptAgainOrSetReason()
     {
         var attempt = FakeInjectionAttempt.FailingAt(AttemptSteps.OpenTarget);
-        var services = new PathServices(new ManualTimeProvider(), new ListAgentLog(), new StatusReasons());
+        var services = new PathServices(new ManualTimeProvider(), new ListAgentLog(), new StatusReasons(new ListAgentLog()));
         var keeper = new CrashMarkerKeeper(FakeCrashMarkerFile.WithValue(null), services);
         var path = new NewInjectionPath(new NewPathPorts(attempt, keeper, new ProtectionWaiter(services)), services);
         using var stop = new CancellationTokenSource();

@@ -76,7 +76,7 @@ public sealed class AgentHostFactory
 
         if (decision.StatusReason is not null)
         {
-            var reasons = new StatusReasons();
+            var reasons = new StatusReasons(new SerilogAgentLog(log));
             reasons.Set(StatusReasonSlot.Injection, decision.StatusReason);
             services.AddSingleton(reasons);
         }

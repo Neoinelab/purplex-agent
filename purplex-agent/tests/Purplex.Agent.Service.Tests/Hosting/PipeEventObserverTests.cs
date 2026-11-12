@@ -16,7 +16,7 @@ public sealed class PipeEventObserverTests
     private readonly ManualTimeProvider _clock = new();
     private readonly ListAgentLog _log = new();
     private readonly FakeApplyEffects _effects = new();
-    private readonly StatusReasons _reasons = new();
+    private readonly StatusReasons _reasons = new(new ListAgentLog());
 
     // Scenario: LDAP-002/S-62 파이프 관찰자가 줄과 연결 변화를 넘긴다
     [Fact]

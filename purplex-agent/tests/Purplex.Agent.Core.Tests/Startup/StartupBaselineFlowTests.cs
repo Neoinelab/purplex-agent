@@ -10,7 +10,7 @@ namespace Purplex.Agent.Core.Tests.Startup;
 public sealed class StartupBaselineFlowTests
 {
     private readonly ManualTimeProvider _clock = new();
-    private readonly StatusReasons _reasons = new();
+    private readonly StatusReasons _reasons = new(new ListAgentLog());
     private readonly RuleFileBaseline _baseline = new();
     private readonly FakeApplyEffects _effects = new();
     private readonly ScriptedStartupFiles _files;
