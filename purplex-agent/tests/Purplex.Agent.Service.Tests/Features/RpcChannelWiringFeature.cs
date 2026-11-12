@@ -33,7 +33,7 @@ public sealed class RpcChannelWiringFeature : IDisposable
 
     public void Dispose() => _harness.Dispose();
 
-    // Scenario: RPC-001/S-57 호스트 기본 조립은 RPC 통로 객체를 만들지 않는다
+    // Scenario: RPC-001/S-57 서비스 모드가 아닌 호스트와 등록 함수는 RPC 통로 객체를 만들지 않는다
     [Fact]
     [Trait("Scenario", "RPC-001/S-57")]
     public async Task DefaultHost_StartAndStop_CreatesNoRpcObjects()
@@ -49,7 +49,7 @@ public sealed class RpcChannelWiringFeature : IDisposable
         Assert.False(File.Exists(RpcPipeName));
     }
 
-    // Scenario: RPC-001/S-57 호스트 기본 조립은 RPC 통로 객체를 만들지 않는다
+    // Scenario: RPC-001/S-57 서비스 모드가 아닌 호스트와 등록 함수는 RPC 통로 객체를 만들지 않는다
     [Fact]
     [Trait("Scenario", "RPC-001/S-57")]
     public void RegistrationFunction_BuildsContainerWithRpcComponentsAndCreatesNoObjects()
@@ -87,10 +87,9 @@ public sealed class RpcChannelWiringFeature : IDisposable
         Assert.NotSame(provider.GetRequiredService<RuleChangeProcessor>(), provider.GetRequiredKeyedService<RuleChangeProcessor>(key));
     }
 
-    // Scenario: RPC-001/S-57 호스트 기본 조립은 RPC 통로 객체를 만들지 않는다
+    // Scenario: RPC-001/S-57 서비스 모드가 아닌 호스트와 등록 함수는 RPC 통로 객체를 만들지 않는다
     [Theory]
     [Trait("Scenario", "RPC-001/S-57")]
-    [InlineData(true)]
     [InlineData(false)]
     public void BuildHost_StartPathNeverRegistersRpcChannelComponents(bool isService)
     {

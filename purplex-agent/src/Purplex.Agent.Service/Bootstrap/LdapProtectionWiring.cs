@@ -30,7 +30,9 @@ public static class LdapProtectionWiring
         ProtectionPortWiring.AddPorts(services);
         ProtectionPortWiring.AddEventRuntime(services);
         services.TryAddSingleton<AgentStartLog>();
+        services.AddTransient<BackgroundStartPath>();
         services.AddSingleton<LdapProtectionHost>();
+        services.TryAddSingleton<ProtectionSupervisor>();
     }
 
     /// <summary>함수 위치 포트를 심볼 계산으로 등록한다. 계산은 서비스 실행 한 번에 한 번만 한다(BR-20). 함수 위치 포트를 따로 등록하는 호출자는 부르지 않는다.</summary>
@@ -44,10 +46,6 @@ public static class LdapProtectionWiring
 
     private static void AddSharedServices(IServiceCollection services)
     {
-        services.AddSingleton(provider => new PathServices(
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IAgentLog>(),
-            provider.GetRequiredService<StatusReasons>()));
         services.AddSingleton<ICrashMarkerFile>(provider => new CrashMarkerFile(
             Path.Combine(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, MarkerFileName)));
         services.AddSingleton<CrashMarkerKeeper>();
@@ -81,7 +79,8 @@ public static class LdapProtectionWiring
             ProtectionPortWiring.CreateRecordingSink(provider),
             ProtectionPortWiring.CreateWorkStartingPipe(provider)));
         services.AddSingleton<StartupRejectionReporter>();
-        services.AddSingleton<StartPathFailureReporter>();
+        services.AddSingleton(provider => new StartPathFailureReporter(
+            provider.GetRequiredService<PathServices>(), StartPathFailureProfile.Ldap));
         services.AddSingleton<StartupHandoff>();
         services.AddSingleton<LdapStartGuard>();
         services.AddSingleton<RuleWatchStart>();

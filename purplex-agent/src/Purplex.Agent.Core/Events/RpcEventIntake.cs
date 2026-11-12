@@ -18,12 +18,6 @@ public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcE
     private readonly int _controlLimit;
     private long _foreignLineCount;
 
-    /// <summary>제한 없는 로그를 받는 쪽. 운영 조립은 <see cref="RpcLogGate"/>를 받는 생성자를 쓴다.</summary>
-    public RpcEventIntake(RpcEventLineReader reader, RpcIntakeLimits limits, IAgentLog log)
-        : this(reader, limits, _ => log)
-    {
-    }
-
     /// <summary>ProcessID 다름과 관리 버퍼 넘침 로그를 종류별 빈도 제한에 건다(RPC-001 BR-66).</summary>
     public RpcEventIntake(RpcEventLineReader reader, RpcIntakeLimits limits, RpcLogGate gate)
         : this(reader, limits, gate.For)

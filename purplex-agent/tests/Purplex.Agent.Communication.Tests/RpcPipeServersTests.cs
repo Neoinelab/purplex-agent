@@ -2,6 +2,7 @@ using System.Globalization;
 using Purplex.Agent.Communication.Channels;
 using Purplex.Agent.Communication.Pipes;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Tests.Fakes;
 using Purplex.Agent.Core.Tests.Support;
 
@@ -131,7 +132,7 @@ public sealed class RpcPipeServersTests
 
     private (RpcEventIntake Intake, Task Run, CancellationTokenSource Stop) Start(ScriptedRpcPipePort port, int instances)
     {
-        var intake = new RpcEventIntake(new RpcEventLineReader(_log), new RpcIntakeLimits(1000, 1024), _log);
+        var intake = new RpcEventIntake(new RpcEventLineReader(_log), new RpcIntakeLimits(1000, 1024), new RpcLogGate(_clock, _log));
         var servers = new RpcPipeServers(
             port,
             intake,

@@ -29,7 +29,7 @@
 | 프로세스 훑기, WMI 새 프로세스 알림, `purplex-rpc.dll` 주입과 재시도 | RPC-002 | U1, M8, M9 |
 | 주입 조사(injected / missing / protected / wow64 / unreadable), `purplex-agent.exe injection` 출력, `RpcInjectionProbeIntervalSec` | RPC-002 | M11, FR-RPC-09~11 |
 | 적용 보고 없음 판단(BR-56)을 주입 조사의 injected 목록과 실제로 잇는 일, 그 시점 | RPC-002 | M7. 이 스펙은 판단 코드와 문구만 만듭니다 |
-| `AgentLifecycleService`의 시작 경로에 RPC 통로를 연결하는 일, `ProtectionMode`에 따라 RPC를 켜고 끄는 일 | RPC-002 | Q11. 주입과 함께 시작 순서를 정해야 합니다 |
+| `AgentLifecycleService`의 시작 경로에 RPC 통로를 연결하는 일, `ProtectionMode`에 따라 RPC를 켜고 끄는 일 | RPC-004 | Q11. 범위 이동(2026-11-12): RPC-004가 주입보다 먼저 함 |
 | LSASS 주입의 크래시 반복 방지 공유 | RPC-002 | M10 |
 | DLL host 코드: 규칙 수신 스레드, 이벤트 전송 스레드, 파이프 서버 신뢰 확인, Detours 후킹 | RPC-003 | M14, M15 |
 | 실제 호출 정보 얻기(바인딩 문자열, 상대 주소, 인증 정보, 호출자 SID), 차단(`ERROR_ACCESS_DENIED`) | RPC-003 | FR-RPC-03a의 OS 부분, FR-RPC-08 |
@@ -323,7 +323,7 @@ LDAP 파이프 서버 1개 ─ (LDAP-001 3.16절) ──────────
   | `purplex-agent/src/Purplex.Agent.Communication` | RPC 운영 프로필, 읽기 ACE를 포함한 DACL 만들기와 비교, 파이프 서버 N개, 연결 PID 묻기 |
   | `purplex-agent/src/Purplex.Agent.Service` | RPC 통로 구성 요소를 DI에 등록하는 함수 |
 
-- BR-64: 이 스펙은 RPC 구성 요소와 DI 등록 함수까지 만듭니다. 호스트 기본 조립과 `AgentLifecycleService`의 시작 경로에는 넣지 않습니다(Q11). 그래서 개발 PC와 `Purplex.Agent.Service.Tests`의 호스트는 RPC `Global\` 객체를 만들지 않습니다(AGT-001 BR-37). 시작 경로 연결은 주입과 함께 RPC-002가 합니다.
+- BR-64: 이 스펙은 RPC 구성 요소와 DI 등록 함수까지 만듭니다. 이 스펙을 구현할 때는 호스트 기본 조립과 `AgentLifecycleService`의 시작 경로에 넣지 않았습니다(Q11). 그래서 개발 PC와 `Purplex.Agent.Service.Tests`의 호스트는 RPC `Global\` 객체를 만들지 않습니다(AGT-001 BR-37). 시작 경로 연결은 RPC-004가 합니다.
 - BR-65: integration 테스트는 LDAP-001 BR-98의 설정 키 `ldapChannels.objectPrefix`와 `ldapChannels.pipePrefix`를 RPC 시험 객체 이름에도 씁니다. 객체 이름은 실행마다 겹치지 않게 앞머리 뒤에 GUID와 `Rpc`를 붙입니다. 새 설정 키는 없습니다. 외부 시스템은 실제 Windows 공유 메모리, 이벤트 객체, named pipe입니다.
 
 ### 3.12 RPC 파이프에서 온 입력의 로그와 사유
@@ -576,7 +576,7 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 - AC-27: 적용 보고 없음 판단과 사유 우선순위, LDAP·RPC 사유 자리 순서가 BR-55~57과 같습니다 → S-50, S-51, S-52
 - AC-28: RPC 보고는 적용 이력 파일과 LDAP 적용 추적에 영향을 주지 않습니다 → S-53, S-54
 - AC-29: 설정 키 세 개의 기본값과 오류 문구가 BR-61과 같습니다 → S-55, S-56
-- AC-30: 호스트 시작은 RPC 공유 메모리와 파이프를 만들지 않습니다 → S-57
+- AC-30: 서비스 모드가 아닌 호스트의 시작과 멈춤, 그리고 등록 함수만으로는 RPC 공유 메모리와 파이프를 만들지 않습니다 → S-57
 - AC-31: RPC 파이프 입력 때문에 생기는 로그는 종류마다 60초에 한 번만 남고, 남기지 않은 수가 다음 로그 끝에 ` (앞선 60초 동안 <n>건 더)`로 붙습니다. 해시 확인 경고도 해시가 달라도 종류 전체로 60초에 한 번입니다. 실패 수, 세 집합, 상태 사유는 모든 건에 바뀌고, LDAP 파이프의 로그는 바뀌지 않습니다. 같은 해시가 60초 안에 다시 와도 남기지 않은 수에 셉니다. 해시를 기억하는 표에는 실제로 경고를 남긴 해시만 들어가 60초 안에 많아야 1개입니다. RPC 조립은 LDAP와 상태 있는 객체를 따로 쓰고, RPC 경로의 로그는 모두 같은 하나의 빈도 제한을 거칩니다 → S-63, S-64, S-65, S-66, S-67, S-68, S-69, S-70, S-76, S-77, S-78, S-79
 - AC-32: RPC 파이프 줄에서 온 `Reason`, `ProcessName`, `RulesetHash`는 제어 문자를 `\uXXXX`로 바꾸고, 256 코드 단위를 넘으면 잘라 `…`를 붙인 뒤에만 로그와 상태 사유에 들어갑니다. 서로게이트 쌍과 바꾼 `\uXXXX` 6글자는 반으로 자르지 않습니다 → S-71, S-72, S-73, S-74, S-75
 
@@ -656,8 +656,8 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 
 - BR-56의 적용 보고 없음 판단을 주입 조사 결과(injected 목록)와 이어 부르고, 언제 부를지와 갓 주입된 프로세스를 얼마나 봐줄지 정합니다. 문구는 4.6절의 `적용 보고 없음` 행입니다.
 - FR-RPC-09의 `RPC protection not injected: …` 사유도 BR-54의 프로세스 목록 글자를 같은 코드로 씁니다. 형식을 두 벌 두지 않기 위해서입니다.
-- BR-64의 DI 등록 함수를 시작 경로에 잇고, `ProtectionMode`가 `Ldap`이면 RPC 통로를 열지 않습니다.
-- 시작 경로에 RPC 통로를 잇기 전에 BR-66·BR-67이 구현되어 있어야 합니다. 잇는 순간부터 SYSTEM이 아닌 서비스가 파이프에 줄을 보낼 수 있기 때문입니다.
+- BR-64의 DI 등록 함수를 시작 경로에 잇고, `ProtectionMode`가 `Ldap`이면 RPC 통로를 열지 않습니다. (RPC-004에서 함, 2026-11-12)
+- 시작 경로에 RPC 통로를 잇기 전에 BR-66·BR-67이 구현되어 있어야 합니다. 잇는 순간부터 SYSTEM이 아닌 서비스가 파이프에 줄을 보낼 수 있기 때문입니다. (RPC-004에서 함, 2026-11-12)
 - RPC 파이프 서버의 첫 만들기 결과를 주입 여부에 쓸지(LDAP-002 BR-30처럼) 정합니다.
 
 ### RPC-003(후킹·DC 시험)
@@ -674,7 +674,7 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 
 아래 세 가지는 지금 동작에는 문제가 없어 이번에 고치지 않았습니다. 잊지 않도록 여기에 적습니다. 근거는 재확인 1회차 리뷰입니다.
 
-- `RpcEventIntake(..., IAgentLog)` 생성자를 없앱니다. 이 생성자는 빈도 제한(BR-66) 없이 로그를 바로 씁니다. 운영 코드는 이 생성자를 쓰지 않고, 시험 지원 코드만 씁니다. 그래서 먼저 시험 지원 코드가 빈도 제한을 넘기는 생성자를 쓰도록 정리하고, 그 뒤에 이 생성자를 없앱니다. RPC-002가 시작 경로에 RPC 통로를 잇기 전에 하기를 권합니다.
+- `RpcEventIntake(..., IAgentLog)` 생성자를 없앱니다. 이 생성자는 빈도 제한(BR-66) 없이 로그를 바로 씁니다. 운영 코드는 이 생성자를 쓰지 않고, 시험 지원 코드만 씁니다. 그래서 먼저 시험 지원 코드가 빈도 제한을 넘기는 생성자를 쓰도록 정리하고, 그 뒤에 이 생성자를 없앱니다. RPC-002가 시작 경로에 RPC 통로를 잇기 전에 하기를 권합니다. (RPC-004에서 함, 2026-11-12)
 - `NormalizedEvent`가 출처(`Origin`)에 따라 갈라지는 구조를 정리합니다. 지금은 RPC 이벤트도 LDAP 항목 타입(`LdapEventEntry`)에 두 종류가 함께 가진 값을 옮겨 담고, RPC 원본은 따로 붙이고, 출처 표시로 둘을 나눕니다(BR-36). 지금 consumer는 항목을 그대로 넘기므로 결과는 맞습니다. Phase 6이 RPC 이벤트와 LDAP 이벤트를 다른 Collector로 나눠 보낼 때 항목 타입을 다시 정합니다.
 - `RpcRuntimeStatus`와 `AgentRuntimeStatus`의 겹치는 부분을 하나로 모읍니다. 두 타입은 가동 시간과 처리 수·차단 수를 구하는 코드가 같고, 규칙 수를 어디서 가져오는지만 다릅니다(BR-39, LDAP-002 BR-64). 동작 차이는 없지만 한쪽만 고치면 서로 달라질 수 있습니다. 보호 이벤트에 붙는 상태를 다음에 고치는 변경에서 함께 정리합니다.
 - `RulesetHashWatch`의 RPC 모드와 LDAP 모드를 나눕니다. 지금은 한 타입이 빈도 제한(`RpcLogGate`)이 있는지로 갈라지고, RPC 모드에서는 LDAP용 로그와 해시 표 일부가 쓰이지 않습니다. 동작은 BR-38과 맞습니다(S-76~S-78). 다음에 이 파일을 고칠 때 경고를 남기는 방식을 작은 인터페이스로 나눕니다. 근거는 재확인 2회차 리뷰입니다.
@@ -716,3 +716,5 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 | 2026-11-10 | implemented. 10절 "미룬 정리"에 RulesetHashWatch 모드 나누기 한 줄 추가 | 게이트 PASS 20/20(Core 490, Communication 39, Service 81, Injection 6, Architecture 87, ctest 4/4), 네이티브 전체 릴리스 빌드 성공, 재확인 2회차 리뷰 Blocker 0·Major 0. integration S-58~S-62는 실행하지 않음(실제 Windows 객체와 서비스 계정이 필요해 사람이 테스트 환경에서 실행). 남은 Minor는 10절에 기록 |
 | 2026-11-12 | RPC-003 승인 후속(사실 정정, 상태는 implemented 그대로): 관리 이벤트 `dll_counters`(번호 518)를 BR-24·BR-28·BR-39, 4절 계약 표, 4.4절 키 표와 값 형식, 4.5절 번호 표, 4.7절 `contracts/rpc-event/` id 목록에 더함. 4.4절에 RPC `protection_added`의 첫 문서 전 값(일련번호 0, 빈 해시, 규칙 수 0)을 적고, 10절 "RPC-003" 목록의 `protection_added`·`config_updated` 순서 문장을 고침 | RPC-003 승인(2026-11-12, 사용자 결정): RPC DLL도 누적 수 보고를 보내고(RPC-003 3.14절), 규칙 통로를 열면 첫 문서를 기다리지 않고 후킹함(RPC-003 BR-9·BR-11·BR-76). 에이전트의 적용 판단은 `protection_added`를 쓰지 않아 동작은 바뀌지 않음. 문장은 `artifacts/20-agent-outputs/spec-rpc003.md` 5.3절 |
 | 2026-11-12 | 4.1절 "같음 비교" 문장에 주어(에이전트, BR-6)를 밝히고 DLL은 RPC-003 BR-15의 부분 집합 확인을 한다고 덧붙임(사실 정정, 상태 그대로) | RPC-003 코드 리뷰 Minor: 주어가 없어 DLL도 같음 비교를 해야 한다고 읽힐 수 있었음 |
+| 2026-11-12 | 범위 이동: BR-64와 1절 범위 밖 표의 "시작 경로 연결은 RPC-002" 문장을 RPC-004로 바꿈. AC-30과 S-57을 "서비스 모드가 아닌 호스트는 RPC 통로 객체를 만들지 않는다"로 좁히고, 서비스 모드 호스트의 조립 확인은 RPC-004/S-01·S-06으로 옮김. 10절 RPC-002 목록 두 줄과 미룬 정리의 생성자 제거 줄에 "RPC-004에서 함"을 붙임. 상태는 implemented 그대로 | 사용자 승인(2026-11-12, artifacts/00-input.md): RPC 시작 경로 연결을 RPC-004 한 스펙으로 묶어 주입보다 먼저 진행. RPC-002 3.7절의 "RPC 통로 시작 경로 연결"을 RPC-004로 옮기고, 주입과 조사 작업 연결은 3.7절에 남김 |
+| 2026-11-12 | BR-64 첫 문장을 지난 사실("이 스펙을 구현할 때는 … 넣지 않았습니다")로 고침. 같은 항목 끝 문장("시작 경로 연결은 RPC-004가 합니다")과 섞여 읽히지 않게 함. 상태는 implemented 그대로 | RPC-004 code-reviewer Minor |

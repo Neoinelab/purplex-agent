@@ -45,7 +45,8 @@ internal static class ProtectionPortWiring
 
     public static IPipeStarter CreateWorkStartingPipe(IServiceProvider provider) => new Hosting.WorkStartingPipe(
         provider.GetRequiredService<IPipeStarter>(),
-        provider.GetRequiredService<IBackgroundWork>());
+        provider.GetRequiredService<IBackgroundWork>(),
+        provider.GetRequiredService<ISharedConsumer>());
 
     private static List<PeriodicItem> PeriodicItems(IServiceProvider provider)
     {

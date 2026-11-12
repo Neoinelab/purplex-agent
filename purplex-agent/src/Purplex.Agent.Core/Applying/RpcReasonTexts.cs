@@ -6,7 +6,7 @@ namespace Purplex.Agent.Core.Applying;
 /// <summary>RPC 적용 실패 사유 문구(RPC-001 4.6절). 글자가 상태 응답에 그대로 나간다.</summary>
 internal static class RpcReasonTexts
 {
-    private const string Prefix = "RPC rules not applied by hook: ";
+    internal const string Prefix = "RPC rules not applied by hook: ";
     private const int ListLimit = 5;
 
     public static string NotApplied(string detail) => $"{Prefix}{detail}";
