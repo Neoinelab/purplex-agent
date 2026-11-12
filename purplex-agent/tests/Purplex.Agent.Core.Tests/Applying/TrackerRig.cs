@@ -31,7 +31,7 @@ internal sealed class TrackerRig
 
     public FakeApplyEffects Effects { get; }
 
-    public StatusReasons Reasons { get; } = new();
+    public StatusReasons Reasons { get; } = new(new ListAgentLog());
 
     public ListAgentLog Log { get; } = new();
 

@@ -30,7 +30,7 @@ internal sealed class PathRig
 
     public ListAgentLog Log { get; } = new();
 
-    public StatusReasons Reasons { get; } = new();
+    public StatusReasons Reasons { get; } = new(new ListAgentLog());
 
     public FakeCrashMarkerFile Marker { get; }
 

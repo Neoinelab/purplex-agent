@@ -16,7 +16,7 @@ public sealed class RpcApplyTrackerTests
     private static readonly RpcProcess Dns = new("dns.exe", 3000);
 
     private readonly ListAgentLog _log = new();
-    private readonly StatusReasons _reasons = new();
+    private readonly StatusReasons _reasons = new(new ListAgentLog());
     private readonly RpcApplyTracker _tracker;
 
     public RpcApplyTrackerTests()

@@ -12,7 +12,7 @@ public sealed class AgentRuntimeStatusTests
     private readonly ManualTimeProvider _clock = new();
 
     private ApplyTracker NewTracker() =>
-        new(new FakeApplyEffects(), new ListAgentLog(), new ApplyTrackerOptions { Reasons = new StatusReasons(), Clock = _clock });
+        new(new FakeApplyEffects(), new ListAgentLog(), new ApplyTrackerOptions { Reasons = new StatusReasons(new ListAgentLog()), Clock = _clock });
 
     // Scenario: LDAP-002/S-64 처리 수와 차단 수를 BR-63대로 센다
     [Fact]

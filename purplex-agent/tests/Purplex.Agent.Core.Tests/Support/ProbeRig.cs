@@ -24,7 +24,7 @@ internal sealed class ProbeRig : IAsyncDisposable
 
     public ListAgentLog Log { get; } = new();
 
-    public StatusReasons Reasons { get; } = new();
+    public StatusReasons Reasons { get; } = new(new ListAgentLog());
 
     public FakeProcessInfoPort Port { get; }
 
