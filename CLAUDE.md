@@ -20,6 +20,7 @@
 - **소 변경**(경계 하나, 수십 줄)은 수락 기준 1~3문장 → `/tdd`(실패하는 테스트 → 최소 구현 → 리팩터링). 오타·질문·한 줄 수정은 바로 처리합니다.
 - 테스트에는 시나리오 ID를 붙입니다(C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ `// Scenario: <ID>/S-NN`). 테스트 기대값 변경은 스펙 변경이므로 스펙·시나리오를 먼저 고치고 변경 이력에 남깁니다.
 - 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 확인 권장(위임으로 결정한 항목, 삭제·커밋·설치처럼 사람이 할 일)을 구분합니다.
+- 커밋은 사용자가 요청할 때만 합니다. 커밋한 뒤에는 묻지 않고 그 작업 브랜치를 `develop`에 `git merge --no-ff`로 머지하고, 머지 뒤 게이트를 다시 돌려 보고합니다. 커밋에 넣지 않은 다른 변경은 `git stash push -- <파일>`로 잠시 치웠다가 되돌리고, 충돌이 나면 `git merge --abort` 후 멈춰 알립니다. push와 `main` 머지는 요청할 때만 합니다(`docs/harness-guide.md` 13.5절).
 - 순수 리팩터링은 기존 테스트가 그대로 통과하는지로 검증합니다. 기대값을 바꿔야 한다면 리팩터링이 아니므로 스펙 변경으로 다룹니다.
 - C#·C++ 경계(공유 메모리, 이벤트 NDJSON, 판정 규칙)를 건드리면 양쪽을 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill, 예시는 `contracts/`).
 
@@ -80,3 +81,4 @@
 | 2026-11-11 | `AffectedTargets.ps1`의 `contracts/rpc-injection/` 매핑에서 `purplex-rpc-tests`를 뺌(C# `Purplex.Agent.Core.Tests`만), `Test-RunGates.ps1` 사례 2개. `AGENTS.md` 계약 표·`contracts/README.md`·`cross-boundary-contracts` Skill의 주입 가시성 행을 "에이전트 Core가 쓰고 운영자가 읽음"으로 고침 | RPC-002 승인(가시성 부분): `injection` 출력은 C#만 쓰는데 표와 매핑이 네이티브가 쓰는 예전 구조로 남아 있었음 |
 | 2026-11-11 | `check-spec-trace.ps1`의 시나리오 ID 형식을 `S-\d{2}`에서 `S-\d{2,3}`로, `IntegrationCore.ps1`의 `-Scenario` 형식도 같게 넓힘. `Test-CheckSpecTrace.ps1`에 세 자리 번호 인식·테스트 없음·한 자리와 네 자리 거부 사례 추가 | LDAP-001 시나리오가 S-99까지 차서 새 시나리오 S-100·S-101을 게이트가 인식하지 못함(Phase 2 PRD 점검 후속) |
 | 2026-11-12 | `AffectedTargets.ps1`이 `purplex-hostkit/host/` 변경에 네이티브 테스트를 고르지 않고 hook DLL `purplex-ldap`·`purplex-rpc` 빌드와 clean-room만 고름(`host/`는 모듈과 관계없이 자동 테스트 없음). `check-native-deps.ps1` 설명에 `host/`(`purplex-hostkit/host` 포함)는 Win32·Detours 허용이라 적음(동작은 그대로, `purplex-hostkit/core`는 지금처럼 막음). `Test-RunGates.ps1` 사례 5개, `Test-CheckNativeDeps.ps1` 사례 2개. `AGENTS.md` 저장소 구성의 `purplex-hostkit/`에 `host/`, Tests 표에 `purplex-hostkit/host` 행, `docs/dev/native-rules.md`의 공용 코드 위치 문장 갱신. N1(fault_barrier 가드)은 이미 `purplex-rpc/host`를 검사함을 확인 | RPC-003 승인(2026-11-12) 하네스 후속: LDAP·RPC DLL이 함께 쓰는 Windows 쪽 부품을 `purplex-hostkit/host/` 정적 라이브러리로 옮김(RPC-003 BR-1, 스펙 7절) |
+| 2026-11-13 | 커밋 뒤 `develop` 머지 규칙: 커밋은 요청할 때만, 커밋한 작업 브랜치는 묻지 않고 `develop`에 `--no-ff`로 머지하고 머지 뒤 게이트 재실행(harness-guide 4장 6단계·13.4절 표·13.5절 신설, `AGENTS.md` 검증 절, `feature-dev-orchestrator` 5절, 이 파일 작업 방식). push·`main` 머지·PR은 그대로 요청 때만. AGENTS.md 검증 절과 PRD 16.1절의 "테스트 DC에서 확인한 뒤 합침"을 지움(테스트 DC 확인은 나중에 따로 함) | 사용자 지시("작업이 끝나고 커밋한 후에는 항상 develop에 머지해줘. 하네스에 넣어줘") |

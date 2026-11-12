@@ -232,4 +232,4 @@ cmake --preset msvc-x64 && cmake --build --preset release
 dotnet build purplex-agent/Purplex.Agent.sln
 ```
 
-Phase마다 **독립 브랜치·독립 PR**로 진행하고 테스트 DC에서 확인한 뒤 합칩니다(PRD 16.1절). 안전 방향(fail-open/closed)을 바꾸는 변경은 사람이 승인합니다.
+Phase마다 **독립 브랜치·독립 PR**로 진행합니다. 작업 브랜치는 커밋한 뒤 바로 `develop`에 `--no-ff`로 머지하고 머지 뒤 게이트를 다시 돌립니다(사용자 지시 2026-11-13, `docs/harness-guide.md` 13.5절). 안전 방향(fail-open/closed)을 바꾸는 변경은 사람이 승인합니다.
