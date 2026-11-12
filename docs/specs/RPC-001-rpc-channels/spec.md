@@ -178,7 +178,7 @@ RPC 이벤트 줄은 DLL이 만들고 에이전트가 읽습니다. 만드는 �
 - BR-22: RPC 이벤트 줄의 표기는 LDAP-001 BR-25~27과 BR-29를 따릅니다. 곧 UTF-8 JSON 객체 한 줄 끝에 `\n` 하나, 모든 키를 값이 없어도 정해진 순서로, 해시는 해시 글자로, 잘못된 UTF-8은 U+FFFD로, 줄 하나는 줄바꿈을 포함해 4,194,304바이트까지입니다.
 - BR-23: 일반 이벤트(호출 하나의 판정 결과)는 4.3절의 21개 키를 그 순서로 씁니다. 첫 키 `Operation`의 값은 언제나 `call`입니다(Q4). 에이전트가 관리 이벤트와 일반 이벤트를 같은 방법(`Operation` 값)으로 나누게 하려는 것입니다.
   - 21개는 PRD 7장의 19개 필드에 `Operation`과 `RulesetHash`를 더한 것입니다(M3). `RulesetHash`는 DLL이 판정에 쓴 정책의 해시이고, 에이전트가 BR-38의 해시 확인에 씁니다.
-- BR-24: 관리 이벤트(`protection_added`, `protection_removed`, `config_updated`, `config_rejected`)는 4.4절의 키를 그 순서로 씁니다. LDAP-001 4.4절의 키에 `ProcessID`와 `ProcessName`을 `Action` 바로 뒤에 더한 것입니다(U3, FR-RULE-32b).
+- BR-24: 관리 이벤트(`protection_added`, `protection_removed`, `config_updated`, `config_rejected`, `dll_counters`)는 4.4절의 키를 그 순서로 씁니다. LDAP-001 4.4절과 LDAP-004 4.2절의 키에 `ProcessID`와 `ProcessName`을 `Action` 바로 뒤에 더한 것입니다(U3, FR-RULE-32b). `dll_counters`는 RPC-003 3.14절이 더했습니다.
 - BR-25: 관리 줄을 만드는 코드는 LDAP과 RPC가 한 곳의 코드를 함께 씁니다. 같은 계산을 두 모듈에 복사하면 N2(쌍둥이 파일) 검사에 걸리기 때문입니다. 이렇게 옮겨도 LDAP 관리 줄의 바이트는 한 바이트도 바뀌지 않습니다. `contracts/ldap-event/`의 관리 이벤트 예시가 그대로 통과해야 합니다.
 - BR-26: `ProcessID`는 줄을 만든 프로세스의 번호로 1~4294967295입니다. `ProcessName`은 그 프로세스의 실행 파일 이름이고 폴더 경로는 빼며 대소문자는 그대로 둡니다. 예: `spoolsv.exe`.
 - BR-27: `NativeEventId`는 LDAP-001 BR-38처럼 DLL이 로드될 때마다 1부터 셉니다. RPC DLL은 프로세스마다 하나씩 있으므로 같은 번호가 여러 프로세스에서 나옵니다. 에이전트는 번호가 같다는 이유로 줄을 버리지 않습니다. 이벤트 하나를 가리키는 값은 `ProcessID`, `NativeEventId`, `Timestamp`의 묶음입니다.
@@ -187,9 +187,9 @@ RPC 이벤트 줄은 DLL이 만들고 에이전트가 읽습니다. 만드는 �
 
 - BR-28: 에이전트는 RPC 이벤트 줄을 LDAP-001 BR-48~50처럼 읽습니다. 읽지 못한 줄은 버리고 실패 수를 1 늘리며, 로그에는 줄의 바이트 길이만 남기고 내용은 남기지 않습니다. 경고 문구는 `읽지 못한 이벤트 줄을 버렸습니다 (<n>바이트)`이고, BR-66에 따라 60초에 한 번만 남깁니다. RPC에서 "읽지 못한 줄"은 아래 중 하나입니다.
   - JSON이 깨졌거나 잘못된 UTF-8이 들어 있습니다.
-  - `Operation`이 `call`, `protection_added`, `protection_removed`, `config_updated`, `config_rejected`가 아닙니다. LDAP의 `search` 같은 값도 RPC 파이프에서는 모르는 값입니다.
+  - `Operation`이 `call`, `protection_added`, `protection_removed`, `config_updated`, `config_rejected`, `dll_counters`가 아닙니다. LDAP의 `search` 같은 값도 RPC 파이프에서는 모르는 값입니다.
   - 모든 줄의 필수 키 `Operation`, `ProcessID`, `Action`, `NativeEventId`, `Timestamp` 중 하나가 없습니다.
-  - `call` 줄에 `OpNum`이 없거나, `config_updated`·`config_rejected` 줄에 `ConfigSequence`가 없습니다.
+  - `call` 줄에 `OpNum`이 없거나, `config_updated`·`config_rejected` 줄에 `ConfigSequence`가 없거나, `dll_counters` 줄에 `ConnectionsDropped`·`EventsLost`·`OtherLost`·`DiagnosticsLost`·`FaultsCaught` 중 하나가 없거나 0 이상의 정수가 아닙니다(RPC-003 BR-74).
   - `ProcessID`가 1~4294967295 정수가 아니거나, `OpNum`이 0~65535 정수가 아니거나, `AuthnLevel`·`AuthnSvc`가 정수가 아니거나, 그 밖의 값의 JSON 형식이 4.3·4.4절과 다릅니다.
   - 표에 없는 키는 무시합니다. 그래서 DLL이 새 키를 더해도 에이전트가 줄을 버리지 않습니다.
 - BR-29: 에이전트는 RPC 이벤트 파이프 서버를 `RpcPipeMaxInstances`개(기본 32) 엽니다(FR-RPC-07). 서버마다 같은 이름의 인스턴스 하나를 최대 인스턴스 수 `RpcPipeMaxInstances`로 만듭니다. LDAP 파이프는 지금처럼 1개입니다.
@@ -233,7 +233,7 @@ LDAP 파이프 서버 1개 ─ (LDAP-001 3.16절) ──────────
   - 이 "해시마다 60초" 규칙에 더해, 해시 확인 경고 종류 전체도 BR-66의 60초 제한을 받습니다(Q19). 곧 해시가 무엇이든 해시 확인 경고는 60초에 한 줄이고, 그 사이에 남기지 않은 건수는 다음 경고 끝에 ` (앞선 60초 동안 <n>건 더)`로 붙습니다. 남기지 않은 건수에는 같은 해시와 다른 해시를 모두 셉니다.
   - 이렇게 바꾸는 이유는 해시를 기억하는 표가 끝없이 커지지 않게 하려는 것입니다. "해시마다 60초"만 있으면, 줄마다 다른 `RulesetHash`를 보내는 서비스 때문에 줄마다 경고가 남고 60초 안에 본 해시를 모두 기억해야 합니다. 에이전트는 실제로 경고를 남긴 해시만 표에 넣습니다. 종류 제한 때문에 경고는 60초에 한 줄이므로, 표에는 60초 안에 많아야 한 개만 들어갑니다.
   - 예: 서로 다른 해시 3개가 0초, 10초, 20초에 오고 61초에 네 번째 해시가 오면 경고는 0초와 61초에 두 줄 남고, 61초의 경고는 ` (앞선 60초 동안 2건 더)`로 끝납니다.
-- BR-39: RPC `protection_added`와 `protection_removed`에는 LDAP-001 BR-85처럼 규칙 수, 가동 시간(초), 처리 수, 차단 수를 첨부합니다. 규칙 수는 현재 RPC 문서의 규칙 수입니다. 처리 수와 차단 수는 처리량 제한을 통과한 RPC 일반 이벤트만 셉니다(FR-HEALTH-04). LDAP 이벤트는 세지 않습니다.
+- BR-39: RPC `protection_added`와 `protection_removed`에는 LDAP-001 BR-85처럼 규칙 수, 가동 시간(초), 처리 수, 차단 수를 첨부합니다. 규칙 수는 현재 RPC 문서의 규칙 수입니다. 처리 수와 차단 수는 처리량 제한을 통과한 RPC 일반 이벤트만 셉니다(FR-HEALTH-04). LDAP 이벤트는 세지 않습니다. `dll_counters`(RPC-003 BR-74)에는 아무것도 첨부하지 않고, 적용 보고로도 다루지 않습니다.
 - BR-40: 에이전트는 RPC 이벤트를 `recent-events.jsonl`에 쓰지 않습니다(Q2). FR-PIPE-12가 최근 LDAP 이벤트만 정하고, RPC 이벤트는 여러 프로세스에서 많이 와 2,000줄이 금방 RPC로 채워지기 때문입니다.
 - BR-41: RPC 수신 버퍼가 가득 차면 에이전트는 새 이벤트를 버리고 실패 수를 1 늘리고 RPC "가득 참" 표시를 켭니다. 적재량이 용량의 90% 아래로 내려가면 끕니다(LDAP-001 BR-80과 같은 규칙). 이 표시는 LDAP의 표시와 따로 있습니다. 나중에 상태 계산이 이 표시로 `RPC Queue full 상태로 데이터 전송 불가`를 만듭니다(FR-HEALTH-02).
 
@@ -391,7 +391,7 @@ RPC 이벤트 파이프에는 SYSTEM이 아닌 서비스도 접속해 줄을 보
 | 변경 알림 `Global\PurplexRpcRulesChanged` | `purplex-agent/src/Purplex.Agent.Communication/SharedMemory/` | RPC-003의 `purplex-rpc/host/` | 신설 |
 | RPC 문서(정규화 `RpcRuleSet`) | `purplex-rules/core`의 정규화 ← `purplex-agent/src/Purplex.Agent.Infrastructure/Rules/`의 바인딩 | `purplex-rules/core`의 `purplex_rules_policy_compile`(kind 2) | 기존 ABI 그대로. 새 함수 없음 |
 | RPC 이벤트 줄(4.3절) | `purplex-rpc/core/`의 이벤트 줄 코드 | `purplex-agent/src/Purplex.Agent.Core/Events/`의 RPC 줄 읽기 | 신설 |
-| RPC 관리 이벤트·적용 보고(4.4절) | `purplex-hostkit/core/`의 관리 줄 코드(BR-25) | `purplex-agent/src/Purplex.Agent.Core/`의 RPC 적용 판단 | 신설 |
+| RPC 관리 이벤트·적용 보고(4.4절) | `purplex-hostkit/core/`의 관리 줄 코드(BR-25) | `purplex-agent/src/Purplex.Agent.Core/`의 RPC 적용 판단. `dll_counters`는 RPC 줄 읽기와 RPC 이벤트 처리(RPC-003 BR-74·BR-75) | 신설. `dll_counters`는 RPC-003이 더함 |
 | 바인딩 문자열 → 판정 입력(4.2절) | RPC-003의 `purplex-rpc/host/`가 OS 값을 넘김 | `purplex-rpc/core/`가 `PurplexRulesRpcCall`을 채움 | 신설(네이티브 안) |
 | RPC 이벤트 번호(4.5절) | `purplex-agent/src/Purplex.Agent.Core/Events/` | Phase 6의 Collector 변환 | 신설 |
 | 상태 사유 문구(4.6절) | `purplex-agent/src/Purplex.Agent.Core/Applying/` | 운영자, 포털(하트비트) | 추가. 줄에서 온 글자는 BR-67로 다듬음 |
@@ -408,7 +408,7 @@ RPC 이벤트 파이프에는 SYSTEM이 아닌 서비스도 접속해 줄을 보
 | 이벤트 파이프 | `\\.\pipe\PurplexRpcEvents` | 같음 | 같은 두 주체: `0x00120082`(데이터 쓰기 `0x2` + 속성 읽기 `0x80` + 보안 정보 읽기 `0x20000` + 기다리기 `0x100000`) | 같음 |
 
 - 전체 권한의 판단은 LDAP-001과 같습니다(`GENERIC_ALL`이 있거나 표준 필수 권한 `0x000F0000`이 모두 있음).
-- 읽기 주체의 권한 값은 같음 비교입니다(BR-6). 예를 들어 파이프 읽기 주체에 `0x00120116`(쓰기 일반 권한, 인스턴스 만들기 `0x4` 포함)이 있으면 다릅니다.
+- 에이전트가 먼저 있던 객체를 확인할 때(BR-6) 읽기 주체의 권한 값은 같음 비교입니다. DLL은 읽기 전에 이 값 밖의 권한이 없는지만 봅니다(RPC-003 BR-15). 예를 들어 파이프 읽기 주체에 `0x00120116`(쓰기 일반 권한, 인스턴스 만들기 `0x4` 포함)이 있으면 다릅니다.
 - 파이프는 바이트 모드이고 에이전트 쪽은 읽기 방향입니다(LDAP-001 BR-45). 최대 인스턴스 수는 `RpcPipeMaxInstances`입니다(BR-29).
 
 ### 4.2 바인딩 문자열 나누기 예
@@ -469,10 +469,12 @@ RPC 이벤트 파이프에는 SYSTEM이 아닌 서비스도 접속해 줄을 보
 | `config_updated` | 위와 같음 |
 | `config_rejected` | `Operation`, `User`, `Action`, `ProcessID`, `ProcessName`, `ConfigSequence`, `DocumentHash`, `Reason`, `NativeEventId`, `Timestamp` |
 | `protection_removed` | `Operation`, `User`, `Action`, `ProcessID`, `ProcessName`, `Reason`, `NativeEventId`, `Timestamp` |
+| `dll_counters` | `Operation`, `User`, `Action`, `ProcessID`, `ProcessName`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `NativeEventId`, `Timestamp` |
 
 - `User`는 `"SYSTEM"`, `Action`은 `"Allowed"`입니다(LDAP-001 BR-30). RPC DLL이 SYSTEM이 아닌 계정으로 돌아도 이 값은 같습니다. 보낸 프로세스는 `ProcessID`·`ProcessName`이 알려 줍니다.
-- `ProcessID`, `ConfigSequence`, `RuleCount`는 숫자, `DocumentHash`와 `RulesetHash`는 해시 글자, 나머지는 문자열입니다.
+- `ProcessID`, `ConfigSequence`, `RuleCount`와 `dll_counters`의 다섯 값(`ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, 0 이상의 정수)은 숫자, `DocumentHash`와 `RulesetHash`는 해시 글자, 나머지는 문자열입니다.
 - RPC 문서는 규칙 묶음 그 자체이므로 정상이면 `DocumentHash`와 `RulesetHash`가 같습니다(BR-9).
+- RPC DLL은 첫 문서를 적용하기 전에 `protection_added`를 보내므로, 그 줄의 `ConfigSequence`는 0, `DocumentHash`와 `RulesetHash`는 `""`, `RuleCount`는 0입니다(RPC-003 BR-11). 에이전트의 적용 판단은 `protection_added`를 쓰지 않으므로 이 값은 적용 집합과 상태 사유에 영향이 없습니다.
 
 ### 4.5 RPC 이벤트 번호 — 승인 지점
 
@@ -483,6 +485,7 @@ RPC 이벤트 파이프에는 SYSTEM이 아닌 서비스도 접속해 줄을 보
 | `protection_removed` | 515 | `PROTECTION_REMOVED` |
 | `config_updated` | 516 | `CONFIG_UPDATED` |
 | `config_rejected` | 517 | `CONFIG_REJECTED` |
+| `dll_counters` | 518 | `DLL_COUNTERS` |
 
 Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합니다(11절).
 
@@ -520,7 +523,7 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 
 | 폴더 | 파일 | 쓰는 쪽 테스트 | 읽는 쪽 테스트 |
 | --- | --- | --- | --- |
-| `contracts/rpc-event/` | `<id>.jsonl`, `<id>.fields.tsv`. id는 `call-blocked-tcp`(DCSync, IPv4), `call-allowed-np`(named pipe, IP 모름), `call-ipv6`, `call-minimal`(필수 키만 값이 있고 나머지는 "없을 때" 값), `protection-added`, `protection-removed`, `config-updated`, `config-rejected`, `escape`(역슬래시·따옴표·제어 문자·한글이 든 `ProcessName`·`ClientName`) | `purplex-rpc-tests` | `Purplex.Agent.Core.Tests` |
+| `contracts/rpc-event/` | `<id>.jsonl`, `<id>.fields.tsv`. id는 `call-blocked-tcp`(DCSync, IPv4), `call-allowed-np`(named pipe, IP 모름), `call-ipv6`, `call-minimal`(필수 키만 값이 있고 나머지는 "없을 때" 값), `protection-added`, `protection-removed`, `config-updated`, `config-rejected`, `dll-counters`(RPC-003 4.3절), `escape`(역슬래시·따옴표·제어 문자·한글이 든 `ProcessName`·`ClientName`) | `purplex-rpc-tests` | `Purplex.Agent.Core.Tests` |
 | `contracts/shared-rule-memory/` | `rpc-seq1.hex`(문서 `contracts/rules/appendix-b/b2-1.canonical.json`의 바이트를 끝 줄바꿈 없이 일련번호 1로 처음 쓴 직후의 머리말 128바이트. 확인 주기 1, 줄 상한 8192) | `Purplex.Agent.Core.Tests`(같은 문서를 바이트 배열에 써서 비교) | `purplex-rpc-tests`(읽고 kind 2로 컴파일해 해시가 `b2-1.hash`와 같은지 봄) |
 
 - `.fields.tsv`의 표기는 `contracts/README.md`의 `ldap-event/` 규칙과 같습니다. 숫자 `-1`은 그대로 적습니다.
@@ -661,7 +664,7 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 
 - RPC DLL은 공유 메모리를 `0x00020004`, 변경 알림을 `0x00120000`, 파이프를 `0x00120082` 안의 권한으로 엽니다(BR-8). `GENERIC_WRITE`로 파이프를 열지 않습니다.
 - RPC DLL은 파이프 서버가 에이전트인지 확인합니다(M14의 파이프 서버 신뢰 확인). 에이전트보다 먼저 만들어진 가짜 파이프는 BR-4의 권한으로는 막을 수 없기 때문입니다.
-- RPC DLL은 공유 메모리 읽기를 `purplex-hostkit/core/shared_rule_header.*`로 하고, 거부 이유 문구는 LDAP-001 BR-11과 같습니다. 첫 문서에도 `protection_added` 바로 뒤에 `config_updated`를 보냅니다(LDAP-001 BR-33).
+- RPC DLL은 공유 메모리 읽기를 `purplex-hostkit/core/shared_rule_header.*`로 하고, 거부 이유 문구는 LDAP-001 BR-11과 같습니다. RPC DLL은 규칙 통로를 열면 첫 문서를 기다리지 않고 후킹한 뒤 `protection_added`(일련번호 0, 빈 해시)를 보내고, 첫 문서를 적용하면 `config_updated`를 보냅니다. LDAP과 달리 두 줄 사이에 규칙 없음 상태의 일반 이벤트가 올 수 있습니다(RPC-003 BR-9·BR-11·BR-76).
 - 호출마다 바인딩 문자열, 상대 주소(종류·바이트·포트), 인터페이스 GUID, opnum을 OS에서 얻어 3.4절의 코드에 넘기고, 그 결과로 판정 입력과 이벤트 줄을 만듭니다. `FunctionName`, `ClientName`, `AuthnLevel`, `AuthnSvc`, `DestAddress`, `DstPort`, `ClientSID`의 값 출처를 정합니다.
 - `ncalrpc`를 판정 없이 넘기는 결정(M12)은 BR-15의 프로토콜 이름으로 합니다.
 - RPC DLL 안 이벤트 큐의 바이트 상한을 RPC에서 줄일지 정합니다(Q6).
@@ -711,3 +714,5 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 | 2026-11-10 | 리뷰 Major 2 반영. 3.12절 신설: BR-66(RPC 입력 때문에 생기는 로그를 종류 9개마다 60초에 한 번만 남기고, 남기지 않은 수를 ` (앞선 60초 동안 <n>건 더)`로 붙임. 실패 수·집합·사유는 제한하지 않음), BR-67(줄에서 온 `Reason`·`ProcessName`·`RulesetHash`의 제어 문자 U+0000~U+001F·U+007F를 `\uXXXX`로 바꾸고 256 코드 단위를 넘으면 잘라 `…`를 붙임. 서로게이트 쌍과 바꾼 `\uXXXX` 6글자는 가운데에서 자르지 않음). BR-28·30·31·33·38·54·55, 3.9절 머리말, 4절 표, 4.6절, 5절 보안·비밀, 1절 목표·범위 밖, 2절 용어, 7·8·10절에 연결. AC-31·AC-32, S-63~S-76, Q17~Q20 추가. 리뷰 Major 1 반영: 11절 표대로 PRD를 고치고 11절 머리말을 "반영했습니다"로 바꾸고 한 행을 더함. 상태는 approved 그대로 | 사용자 위임(2026-11-04)으로 메인 세션이 결정(2026-11-10, 근거: `artifacts/final/review-report.md` Major 2). RPC 파이프에는 `NT SERVICE\ALL SERVICES`도 줄을 보낼 수 있어, 줄마다 남는 로그가 DC 디스크를 채우고 `Reason`의 제어 문자와 길이가 가짜 로그 줄과 긴 상태 사유를 만들 수 있음. LDAP 파이프는 SYSTEM만 쓰므로 LDAP 동작은 바꾸지 않음. 리뷰가 예로 든 `Reason` 상한 512바이트 대신 256 코드 단위로 정함. 결정: Q17(적용 정보 로그도 제한)·Q18(관리 버퍼 넘침 오류도 제한)은 권장안 그대로. Q19는 권장안을 채택해 BR-38의 "해시마다 60초"에 종류 단위 60초 제한을 더함(BR-66 표에 "해시 확인" 행, S-76). 줄마다 해시를 바꾸면 줄마다 경고가 남고 해시를 기억하는 표가 끝없이 커지는 경로를 막기 위함. Q20(로그 파일 크기·보관 상한)은 AGT-001 후속으로 넘김. 자르는 자리: 바꾼 `\uXXXX` 6글자의 가운데에서 자르면 로그를 읽는 사람이 `\u00` 같은 반쪽 글자를 보게 되므로, 서로게이트 쌍과 같은 방식으로 그 `\` 앞에서 자름(예 `x×252`, 줄바꿈, `y` → `x×252…`). 기존 시나리오 S-20·S-22·S-23·S-30·S-44·S-47은 예마다 첫 로그만 보므로 새 규칙과 맞아 고치지 않음 |
 | 2026-11-10 | 재확인 1회차 리뷰 Major(RulesetHashWatch RPC 모드가 BR-38과 다름 — 경고 전 해시를 표에 넣고 같은 해시 반복을 세지 않음)를 잡는 S-77·S-78, 조립 확인 S-79 추가, 미룬 항목 10절 기록. 사용자 위임으로 메인 세션 결정. 바꾼 곳: AC-31에 세 가지 확인과 S-77~S-79 연결, 7절 담당 표(core-engineer 행에 S-77·S-78, adapter-engineer의 조립 행 S-79 신설), 10절에 "이 스펙의 코드에서 미룬 정리" 3개와 "하네스 후속" 1개. BR-38 본문과 상태 approved는 그대로 | 근거: `artifacts/final/review-report.md`의 Major, Minor(조립 테스트 없음), Minor(미룬 세 가지 기록 없음). BR-38은 이미 "실제로 경고를 남긴 해시만 표에 넣어 60초 안에 많아야 한 개", "남기지 않은 건수에는 같은 해시와 다른 해시를 모두 셈"을 적고 있어 규칙은 바꾸지 않고, 구현이 이 두 문장을 어기면 실패하는 시나리오만 더함. S-76은 서로 다른 해시의 로그 줄 수만 보므로 이 결함을 잡지 못했음. S-79는 조립 한 곳이 제한 없는 로그를 넘겨도 모든 테스트가 통과하던 빈틈을 막음. 기존 Service.Tests의 분리 확인(`NotSame`)은 S-57이 아니라 S-79를 가리키는 것이 맞음. 하네스 후속은 게이트 `build`가 hook DLL을 빌드하지 않아 C2668 빌드 실패를 놓친 일 |
 | 2026-11-10 | implemented. 10절 "미룬 정리"에 RulesetHashWatch 모드 나누기 한 줄 추가 | 게이트 PASS 20/20(Core 490, Communication 39, Service 81, Injection 6, Architecture 87, ctest 4/4), 네이티브 전체 릴리스 빌드 성공, 재확인 2회차 리뷰 Blocker 0·Major 0. integration S-58~S-62는 실행하지 않음(실제 Windows 객체와 서비스 계정이 필요해 사람이 테스트 환경에서 실행). 남은 Minor는 10절에 기록 |
+| 2026-11-12 | RPC-003 승인 후속(사실 정정, 상태는 implemented 그대로): 관리 이벤트 `dll_counters`(번호 518)를 BR-24·BR-28·BR-39, 4절 계약 표, 4.4절 키 표와 값 형식, 4.5절 번호 표, 4.7절 `contracts/rpc-event/` id 목록에 더함. 4.4절에 RPC `protection_added`의 첫 문서 전 값(일련번호 0, 빈 해시, 규칙 수 0)을 적고, 10절 "RPC-003" 목록의 `protection_added`·`config_updated` 순서 문장을 고침 | RPC-003 승인(2026-11-12, 사용자 결정): RPC DLL도 누적 수 보고를 보내고(RPC-003 3.14절), 규칙 통로를 열면 첫 문서를 기다리지 않고 후킹함(RPC-003 BR-9·BR-11·BR-76). 에이전트의 적용 판단은 `protection_added`를 쓰지 않아 동작은 바뀌지 않음. 문장은 `artifacts/20-agent-outputs/spec-rpc003.md` 5.3절 |
+| 2026-11-12 | 4.1절 "같음 비교" 문장에 주어(에이전트, BR-6)를 밝히고 DLL은 RPC-003 BR-15의 부분 집합 확인을 한다고 덧붙임(사실 정정, 상태 그대로) | RPC-003 코드 리뷰 Minor: 주어가 없어 DLL도 같음 비교를 해야 한다고 읽힐 수 있었음 |

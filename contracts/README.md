@@ -8,6 +8,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `rules/` | 규칙 JSON 문서(검증·정규화). PRD 부록 B 예시 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests` |
 | `ldap-event/` | LDAP 이벤트 NDJSON 한 줄(일반 이벤트의 `InputLimit` 칸, 관리 이벤트 `dll_counters` 포함) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
 | `rpc-event/` | RPC 이벤트 NDJSON 한 줄. 예시마다 `<id>.jsonl`(줄)과 `<id>.fields.tsv`(키와 값 표) 두 파일입니다 | `purplex-rpc-tests`(일반 이벤트는 `purplex-rpc/core`, 관리 이벤트는 `purplex-hostkit/core`의 코드) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
+| `rpc-event/dll-counters.*` | RPC 관리 이벤트 `dll_counters`(누적 유실·오류 수, 프로세스 정보 포함, RPC-003 4.2·4.3절). 위 `rpc-event/` 설명과 같은 규칙입니다 | `purplex-rpc-tests`(줄 만들기는 `purplex-hostkit/core`) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼. LDAP은 `sample-seq*.hex`, RPC는 `rpc-seq1.hex`(문서는 `rules/appendix-b/b2-1.canonical.json`) | `Purplex.Agent.Core.Tests`(C# 쓰기) | `purplex-hostkit-tests`(읽기, LDAP·RPC가 같은 헤더를 컴파일), RPC 예시는 `purplex-rpc-tests`도 읽고 정책 해시를 확인 |
 | `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-rules-tests`(ABI로 만들기), `Purplex.Agent.Core.Tests`(P/Invoke로 만들기) | `purplex-rules-tests`(해석) |
 | `rpc-injection/` | `purplex-agent injection` 출력(RPC-002 4.2·4.3절) | `Purplex.Agent.Core.Tests`(출력 형식) | 운영자·모니터링 스크립트(코드 없음) |

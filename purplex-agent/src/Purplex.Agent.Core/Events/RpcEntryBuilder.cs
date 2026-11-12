@@ -17,6 +17,7 @@ internal static class RpcEntryBuilder
             throw new JsonException("RPC 파이프에서 모르는 Operation 또는 Action");
         }
 
+        var counters = operation == "dll_counters";
         return new RpcEventEntry
         {
             Operation = operation,
@@ -45,6 +46,11 @@ internal static class RpcEntryBuilder
             ConfigSequence = SequenceOf(operation, fields),
             RuleCount = (int)fields.Number("RuleCount"),
             Reason = fields.Text("Reason"),
+            ConnectionsDropped = counters ? fields.RequiredCount("ConnectionsDropped") : 0,
+            EventsLost = counters ? fields.RequiredCount("EventsLost") : 0,
+            OtherLost = counters ? fields.RequiredCount("OtherLost") : 0,
+            DiagnosticsLost = counters ? fields.RequiredCount("DiagnosticsLost") : 0,
+            FaultsCaught = counters ? fields.RequiredCount("FaultsCaught") : 0,
         };
     }
 

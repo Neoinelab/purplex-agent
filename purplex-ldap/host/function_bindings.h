@@ -47,11 +47,8 @@ struct FunctionBindings {
 };
 
 bool bind_functions(FunctionBindings& bindings, const PurplexRulesHookOffsets& offsets);
-bool supported_hook_build();
 bool update_hooks(FunctionBindings& bindings, bool attach, std::vector<KernelResource>* pending = nullptr);
 bool thread_left_module(HANDLE thread, HMODULE module);
-// 크기를 읽지 못하면 빈 범위({0, 0})다.
-ModuleRange module_range(HMODULE module);
 // 작업 스레드를 뺀 모든 스레드의 명령 위치가 DLL 밖인 목록을 한 번 찍을 때까지 10ms마다 다시 찍는다(LDAP-004 BR-22 6번).
 void wait_until_threads_leave(HMODULE module);
 

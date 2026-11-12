@@ -1,0 +1,36 @@
+// 후킹을 확정한 뒤 규칙 받기 스레드가 한 주기마다 하는 일입니다(RPC-003 BR-17, BR-72, BR-77).
+#pragma once
+
+#include <cstdint>
+
+#include "counter_change.h"
+#include "protection_state.h"
+#include "rule_intake.h"
+#include "shared_rule_header.h"
+
+namespace purplex_rpc {
+
+struct WorkerStep {
+    std::int64_t next_wait_ms;
+    // 후킹 뒤에는 DLL을 내리지 않으므로 언제나 false입니다(BR-77). 호스트가 같은 모양을 쓰려고 둡니다.
+    bool stop_requested;
+};
+
+class ProtectionWorker {
+  public:
+    ProtectionWorker(ProtectionState& state, std::int64_t protection_added_ms) :
+        state_(state),
+        intake_(state),
+        counters_(protection_added_ms) {}
+
+    WorkerStep step(std::int64_t now_ms, const purplex_hostkit::MemoryWindow& window);
+
+  private:
+    void report_counters(std::int64_t now_ms);
+
+    ProtectionState& state_;
+    RuleIntake intake_;
+    CounterChangeSchedule counters_;
+};
+
+} // namespace purplex_rpc

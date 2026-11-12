@@ -8,13 +8,6 @@ namespace { std::atomic<HostRuntime*> kRuntime{nullptr}; }
 HostRuntime& runtime() { return *kRuntime.load(std::memory_order_acquire); }
 void set_runtime(HostRuntime* state) { kRuntime.store(state, std::memory_order_release); }
 
-std::int64_t WindowsUnixClock::now_unix_ms() const {
-    FILETIME time{};
-    GetSystemTimeAsFileTime(&time);
-    ULARGE_INTEGER value{};
-    value.LowPart = time.dwLowDateTime; value.HighPart = time.dwHighDateTime;
-    return static_cast<std::int64_t>(value.QuadPart / 10000 - 11644473600000ULL);
-}
 HostRuntime::HostRuntime() : policy(readers), names(readers, ticks), stamps(clock), events(purplex_hostkit::EventQueueLimits{}) {
     sender_wake.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     if (!sender_wake) { throw std::runtime_error("이벤트 전송 깨우기를 준비하지 못했습니다"); }
@@ -29,7 +22,7 @@ void HostRuntime::management(ManagementEvent event) {
     else { events.push_management(line); SetEvent(sender_wake.get()); }
 }
 void HostRuntime::announce_removal(std::string_view reason) {
-    for (const auto& line : build_removal_lines(counters(), reason, stamps)) {
+    for (const auto& line : purplex_hostkit::build_removal_lines(counters(), reason, stamps)) {
         if (line.empty()) { count_lost(); }
         else { events.push_management(line); }
     }

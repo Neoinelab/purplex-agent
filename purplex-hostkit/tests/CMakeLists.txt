@@ -9,6 +9,8 @@ add_executable(purplex-hostkit-tests
     event_queue_tests.cpp
     event_stamp_retry_tests.cpp
     fault_barrier_tests.cpp
+    trust_judgement_tests.cpp
+    removal_report_tests.cpp
 )
 target_link_libraries(purplex-hostkit-tests PRIVATE purplex-hostkit)
 

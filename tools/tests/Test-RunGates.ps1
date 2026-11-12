@@ -81,12 +81,19 @@ $t = Targets 'purplex-ldap/host/entry.cpp'
 Assert-Set $t.NativeBuilds @('purplex-ldap') 'host/ 만 바뀌면 라이브러리 빌드만(자동 테스트 없음)'
 Assert-Set $t.NativeTests @() 'host/ 만 바뀌면 테스트 대상 없음'
 Assert-Set (Targets 'purplex-rpc/host/rpc_module.cpp').NativeBuilds @('purplex-rpc') 'rpc host/ 변경은 purplex-rpc DLL 빌드'
+# purplex-hostkit/host: 두 hook DLL 이 함께 링크하는 Win32 부품. 자동 테스트 없이 두 DLL 빌드와 clean-room(RPC-003 하네스 후속).
+$t = Targets 'purplex-hostkit/host/event_sender.cpp'
+Assert-Set $t.NativeBuilds @('purplex-ldap', 'purplex-rpc') 'hostkit host/ 변경은 두 hook DLL 빌드'
+Assert-Set $t.NativeTests @() 'hostkit host/ 만 바뀌면 테스트 대상 없음'
+Assert-Set $t.CleanroomFiles @('purplex-hostkit/host/event_sender.cpp') 'hostkit host/ 파일은 clean-room 대상'
+Assert-Set $t.ScriptChecks @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1') 'hostkit host/ 소스도 설계·의존·인코딩 검사'
 
 # hook DLL 빌드: ctest 는 host/ 를 컴파일하지 않으므로, DLL 이 링크하는 core 가 바뀌면 DLL 도 빌드합니다(RPC-001 하네스 후속).
 $hookRows = @(
 	@('purplex-ldap/core/event_line.h', @('purplex-ldap')),
 	@('purplex-rpc/core/policy_index.cpp', @('purplex-rpc')),
 	@('purplex-hostkit/core/event_queue.h', @('purplex-ldap', 'purplex-rpc')),
+	@('purplex-hostkit/host/detour_transaction.h', @('purplex-ldap', 'purplex-rpc')),
 	@('purplex-rules/core/rule_reader.cpp', @('purplex-ldap', 'purplex-rpc')),
 	@('purplex-ldap/CMakeLists.txt', @('purplex-ldap')),
 	@('purplex-ldap/detours.cmake', @('purplex-ldap')),

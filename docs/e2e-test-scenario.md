@@ -76,9 +76,9 @@
 
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| RPC-003/S-03 | 시작·LSASS 주입 안정성 | 공용 host 부품으로 다시 빌드한 Release LDAP DLL을 설치하고 LDAP-003의 S-01·S-03·S-08 절차를 다시 실행합니다 | 세 시험 결과가 LDAP-003의 기대 결과와 같고 LSASS 크래시는 0회입니다 |
-| RPC-003/S-07 | 시작·주입 안정성 | RPC 공유 메모리를 지운 상태와 Debug DLL 상태에서 각각 시험용 서비스 프로세스에 주입합니다 | 첫 규칙이 없으면 25초 뒤 사유 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`의 protection_removed, Debug DLL이면 Release DLL을 쓰라는 사유의 protection_removed가 옵니다. 프로세스는 계속 돌고 DLL은 빠집니다 |
-| RPC-003/S-08 | 이벤트 파이프라인 | 규칙 문서가 있는 상태에서 spoolsv.exe에 주입합니다 | 첫 이벤트는 protection_added, 다음은 같은 일련번호의 config_updated이고 둘 다 spoolsv.exe의 ProcessID·ProcessName을 담습니다. 그 전에는 일반 이벤트가 없습니다 |
+| RPC-003/S-03 | 시작·LSASS 주입 안정성 | 공용 host 부품으로 다시 빌드한 Release LDAP DLL을 설치하고 LDAP-003의 S-01·S-03·S-08 절차와 LDAP-004의 S-19·S-27 절차를 다시 실행합니다 | 다섯 시험 결과가 각 스펙의 기대 결과와 같고 LSASS 크래시는 0회입니다 |
+| RPC-003/S-07 | 시작·주입 안정성 | RPC 규칙 통로(공유 메모리와 변경 알림)가 없는 상태와 Debug DLL 상태에서 각각 시험용 서비스 프로세스에 주입합니다 | 규칙 통로가 없으면 25초 뒤 사유 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`의 protection_removed, Debug DLL이면 Release DLL을 쓰라는 사유의 protection_removed가 옵니다. 프로세스는 계속 돌고 DLL은 빠집니다 |
+| RPC-003/S-08 | 이벤트 파이프라인 | 규칙 문서가 있는 상태에서 spoolsv.exe에 주입합니다 | 첫 이벤트는 ConfigSequence 0, DocumentHash `""`, RulesetHash `""`, RuleCount 0인 protection_added이고, 그 뒤 현재 문서의 일련번호와 해시를 담은 config_updated가 옵니다. 둘 다 spoolsv.exe의 ProcessID·ProcessName을 담습니다. protection_added 전에는 일반 이벤트가 없고, 두 이벤트 사이의 일반 이벤트는 Action Allowed, RulesetHash `""`입니다 |
 | RPC-003/S-15 | 실제 트래픽 판정 | WS2022·WS2016 각각에서 verbose 규칙을 두고 NdrServerCall2를 쓰는 인터페이스를 원격으로 부릅니다 | 건너뛴 진입점 출력이 없고 protection_added가 오며 그 호출도 이벤트 하나로 기록됩니다 |
 | RPC-003/S-26 | 실제 트래픽 판정 | 원격 레지스트리 인터페이스에 audit block 규칙과 protocol ncalrpc block 규칙을 두고, DC 안에서 로컬로, 다른 컴퓨터에서 원격으로 부릅니다 | 로컬 호출은 성공하고 이벤트가 없습니다. 원격 호출은 접근 거부를 받고 Blocked 이벤트가 하나 남습니다 |
 | RPC-003/S-32 | 실제 트래픽 판정 | PRD B.2.2 규칙을 적용하고 DC가 아닌 컴퓨터에서 DCSync 도구로 계정 복제를 요청합니다 | 도구는 접근 거부(5)로 실패하고, 이벤트는 DRSUAPI UUID·OpNum 3·Blocked·규칙 이름을 담습니다. 다른 DC와의 복제는 계속 됩니다 |
@@ -90,6 +90,8 @@
 | RPC-003/S-41 | 시작·LSASS 주입 안정성 | WS2022·WS2016에서 LDAP DLL 먼저, RPC DLL 먼저 두 순서로 주입하고 허용·차단을 실행하며 다섯 번 재부팅합니다 | 두 DLL 모두 protection_added·config_updated를 보내고 판정이 규칙과 같으며 LSASS 크래시는 0회입니다 |
 | RPC-003/S-42 | 시작·주입 안정성 | 32비트 RPC 프로세스와 PPL 프로세스가 도는 상태에서 에이전트를 시작하고 한 조사 주기 뒤 injection 명령을 실행합니다 | x64 RPC 프로세스는 injected, 32비트는 wow64, PPL은 protected로 세고, injected 프로세스마다 config_updated가 도착합니다 |
 | RPC-003/S-43 | 운영 기능 | RPC DLL이 든 Print Spooler 서비스를 멈췄다가 다시 시작합니다 | 서비스가 시간 안에 멈추고 Windows 오류 보고가 없으며, 다시 시작한 프로세스는 RPC-002 규칙대로 주입됩니다 |
+| RPC-003/S-48 | 장애 내성 | PRD B.2.2 규칙으로 RPC 보호가 도는 상태에서 에이전트 서비스를 멈추고 10분 기다린 뒤, DC가 아닌 컴퓨터에서 DCSync 도구로 계정 복제를 요청합니다 | lsass.exe와 spoolsv.exe의 모듈 목록에 purplex-rpc.dll이 그대로 있고, DCSync는 접근 거부(5)로 실패합니다. 두 프로세스는 계속 돌고 Windows 오류 보고가 없습니다 |
+| RPC-003/S-56 | 누적 수 보고와 경고 | 1) 설정 `RpcNativeEventQueueMaxLines`를 1로 두고 spoolsv.exe의 인터페이스에 audit 규칙을 켭니다. 2) 에이전트 서비스를 멈춘 채 다른 컴퓨터에서 그 인터페이스를 5번 부릅니다. 3) 서비스를 다시 시작하고 2분 기다립니다 | 에이전트 로그에 `RPC DLL의 유실·오류 수가 늘었습니다 (프로세스 spoolsv.exe(`로 시작하는 WRN 줄이 있고 `이벤트` 값이 1 이상입니다. 그 뒤 새 유실이 없으면 같은 프로세스의 경고가 다시 나오지 않습니다 |
 
 ### Phase 3b RPC 주입 가시성
 

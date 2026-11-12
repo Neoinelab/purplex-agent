@@ -1,0 +1,1 @@
+{"Operation":"dll_counters","User":"SYSTEM","Action":"Allowed","ProcessID":1234,"ProcessName":"spoolsv.exe","ConnectionsDropped":0,"EventsLost":120,"OtherLost":2,"DiagnosticsLost":0,"FaultsCaught":1,"NativeEventId":42,"Timestamp":1700000060000}

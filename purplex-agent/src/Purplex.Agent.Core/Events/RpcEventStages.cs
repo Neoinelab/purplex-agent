@@ -20,4 +20,7 @@ public sealed record RpcEventStages
 
     /// <summary>적용 보고 처리가 던진 예외를 남기는 로그. 빠뜨리면 예외가 조용히 사라지므로 반드시 넘긴다.</summary>
     public required IAgentLog Log { get; init; }
+
+    /// <summary>dll_counters 경고를 남기는 로그. 운영 조립은 종류별 60초 제한이 걸린 로그를 넘긴다(RPC-003 BR-75, RPC-001 BR-66).</summary>
+    public required IAgentLog CounterLog { get; init; }
 }

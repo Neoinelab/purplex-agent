@@ -6,7 +6,7 @@ namespace Purplex.Agent.Core.Tests.Support;
 
 /// <summary>
 /// RPC 이벤트 경로를 Fake 시계·로그 위에 조립한 시험 도구. 계약(Core.Events): <c>RpcIntakeLimits(int ReceiveCapacity, int ManagementCapacity)</c>,
-/// <c>RpcEventIntake(RpcEventLineReader, RpcIntakeLimits, IAgentLog)</c>(<c>IRpcConnectionSource</c>), <c>RpcEventStages { AgentId, Throttle, Reports, HashWatch, Status, Counters, Log }</c>,
+/// <c>RpcEventIntake(RpcEventLineReader, RpcIntakeLimits, IAgentLog)</c>(<c>IRpcConnectionSource</c>), <c>RpcEventStages { AgentId, Throttle, Reports, HashWatch, Status, Counters, Log, CounterLog }</c>,
 /// <c>RpcEventProducer(RpcEventIntake, RpcEventStages, EventMemoryQueue)</c>, <c>RpcRuntimeStatus(RpcApplyTracker, RuntimeCounters, TimeProvider)</c>.
 /// </summary>
 internal sealed class RpcFlow
@@ -29,6 +29,7 @@ internal sealed class RpcFlow
                 Status = new RpcRuntimeStatus(Tracker, Counters, Clock),
                 Counters = Counters,
                 Log = Log,
+                CounterLog = Log,
             },
             queue);
     }

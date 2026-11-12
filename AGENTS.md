@@ -21,7 +21,7 @@ dbghelp.dll         SDK 심볼 조회 (재배포, LDAP-003 승인)
 ```text
 purplex-agent/    C# (.NET 8) 에이전트 서비스. src/ 와 tests/ (xUnit)
 purplex-rules/    C++ 규칙 코어. core/(순수 로직) tests/
-purplex-hostkit/  C++ 공용 코어. core/(공유 메모리 머리말·이벤트 전송·예외 울타리) tests/ — LDAP·RPC가 함께 링크
+purplex-hostkit/  C++ 공용 코어. core/(공유 메모리 머리말·이벤트 큐·예외 울타리·정책 교체·누적 수 보고, 순수) host/(이벤트 전송·Detours 트랜잭션·객체 열기, Win32) tests/ — LDAP·RPC가 함께 링크
 purplex-ldap/     C++ LDAP 보호. core/(순수 판정·해석) host/(hook 껍데기) tests/
 purplex-rpc/      C++ RPC 보호. core/ host/ tests/
 install/          WiX MSI 패키지, custom action, 빌드 스크립트
@@ -179,6 +179,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | C# 설계 변경(의존 방향·static·P/Invoke·인터페이스) | `Purplex.Agent.Architecture.Tests` — 부채는 `KnownDebt.cs`, 줄어들기만 |
 | `purplex-rules/core` | `purplex-rules-tests` + 이를 링크하는 `purplex-ldap-tests`·`purplex-rpc-tests` + P/Invoke로 부르는 `Purplex.Agent.Core.Tests`·`Service.Tests`(게이트가 `purplex-rules`를 먼저 빌드) + 게이트 `build`가 hook DLL `purplex-ldap`·`purplex-rpc`를 빌드 |
 | `purplex-hostkit/core` | `purplex-hostkit-tests` + 테스트 헤더를 함께 쓰는 `purplex-rules-tests` + `purplex-ldap-tests`·`purplex-rpc-tests` + 게이트 `build`가 hook DLL `purplex-ldap`·`purplex-rpc`를 빌드 |
+| `purplex-hostkit/host` | 자동 테스트 없음 → 게이트 `build`가 hook DLL `purplex-ldap`·`purplex-rpc`를 빌드 + 리뷰 + `@manual`(RPC-003/S-03) |
 | `purplex-ldap/core` | `purplex-ldap-tests` + 게이트 `build`가 hook DLL `purplex-ldap`를 빌드 |
 | `purplex-rpc/core` | `purplex-rpc-tests` + 게이트 `build`가 hook DLL `purplex-rpc`를 빌드 |
 | `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 게이트 `build`가 그 hook DLL(`purplex-ldap`·`purplex-rpc`)을 빌드 + 리뷰 + `@manual` |

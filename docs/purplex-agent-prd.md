@@ -355,7 +355,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되는 보안 에
 | FR-RPC-01 | 에이전트는 `rpcrt4.dll`(Windows RPC 런타임)을 로드한 프로세스에 `purplex-rpc.dll`을 주입합니다. 에이전트는 시작할 때 전체 프로세스를 한 번 훑고, 그 뒤로는 새 프로세스가 생길 때 알림(WMI 이벤트, Windows가 시스템 변화를 알려 주는 기능)을 받아 주입합니다. 주입은 에이전트 서비스 안의 전용 작업이 맡습니다. 주입 실패, 보호 프로세스(PPL), 32비트 프로세스는 각각 따로 셉니다(FR-RPC-09). 에이전트는 별도 매니저 exe를 띄우지 않습니다. | M |
 | FR-RPC-02 | RPC 규칙의 **원본은 `rpc-rules.json` 파일 하나**입니다. 에이전트는 받은 JSON을 `purplex-rules.dll`로 검증합니다. 그다음 **받은 그대로** 이 파일에 안전하게(임시 파일에 쓰고 이름 바꾸기) 저장합니다(FR-RULE-18). 이어서 **정규화한 문서를 공유 메모리 `Global\PurplexRpcRules`의 빈 칸에 쓴 뒤** 머리말을 바꾸고 변경 알림 이벤트 `Global\PurplexRpcRulesChanged`를 켭니다(0.5절). 공유 메모리와 이벤트는 SYSTEM·Administrators·`NT SERVICE\ALL SERVICES`만 읽고 **SYSTEM만 쓰며, NULL DACL을 쓰지 않습니다.** 읽는 쪽 권한 값은 공유 메모리 `0x00020004`, 변경 알림 `0x00120000`입니다(0.5절, RPC-001 4.1절). 공유 메모리에 올리는 문서는 정규화한 `RpcRuleSet` 바이트 그대로이고, 1,048,576바이트를 넘으면 쓰지 않고 이전 규칙을 유지합니다(RPC-001 BR-9·BR-11). 검증에 실패하면 에이전트는 파일과 공유 메모리를 바꾸지 않고 오류 목록을 돌려줍니다. | M |
 | FR-RPC-03 | `purplex-rpc.dll`은 변경 알림 이벤트를 **확인 주기**(공유 메모리 칸 정보의 값, 기본 1초)만큼 기다렸다가 공유 메모리의 JSON 문서를 읽어 직접 해석·적용합니다(`purplex-rules.dll` 사용). 해석에 실패하면 이전 규칙을 유지합니다. 규칙마다 이름이 들어 있으므로 DLL은 판정 결과에 그 이름을 실어 보냅니다. 적용·거부 결과는 이벤트 파이프로 보고합니다(`config_updated`/`config_rejected`, FR-LDAP-09a와 같음). | M |
-| FR-RPC-03a | `purplex-rpc.dll`은 판정에 쓸 호출 정보를 기존 제품과 같은 방식으로 얻습니다. **프로토콜**: 호출한 쪽 바인딩(연결 정보)을 문자열로 바꾼 값(예: `ncacn_ip_tcp:10.0.0.5[...]`)에서 **첫 `:` 앞부분**(`ncacn_ip_tcp`)을 프로토콜 이름으로 씁니다. 규칙의 `protocol`과 비교할 때는 둘 다 소문자로 바꿉니다. 그 뒤 요청 프로토콜 이름에 규칙 글자가 **들어 있으면** 맞습니다(5.3.4, 예: `ip_tcp` → `ncacn_ip_tcp`). **발신 IP**: 호출의 상대 주소를 얻으면 그 주소를 쓰고, 못 얻으면 같은 바인딩 문자열의 첫 `:` 뒤 부분을 씁니다. 이 값을 숫자로 바꾸지 못하면(named pipe의 컴퓨터 이름 등) "IP를 모르는 호출"로 다룹니다(5.3.4, FR-RULE-33). 발신·수신 포트는 판정에 쓰지 않고 이벤트에만 싣습니다. | M |
+| FR-RPC-03a | `purplex-rpc.dll`은 판정에 쓸 호출 정보를 기존 제품과 같은 방식으로 얻습니다. **프로토콜**: 호출한 쪽 바인딩(연결 정보)을 문자열로 바꾼 값(예: `ncacn_ip_tcp:10.0.0.5[...]`)에서 **첫 `:` 앞부분**(`ncacn_ip_tcp`)을 프로토콜 이름으로 씁니다. 규칙의 `protocol`과 비교할 때는 둘 다 소문자로 바꿉니다. 그 뒤 요청 프로토콜 이름에 규칙 글자가 **들어 있으면** 맞습니다(5.3.4, 예: `ip_tcp` → `ncacn_ip_tcp`). **발신 IP**: 호출의 상대 주소를 얻으면 그 주소를 쓰고, 못 얻으면 같은 바인딩 문자열의 첫 `:` 뒤 부분을 씁니다. 이 값을 숫자로 바꾸지 못하면(named pipe의 컴퓨터 이름 등) "IP를 모르는 호출"로 다룹니다(5.3.4, FR-RULE-33). 발신·수신 포트는 판정에 쓰지 않고 이벤트에만 싣습니다. 호출한 쪽 바인딩을 얻지 못하면 "진행 중인 호출 없음"(1725)일 때만 판정 없이 통과시키고, 그 밖의 실패는 빈 프로토콜과 IP를 모르는 호출로 판정합니다. 바인딩 문자열이 4,096 UTF-16 단위를 넘으면 빈 프로토콜로 봅니다(RPC-003 BR-33·BR-40·BR-41). | M |
 | FR-RPC-04 | 에이전트는 `rpc-platform-filters.json`(5.3.5)을 직접 읽어 Windows 내장 RPC 필터를 만듭니다. 규칙 배포나 파일 변경이 있으면 에이전트는 기존 필터를 모두 지웠다가 다시 만듭니다. 필터 등록에 실패하면 에이전트는 포털에 원인을 담은 실패 응답을 보내고, 서비스가 재시작하면 다시 시도합니다. 이때 실패해도 서비스는 멈추지 않고 경고만 남깁니다. | M |
 
 > **기존 제품과 달라진 점**: 기존 제품은 RPC 규칙을 `key:value`를 공백으로 이어 붙인 한 줄 텍스트로 저장했고, 버전과 이름은 주석 줄에 따로 적었습니다. 그래서 "이름이나 버전 문자열에 규칙 표식이 섞이면 규칙으로 오인되는" 문제를 막기 위한 안전장치가 필요했습니다. 이제는 규칙이 처음부터 끝까지 구조화된 JSON입니다. 문자열 값은 항상 문자열로만 읽히고 규칙 조건으로 해석될 수 없습니다. 또 기존 RPC 공유 메모리는 NULL DACL(누구나 쓰기 가능)로 만들어졌으나, 이제는 SYSTEM만 쓸 수 있게 막습니다.
@@ -533,6 +533,7 @@ RPC 전용 키:
 - 호출한 쪽 IP를 알 수 없는 호출(named pipe 경유 등)에서 `ip` 조건은 **차단 쪽으로** 판정합니다. 즉 ip가 있는 block에는 맞고, ip가 있는 allow에는 안 맞습니다. ("관리 PC만 예외"라는 allow가 IP를 모르는 호출 전체를 허용하지 않게 하기 위해서입니다.)
 - DLL은 sid 조건을 확인할 때 다른 조건이 모두 맞은 규칙에서만, 호출당 최대 한 번 토큰을 읽습니다. 토큰의 사용자 SID와 켜진 그룹 SID(차단 전용 그룹 제외)로 확인합니다.
 - `rules: []`(빈 목록)이면 규칙이 모두 지워지고 "안 맞으면 허용 + 기록" 기본 동작만 남습니다.
+- RPC DLL은 같은 컴퓨터 안의 호출(프로토콜 `ncalrpc`)을 판정하지 않습니다. 그래서 로컬 호출에만 맞는 규칙(예: `protocol: "ncalrpc"`)은 block이든 allow든 어떤 호출에도 맞지 않습니다(RPC-003 BR-39).
 - RPC 규칙에는 `except`가 없습니다.
 
 #### 5.3.5 Windows 내장 RPC 필터 (`kind: RpcPlatformFilterSet`, 파일 `rpc-platform-filters.json`)
@@ -864,7 +865,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | 상황 | 에이전트 | DLL(LSASS 안) |
 | --- | --- | --- |
-| 서비스 시작 | 토큰 읽기 → 함수 주소 확보 → 포털 REST로 규칙 미리 받기 → 규칙 JSON 검증·정규화 → 공유 메모리에 쓰기 → LDAP 주입(또는 재연결)·RPC 주입 시작·Windows 내장 필터 적용 → 포털 WebSocket `register` → Collector 목록 받기 → 파이프라인·상태·주입 조사·규칙 파일 감시 루프 시작. 주입에 실패해도 서비스는 계속 돕니다 | 변경 알림 대기 → 첫 규칙 읽기 → 후킹 → `protection_added` |
+| 서비스 시작 | 토큰 읽기 → 함수 주소 확보 → 포털 REST로 규칙 미리 받기 → 규칙 JSON 검증·정규화 → 공유 메모리에 쓰기 → LDAP 주입(또는 재연결)·RPC 주입 시작·Windows 내장 필터 적용 → 포털 WebSocket `register` → Collector 목록 받기 → 파이프라인·상태·주입 조사·규칙 파일 감시 루프 시작. 주입에 실패해도 서비스는 계속 돕니다 | LDAP: 변경 알림 대기 → 첫 규칙 읽기 → 후킹 → `protection_added`. RPC: 규칙 통로 열기 → 후킹 → `protection_added`(값 0과 `""`) → 첫 규칙 읽기 → `config_updated`(RPC-003 BR-9·BR-11) |
 | 서비스 재시작·업그레이드·재부팅 전 종료 | 파이프와 핸들만 정리합니다. DLL 빼기 신호는 보내지 않습니다(공유 메모리는 DLL이 열고 있어 사라지지 않습니다). 종료 상태 하트비트를 보내고, 메모리 큐를 WAL로 옮깁니다 | 보호 대상 프로세스에 남아 마지막 규칙으로 계속 보호합니다. 이벤트는 큐에 쌓였다가 재연결 후 전송합니다 |
 | 제품 제거 | 제거 표시 파일 감지 → LDAP DLL 빼기 신호 → Windows 내장 필터 삭제 → `unregister` | 10초 안에 후킹 풀기 시도 → `dll_counters`·`protection_removed` → 모든 스레드가 DLL 밖인지 확인한 뒤 스스로 언로드(10초 안에 못 풀면 DLL을 남김, FR-LDAP-17) |
 | 운영자가 규칙 파일을 직접 고침 | 변경 감지 → 검증·정규화 → 통과하면 공유 메모리 갱신·알림, 실패하면 이전 규칙 유지 + 경고 | 변경 알림(또는 확인 주기, 기본 1초)에 새 규칙 |
@@ -882,7 +883,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | LSASS 크래시가 의심되는 시작이 3번 연속됨 | 주입 전에 남긴 표시가 지워지지 않은 채 3번 연속 시작하면 주입을 건너뛰고 상태를 fail로 둠. 표시는 `protection_added` 뒤 10분간 안정되면 지움(D-30) | 보호 없음(DC가 멈추지 않는 것이 먼저) |
 | 시작할 때 규칙 파일이 없음 | 빈 규칙으로 주입 | 전부 허용하고 기록 |
 | 시작할 때 규칙 파일이 깨짐 | `.bak`이 검증을 통과하면 그것으로 주입하고, 아니면 빈 규칙으로 주입. 두 경우 모두 상태를 fail로 둠(D-31) | 마지막 정상 규칙, 없으면 전부 허용 |
-| DLL이 첫 규칙을 못 받음·주소 누락 | `protection_removed`를 보내고 스스로 빠짐 | 보호 없음(로그) |
+| LDAP DLL이 첫 규칙을 못 받음·주소 누락, RPC DLL이 25초 안에 규칙 통로(공유 메모리·변경 알림)를 열지 못함 | `protection_removed`를 보내고 스스로 빠짐(RPC는 후킹하기 전이라 빠짐, RPC-003 BR-9·BR-10) | 보호 없음(로그) |
 | 규칙 JSON 검증 실패(배포·직접 편집 모두) | 문서 전체를 거부하고 이전 규칙을 유지 | 마지막 정상 규칙 |
 | DLL이 새 규칙 JSON을 읽다 실패 | 이전 규칙을 유지하고 `config_rejected`를 보고. LDAP이면 에이전트가 규칙 파일과 공유 메모리를 되돌리고(FR-RULE-32a) 상태가 fail이 됨. RPC면 되돌리지 않고 상태만 fail이 됨(D-36) | 마지막 정상 규칙 |
 | LDAP DLL 적용 보고가 시간 안에 오지 않음(연결된 DLL이 있을 때) | 에이전트가 규칙 파일과 공유 메모리를 되돌리고(FR-RULE-32a) 상태가 fail이 됨. 늦게 온 `config_updated`는 성공으로 치지 않고 되돌린 문서를 다시 전달 | 되돌린 이전 규칙 |
@@ -893,6 +894,11 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | LDAP: 요청이 DLL의 입력 상한을 넘음 | 판정 없이 막음(검색 0건, 그 밖 오류 50)하고 상한 초과 이벤트를 보냄(FR-LDAP-16) | fail-closed |
 | LDAP: LSASS가 보호 프로세스(RunAsPPL) | 주입하지 않고 크래시 방지 표시를 건드리지 않음. 사유에 `RunAsPPL 확인 필요` | 보호 없음(사유·경고 로그) |
 | LDAP: 제거 때 10초 안에 후킹을 풀지 못함 | `protection_removed`를 한 번 보내고 DLL을 판정 없는 상태로 남김(FR-LDAP-17) | 보호 없음(재부팅까지) |
+| RPC: 후킹한 뒤 첫 규칙이 오지 않거나 거부됨 | DLL은 프로세스에 남아 규칙이 없는 상태로 원격 호출을 허용하고 기록함. 거부면 `config_rejected`만 보내고 `protection_removed`는 보내지 않음. 다음 주기에 다시 확인해 올바른 규칙이 오면 그때 판정을 시작함(RPC-003 BR-77) | fail-open(이벤트와 상태 사유로 드러냄) |
+| RPC: 같은 컴퓨터 안의 호출(`ncalrpc`)이나 RPC 호출 문맥이 없는 같은 프로세스 안 호출 | 판정·기록 없이 허용. `protocol: "ncalrpc"` 같은 규칙은 어떤 호출에도 맞지 않음(RPC-003 BR-39·BR-40) | fail-open |
+| RPC: 호출 정보가 상한을 넘음(바인딩 문자열 4,096 UTF-16 단위 등) | 그 값을 "모름"으로 두고 판정·기록. 판정 없이 막지 않음(RPC-003 BR-68) | 판정 유지 |
+| RPC: 후킹을 걸다 하드웨어 오류 | 보호를 시작하지 않고 `protection_removed`를 보냄. DLL은 프로세스가 끝날 때까지 남음(RPC-003 BR-67) | 보호 없음(프로세스 재시작까지) |
+| RPC: 보호 중 DLL 작업 스레드 오류 | 후킹과 마지막 정상 규칙을 유지하고 `config_rejected`(또는 `config_updated`)로 알림(RPC-003 BR-70) | 마지막 정상 규칙 |
 | 요청자 토큰을 못 엶 | 그룹 없음으로 처리 | 그룹 조건 allow·면제가 안 걸림 |
 | 그룹 이름을 SID로 못 바꿈(에이전트 정규화 때) | 그 이름의 조건은 아무에게도 맞지 않음(FR-RULE-34) | 경고 로그 |
 | 규칙의 검색 조건식 문법 오류 | 글자 포함 여부로 대신 비교 | 로그 |
@@ -938,7 +944,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | RPC 규칙 공유 메모리 | 에이전트 → purplex-rpc.dll | 공유 메모리는 `Global\PurplexRpcRules`, 변경 알림은 `Global\PurplexRpcRulesChanged`입니다. 머리말과 이중 버퍼 구조로 `rpc-rules.json`을 정규화한 문서를 보냅니다. 파일에는 받은 그대로 저장합니다(FR-RULE-18). 칸의 문서는 정규화한 `RpcRuleSet` 바이트 그대로이고(LDAP처럼 다른 문서로 감싸지 않음) 크기 상한은 1,048,576바이트입니다. 읽는 쪽 권한 값은 공유 메모리 `0x00020004`, 변경 알림 `0x00120000`입니다(RPC-001 BR-9·BR-11, 4.1절) |
 | 규칙 해석 DLL | purplex-rules.dll → 에이전트·두 후킹 DLL | 같은 JSON에는 같은 검증·정규화 결과를 냅니다. 함수는 검증(오류 목록 반환), 정규화(canonical JSON 반환), 요약(kind, version, 규칙 수)입니다. C ABI v1(컴파일된 프로그램끼리 C 함수를 부르는 약속, `docs/dev/rules-abi.md`)을 따르며 내보내는 함수는 37개입니다. 아래 목록에서 `_`로 시작하는 이름은 앞 이름과 같은 앞부분을 줄여 쓴 것입니다. 기본 `purplex_rules_abi_version`·`_validate`·`_result_verdict`·`_result_error_count`·`_result_error`·`_result_free`(AGT-001) / 정규화·결과 조회 `purplex_rules_normalize`, `purplex_rules_result_warning_count`·`_warning`·`_kind`·`_version`·`_rule_count`·`_lookup_count`·`_lookup_name`·`_lookup_kind`·`_canonical_bytes`·`_canonical_length`·`_hash`(RULE-001), `purplex_rules_result_updated_at`(LDAP-001 BR-99) / 정책·판정 `purplex_rules_policy_compile`·`_free`·`_hash`·`_rule_count`·`_kind`·`_debug`·`_rule_name`·`_rule_json`·`_rule_verbose`, `purplex_rules_evaluate_ldap`·`_rpc`(RULE-002) / 후킹 설정 문서 `purplex_rules_hook_config_build`·`_parse`·`_free`·`_offsets`·`_log_path`·`_rule_set_bytes`·`_rule_set_length`(LDAP-001). 에이전트(C#)는 기본·정규화 18개, `purplex_rules_result_updated_at`, 후킹 설정 문서를 만드는 함수 1개, 모두 20개만 P/Invoke로 호출하고, 판정 함수는 후킹 DLL만 부릅니다(D-1). 결과와 정책은 DLL이 할당하고 DLL 함수로만 해제합니다. 상태 코드는 0 성공, -1 잘못된 인수, -2 메모리 부족, -3 내부 오류입니다 |
 | LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 | JSON을 한 줄씩(NDJSON) 보냅니다. 필드는 Operation, SourceIp, SourcePort, User, Dn, Filter, Scope, Oid, NewDn, RequestValueSize, Attributes[], Action("Allowed"/"Blocked"), MatchedRuleName, Overrode, RulesetHash(16자리 소문자 16진수 글자), MatchedRuleJson, ExemptedRuleIndex, ExemptedRuleName, InputLimit(상한 초과로 막았으면 상한 이름, 아니면 빈 글자), NativeEventId, Timestamp(밀리초)입니다. 관리 이벤트(보호 시작/해제, 규칙 적용·거부, DLL 누적 유실·오류 수 `dll_counters`)도 포함합니다 |
-| RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 | JSON을 한 줄씩(NDJSON) 보냅니다. 일반 이벤트(호출 하나의 판정 결과)의 필드는 이 순서로 21개입니다: Operation(언제나 `"call"`), FunctionName, ProcessID, ProcessName, Protocol, Endpoint, SourceAddress, UuidString, OpNum, ClientName, AuthnLevel, AuthnSvc, SrcPort, DestAddress, DstPort, ClientSID, Action("Allowed"/"Blocked"), MatchedRuleName, RulesetHash(16자리 소문자 16진수 글자), NativeEventId, Timestamp(밀리초). 값이 없을 때 쓰는 값과 JSON 형식은 스펙 RPC-001 4.3절에 있습니다. 관리 이벤트(보호 시작/해제, 규칙 적용·거부)도 포함합니다(RPC-001 4.4절). 읽는 쪽 권한 값은 `0x00120082`이고, 에이전트는 줄의 `ProcessID`가 연결한 프로세스와 다르면 그 줄을 버립니다 |
+| RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 | JSON을 한 줄씩(NDJSON) 보냅니다. 일반 이벤트(호출 하나의 판정 결과)의 필드는 이 순서로 21개입니다: Operation(언제나 `"call"`), FunctionName, ProcessID, ProcessName, Protocol, Endpoint, SourceAddress, UuidString, OpNum, ClientName, AuthnLevel, AuthnSvc, SrcPort, DestAddress, DstPort, ClientSID, Action("Allowed"/"Blocked"), MatchedRuleName, RulesetHash(16자리 소문자 16진수 글자), NativeEventId, Timestamp(밀리초). 값이 없을 때 쓰는 값과 JSON 형식은 스펙 RPC-001 4.3절에 있습니다. 관리 이벤트(보호 시작/해제, 규칙 적용·거부, 누적 유실·오류 수 `dll_counters`)도 포함합니다(RPC-001 4.4절, RPC-003 4.2절). RPC DLL의 보호 시작(`protection_added`)은 첫 규칙을 적용하기 전에 오므로 일련번호 0과 빈 해시를 담습니다(RPC-003 BR-11). 읽는 쪽 권한 값은 `0x00120082`이고, 에이전트는 줄의 `ProcessID`가 연결한 프로세스와 다르면 그 줄을 버립니다 |
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 | 이벤트 파이프로 보내는 관리 이벤트입니다. 적용하면 `config_updated`(일련번호, 문서 해시, 규칙 묶음 해시, 규칙 수)를, 거부하면 `config_rejected`(일련번호, 문서 해시, 이유)를 보냅니다. FR-RULE-32. RPC DLL은 적용 보고와 보호 시작·해제 줄에 `ProcessID`·`ProcessName`을 `Action` 바로 뒤에 싣습니다(FR-RULE-32b, RPC-001 4.4절). RPC 거부는 규칙을 되돌리지 않고 상태로만 알립니다(D-36) |
 | Collector gRPC | 에이전트 → Collector | 서비스는 3개입니다. `LdapEventCollector.IngestEvents`, `RpcEventCollector.IngestRpcEvents`, `AgentClusterService.GetClusterMembers`. LDAP 이벤트의 필드 번호는 1~5 메타, 10~21 DLL 원본, 30 matched_rule_json, 31 matched_rule_name입니다(기존 제품의 필드 번호를 유지합니다). RPC 이벤트는 1~5 메타, 11~23 DLL 원본, 30 action, 31 level, 32 matched_rule_name입니다 |
 | 포털 WebSocket | 에이전트 ↔ 포털 | 메시지의 겉 형식인 봉투(FR-PORTAL-02), 메시지 종류(FR-PORTAL-04), 규칙 메시지의 `document` 필드(FR-PORTAL-07, 09) |
@@ -1106,6 +1112,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | D-40 | **RPC 이벤트 파이프에서 온 입력의 로그는 종류마다 60초에 한 번만 남기고, 줄에서 온 글자는 다듬어 남깁니다** (2026-11-10 결정) | 이 파이프에는 SYSTEM이 아닌 서비스도 줄을 보낼 수 있습니다. 줄을 끝없이 보내도 로그는 종류마다 1분에 한 줄이고, 남기지 않은 수는 다음 로그 끝에 ` (앞선 60초 동안 <n>건 더)`로 붙습니다. 해시 확인 경고도 해시가 무엇이든 종류 전체로 1분에 한 줄입니다. 제어 문자는 `\uXXXX`로 바꾸고 256자(UTF-16 코드 단위)를 넘으면 잘라 `…`를 붙이므로, 가짜 로그 줄과 아주 긴 상태 사유가 생기지 않습니다(RPC-001 BR-38·BR-66·BR-67) | 공격이 아닐 때도 같은 종류의 로그가 1분에 한 줄로 묶입니다. 예를 들어 여러 프로세스의 적용 로그는 첫 하나만 보이고, 어느 프로세스가 적용·거부했는지는 상태 사유로 봅니다. 로그 파일 크기 상한은 아직 없고 AGT-001 후속에서 정합니다(RPC-001 Q20) |
 | D-41 | **Phase 2(LDAP)에서 다른 단계의 일과 겹치는 요구사항을 그 단계로 옮깁니다** (2026-11-11 결정, 스펙 LDAP-001·002·003의 범위 밖 표를 PRD에 반영) | Phase 2는 판정·차단·이벤트 수신의 끝에서 끝에 집중합니다. 옮긴 것: 제품 제거 때 DLL 빼기 신호를 켜는 일(FR-LDAP-17)과 FR-LDAP-18, 심볼 캐시 폴더 권한 → Phase 8(설치 프로그램). `dllUpdated`를 포털 응답에 싣기(FR-LDAP-09a), 종료 상태 전송(FR-PIPE-11) → Phase 5. Windows 이벤트 로그(FR-PIPE-05 ⑥ 일부, FR-PIPE-13), 종료 때 큐를 WAL로 옮기기(FR-PIPE-11) → Phase 6. `offsets`·`status` 명령과 상태 사유 표시 → Phase 7 | Phase 8 전까지는 제품을 제거해도 LDAP DLL이 LSASS에 남아 마지막 규칙으로 보호합니다(재부팅하면 빠짐). 수동 시험에서 제거 신호는 SYSTEM 권한으로 직접 켜야 합니다. Phase 7 전까지 상태 사유와 함수 위치 결과는 로그로만 봅니다. Phase 6 전까지 서비스를 멈추면 메모리 큐에 남은 이벤트는 사라집니다 |
 | D-42 | **LDAP DLL의 안전 방향 여섯 가지를 정합니다** (2026-11-11 결정, 사용자 "권장안대로", 스펙 LDAP-004) | (1) 입력 상한을 넘은 요청은 판정 없이 막고 상한 초과 이벤트를 보냅니다(fail-closed). 상한 초과는 요청자가 고르는 입력이라 허용하면 누구나 규칙을 건너뛸 수 있기 때문입니다. 메모리 접근 오류는 fail-open 그대로입니다. (2) 에이전트는 주입 전에 LSASS의 보호 여부를 읽고, 보호 프로세스면 크래시 방지 표시를 건드리지 않고 주입을 건너뜁니다. 대상을 열기 전 단계의 실패는 확실한 실패로 셉니다. (3) 후킹은 모두 걸거나 하나도 걸지 않습니다. (4) 계정 이름 조회 실패는 5분 뒤 다시 조회하고, 1,024개 캐시가 차면 가장 먼저 넣은 항목을 내보냅니다. (5) DLL은 내리기 전에 모든 스레드가 DLL 밖인지 다시 확인하고 500ms 기다립니다. 10초 안에 후킹을 풀지 못하면 한 번 알리고 DLL을 남깁니다. (6) DLL은 누적 유실·오류 수를 관리 이벤트 `dll_counters`로 `protection_removed` 앞과 60초마다 보냅니다 |
+| D-43 | **RPC DLL에 LDAP 안전 결정(D-42)을 어떻게 적용하고, 첫 규칙 전 호출을 어떻게 다룰지 정합니다** (2026-11-12 사용자 승인, 스펙 RPC-003) | (1) 호출 정보가 상한을 넘어도 판정 없이 막지 않고 그 값을 "모름"으로 판정합니다. RPC DLL은 호출 인자를 읽지 않고, 판정에 쓰는 길이 있는 값은 RPC 런타임이 만드는 바인딩 문자열 하나뿐이기 때문입니다. (2) 후킹은 모두 걸거나 하나도 걸지 않습니다. 걸다 하드웨어 오류가 나면 보호를 시작하지 않고 DLL을 프로세스에 남깁니다. 후킹을 확정한 뒤에는 풀지 않고 내려가지 않으므로 풀기 재시도·스레드 위치 확인은 쓰지 않습니다. 보호 중 작업 스레드 오류에도 마지막 정상 규칙으로 보호를 이어 갑니다. (3) RPC DLL도 `dll_counters`(`ProcessID`·`ProcessName` 포함, 번호 518)를 `protection_removed` 앞과, 60초마다 확인해 값이 바뀌었을 때 보냅니다. 에이전트는 네 값 중 하나라도 0보다 크면 경고합니다. (4) `purplex-rules.dll`은 지연 로드하고 작업 스레드에서 미리 연결합니다. (5) RPC DLL은 규칙 통로를 열면 첫 규칙을 기다리지 않고 후킹하고, 첫 규칙 전의 원격 호출은 허용하고 기록합니다(5.11절 "빈 규칙 = 전부 허용 + 기록"). 통로를 25초 안에 열지 못하면 후킹 없이 빠지고, 후킹한 뒤 첫 규칙이 늦거나 거부되면 남아서 다음 규칙을 기다립니다 | `protocol` 조건이 있는 block 규칙은 바인딩 문자열이 상한을 넘는 호출에 맞지 않습니다. 걸기 오류가 난 프로세스에는 판정하지 않는 DLL이 프로세스 재시작까지 남습니다. 규칙이 계속 오지 않거나 거부되면 원격 호출마다 허용 이벤트가 생깁니다(큐 상한과 처리량 제한이 막음) |
 
 ---
 
@@ -2076,7 +2083,7 @@ Netlogon 호출을 막지 않고 이름표(B.1.8)를 붙여 기록합니다.
   "match": { "protocol": "ncalrpc" } }
 ```
 
-> 같은 컴퓨터 안의 RPC는 양이 매우 많습니다. 이 규칙은 로컬 호출에 대한 모든 block을 무력화합니다. 그러니 로컬 호출을 막아야 하는 규칙이 있다면 쓰지 마세요.
+> RPC DLL은 같은 컴퓨터 안의 호출(`ncalrpc`)을 판정하지 않으므로(RPC-003 BR-39) 이 규칙은 실제 호출에 맞지 않고 판정을 바꾸지 않습니다. 문법상 허용되어 그대로 두지만 로컬 호출을 허용하려고 넣을 필요는 없고, 로컬 호출을 막는 규칙도 RPC DLL에서는 효과가 없습니다.
 
 #### B.2.9 기본 차단 구성 (허용 목록 방식, 고급)
 
@@ -2094,7 +2101,7 @@ Netlogon 호출을 막지 않고 이름표(B.1.8)를 붙여 기록합니다.
 }
 ```
 
-> 예시의 가운데에 업무에 필요한 원격 RPC allow 규칙을 모두 나열합니다. 조건 없는 block은 문법상 허용되지만 DC의 복제·로그온 RPC까지 막힐 수 있습니다. 시험 환경에서 충분히 관찰한 뒤, 필요한 allow를 **먼저** 모두 넣고 적용하세요.
+> 예시의 가운데에 업무에 필요한 원격 RPC allow 규칙을 모두 나열합니다. 조건 없는 block은 문법상 허용되지만 DC의 복제·로그온 RPC까지 막힐 수 있습니다. 시험 환경에서 충분히 관찰한 뒤, 필요한 allow를 **먼저** 모두 넣고 적용하세요. 같은 컴퓨터 안의 호출(`ncalrpc`)은 RPC DLL이 판정하지 않으므로 이 예시의 `ncalrpc` allow가 없어도 로컬 호출은 막히지 않습니다(RPC-003 BR-39).
 
 ### B.3 Windows 내장 RPC 필터 예시
 

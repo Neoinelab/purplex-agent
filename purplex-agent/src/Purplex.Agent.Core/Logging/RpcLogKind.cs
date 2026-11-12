@@ -12,4 +12,5 @@ public enum RpcLogKind
     Mismatch,
     Rejected,
     LargeSequence,
+    DllCounters,
 }

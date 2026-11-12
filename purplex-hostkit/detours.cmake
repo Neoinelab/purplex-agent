@@ -1,3 +1,4 @@
+# Detours 4.0.1 고정 빌드입니다. LDAP·RPC DLL이 공용 host 라이브러리(purplex-hostkit-host)를 거쳐 함께 씁니다(RPC-003 BR-63).
 include(FetchContent)
 FetchContent_Declare(purplex_detours_source
     URL https://codeload.github.com/microsoft/Detours/zip/refs/tags/v4.0.1

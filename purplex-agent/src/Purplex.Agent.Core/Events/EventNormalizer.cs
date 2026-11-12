@@ -8,7 +8,7 @@ public static class EventNormalizer
         return new NormalizedEvent(entry, agentId, EventOperations.NumberOf(entry.Operation), VerdictOf(entry.Action));
     }
 
-    /// <summary>RPC 번호는 LDAP과 겹치지 않는 513~517이다(RPC-001 BR-35).</summary>
+    /// <summary>RPC 번호는 LDAP과 겹치지 않는 513~518이다(RPC-001 BR-35, 518은 RPC-003 BR-74).</summary>
     public static NormalizedEvent Normalize(RpcEventEntry entry, string agentId)
     {
         return new NormalizedEvent(CommonFields(entry), agentId, RpcOperationNumbers.Of(entry.Operation), VerdictOf(entry.Action))

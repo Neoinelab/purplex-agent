@@ -95,6 +95,9 @@ inline purplex_hostkit::ManagementKind kind_of(const std::string& operation) {
     if (operation == "config_updated") {
         return ManagementKind::config_updated;
     }
+    if (operation == "dll_counters") {
+        return ManagementKind::dll_counters;
+    }
     return ManagementKind::config_rejected;
 }
 
@@ -115,6 +118,10 @@ inline purplex_hostkit::ManagementEvent management_from(const FieldMap& fields) 
     event.reason = fields.count("Reason") != 0 ? fields.at("Reason") : std::string();
     event.native_event_id = number("NativeEventId");
     event.timestamp = static_cast<std::int64_t>(number("Timestamp"));
+    event.counters = purplex_hostkit::DllCounters{
+            number("ConnectionsDropped"), number("EventsLost"), number("OtherLost"),
+            number("DiagnosticsLost"), number("FaultsCaught")
+    };
     event.process = purplex_hostkit::ProcessStamp{
             static_cast<std::uint32_t>(number("ProcessID")), fields.at("ProcessName")
     };

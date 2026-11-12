@@ -35,6 +35,14 @@ void write_counters(JsonLine& line, const DllCounters& counters) {
     line.unsigned_number("FaultsCaught", counters.faults_caught);
 }
 
+void write_hash(JsonLine& line, std::string_view key, const std::optional<std::uint64_t>& value) {
+    if (value.has_value()) {
+        line.hash(key, *value);
+    } else {
+        line.no_hash(key);
+    }
+}
+
 void write_body(JsonLine& line, const ManagementEvent& event) {
     if (event.kind == ManagementKind::dll_counters) {
         write_counters(line, event.counters);
@@ -45,12 +53,12 @@ void write_body(JsonLine& line, const ManagementEvent& event) {
         return;
     }
     line.unsigned_number("ConfigSequence", event.config_sequence);
-    line.hash("DocumentHash", event.document_hash);
+    write_hash(line, "DocumentHash", event.document_hash);
     if (event.kind == ManagementKind::config_rejected) {
         line.text("Reason", event.reason);
         return;
     }
-    line.hash("RulesetHash", event.ruleset_hash);
+    write_hash(line, "RulesetHash", event.ruleset_hash);
     line.unsigned_number("RuleCount", event.rule_count);
 }
 
