@@ -17,11 +17,14 @@ public sealed class AgentHostFactory
 
     private readonly ExecutionEnvironment _environment;
     private readonly HostStartSignal _signal;
+    private readonly Action<IServiceCollection>? _overrides;
 
-    public AgentHostFactory(ExecutionEnvironment environment, HostStartSignal signal)
+    /// <param name="overrides">모든 등록이 끝난 뒤 불러 뒤의 등록이 이기게 한다. 시험이 운영 체제 경계를 바꿔 끼울 때 쓴다.</param>
+    public AgentHostFactory(ExecutionEnvironment environment, HostStartSignal signal, Action<IServiceCollection>? overrides = null)
     {
         _environment = environment;
         _signal = signal;
+        _overrides = overrides;
     }
 
     public IHost Build(LoadedSettings loaded, Serilog.ILogger log)
@@ -43,41 +46,66 @@ public sealed class AgentHostFactory
         builder.Services.AddSingleton<AgentStartLog>();
         AddServiceModeParts(builder.Services, loaded, log);
         builder.Services.AddHostedService<AgentLifecycleService>();
+        _overrides?.Invoke(builder.Services);
         return builder.Build();
     }
 
     /// <summary>
-    /// 안전 잠금이 시작을 허락한 호스트에서만 LDAP 통로를 조립한다(LDAP-002 BR-71). 서비스 모드가 아니면 등록 함수를 부르지 않는다.
+    /// 두 안전 잠금을 한 번씩 판단해, 허락한 보호의 통로만 조립한다(LDAP-002 BR-71, RPC-004 BR-8). 서비스 모드가 아니면 등록 함수를 부르지 않는다.
+    /// 거절 로그는 LDAP 잠금 것을 먼저 남긴다.
     /// </summary>
     private void AddServiceModeParts(IServiceCollection services, LoadedSettings loaded, Serilog.ILogger log)
     {
         var settings = loaded.Settings!;
-        var decision = new StartGate().Decide(new StartInputs(_environment.IsService, settings.ProtectionMode, _environment.AccountName));
-        if (!decision.ShouldStart)
+        var inputs = new StartInputs(_environment.IsService, settings.ProtectionMode, _environment.AccountName);
+        var ldap = new StartGate().Decide(inputs);
+        var rpc = new RpcStartGate().Decide(inputs);
+        ReportRefusals(services, [(ldap, StatusReasonSlot.Injection), (rpc, StatusReasonSlot.RpcRulesNotApplied)], log);
+        if (!ldap.ShouldStart && !rpc.ShouldStart)
         {
-            ReportRefusal(services, decision, log);
             return;
         }
 
         services.AddSingleton(_environment);
         services.AddSingleton(settings);
         services.AddSingleton<IAgentLog>(new SerilogAgentLog(log));
-        LdapChannelWiring.AddLdapChannels(services, new CountingEventTransport());
-        WindowsProtectionWiring.AddAdapters(services);
-    }
-
-    /// <summary>거절 이유를 BR-1 표의 글자 그대로 로그(INF)에 남기고, 사유가 있는 거절(SYSTEM이 아닌 계정)만 상태 사유를 켠다. 통로 객체는 만들지 않는다.</summary>
-    private static void ReportRefusal(IServiceCollection services, StartDecision decision, Serilog.ILogger log)
-    {
-        if (decision.InfoLog is not null)
+        SharedChannelWiring.AddSharedChannels(services, new CountingEventTransport());
+        if (ldap.ShouldStart)
         {
-            log.Information("{Message:l}", decision.InfoLog);
+            LdapChannelWiring.AddLdapOnlyChannels(services);
+            WindowsProtectionWiring.AddAdapters(services);
         }
 
-        if (decision.StatusReason is not null)
+        if (rpc.ShouldStart)
         {
-            var reasons = new StatusReasons(new SerilogAgentLog(log));
-            reasons.Set(StatusReasonSlot.Injection, decision.StatusReason);
+            RpcChannelWiring.AddRpcChannels(services);
+            RpcProtectionWiring.AddRpcProtection(services);
+        }
+    }
+
+    /// <summary>
+    /// 거절 이유를 표의 글자 그대로 로그(INF)에 남기고, 사유가 있는 거절(SYSTEM이 아닌 계정)만 상태 사유를 켠다. 통로 객체는 만들지 않는다.
+    /// 두 보호의 사유가 한 모음에 담기도록 모음은 하나만 만든다.
+    /// </summary>
+    private static void ReportRefusals(IServiceCollection services, (StartDecision Decision, StatusReasonSlot Slot)[] gates, Serilog.ILogger log)
+    {
+        StatusReasons? reasons = null;
+        foreach (var (decision, slot) in gates)
+        {
+            if (decision.InfoLog is not null)
+            {
+                log.Information("{Message:l}", decision.InfoLog);
+            }
+
+            if (decision.StatusReason is not null)
+            {
+                reasons ??= new StatusReasons(new SerilogAgentLog(log));
+                reasons.Set(slot, decision.StatusReason);
+            }
+        }
+
+        if (reasons is not null)
+        {
             services.AddSingleton(reasons);
         }
     }

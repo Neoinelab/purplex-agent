@@ -7,6 +7,7 @@ using Purplex.Agent.Communication.Channels;
 using Purplex.Agent.Communication.Pipes;
 using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.SharedMemory;
 using Purplex.Agent.Core.Tests.Contracts;
 using Purplex.Agent.Core.Tests.Fakes;
@@ -123,7 +124,7 @@ public sealed class RpcChannelIntegrationTests
     {
         var fixture = new RpcChannelFixture();
         var log = new ListAgentLog();
-        var intake = new RpcEventIntake(new RpcEventLineReader(log), new RpcIntakeLimits(1000, 1024), log);
+        var intake = new RpcEventIntake(new RpcEventLineReader(log), new RpcIntakeLimits(1000, 1024), new RpcLogGate(TimeProvider.System, log));
         var profile = fixture.OwnerProfile();
         var servers = new RpcPipeServers(
             new NamedPipeRpcPort(profile),

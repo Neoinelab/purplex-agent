@@ -1,12 +1,13 @@
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Tests.Fakes;
 
 namespace Purplex.Agent.Core.Tests.Support;
 
 /// <summary>
 /// RPC 이벤트 경로를 Fake 시계·로그 위에 조립한 시험 도구. 계약(Core.Events): <c>RpcIntakeLimits(int ReceiveCapacity, int ManagementCapacity)</c>,
-/// <c>RpcEventIntake(RpcEventLineReader, RpcIntakeLimits, IAgentLog)</c>(<c>IRpcConnectionSource</c>), <c>RpcEventStages { AgentId, Throttle, Reports, HashWatch, Status, Counters, Log, CounterLog }</c>,
+/// <c>RpcEventIntake(RpcEventLineReader, RpcIntakeLimits, RpcLogGate)</c>(<c>IRpcConnectionSource</c>), <c>RpcEventStages { AgentId, Throttle, Reports, HashWatch, Status, Counters, Log, CounterLog }</c>,
 /// <c>RpcEventProducer(RpcEventIntake, RpcEventStages, EventMemoryQueue)</c>, <c>RpcRuntimeStatus(RpcApplyTracker, RuntimeCounters, TimeProvider)</c>.
 /// </summary>
 internal sealed class RpcFlow
@@ -14,7 +15,7 @@ internal sealed class RpcFlow
     public RpcFlow(EventMemoryQueue queue, int receiveCapacity = 100, int maxPerSecond = 0)
     {
         Queue = queue;
-        Intake = new RpcEventIntake(new RpcEventLineReader(Log), new RpcIntakeLimits(receiveCapacity, 1024), Log);
+        Intake = new RpcEventIntake(new RpcEventLineReader(Log), new RpcIntakeLimits(receiveCapacity, 1024), new RpcLogGate(Clock, Log));
         HashWatch = new RulesetHashWatch(Clock, Log, "RPC 이벤트");
         Tracker = new RpcApplyTracker(new RpcApplyTrackerOptions { Reasons = Reasons, Log = Log, HashWatch = HashWatch });
         Throttle = new EventThrottle(maxPerSecond, Clock);

@@ -13,9 +13,9 @@ public sealed class SerilogAgentLog : IAgentLog
         _log = log;
     }
 
-    public void Information(string message) => _log.Information("{Message}", message);
+    public void Information(string message) => _log.Information("{Message:l}", message);
 
-    public void Warning(string message) => _log.Warning("{Message}", message);
+    public void Warning(string message) => _log.Warning("{Message:l}", message);
 
-    public void Error(string message) => _log.Error("{Message}", message);
+    public void Error(string message) => _log.Error("{Message:l}", message);
 }
