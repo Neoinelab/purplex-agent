@@ -13,6 +13,7 @@ public static class AdapterWiring
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IProcessInfoPort, WindowsProcessInfoPort>();
+        PlatformFilterWiring.AddEngine(services);
         services.AddSingleton<IRuleDocumentValidator>(provider =>
             new NativeRuleDocumentValidator(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
     }

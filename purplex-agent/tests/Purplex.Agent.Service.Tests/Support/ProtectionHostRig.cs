@@ -30,8 +30,13 @@ public sealed class ProtectionHostRig : IDisposable
 {
     private readonly AgentHarness _harness = AgentHarness.WithRulesLibrary();
 
-    public ProtectionHostRig(bool isService = true)
+    private readonly Action<IServiceCollection>? _customize;
+
+    /// <param name="isService">서비스 모드로 실행하는 호스트인지.</param>
+    /// <param name="customize">컨테이너를 만들기 직전에 등록을 더하거나 덮는다(예: RPC-005 내장 필터 조립을 얹는 시험).</param>
+    public ProtectionHostRig(bool isService = true, Action<IServiceCollection>? customize = null)
     {
+        _customize = customize;
         _harness.IsService = isService;
         Log = new RecordingLog(Order);
         Offsets = new OrderedOffsets(Order, Rules);
@@ -123,6 +128,7 @@ public sealed class ProtectionHostRig : IDisposable
         LdapChannelWiring.AddLdapChannels(services, Offsets, new CountingEventTransport());
         LdapProtectionWiring.AddLdapProtection(services);
         ReplaceWithFakes(services);
+        _customize?.Invoke(services);
         return services.BuildServiceProvider();
     }
 

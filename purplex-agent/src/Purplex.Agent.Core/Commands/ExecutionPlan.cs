@@ -21,6 +21,10 @@ public sealed record ExecutionPlan
 
     public static ExecutionPlan Injection() => new() { Kind = ExecutionKind.Injection };
 
+    public static ExecutionPlan Filters() => new() { Kind = ExecutionKind.Filters };
+
+    public static ExecutionPlan FiltersRemove() => new() { Kind = ExecutionKind.FiltersRemove };
+
     public static ExecutionPlan UsageError() => new() { Kind = ExecutionKind.UsageError };
 
     public static ExecutionPlan Unknown(string command) =>

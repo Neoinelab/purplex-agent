@@ -82,7 +82,10 @@ public sealed class InjectionCommandTests : IDisposable
         var usage = lines.IndexOf("        purplex-agent injection");
         var description = lines.IndexOf("  injection       RPC 프로세스의 DLL 주입 현황을 출력합니다 (언제나 0)");
         Assert.Equal(lines.IndexOf("        purplex-agent --help") + 1, usage);
-        Assert.StartsWith("  --<키>=<값>", lines[description + 1], StringComparison.Ordinal);
+        // RPC-005 4.5절·BR-48이 injection 설명 줄 바로 다음에 filters 두 줄을 끼우므로 "바로 다음 줄이 설정 인수 줄"이라는 위치 확인은 뺀다.
+        // 두 줄이 있다는 시나리오 뜻과 설명 줄이 설정 인수 줄보다 앞이라는 순서는 그대로 확인한다.
+        Assert.True(description > usage);
+        Assert.True(lines.FindIndex(line => line.StartsWith("  --<키>=<값>", StringComparison.Ordinal)) > description);
     }
 
     private int RunInjection()

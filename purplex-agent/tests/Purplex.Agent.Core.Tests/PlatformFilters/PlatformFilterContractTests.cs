@@ -1,0 +1,41 @@
+using Purplex.Agent.Core.PlatformFilters;
+using Purplex.Agent.Core.Rules;
+using Purplex.Agent.Core.Tests.Contracts;
+using Purplex.Agent.Infrastructure.Rules;
+using static Purplex.Agent.Core.Tests.PlatformFilters.PlatformDocuments;
+
+namespace Purplex.Agent.Core.Tests.PlatformFilters;
+
+/// <summary>계약: 네이티브 purplex-rules-tests와 같은 contracts/rules/appendix-b/b3.* 예시를 C# 필터 계획이 읽는다. 실제 purplex-rules.dll을 쓴다.</summary>
+public sealed class PlatformFilterContractTests : IDisposable
+{
+    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory);
+
+    public void Dispose() => _validator.Dispose();
+
+    // Scenario: RPC-005/S-01 부록 B.3의 정규화 문서로 판정 필터 3개와 기록 필터 3개를 계획한다
+    [Fact]
+    [Trait("Scenario", "RPC-005/S-01")]
+    public void Create_B3Canonical_PlansThreeDecisionAndThreeAuditFilters()
+    {
+        // Given
+        var normalized = _validator.Normalize(RuleFixtures.Bytes("appendix-b/b3.json"), RuleKind.RpcPlatformFilterSet, RuleFixtures.StandardContext());
+        Assert.Equal(RuleFixtures.Text("appendix-b/b3.canonical.json"), RuleFixtures.CanonicalText(normalized));
+        var canonical = RuleFixtures.Bytes("appendix-b/b3.canonical.json");
+        // When
+        var plan = PlatformFilterPlanner.Create(canonical, windowsAcceptsOpnum: true);
+        // Then
+        Assert.Equal(
+            [
+                $"allow 3 uuid={Reg} ip=10.0.70.5 | 원격 레지스트리 허용 - 관리 서버",
+                $"block 2 uuid={Efs} protocol=remote | EFSRPC 원격 호출 차단",
+                $"block 1 uuid={Reg} protocol=ncacn_ip_tcp | 원격 레지스트리 차단 - TCP",
+            ],
+            plan.Decisions.Select(filter => filter.Line));
+        Assert.Equal(
+            [$"audit 3 uuid={Reg} ip=10.0.70.5", $"audit 2 uuid={Efs} protocol=remote", $"audit 1 uuid={Reg} protocol=ncacn_ip_tcp"],
+            plan.Audits.Select(filter => filter.Line[..filter.Line.IndexOf(" | ", StringComparison.Ordinal)]));
+        Assert.Equal(plan.Decisions.Select(filter => filter.RuleName), plan.Audits.Select(filter => filter.RuleName));
+        Assert.Empty(plan.Skipped);
+    }
+}

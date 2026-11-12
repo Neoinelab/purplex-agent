@@ -104,3 +104,21 @@
 | RPC-002/S-48 | 운영 기능 | 1) `RpcInjectionProbeIntervalSec`을 60으로 둡니다. 2) 주입을 막아 둔 시험용 RPC 서비스를 시작하고 3분을 기다립니다. 3) 그 서비스를 멈추고 다시 3분을 기다립니다. | 2) 뒤 상태 사유에 `RPC protection not injected: <그 서비스 이름>(<PID>)`이 있습니다. 3) 뒤 두 조사 안에 그 사유가 사라집니다. |
 | RPC-002/S-49 | 운영 기능 | 1) RunAsPPL이 켜진 테스트 DC를 준비합니다. 2) `purplex-agent.exe injection`을 실행합니다. 3) 상태 사유를 봅니다. | `protected: <PID> lsass.exe` 줄이 있습니다. 상태 사유에 lsass.exe가 없습니다. |
 | RPC-002/S-50 | 운영 기능 | 1) `ProtectionMode`를 `Ldap`으로 둡니다. 2) 주입을 막아 둔 시험용 RPC 서비스를 시작하고 3분을 기다립니다. 3) 상태 사유를 봅니다. | `RPC protection not injected: `나 `RPC injection status unknown: `으로 시작하는 사유가 없습니다. |
+
+### Phase 4 Windows 내장 RPC 필터
+
+아래 시험은 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 사람이 실행합니다. 근거 스펙은 RPC-005입니다. 개발 PC에서는 영구 필터를 만들지 않으므로 하지 않습니다. 원격 호출은 같은 도메인의 시험 PC 두 대(10.0.70.5와 그 밖의 주소)에서 합니다. "b3 파일"은 `contracts/rules/appendix-b/b3.json`(PRD 부록 B.3)이고, "우리 필터 확인"은 관리자 명령 프롬프트에서 `purplex-agent.exe filters`를 실행하는 것입니다. 시험할 때마다 Windows 버전과 opnum 판별 결과를 적습니다. 판별 결과는 opnum 조건이 있는 규칙을 둔 뒤 에이전트 로그에 `Windows가 opnum 조건을 받지 않아 규칙을 만들지 않았습니다: <이름>` 경고가 있는지로 봅니다. 이 경고가 있으면 그 Windows는 opnum 조건을 받지 않는 것입니다.
+
+| 시나리오 ID | 영역 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| RPC-005/S-47 | Windows 내장 필터 차단 | 1) 에이전트를 `Both` 모드로 돌리고 `rpc-platform-filters.json`을 b3 파일로 둡니다. 2) 시험 PC에서 EFSRPC(`df1941c5-fe89-4e79-bf10-463657acf44d`)를 named pipe와 TCP로 부릅니다. 3) DC 안에서 같은 인터페이스를 로컬 RPC로 부릅니다. 4) 우리 필터를 확인합니다 | 원격 호출 둘은 접근 거부, 로컬 호출은 막히지 않습니다. `filters` 출력이 RPC-005 4.5절 예와 같습니다 |
+| RPC-005/S-48 | 허용 우선 | S-47 상태에서 10.0.70.5와 다른 주소의 시험 PC가 원격 레지스트리를 TCP로 부릅니다 | 10.0.70.5의 호출은 성공하고, 다른 주소의 호출은 접근 거부입니다 |
+| RPC-005/S-49 | ip 조건과 named pipe | 규칙이 `block uuid=338cd001-2244-31f1-aaaa-900038001003 ip=<시험 PC 주소>` 하나인 파일을 적용하고, 그 시험 PC에서 원격 레지스트리를 TCP와 named pipe로 부릅니다 | TCP 호출은 접근 거부, named pipe 호출은 성공합니다 |
+| RPC-005/S-50 | 재부팅 뒤 유지 | S-47처럼 적용하고 에이전트 서비스 시작 유형을 "사용 안 함"으로 바꾼 뒤 재부팅합니다. 우리 필터를 확인하고 EFSRPC를 원격으로 부릅니다 | `filters` 출력이 재부팅 전과 같고, EFSRPC 원격 호출은 접근 거부입니다 |
+| RPC-005/S-51 | 서비스 중지 뒤 유지 | S-47처럼 적용한 뒤 에이전트 서비스를 멈추고 우리 필터를 확인한 뒤 EFSRPC를 원격으로 부릅니다 | `filters` 출력이 멈추기 전과 같고, EFSRPC 원격 호출은 접근 거부입니다 |
+| RPC-005/S-52 | 다른 제품 필터 보존 | 1) `netsh rpc filter`로 다른 필터 하나(예: 원격 서비스 제어 인터페이스 차단)를 만듭니다. 2) 파일을 b3 파일로, 다시 `rules: []`인 파일로 바꿉니다. 3) `netsh rpc filter show filter`로 봅니다 | 그 필터의 키와 조건이 처음과 같습니다 |
+| RPC-005/S-53 | 모두 지우기 | S-47처럼 적용하고 S-52의 다른 필터를 둔 채 서비스를 멈춥니다. `purplex-agent.exe filters remove`를 실행한 뒤 우리 필터를 확인하고 EFSRPC를 원격으로 부릅니다 | 출력 `filters-removed: decision=3 audit=3 sublayer=yes provider=yes`, 종료 코드 0. 다시 본 `filters`는 `filters: provider=no sublayer=no decision=0 audit=0`. 다른 필터는 그대로이고 EFSRPC 원격 호출은 성공합니다 |
+| RPC-005/S-54 | 감사 기록 5712 | 1) `auditpol /set /subcategory:"RPC Events" /success:enable /failure:enable`로 감사를 켭니다. 2) S-47처럼 적용합니다. 3) 10.0.70.5와 다른 주소에서 원격 레지스트리를 TCP로, EFSRPC를 named pipe로 부릅니다. 4) 보안 로그를 봅니다 | 세 호출 각각의 5712가 남습니다. 10.0.70.5의 원격 레지스트리 호출만 성공하고 나머지는 접근 거부입니다(기록 필터가 판정을 바꾸지 않음). 5712가 성공·실패 감사 중 어디로 남았는지 적습니다 |
+| RPC-005/S-55 | opnum 분기(WS2016·WS2022 각각) | 규칙이 block "DCSync 차단"(`uuid=e3514235-4b06-11d1-ab04-00c04fc2dcd2 opnum=3`)과 block "EFS 차단"(`uuid=df1941c5-fe89-4e79-bf10-463657acf44d protocol=remote`)인 파일을 두고 서비스를 시작한 뒤 우리 필터와 로그를 봅니다 | 판별이 "받음"이면 `opnum=3` 줄이 있고 시험 PC의 DCSync 호출이 접근 거부입니다. "받지 않음"이면 그 줄이 없고 로그에 `Windows가 opnum 조건을 받지 않아 규칙을 만들지 않았습니다: DCSync 차단`이 있으며 EFS 차단 필터는 있습니다. 어느 경우에도 opnum을 뗀 DRS 단독 조건 필터는 없습니다 |
+| RPC-005/S-56 | sid 조건 | 규칙이 `block uuid=338cd001-2244-31f1-aaaa-900038001003 sid=<시험 그룹 SID>` 하나인 파일을 적용하고, 시험 그룹 사용자와 그 밖의 사용자가 같은 시험 PC에서 원격 레지스트리를 TCP로 부릅니다 | 시험 그룹 사용자의 호출은 접근 거부, 다른 사용자의 호출은 성공합니다 |
+| RPC-005/S-57 | CIDR 조건 | 규칙이 `block uuid=338cd001-2244-31f1-aaaa-900038001003 ip=<시험 PC를 포함하는 /24> protocol=ncacn_ip_tcp` 하나인 파일을 적용하고, 범위 안과 밖의 시험 PC에서 원격 레지스트리를 TCP로 부릅니다 | 범위 안의 호출은 접근 거부, 범위 밖의 호출은 성공합니다 |

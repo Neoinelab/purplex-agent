@@ -4,7 +4,10 @@ using Purplex.Agent.Service.Hosting;
 
 namespace Purplex.Agent.Service.Bootstrap;
 
-/// <summary>한 번의 실행을 위한 의존 그래프. 서비스 로케이터가 새지 않도록 컨테이너는 여기서만 들고 단계 둘만 내보낸다.</summary>
+/// <summary>조립에 더하는 값. 시작 신호와, 조립이 끝난 등록 위에 덮어쓸 포트(시험이 Windows 대신 Fake를 끼울 때 쓴다).</summary>
+public sealed record CompositionOptions(HostStartSignal Signal, Action<IServiceCollection>? PortOverrides = null);
+
+/// <summary>한 번의 실행을 위한 의존 그래프. 서비스 로케이터가 새지 않도록 컨테이너는 여기서만 들고 단계만 내보낸다.</summary>
 public sealed class AgentComposition : IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
@@ -13,21 +16,25 @@ public sealed class AgentComposition : IAsyncDisposable
     {
         _provider = provider;
         Commands = provider.GetRequiredService<CommandRunner>();
+        Filters = provider.GetRequiredService<PlatformFilterCommand>();
         Host = provider.GetRequiredService<HostRunner>();
     }
 
     public CommandRunner Commands { get; }
 
+    public PlatformFilterCommand Filters { get; }
+
     public HostRunner Host { get; }
 
-    public static AgentComposition Create(ExecutionEnvironment environment, ConsoleStreams console, HostStartSignal signal)
+    public static AgentComposition Create(ExecutionEnvironment environment, ConsoleStreams console, CompositionOptions options)
     {
         var services = new ServiceCollection();
         services.AddSingleton(environment);
         services.AddSingleton(console);
-        services.AddSingleton(signal);
+        services.AddSingleton(options.Signal);
         AdapterWiring.AddAgentInfrastructure(services);
         StageWiring.AddRunStages(services);
+        options.PortOverrides?.Invoke(services);
         return new AgentComposition(services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true }));
     }
 

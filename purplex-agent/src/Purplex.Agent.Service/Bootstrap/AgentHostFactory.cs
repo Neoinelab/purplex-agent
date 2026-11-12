@@ -41,22 +41,27 @@ public sealed class AgentHostFactory
         builder.Services.AddSingleton(loaded);
         builder.Services.AddSingleton(_signal);
         builder.Services.AddSingleton<AgentStartLog>();
-        AddServiceModeParts(builder.Services, loaded, log);
+        var serviceMode = AddServiceModeParts(builder.Services, loaded, log);
         builder.Services.AddHostedService<AgentLifecycleService>();
+        if (serviceMode)
+        {
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<PlatformFilterService>());
+        }
+
         return builder.Build();
     }
 
     /// <summary>
     /// 안전 잠금이 시작을 허락한 호스트에서만 LDAP 통로를 조립한다(LDAP-002 BR-71). 서비스 모드가 아니면 등록 함수를 부르지 않는다.
     /// </summary>
-    private void AddServiceModeParts(IServiceCollection services, LoadedSettings loaded, Serilog.ILogger log)
+    private bool AddServiceModeParts(IServiceCollection services, LoadedSettings loaded, Serilog.ILogger log)
     {
         var settings = loaded.Settings!;
         var decision = new StartGate().Decide(new StartInputs(_environment.IsService, settings.ProtectionMode, _environment.AccountName));
         if (!decision.ShouldStart)
         {
             ReportRefusal(services, decision, log);
-            return;
+            return false;
         }
 
         services.AddSingleton(_environment);
@@ -64,6 +69,8 @@ public sealed class AgentHostFactory
         services.AddSingleton<IAgentLog>(new SerilogAgentLog(log));
         LdapChannelWiring.AddLdapChannels(services, new CountingEventTransport());
         WindowsProtectionWiring.AddAdapters(services);
+        PlatformFilterWiring.AddPlatformFilters(services);
+        return true;
     }
 
     /// <summary>거절 이유를 BR-1 표의 글자 그대로 로그(INF)에 남기고, 사유가 있는 거절(SYSTEM이 아닌 계정)만 상태 사유를 켠다. 통로 객체는 만들지 않는다.</summary>

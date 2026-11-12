@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Purplex.Agent.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
   </ItemGroup>
 

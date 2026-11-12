@@ -12,6 +12,8 @@
     "symbols.searchPath": "srv*C:\\Symbols*https://msdl.microsoft.com/download/symbols",
     "symbols.symsrvPath": "",
     "symbols.imagePath": "C:\\Windows\\System32\\ntdll.dll",
-    "symbols.knownName": "LdrpInitializeProcess"
+    "symbols.knownName": "LdrpInitializeProcess",
+    "platformFilters.enabled": "",
+    "platformFilters.unusedInterfaceUuid": "4fb76c3f-842c-4bd6-bd64-6d9257700fba"
   }
 }

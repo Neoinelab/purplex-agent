@@ -99,6 +99,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 (`\\.\pipe\PurplexRpcEvents`, NDJSON) |
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`) |
 | 주입 가시성 출력 | purplex-agent injection (에이전트 Core가 형식을 씀 → 운영자·모니터링 스크립트, RPC-002 4.2절) |
+| Windows 내장 RPC 필터 | 에이전트 → Windows 필터 엔진(WFP, 우리 공급자 GUID로 만든 필터만). 읽는 쪽은 `filters` 명령·제품 제거(RPC-005 4.2·4.5절). 정규화된 `RpcPlatformFilterSet`은 purplex-rules.dll → 에이전트 Core 계획 만들기 |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`) |
 
 - 규칙 공유 메모리는 **SYSTEM만 쓰며 NULL DACL을 쓰지 않습니다**(PRD NFR-04·D-18).

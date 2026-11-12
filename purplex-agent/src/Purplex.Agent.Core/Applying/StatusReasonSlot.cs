@@ -9,6 +9,7 @@ public enum StatusReasonSlot
     RulesNotApplied,
     RpcRulesFileInvalid,
     RpcRulesNotApplied,
+    PlatformFilters,
     RpcInjectionStatusUnknown,
     RpcNotInjected,
 }

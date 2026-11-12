@@ -11,9 +11,12 @@ internal static class HelpText
         "        purplex-agent [--<키>=<값> ...]",
         "        purplex-agent --help",
         "        purplex-agent injection",
+        "        purplex-agent filters [remove]",
         string.Empty,
         "  validate <파일>   규칙 문서를 검증합니다 (통과 0, 거부 1, 읽기 실패·잘못된 사용 2, DLL 오류 3)",
         "  injection       RPC 프로세스의 DLL 주입 현황을 출력합니다 (언제나 0)",
+        "  filters         이 에이전트가 만든 Windows 내장 RPC 필터를 출력합니다 (성공 0, 필터 엔진 오류 4)",
+        "  filters remove  이 에이전트가 만든 Windows 내장 RPC 필터를 모두 지웁니다 (성공 0, 필터 엔진 오류 4)",
         "  --<키>=<값>       서비스(호스트) 실행의 설정 값입니다 (예: --Agent:LogLevel=Debug)",
     ];
 }
