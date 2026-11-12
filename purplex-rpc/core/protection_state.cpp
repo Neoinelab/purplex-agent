@@ -31,7 +31,9 @@ void ProtectionState::push_management_lines(const std::vector<std::string>& line
             counters.other_lost();
             continue;
         }
-        events.push_management(line);
+        if (events.push_management(line) == purplex_hostkit::PushResult::accepted) {
+            management_pushed.fetch_add(1, std::memory_order_relaxed);
+        }
     }
 }
 

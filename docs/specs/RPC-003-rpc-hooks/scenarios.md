@@ -508,7 +508,7 @@ Feature: 운영자는 RPC 규칙으로 DC의 위험한 원격 호출을 막는�
 
 ## 10. 이벤트와 전송
 
-이 절은 DLL이 이벤트에 채우는 값, 파이프 서버 확인, 서비스 재시작 뒤 재연결, 서비스 계정 프로세스의 이벤트 도착을 확인합니다.
+이 절은 DLL이 이벤트에 채우는 값, 파이프 서버 확인, 서비스 재시작 뒤 재연결, 서비스 계정 프로세스의 이벤트 도착을 확인합니다. 호출이 없을 때 전송 스레드가 드물게 깨어나면서도 관리 이벤트는 곧바로 보내는지(BR-78)도 확인합니다.
 
 ```gherkin
 Feature: RPC DLL은 이벤트를 진짜 에이전트에만 보낸다
@@ -549,6 +549,28 @@ Feature: RPC DLL은 이벤트를 진짜 에이전트에만 보낸다
     Given LOCAL SERVICE와 NETWORK SERVICE로 도는 RPC 서버 프로세스가 있는 테스트 DC와 audit 규칙
     When 다른 컴퓨터에서 각 프로세스의 인터페이스를 부른다
     Then 각 프로세스의 protection_added와 일반 이벤트가 에이전트에 도착한다
+
+  @RPC-003/S-61 @unit @native
+  Scenario Outline: 규칙 받기 스레드는 한 주기 동안 관리 줄을 새로 넣었을 때만 전송 스레드를 깨우라고 알린다
+    Given 보호 시작 시각이 0밀리초이고 protection_added를 이미 비운 상태와 "<setup>"
+    When 규칙 받기 스레드가 <now>밀리초에 한 주기를 돈다
+    Then 그 주기에 새로 넣은 관리 줄은 "<lines>"이다
+    And 전송 스레드를 깨우라는 알림은 "<wake>"이다
+
+    Examples:
+      | setup                               | now   | lines          | wake |
+      | 공유 메모리에 문서 없음, 누적 수 모두 0  | 1000  | 없음            | 아님  |
+      | 일련번호 1의 정상 문서가 공유 메모리에 있음 | 1000  | config_updated | 깨움  |
+      | 문서 없음, OtherLost 1                | 60000 | dll_counters   | 깨움  |
+      | 문서 없음, OtherLost 1                | 59999 | 없음            | 아님  |
+      | 1000밀리초 주기에서 일련번호 1 문서를 적용해 넣은 config_updated가 아직 큐에 남음 | 2000  | 없음            | 아님  |
+
+  @RPC-003/S-62 @manual @native
+  Scenario: 호출이 없을 때 RPC 전송 스레드는 1초에 약 5번만 깨어나고 관리 이벤트는 곧바로 도착한다
+    Given RPC 보호가 도는 테스트 DC에서 spoolsv.exe의 인터페이스에 아무도 RPC 호출을 하지 않는 상태
+    When Process Explorer로 spoolsv.exe의 스레드 목록을 1초 갱신으로 보고, 그 사이 새 RPC 규칙 문서를 배포한다
+    Then 시작 주소가 purplex-rpc.dll인 스레드 두 개(전송 스레드와 진단 스레드)의 문맥 전환 증가(Context Switch Delta)는 각각 1초에 약 5번이고, 1초에 50번을 넘는 스레드는 없다
+    And 새 문서의 config_updated는 배포한 뒤 몇 초 안에 에이전트에 도착한다
 ```
 
 ## 11. verbose 진단

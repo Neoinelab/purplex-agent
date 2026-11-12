@@ -15,6 +15,8 @@ struct EventPipe {
     const wchar_t* name;
     DWORD access;
     PipeServerProfile server;
+    // 큐가 비었을 때 깨우기 신호 없이 다시 볼 때까지 기다리는 시간입니다. 들어간 프로세스 수가 DLL마다 달라 부르는 쪽이 정합니다(RPC-003 BR-78).
+    DWORD idle_wait_ms;
 };
 
 // 전송 스레드가 보는 DLL 상태입니다. lost는 전송 중 예외로 이번 시도를 버린 수(OtherLost)입니다.

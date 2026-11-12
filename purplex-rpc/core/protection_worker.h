@@ -1,4 +1,4 @@
-// 후킹을 확정한 뒤 규칙 받기 스레드가 한 주기마다 하는 일입니다(RPC-003 BR-17, BR-72, BR-77).
+// 후킹을 확정한 뒤 규칙 받기 스레드가 한 주기마다 하는 일입니다(RPC-003 BR-17, BR-72, BR-77, BR-78).
 #pragma once
 
 #include <cstdint>
@@ -14,6 +14,8 @@ struct WorkerStep {
     std::int64_t next_wait_ms;
     // 후킹 뒤에는 DLL을 내리지 않으므로 언제나 false입니다(BR-77). 호스트가 같은 모양을 쓰려고 둡니다.
     bool stop_requested;
+    // 이번 주기에 관리 줄을 새로 넣었으면 호스트가 전송 스레드를 깨웁니다. 남은 줄만으로 깨우면 재시도 간격이 깨집니다(BR-78).
+    bool wake_sender;
 };
 
 class ProtectionWorker {

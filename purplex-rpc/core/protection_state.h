@@ -40,6 +40,8 @@ class ProtectionState {
     RpcCounters counters;
     purplex_hostkit::EventStamper stamper;
     purplex_hostkit::ProcessStamp process;
+    // 관리 차선에 받아들여진 줄의 누적 수입니다. 작업 스레드가 이번 주기에 새 줄을 넣었는지 알려고 씁니다(BR-78).
+    std::atomic<std::uint64_t> management_pushed{0};
 
     // 번호·시각·프로세스 정보를 찍어 관리 차선에 넣습니다. 줄을 만들지 못하면 OtherLost로 셉니다.
     // 메모리 부족 예외는 호출자가 받습니다.
