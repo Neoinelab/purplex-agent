@@ -879,15 +879,18 @@ Feature: 실제 서버에서 함수 위치와 주입이 동작한다
   @LDAP-002/S-72 @manual @csharp
   Scenario: WS2022 DC에서 함수 위치 16개를 구한다
     Given 테스트 DC(WS2022)와 설치된 에이전트
-    When offsets 하위 명령을 부른다
-    Then 16개 키가 모두 1 이상이고 searchRequestVersion과 extendedRequestVersion이 그 빌드와 맞는다
+    When 서비스를 시작하고 그날의 에이전트 로그(LogPath)를 연다
+    Then 로그에 "함수 위치를 구했습니다 (export <n>개, 심볼 <m>개, searchRequestVersion <v>, extendedRequestVersion <v>)" 한 줄이 있다
+    And <n>과 <m>의 합은 14이고, searchRequestVersion과 extendedRequestVersion이 그 빌드와 맞는다
+    And 로그에 "함수 위치를 찾지 못했습니다"가 없다
 
   # 위치: docs/e2e-test-scenario.md / 등급: manual(2c)
   @LDAP-002/S-73 @manual @csharp
   Scenario: WS2016 DC에서 함수 위치 16개를 구한다
     Given 테스트 DC(WS2016)와 설치된 에이전트
-    When offsets 하위 명령을 부른다
-    Then 16개 키가 모두 1 이상이다
+    When 서비스를 시작하고 그날의 에이전트 로그(LogPath)를 연다
+    Then 로그에 "함수 위치를 구했습니다 (export <n>개, 심볼 <m>개, ...)" 한 줄이 있고 <n>과 <m>의 합은 14이다
+    And 로그에 "함수 위치를 찾지 못했습니다"가 없다
 
   # 위치: docs/e2e-test-scenario.md / 등급: manual(2c)
   @LDAP-002/S-74 @manual @csharp
