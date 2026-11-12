@@ -22,7 +22,13 @@ public sealed class RuleFileBaseline
     public void RecordStartup(StartupRuleSelection selection, bool written)
     {
         ArgumentNullException.ThrowIfNull(selection);
-        if (written && selection.Source == StartupRuleSource.RulesFile && selection.FileBytes is { } bytes)
+        RecordStartup(selection.Source, selection.FileBytes, written);
+    }
+
+    /// <summary>LDAP과 RPC 선택 결과가 같은 규칙으로 기준을 정하도록 출처와 바이트만 받는다(RPC-004 BR-13).</summary>
+    public void RecordStartup(StartupRuleSource source, ReadOnlyMemory<byte>? fileBytes, bool written)
+    {
+        if (written && source == StartupRuleSource.RulesFile && fileBytes is { } bytes)
         {
             Update(bytes);
         }

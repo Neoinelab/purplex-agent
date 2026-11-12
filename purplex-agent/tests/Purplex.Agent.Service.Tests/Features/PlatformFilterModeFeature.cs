@@ -37,6 +37,8 @@ public sealed class PlatformFilterModeFeature
     [InlineData(ProtectionMode.Both, true, "Administrator")]
     [InlineData(ProtectionMode.Ldap, false, "SYSTEM")]
     [InlineData(ProtectionMode.Ldap, true, "Administrator")]
+    [InlineData(ProtectionMode.Rpc, false, "SYSTEM")]
+    [InlineData(ProtectionMode.Rpc, true, "Administrator")]
     public async Task Start_SafetyGateRejects_NeverOpensEngineOrReadsAuditPolicy(ProtectionMode mode, bool isService, string account)
     {
         // Given

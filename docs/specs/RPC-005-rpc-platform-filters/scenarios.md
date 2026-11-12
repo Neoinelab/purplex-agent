@@ -29,11 +29,11 @@
 | 수준 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
 | `@contract @csharp @native` | unit | 1 | S-01 |
-| `@unit @csharp` | unit | 11 | S-02~S-09, S-58~S-60 |
-| `@feature @csharp` | unit | 31 | S-10~S-39, S-61, S-62 (S-27은 RPC-004 합친 뒤 다시 넣음) |
+| `@unit @csharp` | unit | 12 | S-02~S-09, S-58~S-60, S-63 |
+| `@feature @csharp` | unit | 33 | S-10~S-39, S-61, S-62, S-64 |
 | `@integration @csharp` | integration | 7 | S-40~S-46 |
 | `@manual @csharp` | 등급 밖(사람) | 11 | S-47~S-57 |
-| 합계 | | 61 | |
+| 합계 | | 64 | |
 
 ## 1. 정규화 문서에서 필터 계획 만들기
 
@@ -360,10 +360,18 @@ Feature: 에이전트는 시작 때와 파일이 바뀔 때만 Windows 필터를
       | Both | 맞음    | Administrator |
       | Ldap | 아님    | SYSTEM        |
       | Ldap | 맞음    | Administrator |
+      | Rpc  | 아님    | SYSTEM        |
+      | Rpc  | 맞음    | Administrator |
 
-  # S-27 번호는 비워 둡니다. "Rpc 모드로 시작하면 RPC-004의 시작 조건을 통과한 뒤 적용하고 감시한다"는
-  # RPC-004가 develop에 합쳐진 뒤 이 자리에 다시 넣고 테스트를 씁니다(spec.md BR-31, 변경 이력 2026-11-12).
-  # 지금 넣으면 게이트 spec-trace가 테스트 없는 시나리오로 실패하고, 지금의 안전 잠금은 Rpc 모드 시작을 거절합니다.
+  # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
+  # 호스트 조립(AgentHostFactory)을 거쳐 시작해야 합니다. 호스트가 Rpc 모드에서 내장 필터를 조립하는지까지 보려는 것입니다.
+  @RPC-005/S-27 @feature @csharp
+  Scenario: Rpc 모드로 시작하면 RPC 안전 잠금을 통과한 뒤 적용하고 파일을 감시한다
+    Given 우리 필터가 없는 Fake 필터 엔진과 내용이 b3.json인 파일
+    And 보호 모드 Rpc, 서비스로 실행, 계정 SYSTEM인 호스트
+    When 에이전트 호스트가 시작하고 시작 처리가 끝난 뒤 운영자가 EFSRPC 규칙 하나만 남긴 파일을 저장하고 500ms가 지난다
+    Then 시작 처리 뒤 우리 필터는 b3 필터 묶음과 같았다
+    And 마지막 우리 판정 필터는 "block 1 uuid=EFS protocol=remote | EFSRPC 원격 호출 차단" 하나이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @RPC-005/S-28 @feature @csharp
@@ -371,6 +379,16 @@ Feature: 에이전트는 시작 때와 파일이 바뀔 때만 Windows 필터를
     Given b3 필터 묶음으로 적용을 마친 에이전트 호스트
     When 에이전트 호스트가 정상 종료한다
     Then 종료 중에 Fake 필터 엔진의 세션은 열리지 않았고 우리 필터는 b3 필터 묶음 그대로다
+
+  # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
+  # 호스트 조립(AgentHostFactory)을 거쳐 시작한 호스트로 시험합니다. 멈추는 순서는 호스트가 서비스를 멈추는 순서로 정해지기 때문입니다.
+  @RPC-005/S-64 @feature @csharp
+  Scenario: 서비스가 멈출 때 보호 경로를 먼저 멈추고 내장 필터는 남은 시간만 기다린다
+    Given 시작 처리의 트랜잭션을 테스트가 풀어 줄 때까지 커밋하지 않고 멈춰 있는 Fake 필터 엔진
+    And 보호 모드 Both, 서비스로 실행, 계정 SYSTEM인 호스트가 시작해 내장 필터 시작 처리가 커밋에서 멈춘 상태
+    When 호스트에 멈추라고 요청한다
+    Then 내장 필터의 트랜잭션이 아직 풀리지 않은 동안 RPC·LDAP 파이프 서버, 주기 처리, 공용 consumer가 모두 멈춘다
+    And 그 뒤 테스트가 트랜잭션을 풀면 호스트 멈춤이 예외 없이 끝나고 우리 필터는 지워지지 않았다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @RPC-005/S-29 @feature @csharp
@@ -674,4 +692,29 @@ Feature: 테스트 DC에서 Windows가 운영자의 규칙대로 RPC를 막는�
     When 범위 안의 시험 PC와 범위 밖의 시험 PC에서 원격 레지스트리를 TCP로 각각 부른다
     Then 범위 안에서 부른 호출은 접근 거부로 끝난다
     And 범위 밖에서 부른 호출은 성공한다
+```
+
+## 8. 내장 필터가 할 일 정하기
+
+이 절은 두 안전 잠금의 판정과 보호 모드로 내장 필터가 할 일을 정하는 순수 계산을 확인합니다. 호스트와 내장 필터가 같은 판정을 쓰게 하려는 것입니다. 근거는 BR-29~32입니다.
+
+```gherkin
+Feature: 에이전트는 두 안전 잠금 판정과 보호 모드로 내장 필터가 할 일을 한 곳에서 정한다
+
+  # 위치: Purplex.Agent.Core.Tests/PlatformFilters / 등급: unit
+  @RPC-005/S-63 @unit @csharp
+  Scenario Outline: 두 잠금 판정과 보호 모드로 할 일을 정한다
+    Given 보호 모드 <mode>, LDAP 잠금 <ldap>, RPC 잠금 <rpc>
+    When 내장 필터가 할 일을 정한다
+    Then 결과는 <action>이다
+
+    Examples:
+      | mode | ldap | rpc  | action      |
+      | Both | 통과 | 통과 | 적용과 감시 |
+      | Rpc  | 거절 | 통과 | 적용과 감시 |
+      | Ldap | 통과 | 거절 | 지우기      |
+      | Ldap | 거절 | 거절 | 하지 않음   |
+      | Rpc  | 거절 | 거절 | 하지 않음   |
+      | Both | 거절 | 거절 | 하지 않음   |
+      | Both | 통과 | 거절 | 하지 않음   |
 ```

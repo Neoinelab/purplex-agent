@@ -1,0 +1,52 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.Rules;
+using Purplex.Agent.Core.Settings;
+using Purplex.Agent.Core.Startup;
+using Purplex.Agent.Infrastructure.Accounts;
+using Purplex.Agent.Infrastructure.Rules;
+using Purplex.Agent.Service.Hosting;
+using Purplex.Agent.Service.Runtime;
+
+namespace Purplex.Agent.Service.Bootstrap;
+
+/// <summary>
+/// LDAP·RPC 통로가 함께 쓰는 구성 요소를 등록한다(시계, 전송 창구, 규칙 정규화, 규칙 파일 시스템, 상태 사유, 메모리 큐, 공용 consumer).
+/// 안전 잠금이 어느 보호든 하나라도 허락한 호스트에서만 부른다. 호출하는 쪽이 <see cref="ExecutionEnvironment"/>, <see cref="AgentSettings"/>, <see cref="IAgentLog"/>를 먼저 등록해야 한다.
+/// </summary>
+public static class SharedChannelWiring
+{
+    public static void AddSharedChannels(IServiceCollection services, IEventTransport transport)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(transport);
+        // 안전 잠금이 거절하며 이미 만든 상태 사유 모음이 있으면 그것을 이어 쓴다.
+        services.TryAddSingleton<StatusReasons>();
+        services.AddSingleton(provider => new PathServices(
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IAgentLog>(),
+            provider.GetRequiredService<StatusReasons>()));
+        AddRuleDocumentPath(services);
+        services.AddSingleton<IRuleFileSystem, PhysicalRuleFileSystem>();
+        AddEventQueue(services);
+    }
+
+    private static void AddRuleDocumentPath(IServiceCollection services)
+    {
+        services.AddSingleton(provider => new NativeRuleDocumentValidator(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
+        services.AddSingleton<IRuleDocumentValidator>(provider => provider.GetRequiredService<NativeRuleDocumentValidator>());
+        services.AddSingleton<IRuleNormalizer>(provider => provider.GetRequiredService<NativeRuleDocumentValidator>());
+        services.AddSingleton<ISidResolver, WindowsSidResolver>();
+        services.AddSingleton<RuleNormalizationPipeline>();
+    }
+
+    private static void AddEventQueue(IServiceCollection services)
+    {
+        services.AddSingleton(provider => new EventMemoryQueue(provider.GetRequiredService<AgentSettings>().MaxQueueItems));
+        services.AddSingleton<EventConsumer>();
+        services.AddSingleton<ISharedConsumer, SharedEventConsumer>();
+    }
+}

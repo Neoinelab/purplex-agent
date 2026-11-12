@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Hosting;
+using Purplex.Agent.Core.PlatformFilters;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Service.Bootstrap;
@@ -28,12 +29,15 @@ public sealed class PlatformFilterService : IHostedService
     /// <summary>시작 처리를 기다리지 않고 돌아온다. 트랜잭션 대기가 길어도 서비스 시작이 늦어지지 않게 하려는 것이다(BR-23).</summary>
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        // 호스트의 StartGate 판정과 따로 계산한다(단독 시험 요구). RPC-004 병합 때 두 판정을 함께 바꿀 것(스펙 BR-32).
-        var gate = new StartGate().Decide(new StartInputs(_environment.IsService, _settings.ProtectionMode, _environment.AccountName));
-        if (gate.ShouldStart)
+        // 호스트와 같은 두 잠금을 쓰고, 할 일은 Core 한 곳에서 정한다(BR-32). 거절 로그는 호스트 몫이라 여기서 남기지 않는다(BR-29).
+        var inputs = new StartInputs(_environment.IsService, _settings.ProtectionMode, _environment.AccountName);
+        var action = PlatformFilterStartChoice.Decide(_settings.ProtectionMode, new StartGate().Decide(inputs), new RpcStartGate().Decide(inputs));
+        StartupCompleted = action switch
         {
-            StartupCompleted = _settings.ProtectionMode == ProtectionMode.Ldap ? _worker.ClearAsync() : _worker.ApplyAndWatchAsync();
-        }
+            PlatformFilterStartAction.ApplyAndWatch => _worker.ApplyAndWatchAsync(),
+            PlatformFilterStartAction.Clear => _worker.ClearAsync(),
+            _ => Task.CompletedTask,
+        };
 
         return Task.CompletedTask;
     }

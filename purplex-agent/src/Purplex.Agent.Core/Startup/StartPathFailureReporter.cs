@@ -1,20 +1,35 @@
+using Purplex.Agent.Core.Applying;
+
 namespace Purplex.Agent.Core.Startup;
 
-/// <summary>시작 경로의 바깥 경계에서 잡은 예외를 로그와 주입 사유로 남긴다(BR-58). 서비스는 계속 돈다.</summary>
+/// <summary>시작 경로 오류를 어느 보호의 것으로 남길지: 로그 앞머리, 사유 자리, 사유 앞머리. LDAP과 RPC가 한 보고기를 함께 쓰게 한다.</summary>
+public sealed record StartPathFailureProfile(string Label, StatusReasonSlot Slot, string ReasonPrefix)
+{
+    public static StartPathFailureProfile Ldap { get; } = new("LDAP", StatusReasonSlot.Injection, InjectionReasons.Prefix);
+
+    public static StartPathFailureProfile Rpc { get; } = new("RPC", StatusReasonSlot.RpcRulesNotApplied, RpcReasonTexts.Prefix);
+
+    /// <summary>두 보호가 같은 글자를 쓰도록 예외 종류만 받아 사유 본문을 만든다.</summary>
+    public static string ErrorText(string exceptionType) => $"시작 경로 오류 ({exceptionType})";
+}
+
+/// <summary>시작 경로의 바깥 경계에서 잡은 예외를 로그와 사유로 남긴다(LDAP-002 BR-58, RPC-004 BR-18). 서비스는 계속 돈다.</summary>
 public sealed class StartPathFailureReporter
 {
     private readonly PathServices _services;
+    private readonly StartPathFailureProfile _profile;
 
-    public StartPathFailureReporter(PathServices services)
+    public StartPathFailureReporter(PathServices services, StartPathFailureProfile profile)
     {
         _services = services;
+        _profile = profile;
     }
 
     public void Report(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
         var kind = exception.GetType().Name;
-        _services.Log.Error($"LDAP 보호 시작 중 오류가 났습니다: {kind}");
-        _services.SetInjectionReason(InjectionReasons.StartPathError(kind));
+        _services.Log.Error($"{_profile.Label} 보호 시작 중 오류가 났습니다: {kind}");
+        _services.Reasons.Set(_profile.Slot, _profile.ReasonPrefix + StartPathFailureProfile.ErrorText(kind));
     }
 }

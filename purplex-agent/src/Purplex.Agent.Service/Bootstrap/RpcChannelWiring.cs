@@ -13,10 +13,10 @@ using Purplex.Agent.Infrastructure.Rules;
 namespace Purplex.Agent.Service.Bootstrap;
 
 /// <summary>
-/// RPC 통로의 구성 요소를 등록한다(RPC-001 BR-63). 호스트 기본 조립과 시작 경로에는 넣지 않는다(BR-64).
+/// RPC 통로의 구성 요소를 등록한다(RPC-001 BR-63). 안전 잠금이 RPC를 허락한 호스트에서만 부른다(RPC-004 BR-8).
 /// LDAP과 겹치는 종류(규칙 파일, 처리량 제한, 해시 감시, 카운터)는 키 <see cref="Key"/>로 따로 등록해 LDAP 인스턴스를 공유하지 않는다.
 /// 공유하는 것은 상태 사유 모음, 정규화 파이프라인, 메모리 큐뿐이다(BR-32, BR-57).
-/// <see cref="LdapChannelWiring"/> 뒤에 부른다.
+/// 공용 부품(<see cref="SharedChannelWiring"/>) 뒤에 부른다. 시작 경로는 <c>RpcProtectionWiring</c>이 맡는다.
 /// </summary>
 public static class RpcChannelWiring
 {

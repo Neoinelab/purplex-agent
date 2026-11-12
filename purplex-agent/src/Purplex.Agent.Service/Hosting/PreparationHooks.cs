@@ -47,22 +47,25 @@ public sealed class BaselineRecordingSink : IHookDocumentSink
     }
 }
 
-/// <summary>파이프 시작 직후 주기 처리와 consumer를 시작한다(시작 경로 7단계). 파이프가 실패해도 규칙 파일 처리와 시간 확인은 살아 있어야 해서 결과와 상관없이 시작한다.</summary>
+/// <summary>파이프 시작 직후 주기 처리를 시작하고 공용 consumer를 한 번만 시작한다(시작 경로 7단계). 파이프가 실패해도 규칙 파일 처리와 시간 확인은 살아 있어야 해서 결과와 상관없이 시작한다.</summary>
 public sealed class WorkStartingPipe : IPipeStarter
 {
     private readonly IPipeStarter _inner;
     private readonly IBackgroundWork _work;
+    private readonly ISharedConsumer _consumer;
 
-    public WorkStartingPipe(IPipeStarter inner, IBackgroundWork work)
+    public WorkStartingPipe(IPipeStarter inner, IBackgroundWork work, ISharedConsumer consumer)
     {
         _inner = inner;
         _work = work;
+        _consumer = consumer;
     }
 
     public async Task<bool> StartAsync(CancellationToken cancellationToken)
     {
         var created = await _inner.StartAsync(cancellationToken).ConfigureAwait(false);
         _work.Start();
+        _consumer.StartOnce();
         return created;
     }
 

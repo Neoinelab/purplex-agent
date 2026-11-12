@@ -41,6 +41,4 @@ public static class InjectionReasons
         string.Create(CultureInfo.InvariantCulture, $"LSASS의 보호 여부를 읽지 못했습니다 (오류 {errorCode}). 주입을 시도합니다");
 
     public static string Released(string reason) => $"DLL이 보호를 해제했습니다 ({reason})";
-
-    public static string StartPathError(string exceptionType) => $"시작 경로 오류 ({exceptionType})";
 }

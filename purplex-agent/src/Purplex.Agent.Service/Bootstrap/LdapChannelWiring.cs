@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Communication.Channels;
 using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Applying;
@@ -9,7 +8,6 @@ using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.SharedMemory;
-using Purplex.Agent.Infrastructure.Accounts;
 using Purplex.Agent.Infrastructure.Events;
 using Purplex.Agent.Infrastructure.Rules;
 using Purplex.Agent.Service.Runtime;
@@ -33,25 +31,25 @@ public static class LdapChannelWiring
         AddLdapChannels(services, transport);
     }
 
-    /// <summary>함수 위치 포트는 호출하는 쪽이 따로 등록한다(<see cref="LdapProtectionWiring.AddHookOffsets"/>).</summary>
+    /// <summary>공용 부품과 LDAP 전용 부품을 함께 등록한다. 함수 위치 포트는 호출하는 쪽이 따로 등록한다(<see cref="LdapProtectionWiring.AddHookOffsets"/>).</summary>
     public static void AddLdapChannels(IServiceCollection services, IEventTransport transport)
     {
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton(transport);
-        AddRuleDocumentPath(services);
+        SharedChannelWiring.AddSharedChannels(services, transport);
+        AddLdapOnlyChannels(services);
+    }
+
+    /// <summary>LDAP 전용 부품만 등록한다. 공용 부품(<see cref="SharedChannelWiring"/>)을 먼저 등록해야 한다.</summary>
+    public static void AddLdapOnlyChannels(IServiceCollection services)
+    {
+        AddHookDocumentPath(services);
         AddRuleFiles(services);
         AddApplyPath(services);
         AddEventPath(services);
     }
 
-    private static void AddRuleDocumentPath(IServiceCollection services)
+    private static void AddHookDocumentPath(IServiceCollection services)
     {
-        services.AddSingleton(provider => new NativeRuleDocumentValidator(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
-        services.AddSingleton<IRuleDocumentValidator>(provider => provider.GetRequiredService<NativeRuleDocumentValidator>());
-        services.AddSingleton<IRuleNormalizer>(provider => provider.GetRequiredService<NativeRuleDocumentValidator>());
         services.AddSingleton<IHookConfigBuilder>(provider => new NativeHookConfigBuilder(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
-        services.AddSingleton<ISidResolver, WindowsSidResolver>();
-        services.AddSingleton<RuleNormalizationPipeline>();
         services.AddSingleton(provider => new HookDocumentOptions
         {
             Offsets = provider.GetRequiredService<IHookOffsetsSource>(),
@@ -62,7 +60,6 @@ public static class LdapChannelWiring
 
     private static void AddRuleFiles(IServiceCollection services)
     {
-        services.AddSingleton<IRuleFileSystem, PhysicalRuleFileSystem>();
         services.AddSingleton(provider => new RuleFileStore(
             provider.GetRequiredService<AgentSettings>().LdapRulesPath,
             provider.GetRequiredService<IRuleFileSystem>()));
@@ -77,7 +74,6 @@ public static class LdapChannelWiring
 
     private static void AddApplyPath(IServiceCollection services)
     {
-        services.AddSingleton<StatusReasons>();
         services.AddSingleton<RuleFileBaseline>();
         services.AddSingleton(ChannelProfiles.LdapProduction);
         services.AddSingleton(provider => ToSlotSettings(provider.GetRequiredService<AgentSettings>()));
@@ -114,7 +110,6 @@ public static class LdapChannelWiring
             provider.GetRequiredService<AgentSettings>().PipeEventBufferCapacity, provider.GetRequiredService<IAgentLog>()));
         services.AddSingleton(provider => new ManagementBuffer(ManagementBufferCapacity, provider.GetRequiredService<IAgentLog>()));
         services.AddSingleton<EventIntake>();
-        services.AddSingleton(provider => new EventMemoryQueue(provider.GetRequiredService<AgentSettings>().MaxQueueItems));
         services.AddSingleton(provider => new EventThrottle(
             provider.GetRequiredService<AgentSettings>().MaxEventsPerSecond,
             provider.GetRequiredService<TimeProvider>()));
@@ -138,7 +133,6 @@ public static class LdapChannelWiring
             Log = provider.GetRequiredService<IAgentLog>(),
         });
         services.AddSingleton<EventProducer>();
-        services.AddSingleton<EventConsumer>();
     }
 
     private static SharedRuleSlotSettings ToSlotSettings(AgentSettings settings) =>

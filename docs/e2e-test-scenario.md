@@ -72,7 +72,7 @@
 
 ### Phase 3c RPC DLL
 
-아래 시험은 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 Release DLL로 사람이 실행합니다. 개발 PC에서는 DLL을 로드하거나 주입하지 않습니다. 근거 스펙은 RPC-003입니다.
+아래 시험은 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 Release DLL로 사람이 실행합니다. 개발 PC에서는 DLL을 로드하거나 주입하지 않습니다. 근거 스펙은 RPC-003입니다. RPC-004 뒤부터 실행할 수 있습니다. 에이전트를 `Rpc` 또는 `Both` 모드의 서비스로 먼저 시작하고, 그 뒤 25초 안에 규칙 통로가 있는 상태에서 DLL을 넣습니다. 주입(RPC-002 3.7절) 전에는 DLL을 넣는 방법을 시험하는 사람이 정합니다.
 
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
@@ -104,6 +104,19 @@
 | RPC-002/S-48 | 운영 기능 | 1) `RpcInjectionProbeIntervalSec`을 60으로 둡니다. 2) 주입을 막아 둔 시험용 RPC 서비스를 시작하고 3분을 기다립니다. 3) 그 서비스를 멈추고 다시 3분을 기다립니다. | 2) 뒤 상태 사유에 `RPC protection not injected: <그 서비스 이름>(<PID>)`이 있습니다. 3) 뒤 두 조사 안에 그 사유가 사라집니다. |
 | RPC-002/S-49 | 운영 기능 | 1) RunAsPPL이 켜진 테스트 DC를 준비합니다. 2) `purplex-agent.exe injection`을 실행합니다. 3) 상태 사유를 봅니다. | `protected: <PID> lsass.exe` 줄이 있습니다. 상태 사유에 lsass.exe가 없습니다. |
 | RPC-002/S-50 | 운영 기능 | 1) `ProtectionMode`를 `Ldap`으로 둡니다. 2) 주입을 막아 둔 시험용 RPC 서비스를 시작하고 3분을 기다립니다. 3) 상태 사유를 봅니다. | `RPC protection not injected: `나 `RPC injection status unknown: `으로 시작하는 사유가 없습니다. |
+
+### Phase 3 RPC 시작 경로
+
+아래 시험은 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 Release 빌드로 사람이 실행합니다. 개발 PC에서는 하지 않습니다. 근거 스펙은 RPC-004입니다. DLL을 넣는 방법은 RPC-002 3.7절 전까지 시험하는 사람이 정합니다.
+
+| 시나리오 ID | 영역 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| RPC-004/S-29 | 시작·RPC 통로 | 1) `ProtectionMode`를 `Both`로 두고 서비스를 시작합니다. 2) 30초 뒤 Sysinternals WinObj로 `\BaseNamedObjects`를, PowerShell `Get-ChildItem \\.\pipe\`로 파이프 목록을 봅니다. 3) 에이전트 로그를 봅니다 | `PurplexRpcRules`(Section)와 `PurplexRpcRulesChanged`(Event)가 있고 소유자는 SYSTEM입니다. 파이프 목록에 `PurplexRpcEvents`가 있습니다. 로그에 `RPC 보호를 시작하지 않습니다`로 끝나는 줄과 `RPC 보호 시작 중 오류가 났습니다`로 시작하는 줄이 없습니다 |
+| RPC-004/S-30 | 시작·RPC 통로 | 1) S-29 상태에서 시험용 RPC 서비스 프로세스(예: spoolsv.exe) 하나에 `purplex-rpc.dll`을 넣습니다. 2) 1분 기다리고 에이전트 로그를 봅니다 | 로그에 `RPC 규칙 문서를 적용했습니다 (일련번호 <n>, 프로세스 spoolsv.exe(<PID>))`가 있습니다. 그 프로세스의 모듈 목록에 `purplex-rpc.dll`이 남아 있고, 사유 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`의 protection_removed가 없습니다 |
+| RPC-004/S-31 | 규칙 배포 | 1) S-30 상태에서 `rpc-rules.json`을 PRD B.2.2 규칙으로 바꿉니다. 2) RPC-003/S-32 절차로 DC가 아닌 컴퓨터에서 DCSync 도구를 실행합니다 | 몇 초 안에 일련번호가 하나 큰 적용 로그가 남습니다. DCSync는 접근 거부(5)로 실패합니다 |
+| RPC-004/S-32 | 모드 | 1) `ProtectionMode`를 `Rpc`로 두고 서비스를 다시 시작합니다. 2) 로그, LSASS 모듈 목록, 객체 목록을 봅니다 | 로그에 `보호 모드가 Rpc여서 LDAP 보호를 시작하지 않습니다`가 있습니다. 새로 시작한 서버라면 `lsass.exe`에 `purplex-ldap.dll`이 없고 `ldap-start-marker.json`이 생기지 않습니다. RPC 객체 세 개는 S-29처럼 있습니다 |
+| RPC-004/S-33 | 모드 | 1) `ProtectionMode`를 `Ldap`으로 두고 재부팅 뒤 서비스를 시작합니다. 2) 객체 목록과 로그를 봅니다. 3) 시험용 RPC 서비스에 `purplex-rpc.dll`을 넣고 1분 기다립니다 | `PurplexRpcRules`, `PurplexRpcRulesChanged`, `PurplexRpcEvents`가 없습니다. 메시지가 `RPC`로 시작하는 로그 줄이 없습니다. 3)의 DLL은 25초 뒤 그 프로세스의 모듈 목록에서 사라지고 프로세스는 계속 돕니다 |
+| RPC-004/S-34 | 장애 내성 | 1) S-31 상태에서 `sc stop PurplexAgent`를 실행하고 걸린 시간을 잽니다. 2) 10분 뒤 DCSync를 다시 실행합니다 | 20초 안에 STOPPED가 되고 로그에 `에이전트를 멈춥니다`가 있습니다. spoolsv.exe와 lsass.exe의 모듈 목록에 `purplex-rpc.dll`이 남아 있고 DCSync는 접근 거부(5)로 실패합니다 |
 
 ### Phase 4 Windows 내장 RPC 필터
 
