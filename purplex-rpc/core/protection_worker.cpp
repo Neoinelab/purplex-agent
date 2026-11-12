@@ -5,11 +5,13 @@
 namespace purplex_rpc {
 
 WorkerStep ProtectionWorker::step(std::int64_t now_ms, const purplex_hostkit::MemoryWindow& window) {
+    const std::uint64_t pushed_before = state_.management_pushed.load(std::memory_order_relaxed);
     const IntakeResult intake = intake_.check(window);
     // 쓰던 호출이 모두 끝난 이전 정책을 여기서 해제합니다. 요청 스레드는 해제하지 않습니다.
     state_.policy.collect();
     report_counters(now_ms);
-    return WorkerStep{std::min(intake.next_wait_ms, counters_.wait_ms(now_ms)), false};
+    const bool wake_sender = state_.management_pushed.load(std::memory_order_relaxed) != pushed_before;
+    return WorkerStep{std::min(intake.next_wait_ms, counters_.wait_ms(now_ms)), false, wake_sender};
 }
 
 void ProtectionWorker::report_counters(std::int64_t now_ms) {

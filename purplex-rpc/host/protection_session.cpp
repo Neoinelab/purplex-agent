@@ -17,6 +17,8 @@ namespace {
 // 파이프 권한 값은 RPC-001 BR-8입니다. GENERIC_WRITE는 인스턴스 만들기 권한까지 요청하므로 쓰지 않습니다(BR-51).
 constexpr DWORD kPipeAccess = 0x00120082;
 constexpr DWORD kDiagnosticIdleMs = 200;
+// RPC DLL은 수십 개 프로세스에 들어가므로 빈 큐를 드물게 봅니다. 관리 줄은 작업 스레드가 깨웁니다(BR-78).
+constexpr DWORD kSenderIdleWaitMs = 200;
 constexpr DWORD kWaitFailurePauseMs = 1000;
 constexpr std::int64_t kLongestWaitMs = 0x7FFFFFFF;
 constexpr DWORD kImagePathUnits = 32768;
@@ -64,6 +66,8 @@ bool ProtectionSession::run() {
     start_background();
     StartupActions actions(module_, state_, resources_);
     const StartupVerdict verdict = DllStartup(actions, state_).run();
+    // 시작 단계가 넣은 protection_added 또는 protection_removed를 빈 큐 대기 없이 보냅니다(BR-78).
+    SetEvent(wake_.get());
     if (verdict == StartupVerdict::hooked) {
         pin_modules();
         watch_rules();
@@ -108,12 +112,16 @@ void ProtectionSession::watch_rules() {
         const WorkerStep step = purplex_hostkit::fault_barrier(
                 state_.counters.faults(),
                 [] {
-                    return WorkerStep{1000, false};
+                    return WorkerStep{1000, false, false};
                 },
                 [&](purplex_hostkit::BarrierCall<WorkerStep>&) {
                     return worker.step(purplex_hostkit::tick_now(), window);
                 }
         );
+        // 요청 경로는 깨우지 않습니다(BR-48). 일반 이벤트는 빈 큐 대기만큼 늦을 수 있습니다.
+        if (step.wake_sender) {
+            SetEvent(wake_.get());
+        }
         if (WaitForSingleObject(changed, wait_of(step.next_wait_ms)) == WAIT_FAILED) {
             Sleep(kWaitFailurePauseMs);
         }
@@ -122,7 +130,7 @@ void ProtectionSession::watch_rules() {
 
 void ProtectionSession::send_events() {
     const purplex_hostkit::EventPipe pipe{
-            L"\\\\.\\pipe\\PurplexRpcEvents", kPipeAccess, purplex_hostkit::rpc_pipe_server_profile()
+            L"\\\\.\\pipe\\PurplexRpcEvents", kPipeAccess, purplex_hostkit::rpc_pipe_server_profile(), kSenderIdleWaitMs
     };
     const purplex_hostkit::PipeFeed feed{state_.events, stopping_, wake_.get(), state_.counters.other_lost_cell()};
     while (!stopping_.load(std::memory_order_acquire)) {

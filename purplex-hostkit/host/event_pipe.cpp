@@ -11,7 +11,6 @@ namespace {
 
 // 에이전트가 멈춰도 전송 스레드가 쓰기 한 번에 오래 묶이지 않게 한다(LDAP-003 BR-18, RPC-003 BR-50).
 constexpr DWORD kWriteWaitMs = 500;
-constexpr DWORD kIdleWaitMs = 10;
 constexpr DWORD kErrorPauseMs = 100;
 
 bool write_line(HANDLE pipe, const std::string& line) {
@@ -75,7 +74,7 @@ void transmit_events(const EventPipe& pipe, const PipeFeed& feed) {
             }
             const auto line = feed.queue.peek();
             if (!line) {
-                WaitForSingleObject(feed.wake, kIdleWaitMs);
+                WaitForSingleObject(feed.wake, pipe.idle_wait_ms);
                 continue;
             }
             if (write_line(connection.get(), *line)) {

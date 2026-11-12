@@ -19,6 +19,7 @@ add_executable(purplex-rpc-tests
     call_local_tests.cpp
     call_errors_tests.cpp
     call_policy_swap_tests.cpp
+    sender_wake_tests.cpp
 )
 target_link_libraries(purplex-rpc-tests PRIVATE purplex-rpc-core purplex-hostkit purplex-rules)
 # 공유 메모리 기준 구현(shared_image.h)을 hostkit 테스트와 함께 씁니다.

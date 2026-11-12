@@ -92,6 +92,7 @@
 | RPC-003/S-43 | 운영 기능 | RPC DLL이 든 Print Spooler 서비스를 멈췄다가 다시 시작합니다 | 서비스가 시간 안에 멈추고 Windows 오류 보고가 없으며, 다시 시작한 프로세스는 RPC-002 규칙대로 주입됩니다 |
 | RPC-003/S-48 | 장애 내성 | PRD B.2.2 규칙으로 RPC 보호가 도는 상태에서 에이전트 서비스를 멈추고 10분 기다린 뒤, DC가 아닌 컴퓨터에서 DCSync 도구로 계정 복제를 요청합니다 | lsass.exe와 spoolsv.exe의 모듈 목록에 purplex-rpc.dll이 그대로 있고, DCSync는 접근 거부(5)로 실패합니다. 두 프로세스는 계속 돌고 Windows 오류 보고가 없습니다 |
 | RPC-003/S-56 | 누적 수 보고와 경고 | 1) 설정 `RpcNativeEventQueueMaxLines`를 1로 두고 spoolsv.exe의 인터페이스에 audit 규칙을 켭니다. 2) 에이전트 서비스를 멈춘 채 다른 컴퓨터에서 그 인터페이스를 5번 부릅니다. 3) 서비스를 다시 시작하고 2분 기다립니다 | 에이전트 로그에 `RPC DLL의 유실·오류 수가 늘었습니다 (프로세스 spoolsv.exe(`로 시작하는 WRN 줄이 있고 `이벤트` 값이 1 이상입니다. 그 뒤 새 유실이 없으면 같은 프로세스의 경고가 다시 나오지 않습니다 |
+| RPC-003/S-62 | 이벤트 파이프라인 | 1) RPC 보호가 도는 테스트 DC에서 spoolsv.exe에 아무도 RPC 호출을 하지 않게 둡니다. 2) Process Explorer로 spoolsv.exe의 Threads 탭을 1초 갱신으로 엽니다. 3) 그 사이 새 RPC 규칙 문서를 배포합니다 | 시작 주소가 `purplex-rpc.dll`인 스레드 두 개(전송 스레드와 진단 스레드, 화면에서는 구별되지 않음)의 Context Switch Delta가 각각 1초에 약 5번이고, 1초에 50번을 넘는 스레드는 없습니다(바꾸기 전에는 전송 스레드가 약 64번). 새 문서의 `config_updated`는 배포한 뒤 몇 초 안에 에이전트에 도착합니다 |
 
 ### Phase 3b RPC 주입 가시성
 
