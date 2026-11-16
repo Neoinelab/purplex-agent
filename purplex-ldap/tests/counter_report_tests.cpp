@@ -57,34 +57,34 @@ void check_removal_pair(const std::string& reason) {
 
 } // namespace
 
-// Scenario: LDAP-004/S-21 보호를 시작한 뒤 60초마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
-PURPLEX_TEST(no_report_is_due_at_59999_ms_after_protection_added) {
-    check_that(!due(-1, 59999));
+// Scenario: LDAP-004/S-21 보호를 시작한 뒤 보고 주기(기본 30초)마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
+PURPLEX_TEST(no_report_is_due_at_29999_ms_after_protection_added) {
+    check_that(!due(-1, 29999));
 }
 
-// Scenario: LDAP-004/S-21 보호를 시작한 뒤 60초마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
-PURPLEX_TEST(the_first_report_is_due_at_60000_ms_after_protection_added) {
-    check_that(due(-1, 60000));
+// Scenario: LDAP-004/S-21 보호를 시작한 뒤 보고 주기(기본 30초)마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
+PURPLEX_TEST(the_first_report_is_due_at_30000_ms_after_protection_added) {
+    check_that(due(-1, 30000));
 }
 
-// Scenario: LDAP-004/S-21 보호를 시작한 뒤 60초마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
-PURPLEX_TEST(no_report_is_due_at_119999_ms_after_a_report_at_60000_ms) {
-    check_that(!due(60000, 119999));
+// Scenario: LDAP-004/S-21 보호를 시작한 뒤 보고 주기(기본 30초)마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
+PURPLEX_TEST(no_report_is_due_at_59999_ms_after_a_report_at_30000_ms) {
+    check_that(!due(30000, 59999));
 }
 
-// Scenario: LDAP-004/S-21 보호를 시작한 뒤 60초마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
-PURPLEX_TEST(a_late_check_at_125000_ms_is_due_once) {
-    check_that(due(60000, 125000));
+// Scenario: LDAP-004/S-21 보호를 시작한 뒤 보고 주기(기본 30초)마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
+PURPLEX_TEST(a_late_check_at_65000_ms_is_due_once) {
+    check_that(due(30000, 65000));
 }
 
-// Scenario: LDAP-004/S-21 보호를 시작한 뒤 60초마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
-PURPLEX_TEST(the_report_after_a_late_one_at_125000_ms_is_not_due_at_184999_ms) {
-    check_that(!due(125000, 184999));
+// Scenario: LDAP-004/S-21 보호를 시작한 뒤 보고 주기(기본 30초)마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
+PURPLEX_TEST(the_report_after_a_late_one_at_65000_ms_is_not_due_at_94999_ms) {
+    check_that(!due(65000, 94999));
 }
 
-// Scenario: LDAP-004/S-21 보호를 시작한 뒤 60초마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
-PURPLEX_TEST(the_report_after_a_late_one_at_125000_ms_is_due_at_185000_ms) {
-    check_that(due(125000, 185000));
+// Scenario: LDAP-004/S-21 보호를 시작한 뒤 보고 주기(기본 30초)마다 한 번 보고하고 밀린 주기는 몰아서 보내지 않는다.
+PURPLEX_TEST(the_report_after_a_late_one_at_65000_ms_is_due_at_95000_ms) {
+    check_that(due(65000, 95000));
 }
 
 // Scenario: LDAP-004/S-22 보호 해제 알림 바로 앞에 누적 수 보고를 둔다.

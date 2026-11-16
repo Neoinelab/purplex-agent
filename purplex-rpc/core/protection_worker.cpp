@@ -9,6 +9,7 @@ WorkerStep ProtectionWorker::step(std::int64_t now_ms, const purplex_hostkit::Me
     const IntakeResult intake = intake_.check(window);
     // 쓰던 호출이 모두 끝난 이전 정책을 여기서 해제합니다. 요청 스레드는 해제하지 않습니다.
     state_.policy.collect();
+    counters_.set_interval_ms(static_cast<std::int64_t>(intake.report_interval_sec) * 1000);
     report_counters(now_ms);
     const bool wake_sender = state_.management_pushed.load(std::memory_order_relaxed) != pushed_before;
     return WorkerStep{std::min(intake.next_wait_ms, counters_.wait_ms(now_ms)), false, wake_sender};

@@ -9,6 +9,9 @@ public static class SharedRuleLayout
     public const int TotalSize = HeaderSize + (SlotCount * SlotCapacity);
     public const int SlotInfoSize = 32;
     public const int SequenceOffset = 16;
+
+    /// <summary>머리말의 누적 수 보고 주기(초) 위치. 4바이트 little-endian.</summary>
+    public const int ReportIntervalOffset = 24;
     public const uint FormatVersion = 1;
 
     private const int FirstSlotInfoOffset = 32;

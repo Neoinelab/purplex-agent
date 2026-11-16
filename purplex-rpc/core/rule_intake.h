@@ -27,6 +27,7 @@ class IntakeObserver {
 struct IntakeResult {
     std::int64_t next_wait_ms;
     std::uint32_t queue_line_limit;
+    std::uint32_t report_interval_sec;
 };
 
 inline constexpr std::int64_t kNoDocumentWaitMs = 1000;
@@ -47,6 +48,7 @@ class RuleIntake {
         std::optional<std::uint64_t> slot_hash;
         std::uint32_t interval_sec = 0;
         std::uint32_t line_limit = 0;
+        std::uint32_t report_interval_sec = purplex_hostkit::kDefaultReportIntervalSec;
         bool applied = false;
         bool reported = false;
     };
@@ -58,7 +60,7 @@ class RuleIntake {
     void report_updated();
     void report_rejected(std::string_view reason);
     IntakeResult current_wait() const {
-        return IntakeResult{interval_ms_, line_limit_};
+        return IntakeResult{interval_ms_, line_limit_, report_interval_sec_};
     }
 
     ProtectionState& state_;
@@ -67,6 +69,7 @@ class RuleIntake {
     std::uint64_t last_sequence_ = 0;
     std::int64_t interval_ms_ = kNoDocumentWaitMs;
     std::uint32_t line_limit_ = static_cast<std::uint32_t>(purplex_hostkit::EventQueueLimits{}.max_lines);
+    std::uint32_t report_interval_sec_ = purplex_hostkit::kDefaultReportIntervalSec;
     Attempt attempt_;
 };
 

@@ -56,6 +56,7 @@ public sealed class SharedRuleDocumentWriter : ISharedRuleWriter
         var slot = (int)(sequence % SharedRuleLayout.SlotCount);
         _window.Write(SharedRuleLayout.DocumentOffset(slot), document);
         _window.Write(SharedRuleLayout.SlotInfoOffset(slot), SlotInfo(sequence, document));
+        _window.Write(SharedRuleLayout.ReportIntervalOffset, ReportInterval());
         _window.PublishSequence(sequence);
         return new SharedRuleWriteResult(true, sequence, null) { Warning = NotifyOrWarn() };
     }
@@ -72,6 +73,13 @@ public sealed class SharedRuleDocumentWriter : ISharedRuleWriter
         {
             return exception.Message;
         }
+    }
+
+    private byte[] ReportInterval()
+    {
+        var bytes = new byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)_settings.CounterReportIntervalSec);
+        return bytes;
     }
 
     private byte[] SlotInfo(ulong sequence, ReadOnlySpan<byte> document)

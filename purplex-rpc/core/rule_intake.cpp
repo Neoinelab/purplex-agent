@@ -49,6 +49,7 @@ IntakeResult RuleIntake::check_once(const purplex_hostkit::MemoryWindow& window)
     attempt_.slot_hash = read.document_hash;
     attempt_.interval_sec = read.check_interval_sec;
     attempt_.line_limit = read.queue_line_limit;
+    attempt_.report_interval_sec = read.report_interval_sec;
     if (read.kind == purplex_hostkit::SharedReadKind::rejected) {
         report_rejected(read.reason);
         return current_wait();
@@ -82,6 +83,7 @@ void RuleIntake::apply() {
 void RuleIntake::adopt_slot_settings() {
     interval_ms_ = static_cast<std::int64_t>(attempt_.interval_sec) * 1000;
     line_limit_ = attempt_.line_limit;
+    report_interval_sec_ = attempt_.report_interval_sec;
     state_.events.set_line_limit(line_limit_);
 }
 

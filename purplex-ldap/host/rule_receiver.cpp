@@ -67,6 +67,7 @@ ReceiveStatus RuleReceiver::poll(bool first) {
     const auto milliseconds = static_cast<std::uint64_t>(read.check_interval_sec) * 1000;
     interval_ms_ = static_cast<DWORD>(milliseconds < MAXDWORD ? milliseconds : MAXDWORD - 1);
     state_.events.set_line_limit(read.queue_line_limit);
+    report_interval_ms_ = static_cast<std::int64_t>(read.report_interval_sec) * 1000;
     if (!first) { state_.management({ManagementKind::config_updated, read.sequence, read.document_hash, hash, count}); }
     else {
         // 후킹 확정 뒤에만 보고하도록 첫 문서의 번호와 해시를 저장한다.

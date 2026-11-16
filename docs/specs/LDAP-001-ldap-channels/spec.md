@@ -88,8 +88,9 @@
   1. 다음 일련번호를 `현재 일련번호 + 1`로 정합니다.
   2. 그 번호의 칸에 문서 바이트를 씁니다.
   3. 그 칸의 칸 정보를 씁니다.
-  4. 머리말의 일련번호를 한 번에 통째로 씁니다. 이 순간 문서가 공개됩니다.
-  5. 변경 알림을 켭니다.
+  4. 머리말의 보고 주기(+24)를 씁니다(LDAP-005 BR-6).
+  5. 머리말의 일련번호를 한 번에 통째로 씁니다. 이 순간 문서가 공개됩니다.
+  6. 변경 알림을 켭니다.
 - BR-6: 2~3단계에서 쓰기가 실패하거나 에이전트가 죽어도 머리말은 그대로입니다. 그래서 DLL은 이전 문서를 계속 읽습니다. 다음 쓰기는 같은 칸을 처음부터 다시 씁니다.
   - 5단계의 알림만 실패하면 쓰기는 성공입니다. 4단계에서 문서가 이미 공개됐고, 알림을 놓쳐도 DLL의 확인 주기가 문서를 받아 주기 때문입니다(S-79).
   - 이때 에이전트는 성공 결과에 경고 `변경 알림을 켜지 못했습니다 (오류 <코드>)`를 담아 돌려줍니다. 쓰기가 성공했으므로 이 문서는 대기 문서가 됩니다(BR-65). 문서를 올린 쪽은 이 경고를 경고 로그에 남깁니다.
@@ -468,7 +469,8 @@
 | +8 | 4 | 형식 버전 | 1 |
 | +12 | 4 | 칸 크기 | 1048576 |
 | +16 | 8 | 일련번호 | 0이면 문서 없음. 8바이트 정렬이라 한 번에 통째로 쓰고 읽음 |
-| +24 | 8 | 예약 | 0 |
+| +24 | 4 | 보고 주기(초). 에이전트가 1~3600을 쓰고, DLL은 0과 3601 이상을 30으로 봄(LDAP-005) | 30(기본) |
+| +28 | 4 | 예약 | 0 |
 | +32 | 32 | 칸 0 정보 | 아래 표 |
 | +64 | 32 | 칸 1 정보 | 아래 표 |
 | +96 | 32 | 예약 | 0 |
@@ -605,7 +607,7 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 
 | 폴더 | 파일 | 쓰는 쪽 테스트 | 읽는 쪽 테스트 |
 | --- | --- | --- | --- |
-| `contracts/shared-rule-memory/` | `layout.tsv`, `sample-seq1.hex`, `sample-seq2.hex`(머리말 128바이트), `sample-seq1.doc`, `sample-seq2.doc` | `Purplex.Agent.Core.Tests`(같은 입력을 바이트 배열에 써서 비교) | `purplex-hostkit-tests` |
+| `contracts/shared-rule-memory/` | `layout.tsv`, `sample-seq1.hex`, `sample-seq2.hex`, `sample-seq1-report10.hex`(머리말 128바이트), `sample-seq1.doc`, `sample-seq2.doc` | `Purplex.Agent.Core.Tests`(같은 입력을 바이트 배열에 써서 비교) | `purplex-hostkit-tests` |
 | `contracts/hook-config/` | `offsets.tsv`, `log-path.txt`, `ldap-empty.hook-config.json`, `b1-1.hook-config.json`, 각 `.hash`, 거부 예시와 `.errors.txt` | `Purplex.Agent.Core.Tests`(P/Invoke로 만들기), `purplex-rules-tests`(ABI로 만들기) | `purplex-rules-tests`(해석) |
 | `contracts/ldap-event/` | `<id>.jsonl`, `<id>.fields.tsv`. id는 `search-blocked`, `add-allowed`, `modifydn`, `extended`, `protection-added`, `protection-removed`, `config-updated`, `config-rejected`, `escape`, `search-limit-exceeded`, `dll-counters`(뒤 둘은 LDAP-004) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests` |
 
@@ -789,3 +791,5 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | 2026-11-11 | BR-80에 `Queue full`이 켜지고 꺼질 때의 로그 두 줄 추가, AC-42와 시나리오 S-100·S-101 추가 | Phase 2 PRD 점검: 가득 참 표시를 읽는 코드가 없어 운영자가 볼 수 없었음(PRD FR-PIPE-04). 상태 응답 표시는 Phase 7(PRD D-41). 사용자 지시 2026-11-11 |
 | 2026-11-11 | BR-80 예시 숫자를 고침(1개를 꺼내면 꺼짐), 다시 가득 차면 경고를 다시 남김을 적음, AC-42에 서비스 조립 확인을 더하고 시나리오 S-102 추가, S-100에 서비스 조립 확인 한 줄 | 리뷰(`artifacts/final/review-phase2-tidy.md`) Minor 5·6·7. 사용자 지시 2026-11-11 범위 안의 정리 |
 | 2026-11-11 | 일반 이벤트 키 `InputLimit`(19번, 뒤 두 키 번호가 하나씩 밀림), 관리 이벤트 `dll_counters`(번호 268), 예시 id 두 개 추가. 기존 예시 다섯 개(`search-blocked`·`add-allowed`·`modifydn`·`extended`·`escape`)에 `"InputLimit":""`가 들어가 S-19 기대 바이트가 바뀜 | LDAP-004 승인(결정 1·6, 사용자 지시 "권장안대로", 위임 승인) |
+| 2026-11-16 | 머리말 +24를 예약 8바이트에서 보고 주기 4바이트와 예약 4바이트로 나눔, 예시 hex의 +24가 30이 됨(S-01 기대값), `sample-seq1-report10.hex` 추가. 형식 버전은 1 그대로. 상태는 implemented 그대로 | LDAP-005 승인(2026-11-16, 사용자 위임). 경계 계약과 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |
+| 2026-11-16 | BR-5의 쓰기 순서에 머리말 +24 쓰기를 더함(칸 정보 뒤, 일련번호 공개 앞). S-07·S-89의 쓰기 단계 기대값에 `interval`이 `info`와 `seq` 사이로 들어감. 상태는 implemented 그대로 | LDAP-005 BR-6. test-engineer가 짚은 승인 목록 밖의 기대값 변경을 메인 세션이 확인해 승인 |

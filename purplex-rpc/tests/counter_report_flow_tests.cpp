@@ -28,34 +28,48 @@ bool report_due(
     return schedule.check(now_ms, current);
 }
 
+
+// 위와 같되 보고 주기를 interval_sec초로 정한 계산기다.
+bool report_due_with_interval(
+        std::int64_t interval_sec, std::int64_t at_ms, const DllCounters& sent, std::int64_t now_ms,
+        const DllCounters& current
+) {
+    purplex_rpc::CounterChangeSchedule schedule(0);
+    schedule.set_interval_ms(interval_sec * 1000);
+    if (at_ms > 0) {
+        schedule.check(at_ms, sent);
+    }
+    return schedule.check(now_ms, current);
+}
+
 } // namespace
 
-// Scenario: RPC-003/S-50 보호 중에는 60초마다 확인하고 값이 바뀌었을 때만 보낸다.
-PURPLEX_TEST(all_zero_values_are_not_reported_at_60000_ms) {
-    check_that(!report_due(0, kNone, 60000, kNone));
+// Scenario: RPC-003/S-50 보호 중에는 보고 주기(기본 30초)마다 확인하고 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(all_zero_values_are_not_reported_at_30000_ms) {
+    check_that(!report_due(0, kNone, 30000, kNone));
 }
 
-// Scenario: RPC-003/S-50 보호 중에는 60초마다 확인하고 값이 바뀌었을 때만 보낸다.
-PURPLEX_TEST(a_changed_value_is_not_reported_before_60000_ms) {
-    check_that(!report_due(0, kNone, 59999, kTwoLost));
+// Scenario: RPC-003/S-50 보호 중에는 보고 주기(기본 30초)마다 확인하고 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(a_changed_value_is_not_reported_before_30000_ms) {
+    check_that(!report_due(0, kNone, 29999, kTwoLost));
 }
 
-// Scenario: RPC-003/S-50 보호 중에는 60초마다 확인하고 값이 바뀌었을 때만 보낸다.
-PURPLEX_TEST(a_changed_value_is_reported_at_60000_ms) {
-    check_that(report_due(0, kNone, 60000, kTwoLost));
+// Scenario: RPC-003/S-50 보호 중에는 보고 주기(기본 30초)마다 확인하고 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(a_changed_value_is_reported_at_30000_ms) {
+    check_that(report_due(0, kNone, 30000, kTwoLost));
 }
 
-// Scenario: RPC-003/S-50 보호 중에는 60초마다 확인하고 값이 바뀌었을 때만 보낸다.
-PURPLEX_TEST(an_unchanged_value_is_not_reported_again_at_120000_ms) {
-    check_that(!report_due(60000, kTwoLost, 120000, kTwoLost));
+// Scenario: RPC-003/S-50 보호 중에는 보고 주기(기본 30초)마다 확인하고 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(an_unchanged_value_is_not_reported_again_at_60000_ms) {
+    check_that(!report_due(30000, kTwoLost, 60000, kTwoLost));
 }
 
-// Scenario: RPC-003/S-50 보호 중에는 60초마다 확인하고 값이 바뀌었을 때만 보낸다.
-PURPLEX_TEST(a_late_check_at_185000_ms_reports_a_changed_value_only_once) {
+// Scenario: RPC-003/S-50 보호 중에는 보고 주기(기본 30초)마다 확인하고 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(a_late_check_at_95000_ms_reports_a_changed_value_only_once) {
     purplex_rpc::CounterChangeSchedule schedule(0);
-    check_that(schedule.check(60000, kTwoLost));
-    check_that(schedule.check(185000, kTwoLostOneFault));
-    check_that(!schedule.check(185001, kTwoLostOneFault));
+    check_that(schedule.check(30000, kTwoLost));
+    check_that(schedule.check(95000, kTwoLostOneFault));
+    check_that(!schedule.check(95001, kTwoLostOneFault));
 }
 
 // Scenario: RPC-003/S-49 RPC 누적 수 보고 예시를 양쪽이 같게 만들고 읽는다.
@@ -71,4 +85,33 @@ PURPLEX_TEST(dll_counters_sample_line_matches_byte_for_byte_with_process_info_af
             line.find("\"Action\":\"Allowed\",\"ProcessID\":1234,\"ProcessName\":\"spoolsv.exe\",") !=
             std::string::npos
     );
+}
+
+// Scenario: LDAP-005/S-14 RPC DLL은 설정한 주기로 확인하되 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(with_a_10_second_interval_all_zero_values_are_not_reported_at_10000_ms) {
+    check_that(!report_due_with_interval(10, 0, kNone, 10000, kNone));
+}
+
+// Scenario: LDAP-005/S-14 RPC DLL은 설정한 주기로 확인하되 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(with_a_10_second_interval_a_changed_value_is_not_reported_at_9999_ms) {
+    check_that(!report_due_with_interval(10, 0, kNone, 9999, kTwoLost));
+}
+
+// Scenario: LDAP-005/S-14 RPC DLL은 설정한 주기로 확인하되 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(with_a_10_second_interval_a_changed_value_is_reported_at_10000_ms) {
+    check_that(report_due_with_interval(10, 0, kNone, 10000, kTwoLost));
+}
+
+// Scenario: LDAP-005/S-14 RPC DLL은 설정한 주기로 확인하되 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(with_a_10_second_interval_an_unchanged_value_is_not_reported_again_at_20000_ms) {
+    check_that(!report_due_with_interval(10, 10000, kTwoLost, 20000, kTwoLost));
+}
+
+// Scenario: LDAP-005/S-14 RPC DLL은 설정한 주기로 확인하되 값이 바뀌었을 때만 보낸다.
+PURPLEX_TEST(with_a_10_second_interval_a_late_check_at_45000_ms_reports_a_changed_value_only_once) {
+    purplex_rpc::CounterChangeSchedule schedule(0);
+    schedule.set_interval_ms(10000);
+    check_that(schedule.check(10000, kTwoLost));
+    check_that(schedule.check(45000, kTwoLostOneFault));
+    check_that(!schedule.check(45001, kTwoLostOneFault));
 }

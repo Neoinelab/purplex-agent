@@ -9,6 +9,7 @@ namespace purplex_hostkit {
 namespace {
 
 constexpr int kReadAttempts = 3;
+constexpr std::uint32_t kMaxReportIntervalSec = 3600;
 constexpr std::size_t kFormatVersionOffset = 8;
 constexpr std::size_t kSlotSizeOffset = 12;
 
@@ -74,6 +75,10 @@ SharedReadResult refused(SharedReadResult result, std::string_view reason) {
 // 범위를 확인한 길이와 복사에 쓰는 길이가 다른 값이 되지 않게 합니다.
 SharedReadResult read_slot_info(const std::uint8_t* base, std::uint64_t sequence) {
     SharedReadResult result = with_kind(SharedReadKind::document, sequence);
+    const auto report_interval = read_field<std::uint32_t>(base, kSharedReportIntervalOffset);
+    if (report_interval >= 1 && report_interval <= kMaxReportIntervalSec) {
+        result.report_interval_sec = report_interval;
+    }
     result.slot = slot_of(sequence);
     result.document_offset = slot_document_offset(result.slot);
     const std::size_t info = slot_info_offset(result.slot);

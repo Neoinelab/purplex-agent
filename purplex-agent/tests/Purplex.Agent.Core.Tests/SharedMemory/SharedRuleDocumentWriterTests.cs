@@ -26,7 +26,7 @@ public sealed class SharedRuleDocumentWriterTests
         var result = writer.Write(DocumentA);
 
         Assert.True(result.Succeeded);
-        Assert.Equal(["doc:1", "info:1", "seq:5", "notify"], window.Steps);
+        Assert.Equal(["doc:1", "info:1", "interval", "seq:5", "notify"], window.Steps);
         Assert.Equal(window.Slice(SharedRuleLayout.SlotInfoOffset(0), 32), new byte[32]);
         Assert.Equal(DocumentA, window.Document(1, DocumentA.Length));
     }
@@ -171,7 +171,7 @@ public sealed class SharedRuleDocumentWriterTests
         window.Release();
         await Task.WhenAll(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(["doc:1", "info:1", "seq:5", "notify", "doc:0", "info:0", "seq:6", "notify"], window.Steps);
+        Assert.Equal(["doc:1", "info:1", "interval", "seq:5", "notify", "doc:0", "info:0", "interval", "seq:6", "notify"], window.Steps);
         Assert.Equal(6UL, window.ReadSequence());
     }
 

@@ -10,3 +10,5 @@ slot1_info_offset	64
 slot_info_size	32
 slot0_document_offset	128
 slot1_document_offset	1048704
+report_interval_offset	24
+report_interval_default_sec	30

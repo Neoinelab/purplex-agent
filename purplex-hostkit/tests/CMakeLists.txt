@@ -11,6 +11,8 @@ add_executable(purplex-hostkit-tests
     fault_barrier_tests.cpp
     trust_judgement_tests.cpp
     removal_report_tests.cpp
+    report_interval_tests.cpp
+    counter_report_interval_tests.cpp
 )
 target_link_libraries(purplex-hostkit-tests PRIVATE purplex-hostkit)
 
