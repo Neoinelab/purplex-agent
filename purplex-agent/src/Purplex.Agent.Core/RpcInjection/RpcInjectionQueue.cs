@@ -38,6 +38,7 @@ internal sealed class RpcInjectionQueue
 
     public void Offer(ProcessEntry entry)
     {
+        var warn = false;
         lock (_gate)
         {
             if (_closed || _pending.Contains(entry.ProcessId))
@@ -52,8 +53,13 @@ internal sealed class RpcInjectionQueue
             else if (_lastWarning is null || _clock.GetUtcNow() - _lastWarning >= TimeSpan.FromSeconds(60))
             {
                 _lastWarning = _clock.GetUtcNow();
-                _log.Warning("RPC 주입 대기열이 가득 차 후보를 버렸습니다");
+                warn = true;
             }
+        }
+
+        if (warn)
+        {
+            _log.Warning("RPC 주입 대기열이 가득 차 후보를 버렸습니다");
         }
     }
 
