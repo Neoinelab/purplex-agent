@@ -29,6 +29,8 @@ public sealed class ProtectionWaiter : IProtectionEventSink
     /// <summary>보호가 해제됐다는 알림.</summary>
     public event EventHandler? ProtectionRemoved;
 
+    public event EventHandler<bool>? ConnectionChanged;
+
     /// <summary>protection_added를 30초 기다린다. 시간이 지나면 사유를 켜고 끝낸다. 취소는 사유 없이 바로 끝낸다.</summary>
     public async Task WaitForProtectionAddedAsync(CancellationToken cancellationToken)
     {
@@ -109,6 +111,7 @@ public sealed class ProtectionWaiter : IProtectionEventSink
         }
 
         wait?.TrySetResult();
+        ConnectionChanged?.Invoke(this, connected);
     }
 
     /// <summary>보호 시작 보고. 늦게 와도 사유를 지우고 성공으로 처리한다(BR-51, BR-55).</summary>

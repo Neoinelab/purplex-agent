@@ -23,10 +23,10 @@ public sealed class InjectionProbeWiringFeature : IAsyncDisposable
         }
     }
 
-    // Scenario: RPC-002/S-51 기본 호스트 조립에는 조사 작업이 없다
+    // Scenario: RPC-002/S-51 기본 호스트 조립에는 조사 작업이 있다
     [Fact]
     [Trait("Scenario", "RPC-002/S-51")]
-    public void DefaultHost_ServiceModeBothSystem_HasNoProbeJob()
+    public void DefaultHost_ServiceModeBothSystem_HasProbeJob()
     {
         // Given
         using var harness = AgentHarness.WithRulesLibrary();
@@ -39,7 +39,7 @@ public sealed class InjectionProbeWiringFeature : IAsyncDisposable
         // When
         var found = host.Services.GetService(typeof(InjectionProbeJob));
         // Then
-        Assert.Null(found);
+        Assert.NotNull(found);
         Assert.Equal(ProtectionMode.Both, loaded.Settings!.ProtectionMode);
     }
 

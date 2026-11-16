@@ -12,7 +12,7 @@ public sealed class RpcModeFeature
 {
     private static readonly string[] LdapCalls =
     [
-        "함수 위치 계산", "제거 신호 끄기", "LDAP 파이프 시작", "LDAP 감시 시작", "후보 프로세스 읽기", "모듈 목록 읽기", "주입 시도", "LDAP 주기 처리 시작",
+        "함수 위치 계산", "제거 신호 끄기", "LDAP 파이프 시작", "LDAP 감시 시작", "LDAP 주기 처리 시작",
     ];
 
     // Scenario: RPC-004/S-01 보호 모드마다 켜지는 시작 경로가 다르다
@@ -112,13 +112,13 @@ public sealed class RpcModeFeature
         Assert.Null(rig.Reason(StatusReasonSlot.Injection));
     }
 
-    // Scenario: RPC-004/S-04 어떤 모드에서도 주입 조사 작업은 시작 경로에 없다
+    // Scenario: RPC-004/S-04 보호 모드에 따라 주입 조사 작업을 조립한다
     [Theory]
     [Trait("Scenario", "RPC-004/S-04")]
-    [InlineData("Ldap")]
-    [InlineData("Rpc")]
-    [InlineData("Both")]
-    public void Build_AnyMode_HasNoInjectionProbeJob(string mode)
+    [InlineData("Ldap", false)]
+    [InlineData("Rpc", true)]
+    [InlineData("Both", true)]
+    public void Build_ProtectionMode_RegistersProbeForRpc(string mode, bool expected)
     {
         // Given
         using var rig = new StartPathRig(new RigOptions { Mode = mode });
@@ -126,6 +126,6 @@ public sealed class RpcModeFeature
         rig.Build();
         var found = rig.Host.Services.GetService(typeof(InjectionProbeJob));
         // Then
-        Assert.Null(found);
+        Assert.Equal(expected, found is not null);
     }
 }

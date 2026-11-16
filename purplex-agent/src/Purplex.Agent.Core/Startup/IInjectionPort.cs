@@ -55,6 +55,8 @@ public interface ITargetMemory
 {
     PortResult OpenTarget(int processId);
 
+    long? ReadCreationTime(long target);
+
     PortResult Allocate(long target, int byteCount);
 
     /// <summary>UTF-16LE, 끝에 NUL인 경로 바이트를 쓴다. 0이 성공이다.</summary>

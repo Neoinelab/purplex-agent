@@ -72,22 +72,23 @@ Feature: 에이전트는 보호 모드가 켠 쪽만 시작한다
     Given 서비스 모드, SYSTEM 계정, ProtectionMode Rpc로 만든 서비스 호스트
     When 호스트를 시작하고 RPC 시작 경로가 끝나기를 기다린다
     Then 정보 로그 "보호 모드가 Rpc여서 LDAP 보호를 시작하지 않습니다"가 한 번 있다
-    And Fake LDAP 포트의 함수 위치, 심볼, 주입 포트, 주입 시도, 제거 신호, LDAP 파이프, 표시 파일, LDAP 공유 메모리 쓰기 호출 수는 모두 0이다
+    And Fake LDAP 전용 포트의 함수 위치, 심볼, 제거 신호, LDAP 파이프, LDAP 공유 메모리 쓰기 호출 수는 모두 0이다
+    And 공용 주입 포트와 크래시 방지 표시는 RPC-002 규칙에 따라 사용할 수 있다
     And 서비스 목록에서 LDAP 적용 추적을 찾을 수 없다
     And 주입 자리는 비어 있다
 
   # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-004/S-04 @feature @csharp
-  Scenario Outline: 어떤 모드에서도 주입 조사 작업은 시작 경로에 없다
+  Scenario Outline: 보호 모드에 따라 주입 조사 작업을 조립한다
     Given 서비스 모드, SYSTEM 계정, ProtectionMode <mode>로 만든 호스트
     When 호스트의 서비스 목록에서 주입 조사 작업을 찾는다
-    Then 찾을 수 없다
+    Then 조사 작업을 찾은 결과는 <found>이다
 
     Examples:
-      | mode |
-      | Ldap |
-      | Rpc  |
-      | Both |
+      | mode | found |
+      | Ldap | false |
+      | Rpc  | true  |
+      | Both | true  |
 ```
 
 ## 2. RPC 안전 잠금
@@ -435,7 +436,7 @@ Feature: RPC 파이프 입력의 로그는 언제나 빈도 제한을 거친다
 
 ## 11. 테스트 DC 시험 (manual)
 
-이 절은 실제 테스트 DC에서 서비스가 모드대로 RPC 객체를 만들고, 사람이 넣은 RPC DLL이 규칙을 받는지 확인합니다. 근거는 BR-1, BR-3, BR-17, BR-22, BR-23입니다. 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 Release 빌드로 사람이 실행하고, 개발 PC에서는 하지 않습니다. DLL을 넣는 방법은 RPC-002 3.7절 전까지 시험하는 사람이 정합니다. 절차와 기대 결과의 자세한 글자는 `docs/e2e-test-scenario.md`의 같은 ID 행입니다(spec 10.3절).
+이 절은 실제 테스트 DC에서 서비스가 모드대로 RPC 객체를 만들고, 사람이 넣은 RPC DLL이 규칙을 받는지 확인합니다. 근거는 BR-1, BR-3, BR-17, BR-22, BR-23입니다. 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 Release 빌드로 사람이 실행하고, 개발 PC에서는 하지 않습니다. DLL 주입은 RPC-002 3.7절의 승인된 시작 경로를 사용합니다. 절차와 기대 결과의 자세한 글자는 `docs/e2e-test-scenario.md`의 같은 ID 행입니다(spec 10.3절).
 
 ```gherkin
 Feature: 테스트 DC에서 RPC 통로가 서비스와 함께 열리고 닫힌다
@@ -553,3 +554,6 @@ Feature: RPC 파이프 묶음과 공용 consumer는 멈춘 뒤에 되살아나�
 | 2026-11-12 | S-11의 "consumer 시작은 한 번" Then을 뺌(같은 Then이 S-01에 있고 그 확인 시험을 S-01로 옮김). S-39의 Given·When·Then과 S-40의 Given을 시험이 실제로 하는 일과 보는 결과로 고침 | code-reviewer 재확인 1회차 Minor 4. S-40은 "시작하지 않고 멈춤"이어야 멈춤 표시를 지운 결함을 잡음 |
 | 2026-11-12 | 12절 신설, S-35~S-40 추가(`@unit` 5, `@feature` 1). S-08의 "서버 수는 32" Then을 S-35로 옮김(파이프 시작 인자가 없어짐). 수준별 표 갱신(합계 40) | code-reviewer Major(실제 RPC 파이프 묶음을 도는 시험 없음)·Minor(늦은 재개, consumer 이중 방어, 서버 수 인자) |
 | 2026-11-12 | 초안 작성(draft), 시나리오 34개(`@unit` 2, `@feature` 26, `@manual` 6) | spec.md 초안과 함께 |
+| 2026-11-13 | S-03에서 RPC 전용 모드의 미사용 범위를 LDAP 전용 포트로 명확히 함. 공용 주입·표시는 RPC-002로 시험함 | 사용자 명시 승인: RPC-002 주입 초안의 권장안 전체 채택 |
+
+| 2026-11-16 | S-04의 조사 작업 등록 기대값을 RPC-002 BR-37에 맞춰 Ldap 없음, Rpc·Both 있음으로 변경함 | 2026-11-13 승인된 RPC 주입 권장안의 안전 요구를 구현 경계에 맞춰 구체화함. 새 허용·차단 방향 변경 없음 |

@@ -48,6 +48,9 @@ public sealed class WindowsInjectionPort : IInjectionPort, IDisposable
         return new PortResult(address, address == 0 ? Marshal.GetLastWin32Error() : 0);
     }
 
+    public long? ReadCreationTime(long target) =>
+        ProcessIdentityQueries.ReadCreationTime(_handles.Get<SafeProcessHandle>(target));
+
     public int WritePath(long target, long address, byte[] bytes)
     {
         var success = ProcessNativeMethods.WriteProcessMemory(_handles.Get<SafeProcessHandle>(target), (nint)address, bytes, (nuint)bytes.Length, out var written);

@@ -18,6 +18,7 @@ public sealed class CrashMarkerKeeper
     private DateTimeOffset? _nextDeleteAt;
     private bool _deleteWarned;
     private bool _done;
+    private bool _stabilityBlocked;
 
     public CrashMarkerKeeper(ICrashMarkerFile file, PathServices services)
     {
@@ -30,7 +31,7 @@ public sealed class CrashMarkerKeeper
     {
         lock (_gate)
         {
-            if (!_done && _stableSince is null)
+            if (!_done && !_stabilityBlocked && _stableSince is null)
             {
                 _stableSince = _services.Clock.GetUtcNow();
             }
@@ -52,8 +53,19 @@ public sealed class CrashMarkerKeeper
         var state = ReadCurrent(allowAnyOwner: true);
         if (state.Failure is not null)
         {
+            lock (_gate)
+            {
+                _stabilityBlocked = true;
+                _stableSince = null;
+            }
+
             _services.Log.Warning($"크래시 방지 표시 파일이 손상되어 지우지 않습니다 ({_file.Path})");
             return;
+        }
+
+        lock (_gate)
+        {
+            _stabilityBlocked = false;
         }
 
         if (state.Value > 0)
@@ -121,9 +133,22 @@ public sealed class CrashMarkerKeeper
         lock (_gate)
         {
             _valueBefore = state.Value;
+            _done = false;
+            _stabilityBlocked = false;
+            _stableSince = null;
+            _nextDeleteAt = null;
         }
 
         return null;
+    }
+
+    /// <summary>앞선 안정 시간 확인 뒤 늦게 참여하는 보호에도 새 표시를 남긴다.</summary>
+    internal (bool Reopened, string? Failure) ReopenIfStable()
+    {
+        lock (_gate)
+        {
+            return _done ? (true, BeginInjection()) : (false, null);
+        }
     }
 
     /// <summary>3번의 시도가 모두 확실히 실패했을 때 표시를 시작 전 값으로 되돌린다(BR-48). 실패하면 BR-47의 경고만 남긴다.</summary>

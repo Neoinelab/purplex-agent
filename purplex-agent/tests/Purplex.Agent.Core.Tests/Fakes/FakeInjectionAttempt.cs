@@ -11,6 +11,7 @@ namespace Purplex.Agent.Core.Tests.Fakes;
 public sealed class FakeInjectionAttempt : IInjectionAttempt
 {
     private readonly AttemptResult[] _results;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<InjectionRequest> _requests = new();
 
     public FakeInjectionAttempt(params AttemptResult[] results)
     {
@@ -18,6 +19,8 @@ public sealed class FakeInjectionAttempt : IInjectionAttempt
     }
 
     public int Calls { get; private set; }
+
+    public InjectionRequest[] Requests => _requests.ToArray();
 
     /// <summary>값이 있으면 시도할 때 "주입 시도"를 기록한다.</summary>
     public CallOrder? Order { get; set; }
@@ -39,6 +42,7 @@ public sealed class FakeInjectionAttempt : IInjectionAttempt
 
     public AttemptResult Run(InjectionRequest request)
     {
+        _requests.Enqueue(request);
         Order?.Add("주입 시도");
         return _results[Math.Min(Calls++, _results.Length - 1)];
     }

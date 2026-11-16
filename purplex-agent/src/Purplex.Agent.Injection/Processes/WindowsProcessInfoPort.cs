@@ -51,6 +51,8 @@ public sealed class WindowsProcessInfoPort : IProcessInfoPort
             ImagePath = ProcessQueries.ReadImagePath(limited),
             IsProtected = ReadProtected(limited),
             IsWow64 = wow64,
+            CreationTime = ProcessIdentityQueries.ReadCreationTime(limited),
+            CanReceiveRules = ProcessIdentityQueries.ReadRuleAccess(limited),
             Modules = modules,
         };
     }

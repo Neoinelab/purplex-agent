@@ -1,7 +1,10 @@
 namespace Purplex.Agent.Core.Startup;
 
 /// <summary>새 주입 경로가 쓰는 협력자 셋. 시도, 크래시 방지 표시, 보고 대기.</summary>
-public sealed record NewPathPorts(IInjectionAttempt Attempt, CrashMarkerKeeper Marker, ProtectionWaiter Waiter);
+public sealed record NewPathPorts(IInjectionAttempt Attempt, CrashMarkerKeeper Marker, ProtectionWaiter Waiter)
+{
+    public LsassInjectionCoordinator? Coordinator { get; init; }
+}
 
 /// <summary>
 /// LSASS에 DLL이 없을 때의 경로(BR-38, BR-42~44, BR-48, BR-51). 표시를 확인한 뒤 총 3번, 5초 간격으로 시도하고
@@ -28,10 +31,14 @@ public sealed class NewInjectionPath
         cancellationToken.ThrowIfCancellationRequested();
         if (SkipBecauseProtected(request))
         {
+            _ports.Coordinator?.Skip("ldap");
             return false;
         }
 
-        var blocked = _ports.Marker.BeginInjection();
+        using var lease = _ports.Coordinator is { } coordinator
+            ? await coordinator.EnterAsync("ldap", cancellationToken).ConfigureAwait(false)
+            : null;
+        var blocked = lease is null ? _ports.Marker.BeginInjection() : lease.BlockedReason;
         if (blocked is not null)
         {
             _services.SetInjectionReason(blocked);
@@ -46,6 +53,7 @@ public sealed class NewInjectionPath
             last = _ports.Attempt.Run(request);
             if (last.Succeeded)
             {
+                lease?.Complete(certainFailure: false);
                 return true;
             }
 
@@ -58,7 +66,8 @@ public sealed class NewInjectionPath
         }
 
         _services.SetInjectionReason(InjectionReasons.InjectionFailed(last));
-        if (allCertain)
+        lease?.Complete(allCertain);
+        if (allCertain && lease is null)
         {
             _ports.Marker.RevertToBefore();
         }

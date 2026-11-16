@@ -7,8 +7,8 @@
 - `@unit`과 `@feature`는 unit 등급이고 빌드 단계에서 돕니다. `@feature` 테스트는 그 프로젝트의 `Features/` 폴더에 둡니다. `@integration`은 `tools/run-integration-tests.ps1`로만 돕니다. `@manual`은 사람이 테스트 DC에서 실행합니다.
 - 자동 시험은 어떤 프로세스에도 주입하지 않습니다. 조사는 Fake 프로세스 정보 포트로만 흐름을 시험합니다.
 - 출력 형식은 C#만 쓰므로 `@contract`가 아니라 예시 파일을 읽는 `@unit`입니다.
-- 조사 작업은 서비스 시작 경로에 없습니다(spec BR-37). 그래서 조사 작업을 다루는 `@feature`는 호스트가 아니라 등록 함수로 조립한 서비스 목록에서 조사 작업을 꺼내 시작하고 멈춥니다.
-- 3.7절(주입 대상·시도)의 시나리오는 사람이 S-60부터 씁니다.
+- 조사 작업은 RPC 통로 준비 뒤 서비스 시작 경로에서 시작합니다(spec BR-37·BR-54). 단위 등급의 feature 시험은 실제 Core와 조립을 사용하고 Windows 경계만 Fake로 바꿉니다.
+- 3.7절의 주입 대상·시도는 S-60~S-79로 확인합니다. 실제 주입은 S-79의 테스트 DC 수동 시험에서만 실행합니다.
 
 표기 약속입니다.
 
@@ -21,11 +21,11 @@
 
 | 수준 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 43 | S-01~S-11, S-14, S-15, S-17~S-28, S-30~S-42, S-53~S-57 |
-| `@feature @csharp` | unit | 6 | S-12, S-13, S-16, S-29, S-51, S-52 |
-| `@integration @csharp` | integration | 4 | S-43~S-46 |
-| `@manual @csharp` | 등급 밖 | 4 | S-47~S-50 |
-| 합계 | | 57 | |
+| `@unit @csharp` | unit | 49 | S-01~S-11, S-14, S-15, S-17~S-28, S-30~S-42, S-53~S-57, S-62~S-64, S-68, S-69, S-73 |
+| `@feature @csharp` | unit | 18 | S-12, S-13, S-16, S-29, S-51, S-52, S-60, S-61, S-65~S-67, S-70~S-72, S-74~S-77 |
+| `@integration @csharp` | integration | 5 | S-43~S-46, S-78 |
+| `@manual @csharp` | 등급 밖 | 5 | S-47~S-50, S-79 |
+| 합계 | | 77 | |
 
 ## 1. 분류
 
@@ -494,17 +494,17 @@ Feature: 주입 조사 주기 설정을 읽는다
 
 ## 10. 조사 작업의 조립
 
-이 절은 조사 작업이 호스트 기본 조립과 시작 경로에 들어가지 않는지, 등록 함수가 RPC 통로와 같은 적용 추적기와 상태 사유 모음을 쓰는지 확인합니다. 근거는 BR-37입니다.
+이 절은 조사 작업이 RPC 보호를 허락한 호스트에 등록되고, RPC 통로와 같은 적용 추적기·상태 사유 모음을 쓰는지 확인합니다. 근거는 BR-37입니다.
 
 ```gherkin
-Feature: 조사 작업은 등록 함수까지만 있고 RPC 통로와 같은 상태를 쓴다
+Feature: 조사 작업은 기본 호스트에 등록되고 RPC 통로와 같은 상태를 쓴다
 
   # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-002/S-51 @feature @csharp
-  Scenario: 기본 호스트 조립에는 조사 작업이 없다
+  Scenario: 기본 호스트 조립에는 조사 작업이 있다
     Given 서비스 모드, ProtectionMode Both, SYSTEM 계정으로 조립한 호스트
     When 호스트의 서비스 목록에서 주입 조사 작업을 찾는다
-    Then 찾을 수 없다
+    Then 찾을 수 있다
 
   # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
   @RPC-002/S-52 @feature @csharp
@@ -554,7 +554,7 @@ Feature: 실제 Windows에서 프로세스 정보를 읽는다
 
 ## 12. 실제 DC 확인 (manual)
 
-이 절은 실제 RPC 프로세스가 많은 테스트 DC에서 사람이 확인합니다. RPC-003의 DC 시험과 같은 환경에서 하고 `docs/e2e-test-scenario.md`에 같은 ID로 둡니다. 조사 작업은 3.7절이 시작 경로에 이은 뒤에야 서비스 안에서 돌므로, 서비스 상태를 보는 단계(S-48, S-49의 상태 부분, S-50)는 그 뒤에 실행합니다. `injection` 명령만 쓰는 단계는 지금도 실행할 수 있습니다.
+이 절은 실제 RPC 프로세스가 많은 테스트 DC에서 사람이 확인합니다. RPC-003의 DC 시험과 같은 환경에서 하고 `docs/e2e-test-scenario.md`에 같은 ID로 둡니다. 서비스 상태 단계는 통로·주입·조사가 연결된 서비스로 실행합니다. `injection` 명령은 독립적인 읽기 전용 조사로 실행합니다.
 
 ```gherkin
 Feature: 테스트 DC에서 주입 가시성이 실제와 맞는다
@@ -592,6 +592,239 @@ Feature: 테스트 DC에서 주입 가시성이 실제와 맞는다
     Then 상태 사유에 "RPC protection not injected: "나 "RPC injection status unknown: "으로 시작하는 사유가 없다
 ```
 
-## 13. 주입 대상 선정과 시도 (사람 작성 자리)
+## 13. 주입 대상 선정과 시도
 
-S-60~S-79는 spec 3.7절과 함께 사람이 씁니다.
+이 절은 승인된 BR-40~BR-59의 대상·통로 준비·한 번 시도·LSASS 공용 표시·알림 복구·종료를 확인합니다. 실제 Windows의 WMI와 프로세스 정보 읽기는 integration이며, 실제 주입은 manual에서만 실행합니다.
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
+  @RPC-002/S-60 @feature @csharp
+  Scenario: 통로 준비 뒤 주입과 지연 조사를 시작한다
+    Given 서비스·SYSTEM·Rpc 모드와 Fake OS 포트
+    When 시작 경로 실행
+    Then 문서 쓰기와 첫 파이프 만들기 성공 뒤 알림 등록, 전체 조회, 주입 작업, 지연 조사 시작이 순서대로 진행됨
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
+  @RPC-002/S-61 @feature @csharp
+  Scenario: 안전 잠금이 거절하면 주입과 알림을 시작하지 않는다
+    Given 콘솔·비SYSTEM·Ldap 모드를 각각 준비
+    When 호스트 실행
+    Then RPC 주입과 WMI 포트를 한 번도 부르지 않음
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-62 @unit @csharp
+  Scenario: RPC 주입 후보를 같은 기준으로 고른다
+    Given 미주입·64비트·일반 서비스·유효한 생성 시각
+    When 후보 판정
+    Then 대상이 됨. 보호·WOW64·자기·같은 이미지·PID 0·4·종료는 제외됨
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-63 @unit @csharp
+  Scenario: 서비스 토큰 기준이 주입과 조사에 함께 적용된다
+    Given SYSTEM 사용자, 켜진 서비스 그룹, 일반 사용자, 토큰 모름
+    When 대상과 조사 판정
+    Then 앞의 둘은 대상, 일반 사용자는 제외, 모름은 unreadable이며 주입하지 않음. 이미 DLL이 보이면 injected
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-64 @unit @csharp
+  Scenario: 모르는 대상 정보가 있으면 주입하지 않는다
+    Given 생성 시각·이미지 전체 경로·비트 수·보호 여부 중 하나를 모름
+    When 후보 처리
+    Then 주입하지 않고 생성 시각이나 전체 경로를 나중에 읽을 수 있으면 첫 시도가 가능하다
+    And 경로를 모르는 것만으로 조사 대상에서 제외하지 않는다
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
+  @RPC-002/S-65 @feature @csharp
+  Scenario: 등록 중 생성과 전체 조회가 겹쳐도 한 번만 시도한다
+    Given 알림 등록 중 생긴 프로세스와 겹치는 전체 조회
+    When 두 경로의 후보 처리
+    Then 같은 프로세스를 놓치지 않고 한 번만 시도함
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
+  @RPC-002/S-66 @feature @csharp
+  Scenario: 늦게 RPC 모듈을 불러온 프로세스에 첫 주입을 한다
+    Given 처음에는 RPC 모듈이 없고 다음 조사에서 missing인 서비스
+    When 조사 결과 처리
+    Then 아직 시도하지 않았으므로 첫 주입을 함
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
+  @RPC-002/S-67 @feature @csharp
+  Scenario: 실패한 프로세스에는 다시 시도하지 않는다
+    Given 주입 실패·시간 초과·예외를 각각 돌려주는 Fake
+    When 중복 알림과 연속 missing 전달
+    Then 한 번만 시도하고 실패 기록을 남김. 확정 공백은 기존 규칙대로 생김
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-68 @unit @csharp
+  Scenario: PID 재사용은 생성 시각으로 구분한다
+    Given 같은 PID와 이름이지만 생성 시각이 바뀐 프로세스
+    When 후보 처리
+    Then 새 프로세스는 첫 시도가 가능함. 대상 핸들의 생성 시각이 다르면 메모리를 바꾸지 않음
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-69 @unit @csharp
+  Scenario: RPC 시도는 공용 주입 순서와 자원 정리를 따른다
+    Given 기존 주입 포트의 성공·단계별 실패·대기 시간 초과
+    When RPC 시도 한 번 실행
+    Then LDAP-002의 호출 순서·모듈 확인·정리 규칙을 지키고 재시도하지 않음
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Service.Tests, Purplex.Agent.Communication.Tests (Features) / 등급: unit
+  @RPC-002/S-70 @feature @csharp
+  Scenario: 통로 실패 뒤 복구되면 미시도 대상을 확인한다
+    Given 문서 쓰기 실패 또는 첫 파이프 만들기 실패
+    When 시작 후 통로 재시도 성공
+    Then 실패 중에는 주입하지 않으며 10초 재시도 성공 뒤 미시도 대상을 다시 확인한다
+    And 현재 문서가 이미 생겼으면 시작 문서를 다시 쓰지 않으며 파이프 연결 도착은 필요 없다
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
+  @RPC-002/S-71 @feature @csharp
+  Scenario: RPC 전용 모드도 LSASS 크래시 방지 표시를 따른다
+    Given Rpc 모드 LSASS와 차단·손상된 크래시 방지 표시
+    When LSASS와 다른 서비스 후보 처리
+    Then LSASS만 건너뛰고 다른 서비스에는 시도함
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
+  @RPC-002/S-72 @feature @csharp
+  Scenario: 두 보호의 LSASS 주입이 표시와 잠금을 함께 쓴다
+    Given Both 모드에서 두 보호가 동시에 LSASS를 요청
+    When 두 경로 실행
+    Then 주입은 겹치지 않고 활성 위험 구간마다 표시 값은 한 번 증가한다
+    And 한 성공 또는 불확실 결과가 있으면 되돌리지 않는다
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @RPC-002/S-73 @unit @csharp
+  Scenario: 재연결과 보호 보고에 따라 공용 표시를 정리한다
+    Given LSASS의 기존 DLL과 공용 표시, 제어 가능한 시계
+    When 재연결과 보호 시작·해제 보고
+    Then 중복 주입·표시 증가가 없고 신규 보호의 시작 보고와 기존 DLL의 재연결 성공 뒤 10분에 맞춰 표시를 정리한다
+    And 비참여로 확정된 보호는 기다리지 않으며 참여 보호의 해제 보고는 시간 재기를 멈춘다
+    And 기존 RPC DLL은 현재 LSASS에 연결한 대상의 확인된 config_updated 또는 config_rejected를 재연결 증거로 인정하며 신규 주입은 protection_added가 필요하다
+    And config_rejected의 규칙 적용 실패 상태는 별도로 남는다
+    And 이전 표시를 지운 뒤 비참여 보호가 늦게 처음 주입에 참여하면 새 위험 구간의 표시를 만든다
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
+  @RPC-002/S-74 @feature @csharp
+  Scenario: 대기열 한도와 중복 제거가 첫 시도 기회를 보존한다
+    Given 중복 후보와 1024개가 찬 대기열
+    When 추가 알림과 다음 조사 전달
+    Then 주입이 겹치지 않으며 버린 후보는 미시도로 남음. 경고는 60초에 한 번이고 다음 조사로 보완됨
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Injection.Tests (Features), Core.Tests / 등급: unit
+  @RPC-002/S-75 @feature @csharp
+  Scenario: 잘못된 알림을 버리고 WMI 구독을 복구한다
+    Given WMI 등록 실패·구독 중단·잘못된 PID, Fake 시계
+    When 10초씩 시간 진행
+    Then 잘못된 알림을 버리고 구독을 다시 시도함. 전체 조회·정기 조사는 유지됨
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
+  @RPC-002/S-76 @feature @csharp
+  Scenario: 중지 뒤 다음 주입을 시작하지 않는다
+    Given 진행 중인 시도와 대기 후보, 제어 가능한 중지 요청
+    When 서비스 중지
+    Then 구독과 후보 수신이 먼저 멈추고 새 주입이 없음. 10초 뒤에도 호출이 남으면 경고 후 반환하며 핸들은 먼저 닫지 않음
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Service.Tests (Features) / 등급: unit
+  @RPC-002/S-77 @feature @csharp
+  Scenario: 조사를 꺼도 전체 조회와 새 프로세스 알림은 동작한다
+    Given 조사 주기 0과 새 서비스 알림
+    When 시작 후 알림 전달
+    Then 전체 조회·알림 주입은 동작하고 정기 조사와 조사에 의한 후보 보완은 없음
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: Purplex.Agent.Integration.Tests / 등급: integration
+  @RPC-002/S-78 @integration @csharp
+  Scenario: 실제 Windows의 생성 알림과 프로세스 정보를 읽는다
+    Given 실제 Windows의 읽기 포트와 WMI 구독
+    When 시험이 일반 프로세스를 만들고 종료
+    Then 생성 알림과 생성 시각을 읽고 구독을 정리함. 어떤 프로세스에도 주입하지 않음
+```
+
+```gherkin
+Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
+
+  # 위치: docs/e2e-test-scenario.md / 등급: manual
+  @RPC-002/S-79 @manual @csharp
+  Scenario: 테스트 DC에서 RPC 주입과 공용 크래시 방지를 확인한다
+    Given WS2022·WS2016, Rpc·Both, PPL 켬·끔, 서비스 계정별 시험
+    When 서비스 시작·새 RPC 서비스 시작·재시작
+    Then 실제 보호와 적용 보고, 사용자 프로세스 제외, 늦은 RPC 시작, LSASS 크래시 방지와 종료를 확인하고 결과를 기록함
+```
+
+## 변경 이력
+
+| 날짜 | 내용 | 근거 |
+| --- | --- | --- |
+| 2026-11-16 | S-64 전체 경로 확인, S-72·S-73 활성 위험 구간과 재연결 증거·늦은 첫 참여를 명확히 함. S-70 위치를 Service·Communication 기능 시험으로 보완함 | 승인된 안전 요구와 실제 시험 경계를 맞춤. 새 허용·차단 방향 변경 없음 |

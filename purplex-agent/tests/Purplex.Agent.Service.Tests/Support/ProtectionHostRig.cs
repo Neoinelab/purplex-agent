@@ -116,7 +116,7 @@ public sealed class ProtectionHostRig : IDisposable
             ProgramFilesDirectory = _harness.ApplicationDirectory,
             MachineName = "DC01",
         };
-        var settings = AgentSettingsFactory.Create(new Dictionary<string, string?>(), context).Settings!;
+        var settings = AgentSettingsFactory.Create(new Dictionary<string, string?> { ["Agent:ProtectionMode"] = "Ldap" }, context).Settings!;
         var services = new ServiceCollection();
         services.AddSingleton(environment);
         services.AddSingleton(settings);

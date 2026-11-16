@@ -28,6 +28,10 @@ internal sealed class RecordingLoadPort : IInjectionPort
 
     public byte[]? WrittenBytes { get; private set; }
 
+    public long? CreationTime { get; init; } = 1;
+
+    public string LoadedFileName { get; init; } = "PURPLEX-LDAP.DLL";
+
     public IReadOnlyList<ProcessInfo> ListProcesses() => throw new NotSupportedException();
 
     public ModuleList ReadModules(int processId)
@@ -39,10 +43,12 @@ internal sealed class RecordingLoadPort : IInjectionPort
         }
 
         var loaded = AlreadyLoaded || (++_moduleReads > 1 && Failure != AttemptSteps.CheckModule);
-        return new ModuleList(loaded ? ["PURPLEX-LDAP.DLL"] : [], 0);
+        return new ModuleList(loaded ? [LoadedFileName] : [], 0);
     }
 
     public PortResult OpenTarget(int processId) => Result(AttemptSteps.OpenTarget, 10);
+
+    public long? ReadCreationTime(long target) => CreationTime;
 
     public PortResult Allocate(long target, int byteCount) => Result(AttemptSteps.Allocate, 20);
 

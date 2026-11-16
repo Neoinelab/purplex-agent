@@ -25,7 +25,12 @@ public static class ProcessClassifier
             return ProcessClass.Wow64;
         }
 
-        if (modules is null)
+        if (detail.CanReceiveRules == false)
+        {
+            return null;
+        }
+
+        if (modules is null || detail.CanReceiveRules is null || detail.IsProtected is null || detail.IsWow64 is null)
         {
             return ProcessClass.Unreadable;
         }

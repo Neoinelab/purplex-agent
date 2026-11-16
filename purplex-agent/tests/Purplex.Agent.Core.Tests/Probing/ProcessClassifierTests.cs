@@ -19,13 +19,14 @@ public sealed class ProcessClassifierTests
     [InlineData("no", "no", "X", ProcessClass.Unreadable)]
     [InlineData("no", "no", "R", ProcessClass.Missing)]
     [InlineData("no", "no", "", null)]
-    [InlineData("unknown", "unknown", "R", ProcessClass.Missing)]
+    [InlineData("unknown", "unknown", "R", ProcessClass.Unreadable)]
     public void Classify_FirstMatchingRowWins(string isProtected, string isWow64, string modules, ProcessClass? expected)
     {
         var detail = new ProcessDetail
         {
             IsProtected = Tri(isProtected),
             IsWow64 = Tri(isWow64),
+            CanReceiveRules = true,
             Modules = Modules(modules),
         };
 

@@ -48,6 +48,8 @@ public sealed class FakeInjectionPort : IInjectionPort
 
     public PortResult OpenTarget(int processId) => throw Unused();
 
+    public long? ReadCreationTime(long target) => throw Unused();
+
     public PortResult Allocate(long target, int byteCount) => throw Unused();
 
     public int WritePath(long target, long address, byte[] bytes) => throw Unused();

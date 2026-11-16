@@ -35,6 +35,11 @@ public sealed class LibraryLoadAttempt : IInjectionAttempt
 
         try
         {
+            if (request.CreationTime is { } expected && _port.ReadCreationTime(target.Value) != expected)
+            {
+                return AttemptResult.Failure(AttemptSteps.CheckIdentity, 0);
+            }
+
             return Load(target.Value, request);
         }
         finally
