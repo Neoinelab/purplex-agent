@@ -162,7 +162,7 @@ public sealed partial class StartPathRig : IDisposable
     public Task BeginStop()
     {
         _stopped = true;
-        return Task.Run(() => Host.StopAsync(CancellationToken.None));
+        return Host.StopAsync(CancellationToken.None);
     }
 
     /// <summary><see cref="BeginStop"/>의 멈춤이 끝날 때까지 가짜 시계를 1초씩 옮긴다. 옮긴 가짜 초를 돌려준다.</summary>

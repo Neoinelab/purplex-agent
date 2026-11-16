@@ -76,6 +76,7 @@ public sealed class AgentHostFactory
         services.AddSingleton(_environment);
         services.AddSingleton(settings);
         services.AddSingleton<IAgentLog>(new SerilogAgentLog(log));
+        services.AddSingleton<ShutdownWarnings>();
         SharedChannelWiring.AddSharedChannels(services, new CountingEventTransport());
         if (ldap.ShouldStart)
         {

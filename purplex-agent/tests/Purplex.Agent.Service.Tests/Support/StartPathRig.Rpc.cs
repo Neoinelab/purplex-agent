@@ -41,10 +41,13 @@ public sealed class FakeProcessNotifications : IProcessCreationSource
     private int _starts;
     private int _stops;
     private CancellationTokenRegistration _registration;
+    private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public int Starts => Volatile.Read(ref _starts);
 
     public int Stops => Volatile.Read(ref _stops);
+
+    public Task Stopped => _stopped.Task;
 
     public Task<bool> StartAsync(IProcessCandidateSink sink, CancellationToken cancellationToken)
     {
@@ -60,6 +63,7 @@ public sealed class FakeProcessNotifications : IProcessCreationSource
     {
         _registration.Dispose();
         Interlocked.Increment(ref _stops);
+        _stopped.TrySetResult();
         return Task.CompletedTask;
     }
 }

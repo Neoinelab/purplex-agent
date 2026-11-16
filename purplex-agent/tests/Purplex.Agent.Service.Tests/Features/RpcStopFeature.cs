@@ -41,9 +41,14 @@ public sealed class RpcStopFeature
         await rig.StartAsync();
         Assert.True(StartPathRig.WaitUntil(() => rig.RpcWatch.Starts == 1 && rig.Order.CountOf("함수 위치 계산") == 1));
         // When
-        var seconds = rig.StopAndMeasure();
+        var stopping = rig.BeginStop();
+        Assert.True(rig.Clock.ActiveTimerCount >= 2);
+        rig.Clock.Advance(TimeSpan.FromSeconds(10));
+        await stopping.WaitAsync(TimeSpan.FromSeconds(5));
         // Then
-        Assert.True(seconds < 15, $"멈춤이 가짜 시계로 {seconds}초 걸렸습니다");
+        Assert.True(StartPathRig.WaitUntil(() =>
+            rig.Log.Warnings.Contains("RPC 보호 시작 경로가 10초 안에 끝나지 않아 기다리지 않고 멈춥니다") &&
+            rig.Log.Warnings.Contains("LDAP 보호 시작 경로가 10초 안에 끝나지 않아 기다리지 않고 멈춥니다")));
         Assert.Single(rig.Log.Warnings, "RPC 보호 시작 경로가 10초 안에 끝나지 않아 기다리지 않고 멈춥니다");
         Assert.Single(rig.Log.Warnings, "LDAP 보호 시작 경로가 10초 안에 끝나지 않아 기다리지 않고 멈춥니다");
     }
