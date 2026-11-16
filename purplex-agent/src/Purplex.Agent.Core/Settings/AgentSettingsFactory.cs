@@ -9,6 +9,9 @@ public static class AgentSettingsFactory
     // .NET 타이머가 받는 간격에는 상한이 있어 아주 큰 값이면 조사 작업이 예외로 멈춘다. 하루보다 긴 주기는 쓸모도 없다(RPC-002 BR-32).
     private const int MaxProbeIntervalSec = 86400;
 
+    // DLL이 헤더 값 3601 이상을 기본값으로 되돌리므로 에이전트도 같은 상한에서 막는다(LDAP-005 BR-2·BR-11).
+    private const int MaxCounterReportIntervalSec = 3600;
+
     public static AgentSettingsResult Create(IReadOnlyDictionary<string, string?> values, SettingsContext context)
     {
         var defaults = AgentSettingDefaults.For(context);
@@ -39,6 +42,7 @@ public static class AgentSettingsFactory
             RpcPipeMaxInstances = reader.IntInRange(SettingKeys.RpcPipeMaxInstances, defaults.RpcPipeMaxInstances, new IntRange(1, MaxPipeInstances)),
             RpcNativeEventQueueMaxLines = reader.IntAtLeast(SettingKeys.RpcNativeEventQueueMaxLines, defaults.RpcNativeEventQueueMaxLines, 1),
             RpcInjectionProbeIntervalSec = reader.SignedIntAtMost(SettingKeys.RpcInjectionProbeIntervalSec, defaults.RpcInjectionProbeIntervalSec, MaxProbeIntervalSec),
+            DllCounterReportIntervalSec = reader.IntInRange(SettingKeys.DllCounterReportIntervalSec, defaults.DllCounterReportIntervalSec, new IntRange(1, MaxCounterReportIntervalSec)),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

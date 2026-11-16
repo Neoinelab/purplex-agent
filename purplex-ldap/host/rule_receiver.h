@@ -12,6 +12,7 @@ class RuleReceiver {
     void announce_initial();
     void report_receive_failure();
     DWORD wait_ms() const { return interval_ms_; }
+    std::int64_t report_interval_ms() const { return report_interval_ms_; }
   private:
     bool open();
     ReceiveStatus reject(const purplex_hostkit::SharedReadResult& read, std::string reason, bool first);
@@ -20,6 +21,7 @@ class RuleReceiver {
     MemoryView view_;
     std::uint64_t sequence_ = 0;
     DWORD interval_ms_ = 1000;
+    std::int64_t report_interval_ms_ = purplex_hostkit::kDefaultCounterReportIntervalMs;
     ManagementEvent initial_;
     std::uint64_t attempted_sequence_ = 0;
     std::uint64_t attempted_hash_ = 0;

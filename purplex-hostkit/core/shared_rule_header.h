@@ -17,6 +17,8 @@ inline constexpr std::size_t kSharedSlotSize = 1048576;
 inline constexpr std::size_t kSharedTotalSize = kSharedHeaderSize + 2 * kSharedSlotSize;
 inline constexpr std::size_t kSharedSequenceOffset = 16;
 inline constexpr std::size_t kSharedSlotInfoSize = 32;
+inline constexpr std::size_t kSharedReportIntervalOffset = 24;
+inline constexpr std::uint32_t kDefaultReportIntervalSec = 30;
 
 // 별도의 "현재 칸" 필드를 두지 않아 일련번호와 칸이 어긋나는 상태가 생기지 않습니다(BR-2).
 constexpr unsigned slot_of(std::uint64_t sequence) {
@@ -66,6 +68,7 @@ struct SharedReadResult {
     std::uint64_t document_hash = 0; // 칸 정보에 적힌 값입니다.
     std::uint32_t check_interval_sec = 0;
     std::uint32_t queue_line_limit = 0;
+    std::uint32_t report_interval_sec = kDefaultReportIntervalSec; // 머리말 +24, 범위 밖이면 30입니다(LDAP-005).
     std::string reason; // 거부일 때만 있고 config_rejected의 Reason에 그대로 실립니다.
 };
 

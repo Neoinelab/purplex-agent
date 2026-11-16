@@ -27,7 +27,7 @@ public sealed class FakeSharedRuleWindow : ISharedRuleWindow, IRuleChangeSignal,
     /// <summary>첫 문서 쓰기가 시작되면 켜진다(멈춤 시험용).</summary>
     public ManualResetEventSlim EnteredFirstDocumentWrite { get; } = new(false);
 
-    /// <summary>"doc:1", "info:1", "header", "seq:5", "notify" 같은 단계 이름을 일어난 순서로 돌려준다. 이어진 같은 단계는 하나로 합친다.</summary>
+    /// <summary>"doc:1", "info:1", "interval", "seq:5", "notify" 같은 단계 이름을 일어난 순서로 돌려준다. 이어진 같은 단계는 하나로 합친다.</summary>
     public IReadOnlyList<string> Steps
     {
         get
@@ -119,7 +119,8 @@ public sealed class FakeSharedRuleWindow : ISharedRuleWindow, IRuleChangeSignal,
             }
         }
 
-        return "header";
+        // 머리말 +24의 보고 주기 자리(LDAP-005 BR-6). 처음 만들 때의 식별자 쓰기(위치 0)와 구분한다.
+        return offset == 24 ? "interval" : "header";
     }
 
     private void Record(string step)

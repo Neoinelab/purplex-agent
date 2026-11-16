@@ -45,4 +45,7 @@ public sealed record AgentSettings
 
     /// <summary>주입 조사 주기(초). 0 이하면 조사를 끈다(RPC-002 BR-32).</summary>
     public required int RpcInjectionProbeIntervalSec { get; init; }
+
+    /// <summary>두 DLL이 누적 수를 보고하는 주기(초). 1~3600(LDAP-005).</summary>
+    public required int DllCounterReportIntervalSec { get; init; }
 }

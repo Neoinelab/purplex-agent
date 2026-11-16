@@ -524,7 +524,7 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 | 폴더 | 파일 | 쓰는 쪽 테스트 | 읽는 쪽 테스트 |
 | --- | --- | --- | --- |
 | `contracts/rpc-event/` | `<id>.jsonl`, `<id>.fields.tsv`. id는 `call-blocked-tcp`(DCSync, IPv4), `call-allowed-np`(named pipe, IP 모름), `call-ipv6`, `call-minimal`(필수 키만 값이 있고 나머지는 "없을 때" 값), `protection-added`, `protection-removed`, `config-updated`, `config-rejected`, `dll-counters`(RPC-003 4.3절), `escape`(역슬래시·따옴표·제어 문자·한글이 든 `ProcessName`·`ClientName`) | `purplex-rpc-tests` | `Purplex.Agent.Core.Tests` |
-| `contracts/shared-rule-memory/` | `rpc-seq1.hex`(문서 `contracts/rules/appendix-b/b2-1.canonical.json`의 바이트를 끝 줄바꿈 없이 일련번호 1로 처음 쓴 직후의 머리말 128바이트. 확인 주기 1, 줄 상한 8192) | `Purplex.Agent.Core.Tests`(같은 문서를 바이트 배열에 써서 비교) | `purplex-rpc-tests`(읽고 kind 2로 컴파일해 해시가 `b2-1.hash`와 같은지 봄) |
+| `contracts/shared-rule-memory/` | `rpc-seq1.hex`(문서 `contracts/rules/appendix-b/b2-1.canonical.json`의 바이트를 끝 줄바꿈 없이 일련번호 1로 처음 쓴 직후의 머리말 128바이트. 확인 주기 1, 줄 상한 8192, 보고 주기 30) | `Purplex.Agent.Core.Tests`(같은 문서를 바이트 배열에 써서 비교) | `purplex-rpc-tests`(읽고 kind 2로 컴파일해 해시가 `b2-1.hash`와 같은지 봄) |
 
 - `.fields.tsv`의 표기는 `contracts/README.md`의 `ldap-event/` 규칙과 같습니다. 숫자 `-1`은 그대로 적습니다.
 
@@ -718,3 +718,4 @@ Collector가 이 값을 받는지는 PRD Q-16과 함께 Phase 6 전에 확인합
 | 2026-11-12 | 4.1절 "같음 비교" 문장에 주어(에이전트, BR-6)를 밝히고 DLL은 RPC-003 BR-15의 부분 집합 확인을 한다고 덧붙임(사실 정정, 상태 그대로) | RPC-003 코드 리뷰 Minor: 주어가 없어 DLL도 같음 비교를 해야 한다고 읽힐 수 있었음 |
 | 2026-11-12 | 범위 이동: BR-64와 1절 범위 밖 표의 "시작 경로 연결은 RPC-002" 문장을 RPC-004로 바꿈. AC-30과 S-57을 "서비스 모드가 아닌 호스트는 RPC 통로 객체를 만들지 않는다"로 좁히고, 서비스 모드 호스트의 조립 확인은 RPC-004/S-01·S-06으로 옮김. 10절 RPC-002 목록 두 줄과 미룬 정리의 생성자 제거 줄에 "RPC-004에서 함"을 붙임. 상태는 implemented 그대로 | 사용자 승인(2026-11-12, artifacts/00-input.md): RPC 시작 경로 연결을 RPC-004 한 스펙으로 묶어 주입보다 먼저 진행. RPC-002 3.7절의 "RPC 통로 시작 경로 연결"을 RPC-004로 옮기고, 주입과 조사 작업 연결은 3.7절에 남김 |
 | 2026-11-12 | BR-64 첫 문장을 지난 사실("이 스펙을 구현할 때는 … 넣지 않았습니다")로 고침. 같은 항목 끝 문장("시작 경로 연결은 RPC-004가 합니다")과 섞여 읽히지 않게 함. 상태는 implemented 그대로 | RPC-004 code-reviewer Minor |
+| 2026-11-16 | `rpc-seq1.hex`의 머리말 +24에 보고 주기 30이 들어감(S-05 예시 기대값 변경). 상태는 implemented 그대로 | LDAP-005 승인(2026-11-16, 사용자 위임). 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |

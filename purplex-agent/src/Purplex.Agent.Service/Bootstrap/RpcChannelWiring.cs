@@ -51,9 +51,10 @@ public static class RpcChannelWiring
 
     private static void AddApplyPath(IServiceCollection services)
     {
+        services.AddKeyedSingleton(Key, (provider, _) => SharedRuleSlotSettings.ForRpc(provider.GetRequiredService<AgentSettings>()));
         services.AddKeyedSingleton(Key, (provider, _) => new LazySharedRuleWriter(
             ChannelProfiles.RpcProduction,
-            SharedRuleSlotSettings.ForRpc(provider.GetRequiredService<AgentSettings>())));
+            provider.GetRequiredKeyedService<SharedRuleSlotSettings>(Key)));
         services.AddKeyedSingleton(Key, (provider, _) => RulesetHashWatch.ForRpc(
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<RpcLogGate>()));

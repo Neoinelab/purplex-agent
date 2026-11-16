@@ -1,4 +1,4 @@
-// 보호 중 누적 수 보고(dll_counters)의 시점입니다. 60초마다 확인하고 값이 바뀌었을 때만 보냅니다(RPC-003 BR-72).
+// 보호 중 누적 수 보고(dll_counters)의 시점입니다. 정해진 주기(기본 30초)마다 확인하고 값이 바뀌었을 때만 보냅니다(RPC-003 BR-72).
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,10 @@ class CounterChangeSchedule {
 
     std::int64_t wait_ms(std::int64_t now_ms) const {
         return schedule_.wait_ms(now_ms);
+    }
+
+    void set_interval_ms(std::int64_t interval_ms) {
+        schedule_.set_interval_ms(interval_ms);
     }
 
   private:

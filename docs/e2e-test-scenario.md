@@ -69,6 +69,8 @@
 | LDAP-004/S-07 | 입력 상한 초과 차단 | 1) 테스트 DC에 빈 LDAP 규칙으로 보호를 켭니다. 2) 깊이 33으로 중첩한 조건(`(!(!(!…(objectClass=*)…)))`)으로 검색합니다. 3) 1,048,577바이트 값을 가진 확장 작업을 보냅니다. 4) 에이전트 로그와 DLL 이벤트를 봅니다 | 2)는 결과 0건이고 `InputLimit`이 `filter_depth`인 Blocked 이벤트가 하나 있습니다. AD가 깊이 33 조건을 먼저 거부하면 그 오류와 함께 "AD가 거부함"으로 기록합니다. 3)은 막히지 않고 이벤트(있다면)의 `RequestValueSize`는 1048576입니다. LSASS는 죽지 않습니다 |
 | LDAP-004/S-19 | 부하 중 제거 반복 | 1) 테스트 DC에서 LDAP 검색 부하(긴 검색 포함)를 계속 겁니다. 2) LDAP-003/S-07과 같은 방법으로 제거 신호를 켭니다. 3) DLL이 빠진 것을 확인하고 서비스를 다시 시작해 다시 주입합니다. 4) 1)~3)을 10번 반복합니다 | LSASS 크래시 0회. 매번 `dll_counters` 바로 뒤에 `protection_removed`(사유 `제거 신호 또는 DLL 작업 종료`)가 옵니다. 매번 LSASS 모듈 목록에서 `purplex-ldap.dll`이 사라집니다 |
 | LDAP-004/S-27 | 누적 수 보고와 경고 | 1) 설정 `NativeEventQueueMaxLines`를 1로 두고 audit 규칙을 켭니다. 2) 에이전트 서비스를 멈춘 채 감사 대상 요청을 5번 보냅니다. 3) 서비스를 다시 시작하고 2분 기다립니다 | 에이전트 로그에 `LDAP DLL의 유실·오류 수가 늘었습니다 (`로 시작하는 WRN 줄이 있고 `이벤트` 값이 1 이상입니다. 그 뒤 새 유실이 없으면 같은 줄이 다시 나오지 않습니다 |
+| LDAP-005/S-16 | LDAP dll_counters 간격이 설정을 따름 | 1) 설정 `DllCounterReportIntervalSec`을 두지 않은 채 서비스를 시작하고 `protection_added` 뒤 3분 동안 LDAP 파이프의 관리 이벤트를 모읍니다. 2) 설정을 10으로 두고 서비스를 다시 시작해 같은 방법으로 모읍니다 | 1)은 첫 `dll_counters`가 `protection_added`보다 약 30초 뒤이고 이어지는 줄 사이도 약 30초입니다. 2)는 약 10초입니다. LDAP 요청의 허용·차단 결과는 바뀌지 않습니다 |
+| LDAP-005/S-17 | RPC dll_counters가 설정 주기 안에 도착함 | 1) 설정 `DllCounterReportIntervalSec`을 10, `RpcNativeEventQueueMaxLines`를 1로 두고 서비스를 다시 시작합니다. 2) 다른 컴퓨터에서 spoolsv.exe 인터페이스로 RPC 호출을 짧은 시간에 많이 보낸 뒤 멈추고 2분 기다립니다 | 호출을 보내기 시작한 뒤 약 10초 안에 spoolsv.exe의 `dll_counters`가 `EventsLost` 1 이상으로 도착합니다. 호출을 멈추고 20초가 지난 뒤에는 새 `dll_counters`가 오지 않습니다. RPC 호출의 허용·차단 결과는 바뀌지 않습니다 |
 
 ### Phase 3c RPC DLL
 

@@ -77,6 +77,10 @@ class SharedImage {
     void put_u64(std::size_t offset, std::uint64_t value) {
         std::memcpy(data() + offset, &value, sizeof(value));
     }
+    // LDAP-005 4.1절: 머리말 위치 24의 4바이트가 보고 주기(초)입니다. 제품 상수 없이 표의 위치를 그대로 씁니다.
+    void put_report_interval(std::uint32_t seconds) {
+        put_u32(24, seconds);
+    }
 
     // 식별자, 형식 버전, 칸 크기를 적습니다. 일련번호는 0으로 둡니다.
     void write_format_fields() {

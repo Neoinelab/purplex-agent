@@ -136,5 +136,5 @@ public static class LdapChannelWiring
     }
 
     private static SharedRuleSlotSettings ToSlotSettings(AgentSettings settings) =>
-        new(settings.RuleCheckIntervalSec, settings.NativeEventQueueMaxLines);
+        new(settings.RuleCheckIntervalSec, settings.NativeEventQueueMaxLines, settings.DllCounterReportIntervalSec);
 }

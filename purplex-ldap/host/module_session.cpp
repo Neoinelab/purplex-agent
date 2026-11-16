@@ -51,9 +51,10 @@ void ModuleSession::run() {
     watch_rules();
 }
 
-// 규칙 확인 주기와 누적 수 보고 주기(protection_added 뒤 60초마다, LDAP-004 BR-27) 중 먼저 오는 때에 깬다.
+// 규칙 확인 주기와 누적 수 보고 주기(protection_added 뒤 받은 문서의 주기마다, LDAP-004 BR-27, LDAP-005) 중 먼저 오는 때에 깬다.
 void ModuleSession::watch_rules() {
     purplex_hostkit::CounterReportSchedule reports(tick_now());
+    reports.set_interval_ms(receiver_.report_interval_ms());
     auto next_poll = tick_now() + receiver_.wait_ms();
     const HANDLE events[] = {state_.unload.get(), state_.changed.get()};
     for (;;) {
@@ -76,6 +77,7 @@ void ModuleSession::watch_rules() {
             try { receiver_.report_receive_failure(); } catch (...) { state_.count_lost(); }
         }
         state_.policy.collect();
+        reports.set_interval_ms(receiver_.report_interval_ms());
         next_poll = tick_now() + receiver_.wait_ms();
     }
 }

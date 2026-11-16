@@ -65,3 +65,19 @@ PURPLEX_TEST(rpc_sample_document_compiled_as_kind_2_has_the_policy_hash_of_the_h
     purplex_rules_policy_free(policy);
     purplex_rules_result_free(result);
 }
+
+// Scenario: LDAP-005/S-07 RPC 예시도 기본 보고 주기 30을 담고 양쪽이 같게 쓰고 읽는다.
+PURPLEX_TEST(rpc_sample_header_carries_the_default_report_interval_of_30) {
+    // Given contracts/shared-rule-memory/rpc-seq1.hex와 b2-1 문서.
+    const std::string document = b2_1_document();
+    SharedImage image;
+    image.load_header_hex(contract_samples::read_text("shared-rule-memory/rpc-seq1.hex"));
+    image.put(kSlotOneDocument, document);
+    // When 네이티브가 그 예시를 마지막 일련번호 0으로 읽는다.
+    std::vector<std::uint8_t> buffer;
+    const purplex_hostkit::SharedReadRequest request{image.window(), 0, nullptr};
+    const purplex_hostkit::SharedReadResult result = purplex_hostkit::read_shared_document(request, buffer);
+    // Then 읽은 결과는 문서이고 보고 주기는 30이다.
+    check_that(result.kind == SharedReadKind::document);
+    check_that(result.report_interval_sec == 30);
+}
