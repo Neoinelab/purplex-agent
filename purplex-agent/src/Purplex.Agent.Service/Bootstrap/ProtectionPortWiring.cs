@@ -55,7 +55,7 @@ internal static class ProtectionPortWiring
         var outcomes = provider.GetRequiredService<ApplyOutcomeLogger>();
         var processor = provider.GetRequiredService<RuleChangeProcessor>();
         var tail = provider.GetRequiredService<EventTailFile>();
-        var keeper = provider.GetRequiredService<CrashMarkerKeeper>();
+        var keeper = provider.GetRequiredService<LsassInjectionCoordinator>();
         return
         [
             new PeriodicItem("버퍼 처리", () => producer.ProcessAvailable()),

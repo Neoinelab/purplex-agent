@@ -1,7 +1,10 @@
 namespace Purplex.Agent.Core.Startup;
 
 /// <summary>주입 시도 한 번의 입력. 대상은 인자로 받아 RPC 주입에서도 재사용한다(BR-4).</summary>
-public sealed record InjectionRequest(int ProcessId, string DllPath);
+public sealed record InjectionRequest(int ProcessId, string DllPath)
+{
+    public long? CreationTime { get; init; }
+}
 
 /// <summary>주입 시도 한 번의 결과. 실패하면 단계 이름(BR-40의 글자)과 오류 코드를 담는다.</summary>
 public sealed record AttemptResult

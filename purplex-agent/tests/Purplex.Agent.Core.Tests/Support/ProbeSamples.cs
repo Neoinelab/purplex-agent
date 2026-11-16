@@ -16,6 +16,8 @@ internal static class ProbeSamples
         ImagePath = @"C:\Windows\System32\svc.exe",
         IsProtected = false,
         IsWow64 = false,
+        CanReceiveRules = true,
+        CreationTime = 1,
         Modules = new ModuleList(modules, 0),
     };
 

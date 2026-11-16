@@ -48,5 +48,7 @@ public sealed class BackgroundStartPath : IDisposable
         }
     }
 
+    public Task RequestCancellationAsync() => _stop.CancelAsync();
+
     public void Dispose() => _stop.Dispose();
 }

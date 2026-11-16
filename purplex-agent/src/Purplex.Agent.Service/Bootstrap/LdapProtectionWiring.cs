@@ -23,6 +23,8 @@ public static class LdapProtectionWiring
     private const string MarkerFileName = "ldap-start-marker.json";
     private const string TargetFileName = "lsass.exe";
 
+    public static string CriticalImagePath => Path.Combine(Environment.SystemDirectory, TargetFileName);
+
     public static void AddLdapProtection(IServiceCollection services)
     {
         AddSharedServices(services);
@@ -46,32 +48,69 @@ public static class LdapProtectionWiring
 
     private static void AddSharedServices(IServiceCollection services)
     {
-        services.AddSingleton<ICrashMarkerFile>(provider => new CrashMarkerFile(
-            Path.Combine(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, MarkerFileName)));
-        services.AddSingleton<CrashMarkerKeeper>();
+        AddCommonInjection(services);
         services.AddSingleton(provider => ConnectMarkerToProtection(
             new ProtectionWaiter(provider.GetRequiredService<PathServices>()),
-            provider.GetRequiredService<CrashMarkerKeeper>()));
+            provider.GetRequiredService<LsassInjectionCoordinator>()));
         services.AddSingleton<IFileProbe, PhysicalFileProbe>();
         services.AddSingleton(provider => new InjectionPlan(
-            Path.Combine(Environment.SystemDirectory, TargetFileName),
+            CriticalImagePath,
             provider.GetRequiredService<AgentSettings>().LdapHookDllPath));
     }
 
-    /// <summary>보호 시작·해제 알림이 표시 파일의 10분 재기를 따르게 잇는다(BR-46). 주기 처리의 표시 확인이 지울 때를 본다.</summary>
-    private static ProtectionWaiter ConnectMarkerToProtection(ProtectionWaiter waiter, CrashMarkerKeeper keeper)
+    internal static void AddCommonInjection(IServiceCollection services)
     {
-        waiter.ProtectionAdded += (_, _) => keeper.OnProtectionAdded();
-        waiter.ProtectionRemoved += (_, _) => keeper.OnProtectionRemoved();
+        services.TryAddSingleton<ICrashMarkerFile>(provider => new CrashMarkerFile(
+            Path.Combine(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, MarkerFileName)));
+        services.TryAddSingleton<CrashMarkerKeeper>();
+        services.TryAddSingleton(provider => new LsassInjectionCoordinator(
+            provider.GetRequiredService<CrashMarkerKeeper>(),
+            Participants(provider.GetRequiredService<AgentSettings>().ProtectionMode)));
+    }
+
+    private static string[] Participants(ProtectionMode mode) => mode switch
+    {
+        ProtectionMode.Ldap => ["ldap"],
+        ProtectionMode.Rpc => ["rpc"],
+        _ => ["ldap", "rpc"],
+    };
+
+    /// <summary>보호 시작·해제 알림이 표시 파일의 10분 재기를 따르게 잇는다(BR-46). 주기 처리의 표시 확인이 지울 때를 본다.</summary>
+    private static ProtectionWaiter ConnectMarkerToProtection(ProtectionWaiter waiter, LsassInjectionCoordinator keeper)
+    {
+        waiter.ProtectionAdded += (_, _) => keeper.ProtectionAdded("ldap");
+        waiter.ProtectionRemoved += (_, _) => keeper.ProtectionRemoved("ldap");
+        waiter.ConnectionChanged += (_, connected) =>
+        {
+            if (connected)
+            {
+                keeper.ReportLdapConnection();
+            }
+        };
         return waiter;
     }
 
     private static void AddStartPath(IServiceCollection services)
     {
-        services.AddSingleton<NewPathPorts>();
+        services.AddSingleton(provider => new NewPathPorts(
+            provider.GetRequiredService<IInjectionAttempt>(),
+            provider.GetRequiredService<CrashMarkerKeeper>(),
+            provider.GetRequiredService<ProtectionWaiter>())
+        {
+            Coordinator = provider.GetRequiredService<LsassInjectionCoordinator>(),
+        });
         services.AddSingleton<NewInjectionPath>();
-        services.AddSingleton<ReconnectPath>();
-        services.AddSingleton<InjectionRunners>();
+        services.AddSingleton(provider => new ReconnectPath(new ReconnectPorts(
+            provider.GetRequiredService<CrashMarkerKeeper>(),
+            provider.GetRequiredService<ProtectionWaiter>(),
+            provider.GetRequiredService<LsassInjectionCoordinator>()), provider.GetRequiredService<PathServices>()));
+        services.AddSingleton(provider => new InjectionRunners(
+            provider.GetRequiredService<NewInjectionPath>(),
+            provider.GetRequiredService<ReconnectPath>(),
+            provider.GetRequiredService<PathServices>())
+        {
+            Coordinator = provider.GetRequiredService<LsassInjectionCoordinator>(),
+        });
         services.AddSingleton<InjectionRoutes>();
         services.AddSingleton<InjectionStartup>();
         services.AddSingleton(provider => new InjectionPreparer(

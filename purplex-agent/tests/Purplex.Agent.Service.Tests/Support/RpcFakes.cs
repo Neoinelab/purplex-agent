@@ -113,6 +113,8 @@ public sealed class FakeRpcPipe : IRpcPipeStarter
 
     public Exception? Throw { get; set; }
 
+    public bool CanCreate { get; set; } = true;
+
     public int Starts => Volatile.Read(ref _starts);
 
     public Task OpenServersAsync(CancellationToken cancellationToken)

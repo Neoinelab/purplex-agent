@@ -7,20 +7,25 @@ public sealed class RpcWork
 {
     private readonly IBackgroundWork _periodic;
     private readonly ISharedConsumer _consumer;
+    private readonly RpcInjectionHost? _injection;
 
-    public RpcWork(IBackgroundWork periodic, ISharedConsumer consumer)
+    public RpcWork(IBackgroundWork periodic, ISharedConsumer consumer, RpcInjectionHost? injection = null)
     {
         _periodic = periodic;
         _consumer = consumer;
+        _injection = injection;
     }
 
     public void Start()
     {
         _periodic.Start();
         _consumer.StartOnce();
+        _injection?.Start();
     }
 
     public Task StopAsync() => _periodic.StopAsync();
+
+    public Task StopInjectionAsync() => _injection?.StopAsync() ?? Task.CompletedTask;
 }
 
 /// <summary>RPC 시작 경로의 6~7단계(파이프 서버, 주기 처리와 consumer)와 멈출 때의 순서: 파이프, 주기 처리(RPC-004 BR-22).</summary>
@@ -45,6 +50,7 @@ public sealed class RpcWorkers
 
     public async Task StopAsync()
     {
+        await _work.StopInjectionAsync().ConfigureAwait(false);
         await _pipe.CloseServersAsync().ConfigureAwait(false);
         await _work.StopAsync().ConfigureAwait(false);
     }

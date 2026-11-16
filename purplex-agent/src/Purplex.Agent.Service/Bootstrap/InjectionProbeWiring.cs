@@ -8,7 +8,7 @@ using Purplex.Agent.Injection.Processes;
 namespace Purplex.Agent.Service.Bootstrap;
 
 /// <summary>
-/// 주입 조사 작업과 캐시를 등록한다(RPC-002 BR-37). 호스트 기본 조립과 시작 경로에는 넣지 않는다.
+/// 주입 조사 작업과 캐시를 등록한다(RPC-002 BR-37). 시작은 통로 준비 뒤 주입 작업이 맡는다.
 /// <see cref="RpcChannelWiring"/> 뒤에 부른다. <see cref="IProcessInfoPort"/>가 이미 있으면 덮어쓰지 않는다.
 /// </summary>
 public static class InjectionProbeWiring

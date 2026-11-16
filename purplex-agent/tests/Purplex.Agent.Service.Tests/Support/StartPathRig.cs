@@ -18,6 +18,8 @@ namespace Purplex.Agent.Service.Tests.Support;
 /// <summary>호스트 시험이 정하는 실행 환경. <see cref="RealLoops"/>가 참이면 주기 처리와 consumer는 실제 구현을 가짜 시계 위에서 돌린다.</summary>
 public sealed record RigOptions
 {
+    public int ProbeIntervalSec { get; init; } = 60;
+    public IInjectionAttempt? InjectionAttempt { get; init; }
     public string Mode { get; init; } = "Both";
 
     public bool IsService { get; init; } = true;
@@ -38,7 +40,7 @@ public sealed record RigOptions
 /// 이 도구가 기대하는 조립(RPC-004): 키 <c>RpcChannelWiring.ServiceKey</c>의 <c>IRuleWatcher</c>·<c>IBackgroundWork</c>, <c>IRpcPipeStarter</c>, <c>ISharedConsumer</c>,
 /// 컨테이너에서 얻는 <c>RpcRuleApplier</c>·<c>RpcStartupSelector</c>, 키 <c>ServiceKey</c>의 <c>RuleChangeProcessor</c>, <c>RpcProtectionHost</c>.
 /// </summary>
-public sealed class StartPathRig : IDisposable
+public sealed partial class StartPathRig : IDisposable
 {
     public const string RpcKey = RpcChannelWiring.ServiceKey;
 
@@ -136,6 +138,7 @@ public sealed class StartPathRig : IDisposable
         _harness.IsService = _options.IsService;
         _harness.AccountName = _options.Account;
         _harness.EnvironmentVariables["PURPLEX_Agent__ProtectionMode"] = _options.Mode;
+        _harness.EnvironmentVariables["PURPLEX_Agent__RpcInjectionProbeIntervalSec"] = _options.ProbeIntervalSec.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var environment = _harness.CreateEnvironment();
         var loaded = SettingsLoader.Load(environment, []);
         _logger = new LoggerConfiguration().WriteTo.Sink(new RigSink(Log)).CreateLogger();
@@ -274,24 +277,11 @@ public sealed class StartPathRig : IDisposable
         services.AddSingleton<IUnloadSignal>(new FakeUnloadSignal(Order));
         services.AddSingleton<IPipeStarter>(new FakeLdapPipe(Order));
         services.AddSingleton<IInjectionPort>(new FakeInjectionPort(Order));
-        services.AddSingleton<IInjectionAttempt>(Attempt);
+        services.AddSingleton<IInjectionAttempt>(_options.InjectionAttempt ?? Attempt);
         services.AddSingleton<ICrashMarkerFile>(FakeCrashMarkerFile.WithValue(null));
         services.AddSingleton<IFileProbe>(new FakeFileProbe());
         services.AddSingleton<ISymbolSource>(new FakeSymbols());
         services.AddSingleton(new InjectionPlan(@"C:\TestSystem\lsass.exe", @"C:\TestApp\purplex-ldap.dll"));
     }
 
-    private void AddRpcFakes(IServiceCollection services)
-    {
-        services.AddKeyedSingleton<IRuleWatcher>(RpcKey, RpcWatch);
-        services.AddSingleton<IRpcPipeStarter>(RpcPipe);
-        services.AddSingleton(provider => new RpcRuleApplier(
-            provider.GetRequiredService<RpcDocumentFactory>(),
-            RpcWriter,
-            provider.GetRequiredService<RpcApplyTracker>()));
-        services.AddSingleton(provider => new RpcStartupSelector(
-            new RecordingRpcFiles(Order, provider.GetRequiredKeyedService<RuleFileStore>(RpcKey), _filesScript),
-            provider.GetRequiredService<RpcDocumentFactory>(),
-            provider.GetRequiredService<StatusReasons>()));
-    }
 }

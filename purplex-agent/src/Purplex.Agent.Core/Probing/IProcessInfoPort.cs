@@ -23,6 +23,10 @@ public sealed record ProcessDetail
 
     public bool? IsWow64 { get; init; }
 
+    public long? CreationTime { get; init; }
+
+    public bool? CanReceiveRules { get; init; }
+
     public ModuleList Modules { get; init; } = new(null, 0);
 }
 

@@ -11,6 +11,7 @@ public sealed class RpcPipeServers
     private readonly IRpcPipePort _port;
     private readonly IRpcConnectionSource _source;
     private readonly RpcPipeServerOptions _options;
+    private readonly TaskCompletionSource _firstCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public RpcPipeServers(IRpcPipePort port, IRpcConnectionSource source, RpcPipeServerOptions options)
     {
@@ -18,6 +19,8 @@ public sealed class RpcPipeServers
         _source = source;
         _options = options;
     }
+
+    public bool HasCreated => _firstCreated.Task.IsCompletedSuccessfully;
 
     /// <summary>취소하면 모든 서버가 끝난 뒤 돌아온다.</summary>
     public Task RunAsync(CancellationToken cancellationToken)
@@ -31,7 +34,7 @@ public sealed class RpcPipeServers
     private EventPipeServer CreateServer()
     {
         var router = new RpcLineRouter(_source);
-        return new EventPipeServer(new RpcInstancePort(_port, _options, router), router, _options.Clock);
+        return new EventPipeServer(new RpcInstancePort(_port, _options, router) { FirstCreated = _firstCreated }, router, _options.Clock);
     }
 
     private sealed class RpcInstancePort : IEventPipePort
@@ -40,6 +43,8 @@ public sealed class RpcPipeServers
         private readonly RpcPipeServerOptions _options;
         private readonly RpcLineRouter _router;
 
+        public required TaskCompletionSource FirstCreated { private get; init; }
+
         public RpcInstancePort(IRpcPipePort inner, RpcPipeServerOptions options, RpcLineRouter router)
         {
             _inner = inner;
@@ -47,7 +52,11 @@ public sealed class RpcPipeServers
             _router = router;
         }
 
-        public IEventPipeListener Create() =>
-            new PidCheckedListener(_inner.Create(_options.Profile.Names.PipeName, _options.MaxInstances), _router, _options.Log);
+        public IEventPipeListener Create()
+        {
+            var listener = new PidCheckedListener(_inner.Create(_options.Profile.Names.PipeName, _options.MaxInstances), _router, _options.Log);
+            FirstCreated.TrySetResult();
+            return listener;
+        }
     }
 }

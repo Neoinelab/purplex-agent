@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Communication.Pipes;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
@@ -26,6 +27,7 @@ internal static class RpcProtectionWiring
 
     public static void AddRpcProtection(IServiceCollection services)
     {
+        RpcInjectionWiring.AddRpcInjection(services);
         AddPorts(services);
         AddPeriodicWork(services);
         AddStartPath(services);
@@ -56,11 +58,13 @@ internal static class RpcProtectionWiring
             new StartupRejectionReporter(provider.GetRequiredService<IAgentLog>(), RpcLogPrefix)));
         services.AddSingleton(provider => new RpcFirstWrite(
             provider.GetRequiredService<RpcRuleApplier>(),
-            provider.GetRequiredKeyedService<RuleFileBaseline>(Key)));
+            provider.GetRequiredKeyedService<RuleFileBaseline>(Key),
+            new RpcStartupRetry(provider.GetRequiredService<RpcApplyTracker>(), provider.GetRequiredService<TimeProvider>())));
         services.AddSingleton<RpcRuleStep>();
         services.AddSingleton(provider => new RpcWork(
             provider.GetRequiredKeyedService<IBackgroundWork>(Key),
-            provider.GetRequiredService<ISharedConsumer>()));
+            provider.GetRequiredService<ISharedConsumer>(),
+            provider.GetRequiredService<RpcInjectionHost>()));
         services.AddSingleton<RpcWorkers>();
         services.AddKeyedSingleton(Key, (provider, _) => new StartPathFailureReporter(
             provider.GetRequiredService<PathServices>(), StartPathFailureProfile.Rpc));
@@ -76,10 +80,14 @@ internal static class RpcProtectionWiring
     {
         var producer = provider.GetRequiredService<RpcEventProducer>();
         var processor = provider.GetRequiredKeyedService<RuleChangeProcessor>(Key);
+        var firstWrite = provider.GetRequiredService<RpcFirstWrite>();
+        var marker = provider.GetRequiredService<LsassInjectionCoordinator>();
         return
         [
             new PeriodicItem(BufferItem, () => producer.ProcessAvailable()),
             new PeriodicItem(RuleChangeItem, processor.Poll),
+            new PeriodicItem("RPC 첫 문서 재시도", firstWrite.RetryIfNeeded),
+            new PeriodicItem("공용 표시 확인", marker.Tick),
         ];
     }
 }

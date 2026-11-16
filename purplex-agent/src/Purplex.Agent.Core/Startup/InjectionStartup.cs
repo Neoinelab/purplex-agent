@@ -5,7 +5,10 @@ using Purplex.Agent.Core.Rules;
 namespace Purplex.Agent.Core.Startup;
 
 /// <summary>두 경로와 그 경로가 함께 쓰는 서비스 묶음.</summary>
-public sealed record InjectionRunners(NewInjectionPath NewPath, ReconnectPath Reconnect, PathServices Services);
+public sealed record InjectionRunners(NewInjectionPath NewPath, ReconnectPath Reconnect, PathServices Services)
+{
+    public LsassInjectionCoordinator? Coordinator { get; init; }
+}
 
 /// <summary>
 /// 시작 경로의 5~9단계(BR-56): 준비, 대상 확인, 경로 실행. 주입하지 못한 원인이 여럿이면 시작 경로에서 가장 먼저 만난 하나만 사유로 쓴다(BR-54).
@@ -50,6 +53,7 @@ public sealed class InjectionStartup
         var earlierCause = EarlierCause(offsetsUnavailable, preparation);
         if (earlierCause is not null || route.Kind == RouteKind.Blocked)
         {
+            _runners.Coordinator?.Skip("ldap");
             _runners.Services.SetInjectionReason(earlierCause ?? route.Cause!);
             return;
         }

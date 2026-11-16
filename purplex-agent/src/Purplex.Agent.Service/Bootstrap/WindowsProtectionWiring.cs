@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Communication.Channels;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Offsets;
@@ -21,13 +22,19 @@ internal static class WindowsProtectionWiring
             provider.GetRequiredService<WindowsSymbolSource>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IAgentLog>()));
-        services.AddSingleton<WindowsInjectionPort>();
-        services.AddSingleton<IInjectionPort>(provider => provider.GetRequiredService<WindowsInjectionPort>());
-        services.AddSingleton<LibraryLoadAttempt>();
-        services.AddSingleton<IInjectionAttempt, ServiceLibraryLoad>();
+        AddCommonAdapters(services);
         services.AddSingleton<IUnloadSignal>(_ => new ManualUnloadSignal(
             @"Global\PurplexLdapUnload", ChannelProfiles.LdapProduction.Access));
         LdapProtectionWiring.AddHookOffsets(services);
         LdapProtectionWiring.AddLdapProtection(services);
+    }
+
+    public static void AddCommonAdapters(IServiceCollection services)
+    {
+        services.TryAddSingleton<WindowsInjectionPort>();
+        services.TryAddSingleton<IInjectionPort>(provider => provider.GetRequiredService<WindowsInjectionPort>());
+        services.TryAddSingleton<LibraryLoadAttempt>();
+        services.TryAddSingleton<IInjectionAttempt, ServiceLibraryLoad>();
+        LdapProtectionWiring.AddCommonInjection(services);
     }
 }
