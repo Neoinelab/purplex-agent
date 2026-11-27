@@ -31,7 +31,7 @@ public sealed class HostRunner
 
         // 로그는 호스트가 멈춘 뒤에 닫아 종료 줄이 파일에 남은 채 반환한다.
         using var log = _logs.Open(loaded.Settings.LogPath, loaded.Settings.LogLevel);
-        await _hosts.Build(loaded, log.Logger).RunAsync(stopToken);
+        await _hosts.Build(loaded, log.Logger, log.LevelControl).RunAsync(stopToken);
         return ExitCodes.Success;
     }
 }

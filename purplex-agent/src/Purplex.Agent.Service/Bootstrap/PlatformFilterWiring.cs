@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Core.PlatformFilters;
 using Purplex.Agent.Infrastructure.PlatformFilters;
 using Purplex.Agent.Service.Hosting;
+using Purplex.Agent.Service.Runtime;
 
 namespace Purplex.Agent.Service.Bootstrap;
 
@@ -18,6 +20,7 @@ public static class PlatformFilterWiring
         services.AddSingleton<PlatformFilterDocumentLoader>();
         services.AddSingleton<PlatformFilterApplier>();
         services.AddSingleton<PlatformFilterChangeProcessor>();
+        services.TryAddSingleton<IPlatformFilterReprocessor, PlatformFilterReprocessor>();
         services.AddSingleton<PlatformFilterWorker>();
         services.AddSingleton<PlatformFilterService>();
     }

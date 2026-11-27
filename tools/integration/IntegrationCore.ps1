@@ -404,7 +404,7 @@ function Get-RunOptionsProblem
 	if ($Options.Target -notin 'all', 'csharp', 'native') { return "-Target 값이 올바르지 않습니다: $($Options.Target) (all, csharp, native 중 하나)" }
 	if (-not $Options.Scenario) { return $null }
 	if ($Options.Target -ne 'csharp') { return '-Scenario는 -Target csharp와 함께 씁니다' }
-	if ($Options.Scenario -cnotmatch '^[A-Z]{2,5}-\d{3}/S-\d{2,3}$') { return "-Scenario 형식이 올바르지 않습니다: $($Options.Scenario)" }
+	if ($Options.Scenario -cnotmatch '^[A-Z]{2,6}-\d{3}/S-\d{2,3}$') { return "-Scenario 형식이 올바르지 않습니다: $($Options.Scenario)" }
 	$null
 }
 

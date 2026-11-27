@@ -74,6 +74,12 @@ internal static class IoApiCatalog
     {
         var name = TypeNames.Of(type);
         var ns = type.Namespace ?? "";
+        // I/O가 없는 값 열거형이라 Core의 인증서 판정(PORTAL-001)이 오류 종류를 받을 때만 허용한다.
+        if (name == "System.Net.Security.SslPolicyErrors")
+        {
+            return false;
+        }
+
         return WholeTypes.Contains(name)
             || WholeNamespaces.Any(n => ns == n || ns.StartsWith(n + ".", StringComparison.Ordinal));
     }

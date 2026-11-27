@@ -1,0 +1,1 @@
+{"messageType":"log_level_change","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":false,"message":"\uB514\uC2A4\uD06C \uC0AC\uC6A9\uB960 96% \u003E= 95%. DEBUG \uC804\uD658\uC774 \uCC28\uB2E8\uB418\uC5C8\uC2B5\uB2C8\uB2E4."},"previous":"INFO","current":"INFO"}}

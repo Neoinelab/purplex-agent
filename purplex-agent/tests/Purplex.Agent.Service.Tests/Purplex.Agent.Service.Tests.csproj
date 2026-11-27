@@ -36,6 +36,15 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeProcessInfoPort.cs" Link="Linked\FakeProcessInfoPort.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\ProbeSamples.cs" Link="Linked\ProbeSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\ProbeClockDriver.cs" Link="Linked\ProbeClockDriver.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Portal\PortalSamples.cs" Link="Linked\PortalSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Portal\PortalCertificates.cs" Link="Linked\PortalCertificates.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Portal\Rules\PortalRuleSamples.cs" Link="Linked\PortalRuleSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\Portal\MemoryPortal.cs" Link="Linked\MemoryPortal.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\Portal\MemoryPortalConnection.cs" Link="Linked\MemoryPortalConnection.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\Portal\PortalFakes.cs" Link="Linked\PortalFakes.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\Portal\MemoryCollectorPortal.cs" Link="Linked\MemoryCollectorPortal.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\Portal\FakeLogPorts.cs" Link="Linked\FakeLogPorts.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\PortalLogs\LogSamples.cs" Link="Linked\LogSamples.cs" />
   </ItemGroup>
 
   <!-- DLL이 없으면 복사하지 않고, 필요한 테스트가 "불러올 수 없습니다" 메시지로 실패합니다(건너뛰지 않음). -->

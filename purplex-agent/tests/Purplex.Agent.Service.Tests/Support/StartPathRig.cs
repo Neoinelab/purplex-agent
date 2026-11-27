@@ -15,25 +15,6 @@ using Serilog;
 
 namespace Purplex.Agent.Service.Tests.Support;
 
-/// <summary>호스트 시험이 정하는 실행 환경. <see cref="RealLoops"/>가 참이면 주기 처리와 consumer는 실제 구현을 가짜 시계 위에서 돌린다.</summary>
-public sealed record RigOptions
-{
-    public int ProbeIntervalSec { get; init; } = 60;
-    public IInjectionAttempt? InjectionAttempt { get; init; }
-    public string Mode { get; init; } = "Both";
-
-    public bool IsService { get; init; } = true;
-
-    public string Account { get; init; } = "SYSTEM";
-
-    public bool RealLoops { get; init; }
-
-    public bool BlockFirstSend { get; init; }
-
-    /// <summary>참이면 규칙 검증·정규화·SID 조회에 Fake를 끼우지 않고 실제 purplex-rules.dll을 쓴다(RPC-005 내장 필터 문서).</summary>
-    public bool RealRules { get; init; }
-}
-
 /// <summary>
 /// 실제 <c>AgentHostFactory</c>로 호스트를 만들고 OS 경계(공유 메모리 쓰기, 파이프, 함수 위치, 주입, 파일 감시, 전송 창구, 시계)만 Fake로 바꾼다.
 /// 계약: <c>new AgentHostFactory(ExecutionEnvironment, HostStartSignal, Action&lt;IServiceCollection&gt;? overrides)</c>의 세 번째 인자는 모든 등록이 끝난 뒤 호출되어 뒤의 등록이 이긴다.
@@ -139,9 +120,14 @@ public sealed partial class StartPathRig : IDisposable
         _harness.AccountName = _options.Account;
         _harness.EnvironmentVariables["PURPLEX_Agent__ProtectionMode"] = _options.Mode;
         _harness.EnvironmentVariables["PURPLEX_Agent__RpcInjectionProbeIntervalSec"] = _options.ProbeIntervalSec.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var (key, value) in _options.Settings)
+        {
+            _harness.EnvironmentVariables["PURPLEX_Agent__" + key] = value;
+        }
+
         var environment = _harness.CreateEnvironment();
         var loaded = SettingsLoader.Load(environment, []);
-        _logger = new LoggerConfiguration().WriteTo.Sink(new RigSink(Log)).CreateLogger();
+        _logger = CreateLogger();
         _host = new AgentHostFactory(environment, Signal, ApplyFakes).Build(loaded, _logger);
     }
 
@@ -240,6 +226,12 @@ public sealed partial class StartPathRig : IDisposable
         _harness.Dispose();
     }
 
+    private Serilog.Core.Logger CreateLogger()
+    {
+        var configuration = new LoggerConfiguration().WriteTo.Sink(new RigSink(Log));
+        return _options.ExtraSink is null ? configuration.CreateLogger() : configuration.MinimumLevel.Verbose().WriteTo.Sink(_options.ExtraSink).CreateLogger();
+    }
+
     private void ApplyFakes(IServiceCollection services)
     {
         services.AddSingleton<TimeProvider>(Clock);
@@ -258,6 +250,29 @@ public sealed partial class StartPathRig : IDisposable
             services.AddSingleton<IBackgroundWork>(new FakePeriodic(Order, "LDAP"));
             services.AddKeyedSingleton<IBackgroundWork>(RpcKey, new FakePeriodic(Order, "RPC"));
             services.AddSingleton<ISharedConsumer>(Consumer);
+        }
+
+        if (_options.Customize is null)
+        {
+            RemovePortalHostedServices(services);
+        }
+
+        _options.Customize?.Invoke(services);
+    }
+
+    // 포털과 무관한 호스트 시험이 실제 네트워크와 포털의 타이머·호출 순서에 흔들리지 않게 포털 백그라운드 서비스를 뺀다.
+    private static void RemovePortalHostedServices(IServiceCollection services)
+    {
+        var portalTypes = new[] { typeof(Purplex.Agent.Service.Portal.PortalPreparation), typeof(Purplex.Agent.Service.Portal.PortalConnectionService) };
+        var targets = services
+            .Where(d => d.ServiceType == typeof(IHostedService)
+                && d.ImplementationFactory is { } factory
+                && factory.GetType().GenericTypeArguments is [_, var made]
+                && portalTypes.Contains(made))
+            .ToList();
+        foreach (var descriptor in targets)
+        {
+            services.Remove(descriptor);
         }
     }
 

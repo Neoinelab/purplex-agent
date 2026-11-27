@@ -16,6 +16,12 @@ public static class AgentSettingDefaults
     public const int RpcNativeEventQueueMaxLines = 8192;
     public const int RpcInjectionProbeIntervalSec = 60;
     public const int DllCounterReportIntervalSec = 30;
+    public const string ServerPortalUrl = "https://mgmt-server:443";
+    public const string WebSocketPath = "/ws/agent";
+    public const int HeartbeatIntervalSec = 30;
+    public const int ReconnectInitialDelaySec = 1;
+    public const int ReconnectMaxDelaySec = 60;
+    public const int LogDiskThresholdPercent = 95;
     public const string SymbolSearchPath = @"srv*C:\Symbols*https://msdl.microsoft.com/download/symbols";
 
     public static AgentSettings For(SettingsContext context) => new()
@@ -42,5 +48,14 @@ public static class AgentSettingDefaults
         RpcNativeEventQueueMaxLines = RpcNativeEventQueueMaxLines,
         RpcInjectionProbeIntervalSec = RpcInjectionProbeIntervalSec,
         DllCounterReportIntervalSec = DllCounterReportIntervalSec,
+        ServerPortalUrl = ServerPortalUrl,
+        WebSocketPath = WebSocketPath,
+        PortalTls = true,
+        PortalInsecureSkipVerify = false,
+        TlsCaCertPath = string.Empty,
+        HeartbeatIntervalSec = HeartbeatIntervalSec,
+        ReconnectInitialDelaySec = ReconnectInitialDelaySec,
+        ReconnectMaxDelaySec = ReconnectMaxDelaySec,
+        LogDiskThresholdPercent = LogDiskThresholdPercent,
     };
 }

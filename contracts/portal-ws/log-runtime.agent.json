@@ -1,0 +1,1 @@
+{"messageType":"log_runtime","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":true,"message":""},"lines":["2026-11-19 10:00:00.123 \u002B09:00 [INF] line-1","2026-11-19 10:00:01.456 \u002B09:00 [WRN] line-2"]}}

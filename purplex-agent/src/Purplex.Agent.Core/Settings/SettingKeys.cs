@@ -28,6 +28,15 @@ public static class SettingKeys
     public const string RpcNativeEventQueueMaxLines = "RpcNativeEventQueueMaxLines";
     public const string RpcInjectionProbeIntervalSec = "RpcInjectionProbeIntervalSec";
     public const string DllCounterReportIntervalSec = "DllCounterReportIntervalSec";
+    public const string ServerPortalUrl = "ServerPortalUrl";
+    public const string WebSocketPath = "WebSocketPath";
+    public const string PortalTls = "PortalTls";
+    public const string PortalInsecureSkipVerify = "PortalInsecureSkipVerify";
+    public const string TlsCaCertPath = "TlsCaCertPath";
+    public const string HeartbeatIntervalSec = "HeartbeatIntervalSec";
+    public const string ReconnectInitialDelaySec = "ReconnectInitialDelaySec";
+    public const string ReconnectMaxDelaySec = "ReconnectMaxDelaySec";
+    public const string LogDiskThresholdPercent = "LogDiskThresholdPercent";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -53,5 +62,14 @@ public static class SettingKeys
         RpcNativeEventQueueMaxLines,
         RpcInjectionProbeIntervalSec,
         DllCounterReportIntervalSec,
+        ServerPortalUrl,
+        WebSocketPath,
+        PortalTls,
+        PortalInsecureSkipVerify,
+        TlsCaCertPath,
+        HeartbeatIntervalSec,
+        ReconnectInitialDelaySec,
+        ReconnectMaxDelaySec,
+        LogDiskThresholdPercent,
     ];
 }

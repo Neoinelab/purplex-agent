@@ -18,6 +18,7 @@ public static class AgentSettingsFactory
         var reader = new SettingValueReader(values);
 
         var interval = reader.IntAtLeast(SettingKeys.RuleCheckIntervalSec, defaults.RuleCheckIntervalSec, 1);
+        var reconnectInitial = reader.IntInRange(SettingKeys.ReconnectInitialDelaySec, defaults.ReconnectInitialDelaySec, PortalSettingRanges.Seconds);
 
         var settings = new AgentSettings
         {
@@ -43,6 +44,15 @@ public static class AgentSettingsFactory
             RpcNativeEventQueueMaxLines = reader.IntAtLeast(SettingKeys.RpcNativeEventQueueMaxLines, defaults.RpcNativeEventQueueMaxLines, 1),
             RpcInjectionProbeIntervalSec = reader.SignedIntAtMost(SettingKeys.RpcInjectionProbeIntervalSec, defaults.RpcInjectionProbeIntervalSec, MaxProbeIntervalSec),
             DllCounterReportIntervalSec = reader.IntInRange(SettingKeys.DllCounterReportIntervalSec, defaults.DllCounterReportIntervalSec, new IntRange(1, MaxCounterReportIntervalSec)),
+            ServerPortalUrl = reader.PortalUrl(defaults.ServerPortalUrl),
+            WebSocketPath = reader.PortalPath(defaults.WebSocketPath),
+            PortalTls = reader.Boolean(SettingKeys.PortalTls, defaults.PortalTls),
+            PortalInsecureSkipVerify = reader.Boolean(SettingKeys.PortalInsecureSkipVerify, defaults.PortalInsecureSkipVerify),
+            TlsCaCertPath = reader.OptionalFullPath(SettingKeys.TlsCaCertPath, defaults.TlsCaCertPath),
+            HeartbeatIntervalSec = reader.IntInRange(SettingKeys.HeartbeatIntervalSec, defaults.HeartbeatIntervalSec, PortalSettingRanges.Seconds),
+            ReconnectInitialDelaySec = reconnectInitial,
+            ReconnectMaxDelaySec = reader.ReconnectMax(defaults.ReconnectMaxDelaySec, reconnectInitial),
+            LogDiskThresholdPercent = reader.IntInRange(SettingKeys.LogDiskThresholdPercent, defaults.LogDiskThresholdPercent, PortalSettingRanges.Percent),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

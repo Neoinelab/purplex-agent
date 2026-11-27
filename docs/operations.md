@@ -36,6 +36,11 @@
 | `LdapHookDllPath` | `<ProgramFiles>\purplex-ldap.dll` | 절대 경로 | `Ldap`·`Both` 모드의 서비스가 LSASS에 넣는 DLL(LDAP-002) |
 | `RpcHookDllPath` | `<ProgramFiles>\purplex-rpc.dll` | 절대 경로 | 읽고 검증만 |
 | `SymbolSearchPath` | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 공백만이 아닌 글자 | 서비스 시작 때 함수 위치 계산에 사용 |
+| `ServerPortalUrl` | `https://mgmt-server:443` | `http://` 또는 `https://`로 시작하는 절대 URL(사용자 정보·쿼리·조각 없음) | 포털 연결(아래 "포털 연결") |
+| `WebSocketPath` | `/ws/agent` | `/`로 시작하고 `?`와 `#`이 없는 경로 | 포털 연결 |
+| `PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath` | `true`, `false`, `""` | `true, false` / `true, false` / 빈 값 또는 절대 경로 | 포털 인증서 검증 |
+| `HeartbeatIntervalSec`, `ReconnectInitialDelaySec`, `ReconnectMaxDelaySec` | `30`, `1`, `60` | `1~3600` (최대값은 시작값 이상) | heartbeat 주기, 다시 연결 대기 |
+| `LogDiskThresholdPercent` | `95` | `1~100` | 포털에서 `DEBUG`로 바꾸는 것을 막는 기준 |
 | `LogLevel` | `Information` | `Debug, Information, Warning, Error` (대소문자 무관) | 로그 수준 |
 | `LogPath` | `<ProgramData>\logs\agent-.log` | 절대 경로 | 로그 파일 |
 | `MetricsPort` | `9101` (Production 프로필 `0`) | `0~65535` | 읽고 검증만(포트는 열지 않음) |
@@ -456,6 +461,123 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 | `filters` 뒤에 `remove`가 아닌 인수, `filters remove` 뒤에 인수가 더 있음 | 도움말 | 2 |
 
 `filters remove`가 `하위 계층 지우기`나 `공급자 지우기` 단계에서 실패하면, 다른 객체가 아직 우리 하위 계층이나 공급자를 쓰고 있다는 뜻입니다. 예를 들어 다른 도구가 우리 공급자 GUID로 다른 계층에 필터를 만든 경우입니다.
+
+## 포털 연결 (Phase 5)
+
+이 절은 에이전트가 관리 포털과 주고받는 일을 설명합니다. 포털은 에이전트를 지켜보고 규칙과 로그 수준을 바꾸는 서버입니다. 포털 코드는 이 저장소에 없고, 에이전트가 포털에 연결하는 쪽만 이 저장소에 있습니다(PORTAL-001·002·003). 포털과 연결되지 않아도 LDAP·RPC 보호와 Windows 내장 필터, 이벤트 처리는 그대로 동작합니다.
+
+포털 연결은 에이전트가 서비스로 실행될 때만 동작합니다. 콘솔 실행과 `validate`·`injection`·`filters` 같은 명령은 포털에 연결하지 않고 토큰 파일도 읽지 않습니다. 개발 PC에서 실수로 실제 포털에 등록되는 일을 막으려는 것입니다.
+
+### 포털 설정 키
+
+아래 키는 `Agent` 구역에 둡니다. 값은 서비스를 시작할 때 한 번 읽으므로, 바꾸면 서비스를 다시 시작해야 합니다. 허용 밖의 값이면 위 "설정"의 오류 문구를 남기고 시작하지 않습니다.
+
+| 키 | 기본값 | 허용 | 뜻 |
+| --- | --- | --- | --- |
+| `ServerPortalUrl` | `https://mgmt-server:443` | `http://` 또는 `https://`로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL | 포털 주소. 주소에 비밀번호를 넣는 길을 막으려고 사용자 정보는 거부합니다 |
+| `WebSocketPath` | `/ws/agent` | `/`로 시작하고 `?`와 `#`이 없는 경로 | 포털 WebSocket 경로 |
+| `PortalTls` | `true` | `true, false` | 실제 암호화는 주소 방식이 정합니다. 주소와 어긋나면 경고만 남기고 주소를 따릅니다 |
+| `PortalInsecureSkipVerify` | `false` | `true, false` | 포털 인증서 검증을 끕니다. 운영에서는 쓰지 않습니다 |
+| `TlsCaCertPath` | `""` | 빈 값 또는 절대 경로 | 포털 인증서를 검증할 사설 CA 파일 |
+| `HeartbeatIntervalSec` | `30` | `1~3600` | heartbeat(살아 있다는 신호)를 보내는 주기(초) |
+| `ReconnectInitialDelaySec` | `1` | `1~3600` | 다시 연결할 때 기다리는 시간의 시작값(초) |
+| `ReconnectMaxDelaySec` | `60` | `ReconnectInitialDelaySec` 이상 3600 이하 | 기다리는 시간의 상한(초) |
+| `LogDiskThresholdPercent` | `95` | `1~100` | 로그 드라이브 사용률이 이 값 이상이면 포털에서 `DEBUG`로 바꾸는 것을 거부합니다(PORTAL-003) |
+
+- 포털 토큰은 설정 키가 아닙니다. `Agent:PortalToken` 같은 키는 모르는 키 경고만 남기고 값은 어디에도 적지 않습니다.
+- `HealthCheckIntervalSec`와 `RestHeartbeatIntervalSec`은 아직 쓰는 곳이 없어 모르는 키로 다룹니다.
+- 실시간 로그 전송을 켜는 키(`EnableLogStreaming`)는 없습니다. 포털이 `log_runtime` 메시지를 보내면 켜집니다.
+
+### 연결 주소와 인증서
+
+연결 주소는 `ServerPortalUrl` 끝의 `/`를 지우고 `WebSocketPath`를 붙인 뒤, `https://`를 `wss://`로, `http://`를 `ws://`로 바꿔 만듭니다. 예를 들어 `https://mgmt-server:443`과 `/ws/agent`는 `wss://mgmt-server:443/ws/agent`가 됩니다.
+
+주소가 `http://`이면 토큰과 메시지가 암호화되지 않고 지나가므로 시작할 때 경고를 한 번 남깁니다. 주소가 `wss://`일 때 인증서는 아래 셋 중 하나로 검증합니다.
+
+| 설정 | 받아들이는 인증서 |
+| --- | --- |
+| `PortalInsecureSkipVerify`가 `true` | 모든 인증서. 시작할 때 경고를 한 번 남깁니다 |
+| 위가 아니고 `TlsCaCertPath`가 있음 | Windows 기본 검증을 통과한 인증서, 또는 이름이 맞고 그 CA로 체인을 만들 수 있는 인증서 |
+| 둘 다 아님 | Windows 기본 검증을 통과한 인증서 |
+
+- 인증서의 이름이 연결 주소의 호스트 이름과 다르면 사설 CA가 서명했어도 거부합니다. 같은 CA가 서명한 다른 서버가 포털 행세를 하지 못하게 하려는 것입니다.
+- CA 파일은 연결을 시도할 때마다 읽습니다. 파일을 고치면 서비스를 다시 시작하지 않아도 다음 시도부터 반영됩니다.
+
+### 포털 토큰 파일
+
+토큰은 포털이 이 에이전트를 믿을지 정하는 비밀입니다. 파일은 `C:\ProgramData\PurpleXAgent\.portal-token`이고 설치 프로그램(Phase 8)이 만듭니다. 내용 전체가 DPAPI(이 컴퓨터에서만 풀 수 있는 Windows 암호화)로 암호화한 바이트이고, 보조 엔트로피는 글자 `Purplex.Agent.PortalToken.v1`입니다. 에이전트는 서비스를 시작할 때 한 번 읽어 포털과 REST 호출의 `Authorization: Bearer <토큰>` 헤더에 붙입니다. 토큰 값은 어떤 로그에도 남기지 않습니다. 어느 경우에도 에이전트는 멈추지 않고 연결을 시도합니다.
+
+| 파일 상태 | 인증 헤더 | 로그 |
+| --- | --- | --- |
+| 정상 | 붙임 | 정보 L7 |
+| 파일이나 폴더가 없음 | 붙이지 않음 | 경고 L5 |
+| 읽지 못함(권한 없음, 잠김) | 붙이지 않음 | 오류 L6 |
+| 풀지 못함(다른 컴퓨터에서 만듦, 파일이 깨짐) | 붙이지 않음 | 오류 L6 |
+| 풀었지만 토큰 형식이 아님 | 붙이지 않음 | 오류 L6 |
+
+헤더가 없거나 틀리면 포털이 401로 거부하고, 에이전트는 연결 실패로 보고 다시 시도합니다.
+
+### 연결과 다시 연결
+
+- 에이전트는 포털에 연결을 하나만 둡니다. 핸드셰이크(연결 시작 인사)는 30초 안에 끝나야 하고, 포털이 101로 답하면 연결 성공입니다. 연결되면 가장 먼저 `register`를 보냅니다.
+- 연결이 끊기면 소켓을 닫고 기다린 뒤 다시 연결합니다. 횟수 제한은 없습니다. 기다리는 시간은 1, 2, 4, 8초처럼 두 배씩 늘어 `ReconnectMaxDelaySec`까지 가고, 매번 0.5배~1.5배의 무작위 폭을 둡니다. 에이전트 여러 대가 같은 순간에 몰려 연결하지 않게 하려는 것입니다. 연결에 성공하면 시작값으로 돌아갑니다.
+- 예: 포털이 꺼져 있으면 기본값에서 기준 대기는 1, 2, 4, 8, 16, 32, 60, 60초로 늘고, 실제 대기는 그 값의 0.5배~1.5배입니다.
+- 받은 메시지 하나는 10MB(10,485,760바이트)까지입니다. 넘으면 Close(코드 1009)를 보내고 끊습니다. 메시지 하나를 보내는 데는 10초 제한이 있습니다.
+- 연결이 실패하거나 끊기는 동안 상태 사유 `Collector disconnected: WebSocket`이 켜집니다. 이름에 Collector가 있지만 포털 WebSocket 연결을 뜻합니다. 포털 화면이 이 글자를 그대로 보여 주므로 바꾸지 않습니다. 연결에 성공하면 꺼집니다. 서비스를 시작한 뒤 첫 시도의 결과가 나오기 전에는 켜지지 않습니다.
+- heartbeat는 연결돼 있을 때만 보냅니다. 연결이 없는 동안의 차례는 건너뛰고 나중에 몰아 보내지 않습니다. 포털이 `health`를 보내면 같은 이름으로 상태를 답합니다.
+- 포털 메시지 종류는 14개입니다: `register`, `unregister`, `heartbeat`, `health`, `log_level_change`, `ldap_config_push`, `ldap_config_pull`, `rpc_config_push`, `rpc_config_pull`, `log_runtime`, `log_runtime_appended`, `log_runtime_stop`, `log_file_list`, `log_file_download`. 그 밖의 이름은 경고만 남기고 무시합니다.
+
+주요 로그는 아래와 같습니다. 전체 표는 PORTAL-001 4.4절에 있습니다.
+
+| ID | 수준 | 뜻 |
+| --- | --- | --- |
+| L1·L2 | 정보 | 연결을 시도함 / 연결하고 `register`를 보냄 |
+| L3 | 경고 | 연결 실패(원인과 다음 시도까지의 대기 시간 포함). 401이면 `포털 토큰을 확인하세요`가 붙습니다 |
+| L4 | 경고 | 연결이 끊김 |
+| L8·L9·L17 | 경고 | 모르는 메시지, 읽지 못한 메시지, 아직 처리하지 않는 메시지를 무시함 |
+| L11·L13 | 경고 | 인증서 검증을 끔 / 주소가 `http://`라 암호화되지 않음 |
+| L14~L16 | 경고·정보 | 멈출 때 종료 상태 또는 `unregister`를 보냄 / 보내지 못함 |
+
+### 서비스가 멈출 때
+
+포털 연결은 LDAP·RPC 보호 경로보다 먼저 멈춥니다. 연결돼 있으면 종료 heartbeat(`status`가 `off`, `message`가 `graceful shutdown`)를 5,000ms 안에 보내고, Close 프레임을 2,000ms 안에 보냅니다. 그래서 멈춤이 늘어나는 시간은 많아야 7초 남짓입니다. 연결이 없으면 새로 연결하지 않고 경고만 남깁니다.
+
+제품을 제거할 때만 종료 heartbeat 대신 `unregister`를 보냅니다. 제거 중인지 알아내는 방법은 Phase 8에서 정하므로, 지금은 늘 종료 heartbeat를 보냅니다. 재시작·업그레이드·재부팅 전 종료에서는 `unregister`를 보내지 않습니다.
+
+### heartbeat와 health의 숫자
+
+- `eventsPerSecond`, `eventsPerMinute`, `eventsPerHour`: 최근 1초, 60초, 3,600초 동안 처리한 이벤트 수입니다.
+- `acceptedPerDay`: 최근 24시간에 처리한 수, `failedCount`: 같은 24시간에 잃은 수입니다. 서비스를 다시 시작하면 0부터 다시 셉니다.
+- 잃은 수는 수신 버퍼 가득 참, 읽지 못한 줄, 초당 처리 상한 초과, 메모리 큐 가득 참, 전송 창구 실패의 합입니다. DLL 안에서 잃은 수는 넣지 않고 경고 로그로 드러납니다.
+- `pendingQueueCount`: 메모리 큐에 든 이벤트 수입니다.
+- `cpuUsage`, `diskUsage`, `memoryUsage`(`health`만): 0~100의 백분율이고 소수 둘째 자리까지 적습니다. 구하지 못하면 0을 보내고 경고 L20을 남깁니다.
+
+### 포털에서 규칙 배포와 조회 (PORTAL-002)
+
+- 포털이 `ldap_config_push`·`rpc_config_push`를 보내면 에이전트는 먼저 그 종류의 보호가 켜져 있는지 보고, 종류마다 한 번에 하나씩 차례로 처리합니다. 처리는 검증·정규화 → 규칙 파일 저장(`.bak` 보관) → 공유 메모리에 쓰기 순서입니다. 차례를 60초 안에 얻지 못하면 실패로 답합니다.
+- LDAP은 DLL의 적용 보고가 올 때까지 기다려 답합니다(`LdapRuleApplyTimeoutSec`). DLL이 거부하거나 시간이 지나면 규칙 파일을 `.bak`으로 되돌리고 되돌린 사실을 응답에 적습니다. DLL이 연결돼 있지 않으면 기다리지 않고 바로 성공으로 답합니다. RPC는 DLL 보고를 기다리지 않고, 대신 Windows 내장 필터를 한 번 다시 처리합니다.
+- 공유 메모리 쓰기가 실패하면 방금 저장한 규칙 파일을 `.bak`으로 되돌리고 실패로 답합니다. 응답 문구 표는 PORTAL-002 4.3절에 있습니다.
+- `ldap_config_pull`·`rpc_config_pull`은 디스크의 규칙 파일 내용 그대로를 답하고, `dllUpdated`로 DLL이 그 문서를 적용했는지 알려 줍니다.
+- 서비스를 시작할 때 보호 시작 경로를 먼저 띄우고, REST(`/api/rule/config/export`)로 LDAP·RPC 규칙을 미리 받아 적용한 다음 WebSocket에 연결합니다. 요청은 처음 시도를 포함해 3번, 5초 간격으로 하고 시도마다 10초 제한이 있습니다. 모두 실패하면 디스크 규칙으로 진행합니다. 한 종류가 실패해도 다른 종류는 계속합니다.
+- 규칙 로그는 D1~D15입니다(예: D1 배포를 받음, D2 마침, D3 실패, D6 미리 받기 실패 후 재시도, D7 포기하고 디스크 규칙으로 진행, D15 예상하지 못한 오류). 전체 표는 PORTAL-002 4.4절입니다.
+
+### 포털에서 하는 로그 일 (PORTAL-003)
+
+포털에서 할 수 있는 로그 일은 다섯 가지입니다.
+
+| 메시지 | 하는 일 |
+| --- | --- |
+| `log_level_change` | 로그 수준을 바꿉니다. 바꾼 수준은 메모리에만 있어 서비스를 다시 시작하면 `LogLevel` 값으로 돌아갑니다. `DEBUG`는 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상이면 거부합니다. 사용률을 구하지 못하면 허용하고 경고를 남깁니다 |
+| `log_runtime` | 최근 로그 줄(`lines`, 1~5000)을 돌려주고 실시간 전송을 시작합니다. 새 줄은 2초마다 한 번, 한 번에 100줄까지 `log_runtime_appended`로 보냅니다 |
+| `log_runtime_stop` | 실시간 전송을 멈춥니다 |
+| `log_file_list` | 로그 폴더 바로 아래의 로그 파일 목록을 돌려줍니다 |
+| `log_file_download` | 로그 파일 하나를 1,572,864바이트씩 잘라 Base64로 보냅니다. 큰 파일은 끝 10MB만 보냅니다 |
+
+- 내려받기는 로그 폴더 바로 아래의 로그 파일(`agent-*.log` 모양과 그 압축 파일)만 허용합니다. 폴더 밖 경로나 다른 파일은 거부합니다. `LogPath`를 바꾸면 새 로그 폴더의 권한도 SYSTEM과 관리자만 접근하게 확인하세요.
+- 연결이 끊기거나 서비스가 멈추면 남은 조각을 보내지 않고 경고를 남깁니다. 포털이 다시 요청해야 합니다.
+- 실시간 전송은 보낸 일을 로그에 적지 않습니다. 적으면 그 줄이 다시 새 줄이 되어 끝없이 보내기 때문입니다.
+- 서비스를 시작한 직후 배경에서 한 번 `GET /api/cluster/collectors/running`으로 Collector 목록을 묻습니다(5초 제한, 본문 1MB 제한). 실패해도 보호·포털 연결·상태에는 영향이 없습니다.
+- 로그는 L301~L317입니다(예: L301 수준 변경, L302 변경 거부, L303 사용률 확인 실패, L305·L306 실시간 전송 시작·멈춤, L311·L312 내려받기 시작·중단, L313~L317 Collector 목록 결과). 전체 표는 PORTAL-003 4.4절입니다.
 
 ## 명령 출력과 종료 코드
 

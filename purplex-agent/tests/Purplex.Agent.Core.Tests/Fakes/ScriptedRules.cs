@@ -1,5 +1,6 @@
 using System.Text;
 using Purplex.Agent.Core.Hook;
+using Purplex.Agent.Core.Tests.Contracts;
 using Purplex.Agent.Core.Rules;
 
 namespace Purplex.Agent.Core.Tests.Fakes;
@@ -25,7 +26,14 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
 
     public static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
-    public static HookOffsets Offsets() => new(Enumerable.Range(1, 16).Select(number => (uint)number * 100).ToList());
+    /// <summary>계약 예시(offsets.tsv)의 값. 실제 후킹 설정 만들기가 받아들이는 값(버전 칸은 1 또는 2 등)이어야 한다.</summary>
+    public static HookOffsets Offsets()
+    {
+        var byName = ContractSamples.ReadText("hook-config/offsets.tsv").Split('\n')
+            .Select(line => line.Split('\t'))
+            .ToDictionary(parts => parts[0], parts => uint.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
+        return new HookOffsets(HookOffsets.KeyNames.Select(name => byName[name]).ToList());
+    }
 
     public RuleValidationResult Validate(ReadOnlySpan<byte> document, RuleKind expectedKind)
     {

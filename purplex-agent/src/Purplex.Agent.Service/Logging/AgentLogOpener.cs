@@ -3,7 +3,7 @@ using System.Text;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Service.Bootstrap;
 using Serilog;
-using Serilog.Events;
+using Serilog.Core;
 
 namespace Purplex.Agent.Service.Logging;
 
@@ -38,7 +38,11 @@ public sealed class AgentLogOpener
             return AgentLogSession.Silent(_console.Error);
         }
 
-        return AgentLogSession.ToFile(CreateFileLogger(logPath, level), _console.Error);
+        var agent = new LoggingLevelSwitch();
+        var framework = new LoggingLevelSwitch();
+        var control = new SerilogLevelControl(agent, framework);
+        control.Apply(level);
+        return AgentLogSession.ToFile(CreateFileLogger(logPath, new LevelSwitches(agent, framework)), _console.Error, control);
     }
 
     // Serilog는 열기 실패를 삼키므로, 같은 날짜 이름의 파일을 먼저 열어 보고 실패를 이 자리에서 드러낸다.
@@ -53,16 +57,14 @@ public sealed class AgentLogOpener
         using var probe = new FileStream(todays, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
     }
 
-    private static Serilog.Core.Logger CreateFileLogger(string logPath, AgentLogLevel level)
-    {
-        // 프레임워크 범주는 소음이 많아 Warning 미만을 항상 끄되, 운영자가 Error로 올리면 그 선택을 넘지 않게 한다(BR-33).
-        var configured = Map(level);
-        var frameworkLevel = configured > LogEventLevel.Warning ? configured : LogEventLevel.Warning;
+    /// <summary>수준을 실행 중에 바꿀 수 있게 로거에 거는 스위치 둘. 프레임워크 범주는 소음이 많아 Warning 미만을 항상 끈다(BR-33).</summary>
+    private sealed record LevelSwitches(LoggingLevelSwitch Agent, LoggingLevelSwitch Framework);
 
+    private static Serilog.Core.Logger CreateFileLogger(string logPath, LevelSwitches switches)
+    {
         return new LoggerConfiguration()
-            .MinimumLevel.Is(configured)
-            .MinimumLevel.Override("Microsoft", frameworkLevel)
-            .MinimumLevel.Override("System", frameworkLevel)
+            .MinimumLevel.ControlledBy(switches.Agent)
+            .Filter.ByIncludingOnly(logEvent => FrameworkLevel.Allows(logEvent, switches.Framework))
             .WriteTo.File(
                 logPath,
                 outputTemplate: OutputTemplate,
@@ -73,12 +75,4 @@ public sealed class AgentLogOpener
                 encoding: new UTF8Encoding(false))
             .CreateLogger();
     }
-
-    private static LogEventLevel Map(AgentLogLevel level) => level switch
-    {
-        AgentLogLevel.Debug => LogEventLevel.Debug,
-        AgentLogLevel.Warning => LogEventLevel.Warning,
-        AgentLogLevel.Error => LogEventLevel.Error,
-        _ => LogEventLevel.Information,
-    };
 }

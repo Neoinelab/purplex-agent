@@ -3,19 +3,29 @@ using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.SharedMemory;
 using Purplex.Agent.Core.Startup;
+using Purplex.Agent.Service.Portal.Rules;
 
 namespace Purplex.Agent.Service.Hosting;
 
 /// <summary>이번 시작에서 고른 규칙. 준비 중간에 끼는 단계(기준 바이트)가 어떤 규칙으로 시작했는지 알아야 해서 시작 경로가 넘겨 준다.</summary>
 public sealed class StartupHandoff
 {
+    private readonly RuleTurns _turns;
     private StartupRuleSelection? _selection;
+
+    public StartupHandoff(RuleTurns turns)
+    {
+        _turns = turns;
+    }
 
     public StartupRuleSelection? Selection
     {
         get => Volatile.Read(ref _selection);
         set => Volatile.Write(ref _selection, value);
     }
+
+    /// <summary>첫 문서를 쓴 일을 알린다. 시작 때 적용이 끝났으므로 기다리던 포털 배포가 차례를 얻는다(PORTAL-002 BR-23).</summary>
+    public void FirstDocumentWritten() => _turns.Ldap.StartupDone();
 }
 
 /// <summary>
@@ -43,6 +53,7 @@ public sealed class BaselineRecordingSink : IHookDocumentSink
             _baseline.RecordStartup(selection, result.Succeeded);
         }
 
+        _handoff.FirstDocumentWritten();
         return result;
     }
 }

@@ -7,7 +7,16 @@ public sealed class PhysicalRuleFileSystem : IRuleFileSystem
 
     public byte[] ReadAllBytes(string path) => File.ReadAllBytes(path);
 
-    public void WriteAllBytes(string path, byte[] bytes) => File.WriteAllBytes(path, bytes);
+    /// <summary>규칙 폴더가 아직 없는 첫 배포도 저장할 수 있게 폴더를 만든 뒤 쓴다.</summary>
+    public void WriteAllBytes(string path, byte[] bytes)
+    {
+        if (Path.GetDirectoryName(path) is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        File.WriteAllBytes(path, bytes);
+    }
 
     public void Copy(string source, string destination) => File.Copy(source, destination, overwrite: true);
 

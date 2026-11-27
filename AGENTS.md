@@ -101,6 +101,9 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 주입 가시성 출력 | purplex-agent injection (에이전트 Core가 형식을 씀 → 운영자·모니터링 스크립트, RPC-002 4.2절) |
 | Windows 내장 RPC 필터 | 에이전트 → Windows 필터 엔진(WFP, 우리 공급자 GUID로 만든 필터만). 읽는 쪽은 `filters` 명령·제품 제거(RPC-005 4.2·4.5절). 정규화된 `RpcPlatformFilterSet`은 purplex-rules.dll → 에이전트 Core 계획 만들기 |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`) |
+| 포털 WebSocket | 에이전트 ↔ 포털 (봉투 `{messageType, agentId, agentIp, payload}`와 메시지 14종, 예시 `contracts/portal-ws/`, PORTAL-001·002·003 4.2절) |
+| 포털 REST | 에이전트 → 포털 (`/api/rule/config/export`, `/api/cluster/collectors/running`, 예시 `contracts/portal-rest/`, PORTAL-003 4.3절) |
+| 포털 토큰 파일 | 설치 프로그램 → 에이전트 (`<ProgramData>\.portal-token`, DPAPI 컴퓨터 범위, PORTAL-001 4.5절) |
 
 - 규칙 공유 메모리는 **SYSTEM만 쓰며 NULL DACL을 쓰지 않습니다**(PRD NFR-04·D-18).
 - 공유 메모리 머리말·이중 버퍼 형식은 `purplex-hostkit/core/shared_rule_header.*` 한 곳에서만 정의하고 LDAP·RPC가 같은 파일을 컴파일합니다.
@@ -186,6 +189,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `purplex-ldap/host`·`purplex-rpc/host` (hook 껍데기) | 자동 테스트 없음 → 게이트 `build`가 그 hook DLL(`purplex-ldap`·`purplex-rpc`)을 빌드 + 리뷰 + `@manual` |
 | 모듈 `CMakeLists.txt`·`*.cmake`, 최상위 `CMakeLists.txt`·`CMakePresets.json` | 그 모듈의 테스트 + 그 모듈을 링크하는 hook DLL 빌드(최상위는 네이티브 테스트 전부와 두 hook DLL) |
 | `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
+| `contracts/portal-ws/`, `contracts/portal-rest/` | 네이티브 테스트 없음, `Purplex.Agent.Core.Tests`·`Service.Tests`·`Communication.Tests`(포털 쪽 코드는 저장소 밖) |
 | `purplex-agent/tests/Purplex.Agent.Integration.Tests`·`Functional.Tests` | 게이트 `build`가 그 프로젝트만 컴파일(실행은 `tools/run-integration-tests.ps1`) + `tools/tests/Test-TestTiers.ps1` |
 | `purplex-agent/tests/Purplex.Agent.TestEnvironment` | `Purplex.Agent.Core.Tests` + 두 등급 프로젝트 컴파일 + `tools/tests/Test-TestTiers.ps1` |
 | `purplex-agent/src/`, `purplex-agent/*.props`, `*.sln`, `.editorconfig` | 위 표의 테스트에 더해 두 등급 프로젝트 컴파일 |

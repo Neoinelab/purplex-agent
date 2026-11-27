@@ -1,0 +1,14 @@
+register	agent	PORTAL-001
+unregister	agent	PORTAL-001
+heartbeat	agent	PORTAL-001
+health	portal	PORTAL-001
+ldap_config_push	portal	PORTAL-002
+ldap_config_pull	portal	PORTAL-002
+rpc_config_push	portal	PORTAL-002
+rpc_config_pull	portal	PORTAL-002
+log_level_change	portal	PORTAL-003
+log_runtime	portal	PORTAL-003
+log_runtime_stop	portal	PORTAL-003
+log_file_list	portal	PORTAL-003
+log_file_download	portal	PORTAL-003
+log_runtime_appended	agent	PORTAL-003

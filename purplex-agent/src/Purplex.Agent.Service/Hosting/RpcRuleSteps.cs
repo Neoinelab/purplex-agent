@@ -1,4 +1,6 @@
+using Purplex.Agent.Core.Portal.Rules;
 using Purplex.Agent.Core.Rules;
+using Purplex.Agent.Service.Portal.Rules;
 using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Core.Applying;
 
@@ -101,12 +103,27 @@ public sealed class RpcRuleStep
 {
     private readonly RpcRuleChoice _choice;
     private readonly RpcFirstWrite _write;
+    private readonly RuleTurns _turns;
 
-    public RpcRuleStep(RpcRuleChoice choice, RpcFirstWrite write)
+    public RpcRuleStep(RpcRuleChoice choice, RpcFirstWrite write, RuleTurns turns)
     {
         _choice = choice;
         _write = write;
+        _turns = turns;
     }
 
-    public void Run(CancellationToken cancellationToken) => _write.Run(_choice.Begin(cancellationToken), cancellationToken);
+    /// <summary>첫 문서 쓰기가 끝나면 시작 때 적용이 끝난 것이다. 예상하지 못한 예외로 끝나면 포털 배포를 거절하게 알린다(PORTAL-002 BR-20).</summary>
+    public void Run(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _write.Run(_choice.Begin(cancellationToken), cancellationToken);
+            _turns.Rpc.StartupDone();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _turns.Rpc.StartupFailed(RuleStartFailure.PathError);
+            throw;
+        }
+    }
 }

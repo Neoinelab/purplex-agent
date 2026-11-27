@@ -120,6 +120,7 @@ public static class LdapProtectionWiring
         services.AddSingleton<StartupRejectionReporter>();
         services.AddSingleton(provider => new StartPathFailureReporter(
             provider.GetRequiredService<PathServices>(), StartPathFailureProfile.Ldap));
+        PortalRuleWiring.AddTurns(services);
         services.AddSingleton<StartupHandoff>();
         services.AddSingleton<LdapStartGuard>();
         services.AddSingleton<RuleWatchStart>();

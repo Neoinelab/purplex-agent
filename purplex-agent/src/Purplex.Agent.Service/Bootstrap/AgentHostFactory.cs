@@ -3,9 +3,11 @@ using Microsoft.Extensions.Hosting;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.Portal.Logs;
 using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Service.Hosting;
 using Purplex.Agent.Service.Logging;
+using Purplex.Agent.Service.Portal;
 using Serilog;
 
 namespace Purplex.Agent.Service.Bootstrap;
@@ -27,7 +29,10 @@ public sealed class AgentHostFactory
         _overrides = overrides;
     }
 
-    public IHost Build(LoadedSettings loaded, Serilog.ILogger log)
+    public IHost Build(LoadedSettings loaded, Serilog.ILogger log) => Build(loaded, log, null);
+
+    /// <param name="levelControl">실행 중 로그 수준을 바꾸는 입구(포털 log_level_change). 없으면 값만 든 대역을 쓴다.</param>
+    public IHost Build(LoadedSettings loaded, Serilog.ILogger log, ILogLevelControl? levelControl)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -43,15 +48,37 @@ public sealed class AgentHostFactory
         builder.Services.AddSingleton(log);
         builder.Services.AddSingleton(loaded);
         builder.Services.AddSingleton(_signal);
+        if (levelControl is not null)
+        {
+            builder.Services.AddSingleton(levelControl);
+        }
+
         builder.Services.AddSingleton<AgentStartLog>();
         var serviceMode = AddServiceModeParts(builder.Services, loaded, log);
+        if (_environment.IsService)
+        {
+            PortalWiring.AddPortal(builder.Services, loaded, _environment);
+        }
+
         if (serviceMode)
         {
             // 호스트는 등록의 반대 순서로 멈춘다. 먼저 등록해 보호 경로가 먼저 멈추고 내장 필터는 남은 종료 시간만 기다리게 한다(RPC-005 BR-33).
             builder.Services.AddHostedService(provider => provider.GetRequiredService<PlatformFilterService>());
         }
 
+        if (_environment.IsService)
+        {
+            // 토큰은 보호 시작 경로를 띄우기 전에 읽는다(PORTAL-001 BR-62).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<PortalHandlerStart>());
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<PortalPreparation>());
+        }
+
         builder.Services.AddHostedService<AgentLifecycleService>();
+        if (_environment.IsService)
+        {
+            // 나중에 등록해 보호 경로보다 먼저 멈춘다(PORTAL-001 BR-55).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<PortalConnectionService>());
+        }
 
         _overrides?.Invoke(builder.Services);
         return builder.Build();

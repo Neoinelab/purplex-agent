@@ -7,13 +7,14 @@
 스펙을 쓰고 관리하는 규칙은 다음과 같습니다.
 
 - 폴더: `docs/specs/<ID>-<slug>/` 안에 `spec.md`(무엇을 왜 만드는지)와 `scenarios.md`(Given/When/Then, 곧 준비·행동·결과로 적은 예)를 둡니다.
-- ID 접두어: 아래 여섯 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
+- ID 접두어: 아래 일곱 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
   - `RULE`: 규칙 코어 purplex-rules
   - `LDAP`: purplex-ldap
   - `RPC`: purplex-rpc
   - `AGT`: C# 에이전트 공통
   - `INS`: 설치·MSI
   - `HAR`: 하네스(규칙을 기계가 먼저 확인하게 만든 장치)
+  - `PORTAL`: 포털 통신(WebSocket·REST)
 - 상태: 스펙은 아래 순서로 상태가 바뀝니다.
 
   | 상태 | 뜻 |
@@ -47,3 +48,6 @@
 | [RPC-004](RPC-004-rpc-start-path/spec.md) | RPC 통로를 서비스 시작 경로에 잇기 (모드별 동작, RPC 안전 잠금, RPC 시작 경로와 `rpc-rules.json` 감시, LDAP·RPC 실패 격리, 멈춤 순서, 빈도 제한 없는 RPC 수신 생성 방법 제거. 주입과 조사 작업 연결은 RPC-002 3.7절) | implemented | PRD 0.5·5.9·5.11, FR-RULE-19, FR-RPC-02·07, FR-HEALTH-02, 16장; RPC-001·RPC-002·RPC-003·LDAP-002, `docs/operations.md` |
 | [RPC-005](RPC-005-rpc-platform-filters/spec.md) | Windows 내장 RPC 필터 (Phase 4: 정규화 문서 → 필터 계획, 허용 우선 가중치 배치, 판정 필터와 기록 필터, opnum 판별과 규칙 빼기, 한 트랜잭션 적용·이전 필터 유지, 파일 상태별 결과, 보호 모드, `filters`·`filters remove` 명령) | implemented(통합·사람 시험 대기) | PRD FR-RPC-04·05·06·06a·06b, 5.3.5, FR-INSTALL-08·13, Q-13·Q-14, D-12; RULE-001, RPC-004 |
 | [LDAP-005](LDAP-005-counter-report-interval/spec.md) | 누적 수 보고 주기 (`dll_counters` 기본 30초, 설정 키 `DllCounterReportIntervalSec` 1~3600, 공유 메모리 머리말 +24로 LDAP·RPC DLL에 전달, 예시 hex 갱신) | implemented | LDAP-004 BR-26~28, RPC-003 BR-72, LDAP-001 4.1절·BR-92, RPC-001, `docs/operations.md` 설정 표, PRD 5.9 |
+| [PORTAL-001](PORTAL-001-portal-connection/spec.md) | 포털 연결·인증·봉투 (Phase 5a: 설정 키 8개, DPAPI 토큰, wss 인증서 검증, 지터 재연결, 봉투·메시지 14종, register·heartbeat·health·종료 상태, 숫자 세기) | implemented | PRD FR-PORTAL-01~06·14, FR-PIPE-11, FR-HEALTH-02, D-46; `docs/operations.md` "포털 연결" |
+| [PORTAL-002](PORTAL-002-portal-rules/spec.md) | 포털 규칙 배포와 조회 (Phase 5b: push·pull, 응답 문구, DLL 보고 기다림과 되돌림, `dllUpdated`, 시작 때 REST 미리 받기) | implemented | PRD FR-PORTAL-07~10·12, FR-LDAP-09a; `docs/operations.md` "포털에서 규칙 배포와 조회" |
+| [PORTAL-003](PORTAL-003-portal-logs/spec.md) | 포털 로그 제어와 Collector 목록 (Phase 5c: 수준 바꾸기, 실시간 로그, 파일 목록·내려받기, Collector 목록 REST) | implemented | PRD FR-PORTAL-11·13, FR-LOG-01; `docs/operations.md` "포털에서 하는 로그 일" |

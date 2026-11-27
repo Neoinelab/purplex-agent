@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Purplex.Agent.Core.Settings;
 
 /// <summary>평탄화한 구성 값에서 Agent 키를 읽고 검증한다. 잘못된 값은 오류로 모으고 기본값을 돌려준다.</summary>
-internal sealed class SettingValueReader
+internal sealed partial class SettingValueReader
 {
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _errors = [];

@@ -18,6 +18,7 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\RpcEvents.cs" Link="Linked\RpcEvents.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\SettableClock.cs" Link="Linked\SettableClock.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Portal\PortalCertificates.cs" Link="Linked\PortalCertificates.cs" />
   </ItemGroup>
 
   <ItemGroup>

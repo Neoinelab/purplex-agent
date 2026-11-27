@@ -145,5 +145,14 @@ foreach ($bad in @('S-1', 'S-1000'))
 	Assert-True ($p.Count -eq 1 -and $p[0] -match '찾은 수 0') "$bad 형식은 시나리오 ID로 인정하지 않음" ($p -join '|')
 }
 
+# 스펙 ID의 글자 부분은 2~6자까지 인정한다(PORTAL-001). 7자 이상과 한 글자는 형식 오류다.
+$longDir = 'docs/specs/PORTAL-001-sample'
+$longFiles = @{ "$longDir/spec.md" = (Spec 'PORTAL-001' 'approved'); "$longDir/scenarios.md" = (Scenario '@PORTAL-001/S-01 @unit @csharp') }
+Assert-True ((Invoke-Trace (Merge @($longFiles, @{ $cs = (CsTest 'PORTAL-001/S-01') }))).Count -eq 0) '여섯 글자 스펙 ID와 그 테스트를 인식'
+$p = @(Invoke-Trace $longFiles)
+Assert-True ($p.Count -eq 1 -and $p[0] -ceq '[FAIL] PORTAL-001/S-01 테스트 없음 (@unit)') '여섯 글자 스펙 ID도 테스트가 없으면 실패' ($p -join '|')
+$p = @(Invoke-Trace @{ "$longDir/spec.md" = (Spec 'PORTALX-001' 'draft'); "$longDir/scenarios.md" = (Scenario '@PORTALX-001/S-01 @unit') })
+Assert-True ($p.Count -ge 1) '일곱 글자 스펙 ID는 형식 오류로 잡음' ($p -join '|')
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))
