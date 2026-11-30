@@ -33,14 +33,14 @@ When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다. �
 
 | 수준 | 수 | 시나리오 |
 | --- | --- | --- |
-| `@unit @native` | 35 | S-01, S-03~S-32, S-36, S-39, S-40, S-41 |
+| `@unit @native` | 34 | S-01, S-03~S-05, S-07~S-32, S-36, S-39, S-40, S-41 (S-06은 COLL-001로 없앰) |
 | `@contract @native` | 1 | S-02 |
 | `@feature @native` | 5 | S-33, S-34, S-35, S-37, S-38 |
-| 합계 | 41 | |
+| 합계 | 40 | |
 
 ## 1. 정책 컴파일과 조회
 
-이 절은 정규화 문서가 정책으로 컴파일되는지 확인합니다. 정규화 문서가 아닌 입력을 거부하는지, 조회 함수가 이름과 맞은 규칙 JSON을 바르게 돌려주는지도 봅니다. 블록의 `P(b2-7)`은 부록 B 예시 `b2-7`을 컴파일한 정책이고, `P({...})`는 괄호 안의 문서로 만든 정책입니다.
+이 절은 정규화 문서가 정책으로 컴파일되는지 확인합니다. 정규화 문서가 아닌 입력을 거부하는지, 조회 함수가 이름을 바르게 돌려주는지도 봅니다(맞은 규칙 JSON 조회는 COLL-001로 없앰). 블록의 `P(b2-7)`은 부록 B 예시 `b2-7`을 컴파일한 정책이고, `P({...})`는 괄호 안의 문서로 만든 정책입니다.
 
 ```gherkin
 Feature: 후킹 DLL은 정규화 문서를 변하지 않는 정책으로 컴파일하고, 같은 해시를 갖는다
@@ -133,8 +133,6 @@ Feature: 후킹 DLL은 정규화 문서를 변하지 않는 정책으로 컴파�
       | P({"apiVersion":"purplex/v1","kind":"LdapRuleSet","settings":{"debug":true},"rules":[{"name":"n0","action":"block"},{"action":"block","match":{"operations":["delete"]}}]}) | rule_name(0) | "n0" |
       | 같은 정책 | rule_name(1) | "" |
       | 같은 정책 | rule_name(2) | NULL |
-      | 같은 정책 | rule_json(1) | {"action":"block","audit":true,"match":{"operations":["delete"]}} |
-      | 같은 정책 | rule_json(2) | NULL |
       | 같은 정책 | rule_verbose(0) | 0 |
       | 같은 정책 | debug | 1 |
       | P(b2-7) | rule_verbose(0) | 1 |
@@ -142,16 +140,14 @@ Feature: 후킹 DLL은 정규화 문서를 변하지 않는 정책으로 컴파�
       | P(b2-7) | rule_verbose(2) | 0 |
       | P(b2-7) | debug | 0 |
       | NULL | hash / rule_count / kind / debug | 0 / 0 / 0 / 0 |
-      | NULL | rule_name(0) / rule_json(0) / rule_verbose(0) | NULL / NULL / 0 |
+      | NULL | rule_name(0) / rule_verbose(0) | NULL / 0 |
       | NULL | purplex_rules_policy_free | 아무 일도 없음 |
 
-  # 위치: purplex-rules-tests (ABI로)
-  @RULE-002/S-06 @unit @native
-  Scenario: 맞은 규칙 JSON은 정규화 문서의 규칙 객체 그대로다
-    Given 정책 P(b1-3)과 P(b1-1), 그리고 b1-1.canonical.json 바이트 C
-    When rule_json을 부른다
-    Then P(b1-3)의 rule_json(0)은 {"name":"SPN 열거 차단","description":"서비스 계정 목록을 훑는 검색을 막는다","action":"block","audit":true,"match":{"operations":["search"],"filter":"(servicePrincipalName=*)"},"except":{"groups":["S-1-5-21-1111111111-2222222222-3333333333-1106"]}}이다
-    And C는 C의 "rules":[ 까지의 앞부분 + P(b1-1)의 rule_json(0) + "," + rule_json(1) + "]}"와 바이트가 같다
+  # S-05의 rule_json 행 세 개는 COLL-001로 없앴습니다(2026-11-30, spec.md 변경 이력).
+
+  # S-06 번호는 비워 둡니다. "맞은 규칙 JSON은 정규화 문서의 규칙 객체 그대로다"는 COLL-001이 맞은 규칙 JSON과
+  # purplex_rules_policy_rule_json을 없애 시험할 대상이 없어졌습니다(COLL-001 BR-6, spec.md 변경 이력 2026-11-30).
+  # 번호는 다시 쓰지 않습니다.
 ```
 
 ## 2. 판정 원칙

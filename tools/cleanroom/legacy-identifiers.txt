@@ -101,3 +101,20 @@ PipeSecurityFactory
 
 # 원본 오픈소스
 zeronetworks
+
+# 기존 제품의 Collector gRPC 통신 타입·멤버 이름(COLL-001 7.1절, Q28)
+\bGrpcQuerySender\b
+\bLoadBalancedGrpcSender\b
+\bLoadBalancedRpcSender\b
+\bRpcGrpcSender\b
+\bIRefreshableGrpcSender\b
+\bCollectorEventMapper\b
+\bRpcEventMapper\b
+\bIpAddressHelper\b
+\bNormalizeToIPv4\b
+\bRoundRobinNodeSelector\b
+\bSendWithFailoverAsync\b
+\bGrpcStreamRotationPolicy\b
+\bGrpcChannelFactory\b
+\bLdapfwCollectorService\b
+\bRpcfwCollectorService\b

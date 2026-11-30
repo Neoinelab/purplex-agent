@@ -81,7 +81,6 @@ PURPLEX_TEST(a_policy_does_not_depend_on_the_input_buffer_its_result_or_other_po
             evaluate(policy_a, ldap_request("op=search attrs=[ms-Mcs-AdmPwd] groups=[-513]"));
     expect_equal("A", evaluated_text(from_a, false), "block a1 o0 m0 e-1");
     expect_equal("A hash", hex16(purplex_rules_policy_hash(policy_a)), hex16(hash_before));
-    expect_that("A rule json is still readable", purplex_rules_policy_rule_json(policy_a, 0) != nullptr);
     const Evaluated from_b = evaluate(
             policy_b.get(), rpc_call("uuid=e3514235-4b06-11d1-ab04-00c04fc2dcd2 opnum=3 groups=[-516]")
     );

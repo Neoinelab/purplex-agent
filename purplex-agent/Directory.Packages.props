@@ -16,7 +16,17 @@
     <PackageVersion Include="Serilog.Sinks.File" Version="6.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Collector">
+    <!-- COLL-001 승인(2026-11-30, BR-15·Q21): Collector gRPC 전송. Google.Protobuf·Grpc.Net.Client는 Communication 프로젝트가,
+         Grpc.Tools는 빌드 때 proto에서 코드를 만들 때만(배포 파일에 들어가지 않음) Communication과 시험 프로젝트가 씁니다. -->
+    <PackageVersion Include="Google.Protobuf" Version="3.26.1" />
+    <PackageVersion Include="Grpc.Net.Client" Version="2.62.0" />
+    <PackageVersion Include="Grpc.Tools" Version="2.62.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Test">
+    <!-- COLL-001 승인(2026-11-30, BR-15·Q21): 루프백 모의 Collector 서버. Purplex.Agent.Integration.Tests만 씁니다. -->
+    <PackageVersion Include="Grpc.AspNetCore" Version="2.62.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />

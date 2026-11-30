@@ -1,6 +1,6 @@
 namespace Purplex.Agent.Core.Settings;
 
-/// <summary>검증이 끝난 에이전트 설정(Phase 0의 10개 키, LDAP 통로 키 6개, RPC 통로 키 3개). 속성 이름은 설정 키 이름과 같다.</summary>
+/// <summary>검증이 끝난 에이전트 설정(Phase 0의 10개 키, LDAP 통로 키 6개, RPC 통로 키 3개, 포털 키, Collector 키 11개). 속성 이름은 설정 키 이름과 같다.</summary>
 public sealed record AgentSettings
 {
     public required string AgentId { get; init; }
@@ -70,4 +70,33 @@ public sealed record AgentSettings
 
     /// <summary>로그 드라이브 사용률이 이 값 이상이면 DEBUG 전환을 막는다(PORTAL-003 BR-17). 1~100.</summary>
     public required int LogDiskThresholdPercent { get; init; }
+
+    /// <summary>LDAP 비상 주소. 찾은 목록이 비어 있을 때만 쓴다(COLL-001 BR-33).</summary>
+    public required IReadOnlyList<string> LdapCollectorUrls { get; init; }
+
+    public required IReadOnlyList<string> RpcCollectorUrls { get; init; }
+
+    /// <summary>읽은 값 그대로다. 다시 묻는 주기는 CollectorRefreshPeriod가 정한다(0 이하는 끔, 1~4는 5초).</summary>
+    public required int ClusterDiscoveryIntervalSec { get; init; }
+
+    public required int TopologyRefreshIntervalSec { get; init; }
+
+    public required CollectorOutputMode GrpcOutputMode { get; init; }
+
+    public required int GrpcStreamMaxMessages { get; init; }
+
+    public required int GrpcStreamMaxAgeMinutes { get; init; }
+
+    public required bool GrpcTls { get; init; }
+
+    /// <summary>빈 글자면 설정되지 않은 것이다. 연결할 때 C1·C2로 실패한다(BR-59).</summary>
+    public required string GrpcTlsCertPath { get; init; }
+
+    public required string GrpcTlsKeyPath { get; init; }
+
+    public required string GrpcTlsCaCertPath { get; init; }
+
+    public required bool GrpcInsecureSkipVerify { get; init; }
+
+    public required bool SentEventLogEnabled { get; init; }
 }

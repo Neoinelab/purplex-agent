@@ -17,7 +17,7 @@
 
 1. **정책 컴파일**: 정규화 문서의 바이트를 RULE-001 재읽기로 확인한 뒤, 만든 뒤 바뀌지 않는 정책으로 바꿉니다. 정책에는 다음이 들어 있습니다.
    - 규칙별 비교용 값(IP 숫자, UUID 바이트, SID 이진값, 검색 조건식 트리)
-   - 규칙별 "맞은 규칙 JSON 한 줄"(FR-LDAP-14, FR-COLLECT-08)
+   - ~~규칙별 "맞은 규칙 JSON 한 줄"(FR-LDAP-14, FR-COLLECT-08)~~ → COLL-001로 없앰(2026-11-30, PRD D-47)
    - 이름, `verbose`, 문서의 `settings.debug`, 해시
 2. **판정 원칙**(FR-RULE-01~06, 용어는 2장): allow가 이깁니다. 대표 규칙은 목록 앞쪽 규칙입니다. 규칙이 안 맞으면 허용하고 기록합니다. 기록 여부는 `기록 = audit || Overrode || 면제됨`이며, 셋 중 하나라도 참이면 기록한다는 뜻입니다.
 3. **LDAP 조건 9가지와 `except`**: 조건은 operations, ips, users, groups, dn, attributes(FR-RULE-35·D-26), oid, filter(뜻 비교, 깊이 32·항목 512), scope입니다.
@@ -79,7 +79,7 @@
   - SID 문자열은 SID 이진값으로 바꿉니다.
   - 검색 조건식은 정규화 트리로 바꿉니다(3.6절). 해석에 실패한 조건식은 글자 비교에 쓸 접힌 글자로 둡니다.
   - LDAP `groups`·`except.groups`의 값 중 SID 문자열이 아닌 값(RULE-001에서 SID로 못 바꾼 그룹 이름)은 **어떤 요청에도 맞지 않는 값**으로 둡니다(FR-RULE-34).
-- BR-6: 컴파일은 규칙마다 "맞은 규칙 JSON"을 만듭니다. 이 값은 정규화 문서에 있는 그 규칙 객체의 바이트 그대로이며 NUL로 끝납니다. 한 줄이고, RULE-001 4.3절 형식을 따르며, `name`이 있으면 맨 앞에 옵니다. 규칙 이름은 `name` 값이고, `name`이 없으면 빈 문자열입니다.
+- BR-6: ~~컴파일은 규칙마다 "맞은 규칙 JSON"을 만듭니다. 이 값은 정규화 문서에 있는 그 규칙 객체의 바이트 그대로이며 NUL로 끝납니다. 한 줄이고, RULE-001 4.3절 형식을 따르며, `name`이 있으면 맨 앞에 옵니다.~~ 맞은 규칙 JSON과 이를 돌려주던 `purplex_rules_policy_rule_json`은 COLL-001로 없앴습니다(COLL-001 BR-6, PRD D-47). 규칙 이름은 `name` 값이고, `name`이 없으면 빈 문자열입니다.
 
 ### 3.2 판정 원칙 (LDAP·RPC 공통)
 
@@ -201,7 +201,7 @@ LDAP `filter` 조건은 규칙의 조건식이 요청의 조건식 안에 **뜻�
 | SID 제공 콜백 함수 예외 계약 (BR-42) | Phase 2·3 `purplex-ldap/host`·`purplex-rpc/host`의 SID 제공 콜백 함수(지금은 `purplex-rules-tests`의 테스트 SID 제공 콜백 함수) | `purplex-rules/core` 판정 함수(`policy_evaluate.cpp`의 울타리) | 신설(호출자 계약 문장, 형식 변화 없음) |
 | 정규화 문서 바이트 (RULE-001 4.3절) | 에이전트(RULE-001 정규화) | 정책 컴파일(이 스펙) | 변경 없음(읽기만) |
 | 정책 해시 (BR-3) | `purplex-rules/core` | 후킹 DLL이 `config_updated`·이벤트 `RulesetHash`에 실음(Phase 2·3), 에이전트가 비교(FR-RULE-32) | 신설(값은 RULE-001 해시와 같음) |
-| 맞은 규칙 JSON·이름 (BR-6) | `purplex-rules/core` | 후킹 DLL 이벤트 `matched_rule_json`·`matched_rule_name`(Phase 2·3) → 에이전트가 그대로 전송(FR-COLLECT-08) | 신설(이벤트 파이프 NDJSON 형식 자체는 이번에 바꾸지 않음) |
+| 맞은 규칙 이름 (BR-6). 맞은 규칙 JSON은 COLL-001로 없앰 | `purplex-rules/core` | 후킹 DLL 이벤트 `matched_rule_name`(Phase 2·3) → 에이전트가 그대로 전송(FR-COLLECT-08) | 신설(이벤트 파이프 NDJSON 형식 자체는 이번에 바꾸지 않음) |
 
 공유 메모리, 이벤트 파이프 NDJSON, `config_updated`/`config_rejected`, `injection` 출력, 설정 키는 바꾸지 않습니다. 에이전트 C# 코드는 바뀌지 않습니다.
 
@@ -294,7 +294,7 @@ size_t      purplex_rules_policy_rule_count(const PurplexRulesPolicy* policy);
 int32_t     purplex_rules_policy_kind(const PurplexRulesPolicy* policy);
 int32_t     purplex_rules_policy_debug(const PurplexRulesPolicy* policy);                    /* LDAP settings.debug, 그 밖 0 */
 const char* purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index);  /* 이름 없으면 "", 범위 밖 NULL */
-const char* purplex_rules_policy_rule_json(const PurplexRulesPolicy* policy, size_t index);  /* 범위 밖 NULL */
+/* purplex_rules_policy_rule_json: COLL-001로 없앰(2026-11-30) */
 int32_t     purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index); /* RPC verbose, 그 밖·범위 밖 0 */
 int32_t     purplex_rules_evaluate_ldap(const PurplexRulesPolicy* policy, const PurplexRulesLdapRequest* request, PurplexRulesDecision* decision);
 int32_t     purplex_rules_evaluate_rpc(const PurplexRulesPolicy* policy, const PurplexRulesRpcCall* call, PurplexRulesDecision* decision);
@@ -354,7 +354,7 @@ int32_t     purplex_rules_evaluate_rpc(const PurplexRulesPolicy* policy, const P
 
 - AC-1: 정규화 문서가 컴파일되고, 정책 해시·규칙 수·kind가 RULE-001 정규화 결과와 `contracts/rules/appendix-b` fixture 값과 같습니다 → S-01, S-02
 - AC-2: 입력이 정규화 문서가 아니거나 kind가 다르면 RULE-001 재읽기 이유로 거부되고 정책이 없습니다. 인수 오류는 상태 -1입니다 → S-03, S-04
-- AC-3: 이름, 맞은 규칙 JSON, verbose, debug 조회가 BR-6과 4.1절대로 동작하고, NULL과 범위 밖 번호에 안전합니다 → S-05, S-06
+- AC-3: 이름, verbose, debug 조회가 BR-6과 4.1절대로 동작하고, NULL과 범위 밖 번호에 안전합니다 → S-05 (맞은 규칙 JSON 조회와 S-06은 COLL-001로 없앰)
 
 판정 원칙 (네이티브)
 
@@ -444,7 +444,7 @@ RPC 조건 (네이티브)
 - **Q8. 대소문자 무시의 범위** — 권장: Unicode 단순 대소문자 접기(Unicode 15.1 고정, 표는 코어에 포함). 근거: Windows 계정 이름과 DN은 ASCII 밖 글자도 대소문자를 무시합니다. 그래서 ASCII만 접으면 `CORP\Åsa` block을 `corp\åSA`로 피할 수 있습니다. 대안: ASCII만 접기(표 없음, 원본 동작을 확인하지 못함).
 - **Q9. 요청 주소의 존·앞자리 0** — 권장: IPv6 `%존`은 떼고 비교하고, 앞자리 0 있는 IPv4는 IP를 모름(block 쪽)으로 봅니다. 근거: Windows가 링크 로컬 주소에 존을 붙여 줄 수 있고 규칙 값에는 존이 없습니다(RULE-001 BR-37). 앞자리 0은 8진수로 읽는 구현이 있어 모호합니다. (2026-11-04 리뷰 반영: `%` 뒤가 빈 주소는 존을 떼지 않고 IP를 모름으로 다룹니다. 4.2절.)
 - **Q10. 성능 측정과 게이트** — 권장: `purplex-rules-tests`에 `perf` 라벨 테스트(S-35)를 두고 게이트 ctest에서 뺍니다. Release에서 사람이 또는 VS Code 작업으로 실행합니다. 평균은 서로 다른 요청 1,000개를 100번 돌린 값입니다. 근거: 공유 개발 PC와 CI의 시간 변동으로 게이트가 흔들리지 않게 합니다. 대안: 게이트에 넣되 목표의 10배를 상한으로 둡니다(회귀만 잡음).
-- **Q11. 맞은 규칙 JSON 모양** — 권장: 정규화 문서의 규칙 객체 그대로입니다(BR-6: `audit` 포함, 그룹은 SID). 근거: 에이전트와 DLL이 같은 바이트를 갖고 다시 계산하지 않습니다(FR-COLLECT-08). 정규화 형식이 이미 한 줄이고 순서도 고정입니다. PRD FR-COLLECT-08 예시만 고치면 됩니다.
+- **Q11. 맞은 규칙 JSON 모양** (COLL-001로 없앰, 2026-11-30) — 권장: 정규화 문서의 규칙 객체 그대로입니다(BR-6: `audit` 포함, 그룹은 SID). 근거: 에이전트와 DLL이 같은 바이트를 갖고 다시 계산하지 않습니다(FR-COLLECT-08). 정규화 형식이 이미 한 줄이고 순서도 고정입니다. PRD FR-COLLECT-08 예시만 고치면 됩니다.
 - **Q12. 판정 실패 결과값** — 권장: allow, 기록 1(BR-40). 근거: 후킹 울타리의 판정 전 실패와 같은 fail-open이고, 기록 1로 실패가 이벤트에 드러납니다. 대안: allow, 기록 0(조용히 통과).
 - **Q13. SID 이진값과 속성 거르기의 위치** — 권장: SID 제공 콜백 함수는 토큰 그룹을 속성과 함께 그대로 줍니다. 켜진 그룹 거르기와 SID 형식 확인은 코어가 합니다(BR-19·30·37). 근거: 순수 코어에서 테스트할 수 있고, LDAP·RPC 껍데기가 같은 규칙을 두 번 구현하지 않습니다.
 - **Q14. LDAP groups와 사용자 SID** — 권장: 보지 않습니다(A.4.1 "그룹 SID 중 하나"). RPC `sid`만 사용자 SID를 봅니다(A.5.1).
@@ -468,3 +468,4 @@ RPC 조건 (네이티브)
 | 2026-11-05 | 문장만 고침(동작 변경 없음): BR-25에 빠진 `없거나`를 넣어 BR-19·BR-30, `docs/dev/rule-semantics.md`, 코드(`requester_sids.cpp`)와 맞춤 | 사용자 지시 |
 | 2026-11-05 | 태그 이름만 바꿈: `@functional`을 `@feature`로 바꿨습니다(7줄). 시나리오 문장, 테스트, 동작은 그대로입니다 | HAR-002 BR-56: `@functional`이 새 등급 이름이 되어 지금 태그의 이름을 바꿈 |
 | 2026-11-13 | 5장 색인 방향의 "후보가 8개 이하가 되면 꼼꼼히 비교" 줄을 구현대로 고침(dn·filter·CIDR도 비트 묶음에 반영, 8개 단계 없음). 동작 규칙·시나리오·테스트 기대값은 그대로임 | Phase 0~4 점검(`artifacts/prd-gap/phase0-4.md` 3.2절): 구현은 처음부터 이 방향을 따르지 않았고 결과가 전수 비교와 같음은 BR-7·S-33이 보증함. PRD FR-RULE-23·24, D-45와 맞춤 |
+| 2026-11-30 | COLL-001로 없앰(범위 이동): 맞은 규칙 JSON과 `purplex_rules_policy_rule_json`. 1장 목표의 한 줄, BR-6의 JSON 부분, 4장 계약 표 행, 4.1절 선언, AC-3, Q11에 "COLL-001로 없앰"을 표시함. 시나리오: S-05의 `rule_json` 행 3개(`rule_json(1)`, `rule_json(2)`, NULL 정책의 `rule_json(0)`)를 지움. S-06은 시나리오 파일에서 빼고 번호를 비워 둠(다시 쓰지 않음). S-39는 시나리오 글자가 그대로이고, 시험 코드의 `rule_json` 확인 한 줄만 빠짐. 수준별 표를 `@unit @native` 34개, 합계 40개로 고침. 상태는 implemented 그대로 | COLL-001 승인(2026-11-30, 사용자 지시 "match_rule_json은 더 이상 만들지 않는다", PRD D-47). 시나리오를 남겨 두면 게이트 spec-trace가 "테스트 없음"으로 실패하므로 RPC-005(2026-11-12)처럼 번호를 비우는 방식을 씀 |

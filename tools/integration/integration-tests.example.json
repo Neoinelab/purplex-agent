@@ -3,6 +3,10 @@
   "timeoutSeconds": 600,
   "values": {
     "collector.url": "",
+    "collector.mockLoopback": "true",
+    "collector.tlsCertPath": "",
+    "collector.tlsKeyPath": "",
+    "collector.tlsCaCertPath": "",
     "portal.url": "",
     "portal.mockLoopback": "true",
     "portal.dpapi": "true",

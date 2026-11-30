@@ -21,7 +21,7 @@ public sealed class SharedEventConsumerTests
         var queue = new EventMemoryQueue(100);
         queue.Enqueue(LdapEvents.Normalized("a"));
         queue.Enqueue(LdapEvents.Normalized("b"));
-        using var consumer = new SharedEventConsumer(new EventConsumer(queue, transport, new ListAgentLog()));
+        using var consumer = new SharedEventConsumer(new EventConsumer(queue, transport, new EventConsumerReporting(new ListAgentLog(), TimeProvider.System)));
         // When
         consumer.StartOnce();
         consumer.StartOnce();
@@ -41,7 +41,7 @@ public sealed class SharedEventConsumerTests
         // Given
         var transport = new FakeEventTransport();
         var queue = new EventMemoryQueue(100);
-        using var consumer = new SharedEventConsumer(new EventConsumer(queue, transport, new ListAgentLog()));
+        using var consumer = new SharedEventConsumer(new EventConsumer(queue, transport, new EventConsumerReporting(new ListAgentLog(), TimeProvider.System)));
         await consumer.StopAsync();
         // When
         consumer.StartOnce();

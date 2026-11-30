@@ -17,6 +17,8 @@ public sealed class EventConsumerTests
         return queue;
     }
 
+    private static EventConsumerReporting Reporting() => new(new ListAgentLog(), TimeProvider.System);
+
     private static bool WaitUntil(Func<bool> condition) => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10));
 
     // Scenario: LDAP-001/S-60 이벤트가 순서대로 전송 창구에 도착한다
@@ -25,7 +27,7 @@ public sealed class EventConsumerTests
     public async Task RunAsync_QueuedEvents_ReachTransportInOrderWithoutFailures()
     {
         var transport = new FakeEventTransport();
-        var consumer = new EventConsumer(QueueWith("a", "b", "c"), transport, new ListAgentLog());
+        var consumer = new EventConsumer(QueueWith("a", "b", "c"), transport, Reporting());
         using var stop = new CancellationTokenSource();
 
         var run = consumer.RunAsync(stop.Token);
@@ -45,7 +47,7 @@ public sealed class EventConsumerTests
     public async Task RunAsync_FirstSendFails_StillSendsNextEventAndCountsOneFailure(FakeEventTransport.FirstCallBehavior failure)
     {
         var transport = new FakeEventTransport { OnFirstCall = failure };
-        var consumer = new EventConsumer(QueueWith("a", "b"), transport, new ListAgentLog());
+        var consumer = new EventConsumer(QueueWith("a", "b"), transport, Reporting());
         using var stop = new CancellationTokenSource();
 
         var run = consumer.RunAsync(stop.Token);
@@ -63,7 +65,7 @@ public sealed class EventConsumerTests
     public async Task RunAsync_StopRequestedWhileSending_FinishesCurrentEventOnly()
     {
         var transport = new FakeEventTransport { OnFirstCall = FakeEventTransport.FirstCallBehavior.BlockUntilUnblocked };
-        var consumer = new EventConsumer(QueueWith("a", "b", "c"), transport, new ListAgentLog());
+        var consumer = new EventConsumer(QueueWith("a", "b", "c"), transport, Reporting());
         using var stop = new CancellationTokenSource();
 
         var run = consumer.RunAsync(stop.Token);
@@ -73,5 +75,76 @@ public sealed class EventConsumerTests
         await run.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal(["a"], transport.Received.Select(item => item.Source.Dn));
+    }
+
+    // Scenario: COLL-001/S-51 consumer는 실패 결과를 세고 다음 이벤트로 넘어간다
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-51")]
+    public async Task RunAsync_RetryableAndUnsendableResults_CountsTwoFailuresWithoutWarnings()
+    {
+        var queue = QueueWith("a", "b", "c", "d");
+        var transport = new ScriptedEventTransport(SendResult.Sent, SendResult.Retryable("연결할 Collector가 없습니다"), SendResult.Unsendable("메시지가 상한 4194304바이트를 넘음 (4194305바이트)"), SendResult.Sent);
+        var log = new ListAgentLog();
+        var consumer = new EventConsumer(queue, transport, new EventConsumerReporting(log, TimeProvider.System));
+        using var stop = new CancellationTokenSource();
+
+        var run = consumer.RunAsync(stop.Token);
+        Assert.True(WaitUntil(() => transport.Calls == 4 && queue.Count == 0));
+        await stop.CancelAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(2, consumer.FailedCount);
+        Assert.Equal(0, queue.Count);
+        Assert.Empty(log.Warnings);
+    }
+
+    // Scenario: COLL-001/S-52 전송 창구의 예외
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-52")]
+    public async Task RunAsync_TransportAlwaysThrows_CountsEachAndWarnsAtMostOncePerMinute()
+    {
+        var clock = new ManualTimeProvider();
+        var queue = new EventMemoryQueue(100);
+        var transport = new ScriptedEventTransport { Failure = _ => new InvalidOperationException("가짜 예외") };
+        var log = new ListAgentLog();
+        var consumer = new EventConsumer(queue, transport, new EventConsumerReporting(log, clock));
+        using var stop = new CancellationTokenSource();
+
+        var run = consumer.RunAsync(stop.Token);
+        foreach (var (wait, count) in new[] { (TimeSpan.Zero, 1), (TimeSpan.FromMilliseconds(1000), 2), (TimeSpan.FromMilliseconds(60000), 3) })
+        {
+            clock.Advance(wait);
+            queue.Enqueue(LdapEvents.Normalized("x", count));
+            Assert.True(WaitUntil(() => consumer.FailedCount == count));
+        }
+
+        await stop.CancelAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(3, consumer.FailedCount);
+        Assert.Equal(2, log.Warnings.Count(line => line == "이벤트 전송 중 예상하지 못한 예외가 났습니다: InvalidOperationException"));
+    }
+
+    // Scenario: COLL-001/S-52 전송 창구의 예외
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-52")]
+    public async Task RunAsync_CancelledWhileStopping_CountsNothingAndDoesNotWarn()
+    {
+        using var stop = new CancellationTokenSource();
+        var transport = new ScriptedEventTransport
+        {
+            Failure = token =>
+            {
+                stop.Cancel();
+                return new OperationCanceledException(token);
+            },
+        };
+        var log = new ListAgentLog();
+        var consumer = new EventConsumer(QueueWith("a", "b", "c"), transport, new EventConsumerReporting(log, new ManualTimeProvider()));
+
+        await consumer.RunAsync(stop.Token).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(0, consumer.FailedCount);
+        Assert.Empty(log.Warnings);
     }
 }

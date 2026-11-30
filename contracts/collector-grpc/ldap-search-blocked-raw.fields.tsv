@@ -1,0 +1,18 @@
+1	message_id	
+2	agent_id	
+3	agent_ip	
+4	timestamp	1700000000/123000000
+5	event_type	
+10	operation	search
+11	source_ip	10.0.0.5
+12	source_port	49152
+13	user	CORP\\alice
+14	dn	DC=corp,DC=example
+15	filter	(&(objectClass=computer)(ms-Mcs-AdmPwd=*))
+16	scope	subtree
+17	oid	
+18	attributes	ms-Mcs-AdmPwd|cn
+19	action	block
+20	new_dn	
+21	request_value_size	0
+31	matched_rule_name	

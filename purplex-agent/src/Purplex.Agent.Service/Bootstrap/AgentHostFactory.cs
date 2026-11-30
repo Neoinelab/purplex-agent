@@ -5,6 +5,7 @@ using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Portal.Logs;
 using Purplex.Agent.Core.Startup;
+using Purplex.Agent.Service.Collector;
 using Purplex.Agent.Service.Hosting;
 using Purplex.Agent.Service.Logging;
 using Purplex.Agent.Service.Portal;
@@ -64,6 +65,8 @@ public sealed class AgentHostFactory
         {
             // 호스트는 등록의 반대 순서로 멈춘다. 먼저 등록해 보호 경로가 먼저 멈추고 내장 필터는 남은 종료 시간만 기다리게 한다(RPC-005 BR-33).
             builder.Services.AddHostedService(provider => provider.GetRequiredService<PlatformFilterService>());
+            // 보호 경로보다 먼저 등록해 consumer가 멈춘 뒤에 스트림을 닫는다(COLL-001 BR-78).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<CollectorTransportLifetime>());
         }
 
         if (_environment.IsService)
@@ -104,7 +107,8 @@ public sealed class AgentHostFactory
         services.AddSingleton(settings);
         services.AddSingleton<IAgentLog>(new SerilogAgentLog(log));
         services.AddSingleton<ShutdownWarnings>();
-        SharedChannelWiring.AddSharedChannels(services, new CountingEventTransport());
+        SharedChannelWiring.AddSharedChannels(services);
+        CollectorWiring.AddTransport(services);
         if (ldap.ShouldStart)
         {
             LdapChannelWiring.AddLdapOnlyChannels(services);

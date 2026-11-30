@@ -13,7 +13,6 @@ RequestValueSize	0
 MatchedRuleName	이름 변경 차단
 Overrode	true
 RulesetHash	a9ee143f9e6e3aaa
-MatchedRuleJson	
 ExemptedRuleIndex	0
 ExemptedRuleName	관리자 면제
 InputLimit	

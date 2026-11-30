@@ -33,8 +33,6 @@ public sealed record LdapEventEntry
 
     public string RulesetHash { get; init; } = string.Empty;
 
-    public string MatchedRuleJson { get; init; } = string.Empty;
-
     public int ExemptedRuleIndex { get; init; } = -1;
 
     public string ExemptedRuleName { get; init; } = string.Empty;

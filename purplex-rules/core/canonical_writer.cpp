@@ -65,9 +65,7 @@ class CanonicalWriter {
         rules.append("[");
         for (std::size_t index = 0; index < document_.rules.size(); ++index) {
             rules.append(index == 0 ? "" : ",");
-            const std::size_t begin = out_.length();
             write_rule(index);
-            output_.rule_spans.push_back(TextSpan{begin, out_.length() - begin});
         }
         rules.append("]");
         top.close();

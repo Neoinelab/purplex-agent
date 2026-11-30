@@ -105,7 +105,6 @@ NormalizedDocument normalize_keeping_model(const NormalizeRequest& request) {
             )
     );
     normalized.document = std::move(analysis.document);
-    normalized.rule_spans = std::move(output.rule_spans);
     return normalized;
 }
 

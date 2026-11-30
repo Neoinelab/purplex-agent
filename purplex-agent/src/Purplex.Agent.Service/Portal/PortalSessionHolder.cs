@@ -9,12 +9,12 @@ namespace Purplex.Agent.Service.Portal;
 public sealed class PortalSessionHolder
 {
     private readonly PortalOptions _options;
-    private readonly IAgentIpSource _ip;
+    private readonly AgentIpKeeper _ip;
     private readonly TimeProvider _clock;
     private readonly string _startedAt;
     private PortalSession? _current;
 
-    public PortalSessionHolder(PortalOptions options, IAgentIpSource ip, TimeProvider clock)
+    public PortalSessionHolder(PortalOptions options, AgentIpKeeper ip, TimeProvider clock)
     {
         _options = options;
         _ip = ip;
@@ -29,7 +29,7 @@ public sealed class PortalSessionHolder
 
     public PortalSession Open(IPortalConnection connection)
     {
-        var identity = new PortalIdentity(_options.AgentId, _ip.Local(_options.Host), _startedAt);
+        var identity = new PortalIdentity(_options.AgentId, _ip.Refresh(), _startedAt);
         var session = new PortalSession(connection, identity, _clock);
         Volatile.Write(ref _current, session);
         return session;

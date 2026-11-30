@@ -72,7 +72,6 @@ void check_limit_event(const Observed& seen, const char* limit) {
     check_that(event.action == "Blocked");
     check_that(event.input_limit == limit);
     check_that(event.matched_rule_name.empty());
-    check_that(event.matched_rule_json.empty());
     check_that(event.exempted_rule_name.empty());
     check_that(!event.overrode);
     check_that(event.exempted_rule_index == -1);

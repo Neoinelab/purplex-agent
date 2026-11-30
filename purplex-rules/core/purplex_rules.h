@@ -230,10 +230,6 @@ PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_policy_debug(const Pu
 PURPLEX_RULES_API const char* PURPLEX_RULES_CALL
 purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index);
 
-/* 범위 밖이면 NULL 입니다. */
-PURPLEX_RULES_API const char* PURPLEX_RULES_CALL
-purplex_rules_policy_rule_json(const PurplexRulesPolicy* policy, size_t index);
-
 /* RPC verbose 입니다. 그 밖·범위 밖은 0 입니다. */
 PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL
 purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index);

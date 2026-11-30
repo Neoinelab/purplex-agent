@@ -55,7 +55,7 @@ int32_t PURPLEX_RULES_CALL purplex_rules_policy_compile(
         if (reread.verdict.applicable) {
             const std::string_view canonical(reinterpret_cast<const char*>(bytes.data()), bytes.size());
             compiled = purplex_rules::compile_policy(
-                    purplex_rules::PolicySource{reread.normalized.document, canonical, reread.normalized.rule_spans}
+                    purplex_rules::PolicySource{reread.normalized.document, canonical}
             );
         }
         auto owned = std::make_unique<PurplexRulesResult>();
@@ -89,11 +89,6 @@ int32_t PURPLEX_RULES_CALL purplex_rules_policy_debug(const PurplexRulesPolicy* 
 const char* PURPLEX_RULES_CALL purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index) {
     const purplex_rules::RuleFacts* fact = fact_at(policy, index);
     return fact != nullptr ? fact->name.c_str() : nullptr;
-}
-
-const char* PURPLEX_RULES_CALL purplex_rules_policy_rule_json(const PurplexRulesPolicy* policy, size_t index) {
-    const purplex_rules::RuleFacts* fact = fact_at(policy, index);
-    return fact != nullptr ? fact->json.c_str() : nullptr;
 }
 
 int32_t PURPLEX_RULES_CALL purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index) {

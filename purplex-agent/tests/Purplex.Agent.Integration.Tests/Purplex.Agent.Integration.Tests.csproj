@@ -35,6 +35,24 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Portal\Rules\PortalRuleSamples.cs" Link="Linked\PortalRuleSamples.cs" />
   </ItemGroup>
 
+  <!-- COLL-001: 루프백 모의 Collector(BR-80). 같은 proto에서 서버 코드를 만듭니다. 메시지 형식이 Communication이 만든 공개 형식과 이름이 같아서,
+       이 프로젝트 안에서는 internal로 만든 쪽을 쓰도록 하고 그 이름 겹침 경고(CS0436)만 끕니다(COLL-001 BR-14·BR-15). -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+    <Protobuf Include="..\..\..\contracts\collector-grpc\purplex_collector_v1.proto" GrpcServices="Server" Access="Internal" Link="Protos\purplex_collector_v1.proto" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Purplex.Agent.Core.Tests\Collector\CollectorSamples.cs" Link="Linked\CollectorSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\CollectorFakes.cs" Link="Linked\CollectorFakes.cs" />
+    <Compile Include="..\Purplex.Agent.Communication.Tests\Collector\WireText.cs" Link="Linked\WireText.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

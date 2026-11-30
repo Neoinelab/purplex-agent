@@ -37,6 +37,22 @@ public static class SettingKeys
     public const string ReconnectInitialDelaySec = "ReconnectInitialDelaySec";
     public const string ReconnectMaxDelaySec = "ReconnectMaxDelaySec";
     public const string LogDiskThresholdPercent = "LogDiskThresholdPercent";
+    public const string LdapCollectorUrls = "LdapCollectorUrls";
+    public const string RpcCollectorUrls = "RpcCollectorUrls";
+    public const string ClusterDiscoveryIntervalSec = "ClusterDiscoveryIntervalSec";
+    public const string TopologyRefreshIntervalSec = "TopologyRefreshIntervalSec";
+    public const string GrpcOutputMode = "GrpcOutputMode";
+    public const string GrpcStreamMaxMessages = "GrpcStreamMaxMessages";
+    public const string GrpcStreamMaxAgeMinutes = "GrpcStreamMaxAgeMinutes";
+    public const string GrpcTls = "GrpcTls";
+    public const string GrpcTlsCertPath = "GrpcTlsCertPath";
+    public const string GrpcTlsKeyPath = "GrpcTlsKeyPath";
+    public const string GrpcTlsCaCertPath = "GrpcTlsCaCertPath";
+    public const string GrpcInsecureSkipVerify = "GrpcInsecureSkipVerify";
+    public const string SentEventLogEnabled = "SentEventLogEnabled";
+
+    /// <summary>값이 목록인 키. 구성 이름은 항목마다 "Agent:LdapCollectorUrls:0"처럼 번호가 붙는다(COLL-001 BR-75).</summary>
+    public static IReadOnlyList<string> Lists { get; } = [LdapCollectorUrls, RpcCollectorUrls];
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -71,5 +87,16 @@ public static class SettingKeys
         ReconnectInitialDelaySec,
         ReconnectMaxDelaySec,
         LogDiskThresholdPercent,
+        ClusterDiscoveryIntervalSec,
+        TopologyRefreshIntervalSec,
+        GrpcOutputMode,
+        GrpcStreamMaxMessages,
+        GrpcStreamMaxAgeMinutes,
+        GrpcTls,
+        GrpcTlsCertPath,
+        GrpcTlsKeyPath,
+        GrpcTlsCaCertPath,
+        GrpcInsecureSkipVerify,
+        SentEventLogEnabled,
     ];
 }

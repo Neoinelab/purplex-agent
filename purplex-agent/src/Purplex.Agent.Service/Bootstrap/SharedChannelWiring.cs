@@ -21,8 +21,14 @@ public static class SharedChannelWiring
 {
     public static void AddSharedChannels(IServiceCollection services, IEventTransport transport)
     {
-        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(transport);
+        AddSharedChannels(services);
+    }
+
+    /// <summary>전송 창구 없이 공용 부품만 등록한다. 서비스 조립은 Collector 전송 창구를 따로 등록한다(COLL-001 BR-77).</summary>
+    public static void AddSharedChannels(IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
         // 안전 잠금이 거절하며 이미 만든 상태 사유 모음이 있으면 그것을 이어 쓴다.
         services.TryAddSingleton<StatusReasons>();
         services.AddSingleton(provider => new PathServices(
@@ -46,6 +52,7 @@ public static class SharedChannelWiring
     private static void AddEventQueue(IServiceCollection services)
     {
         services.AddSingleton(provider => new EventMemoryQueue(provider.GetRequiredService<AgentSettings>().MaxQueueItems));
+        services.AddSingleton(provider => new EventConsumerReporting(provider.GetRequiredService<IAgentLog>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<EventConsumer>();
         services.AddSingleton<ISharedConsumer, SharedEventConsumer>();
     }

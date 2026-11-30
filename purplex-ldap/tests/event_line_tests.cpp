@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "contract_samples.h"
 #include "event_fields.h"
@@ -14,6 +15,8 @@ using purplex_ldap::LineStatus;
 using purplex_ldap::RequestEvent;
 
 constexpr std::size_t kMaxLineBytes = 4194304;
+constexpr char kBackslash = 0x5C;
+const std::string kLineFeed(1, 0x0A);
 
 // 이벤트 예시: 필드 값으로 줄을 만들어 .jsonl과 바이트까지 비교합니다.
 void check_sample_line(const std::string& id) {
@@ -59,20 +62,61 @@ std::string with_dn(const std::string& dn) {
     return written_dn(event);
 }
 
-// 줄바꿈을 포함해 size바이트가 되는 이벤트: 긴 글을 문자열 여섯 곳에 나눠 담습니다.
+// 줄바꿈을 포함해 size바이트가 되는 이벤트: 긴 글을 Dn, Filter, NewDn, Oid, ExemptedRuleName 다섯 곳에 나눠 담습니다.
 RequestEvent event_of_line_size(std::size_t size) {
     RequestEvent event = plain_search();
     const std::size_t base = purplex_ldap::build_request_line(event).line.size();
     const std::size_t filler = size - base;
-    const std::size_t share = filler / 6;
+    const std::size_t share = filler / 5;
     event.dn = std::string(share, 'x');
     event.filter = std::string(share, 'x');
     event.new_dn = std::string(share, 'x');
     event.oid = std::string(share, 'x');
-    event.matched_rule_json = std::string(share, 'x');
-    event.exempted_rule_name = std::string(filler - share * 5, 'x');
+    event.exempted_rule_name = std::string(filler - share * 4, 'x');
     return event;
 }
+
+// 줄의 최상위 키를 나온 순서대로 모읍니다. 문자열 안의 따옴표와 역슬래시는 건너뜁니다.
+std::vector<std::string> top_level_keys(const std::string& line) {
+    std::vector<std::string> keys;
+    int depth = 0;
+    bool in_text = false;
+    bool expect_key = false;
+    std::string current;
+    for (std::size_t index = 0; index < line.size(); ++index) {
+        const char c = line[index];
+        if (in_text) {
+            if (c == kBackslash) {
+                current.push_back(line[++index]);
+            } else if (c == '"') {
+                in_text = false;
+                if (expect_key) {
+                    keys.push_back(current);
+                    expect_key = false;
+                }
+            } else {
+                current.push_back(c);
+            }
+            continue;
+        }
+        if (c == '"') {
+            in_text = true;
+            current.clear();
+        } else if (c == '{' || c == '[') {
+            ++depth;
+            expect_key = c == '{' && depth == 1;
+        } else if (c == '}' || c == ']') {
+            --depth;
+        } else if (c == ',' && depth == 1) {
+            expect_key = true;
+        }
+    }
+    return keys;
+}
+
+const char* const kGeneralSamples[] = {
+        "search-blocked", "add-allowed", "modifydn", "extended", "escape", "search-limit-exceeded"
+};
 
 RequestEvent event_with_attributes(std::size_t count) {
     RequestEvent event = plain_search();
@@ -197,6 +241,7 @@ PURPLEX_TEST(an_event_with_1025_attributes_is_dropped_without_a_line) {
 }
 
 // Scenario: LDAP-001/S-22 줄 크기 상한의 경계.
+// Scenario: COLL-001/S-03 줄 상한 4 MiB는 키가 빠진 뒤에도 그대로다.
 PURPLEX_TEST(a_line_of_exactly_4194304_bytes_including_the_newline_is_built) {
     const LineResult result = purplex_ldap::build_request_line(event_of_line_size(kMaxLineBytes));
     check_that(result.status == LineStatus::built);
@@ -204,8 +249,66 @@ PURPLEX_TEST(a_line_of_exactly_4194304_bytes_including_the_newline_is_built) {
 }
 
 // Scenario: LDAP-001/S-22 줄 크기 상한의 경계.
+// Scenario: COLL-001/S-03 줄 상한 4 MiB는 키가 빠진 뒤에도 그대로다.
 PURPLEX_TEST(a_line_of_4194305_bytes_is_dropped_without_a_line) {
     const LineResult result = purplex_ldap::build_request_line(event_of_line_size(kMaxLineBytes + 1));
     check_that(result.status == LineStatus::dropped);
     check_that(result.line.empty());
+}
+
+// Scenario: COLL-001/S-01 고친 이벤트 예시를 양쪽이 같게 만들고 읽는다.
+PURPLEX_TEST(general_samples_without_matched_rule_json_match_byte_for_byte) {
+    for (const char* id : kGeneralSamples) {
+        // Given contracts/ldap-event/<id>.jsonl과 <id>.fields.tsv에 MatchedRuleJson 키와 행이 없다.
+        const ldap_test::FieldMap fields = ldap_test::read_fields(id);
+        const std::string expected = contract_samples::read_text(std::string("ldap-event/") + id + ".jsonl");
+        check_that(fields.count("MatchedRuleJson") == 0);
+        check_that(expected.find("MatchedRuleJson") == std::string::npos);
+        // When 네이티브가 필드 값으로 줄을 만든다.
+        const LineResult result = purplex_ldap::build_request_line(ldap_test::request_from(fields));
+        // Then 네이티브가 만든 바이트는 .jsonl과 같다.
+        check_that(result.status == LineStatus::built);
+        check_that(result.line == expected + kLineFeed);
+    }
+}
+
+// Scenario: COLL-001/S-02 차단 이벤트 줄의 키는 20개이고 RulesetHash 다음이 ExemptedRuleIndex다.
+PURPLEX_TEST(a_blocked_search_line_has_twenty_keys_with_exempted_rule_index_right_after_ruleset_hash) {
+    // Given 맞은 규칙 이름이 "LAPS 비밀번호 읽기 차단"이고 판정이 Blocked인 검색 이벤트(search-blocked 예시의 값).
+    const ldap_test::FieldMap fields = ldap_test::read_fields("search-blocked");
+    const RequestEvent event = ldap_test::request_from(fields);
+    check_that(event.action == "Blocked");
+    // When 일반 이벤트 줄을 만든다.
+    const std::string line = purplex_ldap::build_request_line(event).line;
+    // Then 줄의 키는 4.3절 표의 20개가 그 순서대로다.
+    const std::vector<std::string> expected_keys = {
+            "Operation",
+            "SourceIp",
+            "SourcePort",
+            "User",
+            "Dn",
+            "Filter",
+            "Scope",
+            "Oid",
+            "Attributes",
+            "Action",
+            "NewDn",
+            "RequestValueSize",
+            "MatchedRuleName",
+            "Overrode",
+            "RulesetHash",
+            "ExemptedRuleIndex",
+            "ExemptedRuleName",
+            "InputLimit",
+            "NativeEventId",
+            "Timestamp"
+    };
+    check_that(top_level_keys(line) == expected_keys);
+    // And 줄에 "MatchedRuleJson" 글자가 없다.
+    check_that(line.find("MatchedRuleJson") == std::string::npos);
+    // And 맞은 규칙 이름 뒤에 Overrode, RulesetHash, ExemptedRuleIndex가 차례로 온다.
+    const std::string tail =
+            "\"MatchedRuleName\":\"" + fields.at("MatchedRuleName") +
+            "\",\"Overrode\":false,\"RulesetHash\":\"a9ee143f9e6e3aaa\",\"ExemptedRuleIndex\":-1,";
+    check_that(line.find(tail) != std::string::npos);
 }

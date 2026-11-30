@@ -26,6 +26,6 @@ internal static class UnknownKeyFinder
         }
 
         var key = name[SettingKeys.Prefix.Length..];
-        return !SettingKeys.All.Contains(key, StringComparer.OrdinalIgnoreCase);
+        return !SettingKeys.All.Contains(key, StringComparer.OrdinalIgnoreCase) && !CollectorListItem.IsAnyItem(name);
     }
 }

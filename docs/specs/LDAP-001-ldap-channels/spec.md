@@ -387,7 +387,7 @@
 - BR-85: 관리 이벤트 처리에서 적용 보고는 3.14절로 넘깁니다. `protection_added`와 `protection_removed`에는 규칙 수, 가동 시간(초), 처리 수, 차단 수를 첨부합니다.
 - BR-86: 해시 확인은 이벤트의 `RulesetHash`가 최근 쓴 규칙 묶음 해시 3개 중 하나인지 봅니다. 되돌림으로 쓴 문서도 셉니다. `""`이면 확인하지 않습니다. 아니면 경고만 남기고 이벤트는 그대로 흘려보냅니다. 문구는 `이벤트의 규칙 묶음 해시가 최근 문서와 다릅니다 (<해시>)`입니다. 같은 해시의 경고는 60초에 한 번만 남깁니다. 경고에 `Filter`와 DN을 넣지 않습니다.
 - BR-87: 메모리 큐가 가득 차면 **가장 오래된** 이벤트를 버리고 버린 수를 셉니다. 넣는 쪽은 기다리지 않습니다.
-- BR-88: consumer는 이벤트 하나를 전송 창구로 넘기고 성공 또는 실패를 받습니다. 실패하거나 예외가 나면 실패 수를 1 늘리고 다음 이벤트로 넘어갑니다. 실패한 이벤트를 저장해 다시 보내는 일(WAL)은 Phase 6입니다. 종료 요청을 받으면 consumer는 지금 넘기는 이벤트까지만 처리하고 끝납니다. 메모리 큐의 나머지는 기다리지 않습니다.
+- BR-88: consumer는 이벤트 하나를 전송 창구로 넘기고 결과 하나를 받습니다. 결과는 "보냄", "다시 보낼 수 있음", "보낼 수 없음" 셋 중 하나입니다(COLL-001 BR-65). "보냄"이 아니거나 예외가 나면 실패 수를 1 늘리고 다음 이벤트로 넘어갑니다. 실패할 때마다 경고를 남기지는 않습니다. Collector가 꺼진 동안 로그가 넘치지 않게 하려는 것으로, 원인 로그는 전송 쪽이 상태가 바뀔 때만 남깁니다. 전송 창구가 예상하지 못한 예외를 던지면 consumer가 경고를 60초에 한 줄까지 남깁니다(COLL-001 BR-67·BR-68). 실패한 이벤트를 저장해 다시 보내는 일(WAL)은 Phase 6의 PIPE-001입니다. 종료 요청을 받으면 consumer는 지금 넘기는 이벤트까지만 처리하고 끝납니다. 메모리 큐의 나머지는 기다리지 않습니다.
 
 ### 3.17 최근 이벤트 파일
 
@@ -582,12 +582,13 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | 13 | `MatchedRuleName` | 문자열 | `""` | 대표 규칙 이름 |
 | 14 | `Overrode` | 불리언 | `false` | 면제로 판정이 뒤집힘 |
 | 15 | `RulesetHash` | 문자열 | `""` | 해시 글자 |
-| 16 | `MatchedRuleJson` | 문자열 | `""` | 맞은 규칙의 JSON 한 줄을 문자열로 담음 |
-| 17 | `ExemptedRuleIndex` | 숫자 | `-1` | 면제 대표 번호 |
-| 18 | `ExemptedRuleName` | 문자열 | `""` | 면제 대표 이름 |
-| 19 | `InputLimit` | 문자열 | `""` | 상한 초과로 막은 요청의 상한 이름(LDAP-004 BR-1 표). 에이전트는 값을 검사하지 않고 옮김 |
-| 20 | `NativeEventId` | 숫자 | 없음(필수) | BR-38 |
-| 21 | `Timestamp` | 숫자 | 없음(필수) | Unix 밀리초 |
+| 16 | `ExemptedRuleIndex` | 숫자 | `-1` | 면제 대표 번호 |
+| 17 | `ExemptedRuleName` | 문자열 | `""` | 면제 대표 이름 |
+| 18 | `InputLimit` | 문자열 | `""` | 상한 초과로 막은 요청의 상한 이름(LDAP-004 BR-1 표). 에이전트는 값을 검사하지 않고 옮김 |
+| 19 | `NativeEventId` | 숫자 | 없음(필수) | BR-38 |
+| 20 | `Timestamp` | 숫자 | 없음(필수) | Unix 밀리초 |
+
+- 키는 20개입니다. 맞은 규칙의 JSON 한 줄을 담던 `MatchedRuleJson`(예전 16번)은 COLL-001에서 없앴습니다(COLL-001 BR-1, PRD D-47). 재부팅 전 LSASS에 남은 예전 DLL이 이 키를 보내도 에이전트는 그 줄을 버리지 않고 이 값만 무시합니다(COLL-001 BR-4).
 
 관리 이벤트의 키와 순서입니다.
 
@@ -793,3 +794,4 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | 2026-11-11 | 일반 이벤트 키 `InputLimit`(19번, 뒤 두 키 번호가 하나씩 밀림), 관리 이벤트 `dll_counters`(번호 268), 예시 id 두 개 추가. 기존 예시 다섯 개(`search-blocked`·`add-allowed`·`modifydn`·`extended`·`escape`)에 `"InputLimit":""`가 들어가 S-19 기대 바이트가 바뀜 | LDAP-004 승인(결정 1·6, 사용자 지시 "권장안대로", 위임 승인) |
 | 2026-11-16 | 머리말 +24를 예약 8바이트에서 보고 주기 4바이트와 예약 4바이트로 나눔, 예시 hex의 +24가 30이 됨(S-01 기대값), `sample-seq1-report10.hex` 추가. 형식 버전은 1 그대로. 상태는 implemented 그대로 | LDAP-005 승인(2026-11-16, 사용자 위임). 경계 계약과 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |
 | 2026-11-16 | BR-5의 쓰기 순서에 머리말 +24 쓰기를 더함(칸 정보 뒤, 일련번호 공개 앞). S-07·S-89의 쓰기 단계 기대값에 `interval`이 `info`와 `seq` 사이로 들어감. 상태는 implemented 그대로 | LDAP-005 BR-6. test-engineer가 짚은 승인 목록 밖의 기대값 변경을 메인 세션이 확인해 승인 |
+| 2026-11-30 | 4.4절 일반 이벤트 키에서 16번 `MatchedRuleJson`을 지우고 뒤 키 번호를 하나씩 당김(키 21개 → 20개), 표 아래에 예전 DLL 줄 처리 문장을 더함. BR-88을 전송 결과 세 가지와 "실패마다 경고하지 않음"으로 고침. S-19의 시나리오 글자는 그대로이고, 예시 `search-blocked`·`add-allowed`·`modifydn`·`extended`·`escape`의 기대 바이트에서 `,"MatchedRuleJson":""`가 빠짐(`contracts/ldap-event/`, test-engineer). 상태는 implemented 그대로 | COLL-001 승인(2026-11-30, 사용자 지시 "match_rule_json은 더 이상 만들지 않는다", PRD D-47). 경계 계약과 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |

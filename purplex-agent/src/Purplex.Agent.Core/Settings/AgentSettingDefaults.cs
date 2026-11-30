@@ -22,6 +22,10 @@ public static class AgentSettingDefaults
     public const int ReconnectInitialDelaySec = 1;
     public const int ReconnectMaxDelaySec = 60;
     public const int LogDiskThresholdPercent = 95;
+    public const int ClusterDiscoveryIntervalSec = 10;
+    public const int TopologyRefreshIntervalSec = 60;
+    public const int GrpcStreamMaxMessages = 10000;
+    public const int GrpcStreamMaxAgeMinutes = 60;
     public const string SymbolSearchPath = @"srv*C:\Symbols*https://msdl.microsoft.com/download/symbols";
 
     public static AgentSettings For(SettingsContext context) => new()
@@ -57,5 +61,18 @@ public static class AgentSettingDefaults
         ReconnectInitialDelaySec = ReconnectInitialDelaySec,
         ReconnectMaxDelaySec = ReconnectMaxDelaySec,
         LogDiskThresholdPercent = LogDiskThresholdPercent,
+        LdapCollectorUrls = [],
+        RpcCollectorUrls = [],
+        ClusterDiscoveryIntervalSec = ClusterDiscoveryIntervalSec,
+        TopologyRefreshIntervalSec = TopologyRefreshIntervalSec,
+        GrpcOutputMode = CollectorOutputMode.Enriched,
+        GrpcStreamMaxMessages = GrpcStreamMaxMessages,
+        GrpcStreamMaxAgeMinutes = GrpcStreamMaxAgeMinutes,
+        GrpcTls = false,
+        GrpcTlsCertPath = string.Empty,
+        GrpcTlsKeyPath = string.Empty,
+        GrpcTlsCaCertPath = string.Empty,
+        GrpcInsecureSkipVerify = false,
+        SentEventLogEnabled = false,
     };
 }

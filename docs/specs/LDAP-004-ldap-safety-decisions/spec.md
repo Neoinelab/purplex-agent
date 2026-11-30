@@ -75,7 +75,7 @@ PRD 0.8절이 fail-open을 고른 이유는 "검사 실패로 DC 전체 LDAP이 
   - 바꾸는 기존 규칙: LDAP-003 BR-16·BR-26("판정 전 오류로 처리"), PRD FR-LDAP-15 (1), PRD 0.8절, PRD 5.11절 실패 표.
 - BR-3: 상한 초과로 막은 요청마다 DLL은 일반 이벤트 하나를 보냅니다. 규칙의 `audit` 값과 상관없이 보냅니다. 이벤트의 값은 아래와 같습니다.
   - `Action`은 `"Blocked"`, `InputLimit`은 BR-1 표의 값입니다.
-  - `MatchedRuleName`, `MatchedRuleJson`, `ExemptedRuleName`은 `""`, `Overrode`는 `false`, `ExemptedRuleIndex`는 `-1`입니다. 판정을 하지 않았기 때문입니다.
+  - `MatchedRuleName`, `ExemptedRuleName`은 `""`, `Overrode`는 `false`, `ExemptedRuleIndex`는 `-1`입니다. 판정을 하지 않았기 때문입니다.
   - `RulesetHash`는 그 순간의 정책 해시입니다. `SourceIp`, `SourcePort`, `User`는 판정한 요청과 같은 방법으로 채웁니다.
   - 요청 내용 칸은 DLL이 아래 순서로 읽다가 상한을 넘기 전까지 다 읽은 칸만 싣습니다. 상한을 넘은 칸과 그 뒤 칸은 없을 때의 값(`""`, `[]`, `0`)입니다.
 
@@ -235,7 +235,7 @@ DLL 안에서 버린 이벤트 수와 잡은 오류 수는 지금 읽는 코드�
 
 ### 4.1 일반 이벤트 키
 
-LDAP-001 4.4절 표의 19번 자리에 아래 키를 넣고, `NativeEventId`와 `Timestamp`는 20번, 21번이 됩니다. 모든 일반 이벤트가 이 키를 늘 씁니다(LDAP-001 BR-25).
+LDAP-001 4.4절 표의 19번 자리에 아래 키를 넣고, `NativeEventId`와 `Timestamp`는 20번, 21번이 됩니다. COLL-001이 16번 `MatchedRuleJson`을 없앤 뒤로는 이 키가 18번, 두 키가 19번, 20번입니다. 모든 일반 이벤트가 이 키를 늘 씁니다(LDAP-001 BR-25).
 
 | 순서 | 키 | JSON 형식 | 없을 때 | 뜻 |
 | --- | --- | --- | --- | --- |
@@ -264,7 +264,7 @@ LDAP-001 4.4절 표의 19번 자리에 아래 키를 넣고, `NativeEventId`와 
 예시 줄은 아래와 같습니다. 해시와 번호는 기존 예시의 값을 썼습니다.
 
 ```text
-{"Operation":"search","SourceIp":"10.0.0.5","SourcePort":"49152","User":"CORP\\alice","Dn":"DC=corp,DC=example","Filter":"","Scope":"subtree","Oid":"","Attributes":[],"Action":"Blocked","NewDn":"","RequestValueSize":0,"MatchedRuleName":"","Overrode":false,"RulesetHash":"a9ee143f9e6e3aaa","MatchedRuleJson":"","ExemptedRuleIndex":-1,"ExemptedRuleName":"","InputLimit":"filter_depth","NativeEventId":18,"Timestamp":1700000000456}
+{"Operation":"search","SourceIp":"10.0.0.5","SourcePort":"49152","User":"CORP\\alice","Dn":"DC=corp,DC=example","Filter":"","Scope":"subtree","Oid":"","Attributes":[],"Action":"Blocked","NewDn":"","RequestValueSize":0,"MatchedRuleName":"","Overrode":false,"RulesetHash":"a9ee143f9e6e3aaa","ExemptedRuleIndex":-1,"ExemptedRuleName":"","InputLimit":"filter_depth","NativeEventId":18,"Timestamp":1700000000456}
 {"Operation":"dll_counters","User":"SYSTEM","Action":"Allowed","ConnectionsDropped":3,"EventsLost":120,"OtherLost":2,"DiagnosticsLost":0,"FaultsCaught":1,"NativeEventId":42,"Timestamp":1700000060000}
 ```
 
@@ -401,3 +401,4 @@ LDAP-002/S-77 행의 새 기대 결과: `매번 주입을 시도하지 않고 �
 | 2026-11-11 | 구현 완료(implemented). 게이트 `run-gates.ps1 -All` PASS 34/34, code-reviewer 통과(Blocker 0, Major 0, Minor 5 반영). `@manual` S-07·S-19·S-27과 LDAP-002/S-77은 테스트 DC에서 사람이 확인할 일로 남음 | `artifacts/30-review/gate-ldap004.md`, `artifacts/final/review-ldap004.md` |
 | 2026-11-12 | RPC-003 승인 후속(사실 정정, 상태는 implemented 그대로): 1절 범위 밖 표의 "RPC DLL은 보내지 않음"을 "RPC DLL도 보냄(RPC-003 3.14절, 번호 518)"으로, 4.2절의 "RPC DLL은 이 종류를 보내지 않음" 문장을 "RPC 줄은 `ProcessID`·`ProcessName`을 `Action` 바로 뒤에 붙임"으로 고침. LDAP 동작은 바뀌지 않음 | RPC-003 승인(2026-11-12): RPC DLL도 `dll_counters`를 보내기로 함(RPC-003 Q17). 문장은 `artifacts/20-agent-outputs/spec-rpc003.md` 5.4절 |
 | 2026-11-16 | BR-27·AC-16·S-21·BR-31 예의 주기를 60초에서 보고 주기(기본 30초, 설정 가능)로 바꿈. 동작 변경, 상태는 implemented 그대로 | LDAP-005 승인(2026-11-16, 사용자 위임). 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |
+| 2026-11-30 | BR-3의 빈 값 목록과 4.3절 예시 줄(`search-limit-exceeded`)에서 `MatchedRuleJson`을 지움. 4.1절에 COLL-001 뒤의 키 번호(`InputLimit` 18번)를 적음. `InputLimit`의 동작과 값은 그대로이고, 예시 `search-limit-exceeded`의 기대 바이트에서 `,"MatchedRuleJson":""`가 빠짐(`contracts/ldap-event/`, test-engineer). 상태는 implemented 그대로 | COLL-001 승인(2026-11-30, BR-1·BR-8, PRD D-47) |

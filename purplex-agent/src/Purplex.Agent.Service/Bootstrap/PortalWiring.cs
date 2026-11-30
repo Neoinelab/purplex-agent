@@ -86,6 +86,7 @@ public static class PortalWiring
 
     private static void AddConnecting(IServiceCollection services)
     {
+        services.AddSingleton<AgentIpKeeper>();
         services.AddSingleton<PortalSessionHolder>();
         services.AddSingleton<PortalHandshakeRequests>();
         services.AddSingleton<PortalDialer>();

@@ -115,8 +115,8 @@ public sealed class EventCountingTests
         var first = await transport.SendAsync(LdapEvents.Normalized("a", 1), CancellationToken.None);
         var second = await transport.SendAsync(LdapEvents.Normalized("b", 2), CancellationToken.None);
 
-        Assert.True(first);
-        Assert.True(second);
+        Assert.Equal(SendResultKind.Sent, first.Kind);
+        Assert.Equal(SendResultKind.Sent, second.Kind);
         Assert.Equal(2, transport.SentCount);
     }
 }

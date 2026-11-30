@@ -21,6 +21,13 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Portal\PortalCertificates.cs" Link="Linked\PortalCertificates.cs" />
   </ItemGroup>
 
+  <!-- COLL-001: contracts/collector-grpc 예시를 읽는 지원 코드와 임시 폴더. gRPC·protobuf 형식은 Communication 프로젝트의 패키지 참조로 들어옵니다. -->
+  <ItemGroup>
+    <Compile Include="..\Purplex.Agent.Core.Tests\Contracts\ContractSamples.cs" Link="Linked\ContractSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\TempFolder.cs" Link="Linked\TempFolder.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Collector\CollectorSamples.cs" Link="Linked\CollectorSamples.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

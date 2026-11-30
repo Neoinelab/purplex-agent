@@ -26,11 +26,9 @@ std::unique_ptr<PurplexRulesPolicy> compile_policy(const PolicySource& source) {
     RuleMarks block(document.rules.size());
     for (std::size_t index = 0; index < document.rules.size(); ++index) {
         const RuleEntry& entry = document.rules[index];
-        const TextSpan span = index < source.rule_spans.size() ? source.rule_spans[index] : TextSpan{};
         rules.rules.push_back(
                 RuleFacts{
                         entry.name.value_or(""),
-                        std::string(source.canonical.substr(span.begin, span.length)),
                         entry.audit,
                         document.kind == kKindRpc && entry.verbose
                 }

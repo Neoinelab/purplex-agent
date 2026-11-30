@@ -70,7 +70,7 @@ internal sealed class RpcFlow
     {
         var transport = new FakeEventTransport();
         using var stop = new CancellationTokenSource();
-        var run = new EventConsumer(Queue, transport, Log).RunAsync(stop.Token);
+        var run = new EventConsumer(Queue, transport, new EventConsumerReporting(Log, TimeProvider.System)).RunAsync(stop.Token);
         Assert.True(SpinWait.SpinUntil(() => transport.Received.Count >= expected, TimeSpan.FromSeconds(10)));
         await stop.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));

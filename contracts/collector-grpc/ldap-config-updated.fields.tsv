@@ -1,0 +1,18 @@
+1	message_id	<uuid-v4>
+2	agent_id	DC01
+3	agent_ip	10.0.70.5
+4	timestamp	1700000000/100000000
+5	event_type	CONFIG_UPDATED
+10	operation	config_updated
+11	source_ip	
+12	source_port	
+13	user	SYSTEM
+14	dn	
+15	filter	
+16	scope	
+17	oid	
+18	attributes	
+19	action	allow
+20	new_dn	
+21	request_value_size	0
+31	matched_rule_name	

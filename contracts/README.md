@@ -6,7 +6,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | 폴더 | 계약 | 쓰는 쪽(ctest) | 읽는 쪽(C#) |
 | --- | --- | --- | --- |
 | `rules/` | 규칙 JSON 문서(검증·정규화). PRD 부록 B 예시 | `purplex-rules-tests` | `Purplex.Agent.Core.Tests`. `appendix-b/b3.canonical.json`은 Windows 내장 RPC 필터 계획 만들기(`Purplex.Agent.Core/PlatformFilters/`)도 읽음(RPC-005 S-01) |
-| `ldap-event/` | LDAP 이벤트 NDJSON 한 줄(일반 이벤트의 `InputLimit` 칸, 관리 이벤트 `dll_counters` 포함) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
+| `ldap-event/` | LDAP 이벤트 NDJSON 한 줄(일반 이벤트 키 20개와 `InputLimit` 칸, 관리 이벤트 `dll_counters` 포함. `MatchedRuleJson`은 COLL-001에서 없앰) | `purplex-ldap-tests` | `Purplex.Agent.Core.Tests`(LdapEventLineReader) |
 | `rpc-event/` | RPC 이벤트 NDJSON 한 줄. 예시마다 `<id>.jsonl`(줄)과 `<id>.fields.tsv`(키와 값 표) 두 파일입니다 | `purplex-rpc-tests`(일반 이벤트는 `purplex-rpc/core`, 관리 이벤트는 `purplex-hostkit/core`의 코드) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `rpc-event/dll-counters.*` | RPC 관리 이벤트 `dll_counters`(누적 유실·오류 수, 프로세스 정보 포함, RPC-003 4.2·4.3절). 위 `rpc-event/` 설명과 같은 규칙입니다 | `purplex-rpc-tests`(줄 만들기는 `purplex-hostkit/core`) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼. LDAP은 `sample-seq*.hex`, RPC는 `rpc-seq1.hex`(문서는 `rules/appendix-b/b2-1.canonical.json`) | `Purplex.Agent.Core.Tests`(C# 쓰기) | `purplex-hostkit-tests`(읽기, LDAP·RPC가 같은 헤더를 컴파일), RPC 예시는 `purplex-rpc-tests`도 읽고 정책 해시를 확인 |
@@ -14,6 +14,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `rpc-injection/` | `purplex-agent injection` 출력(RPC-002 4.2·4.3절) | `Purplex.Agent.Core.Tests`(출력 형식) | 운영자·모니터링 스크립트(코드 없음) |
 | `portal-ws/` | 포털 WebSocket 메시지(에이전트가 보내는 `*.agent.json`, 포털이 보내는 `*.portal.json`, 메시지 이름 `message-types.tsv`, 옛 이름 `legacy-types.txt`). 연결·register·heartbeat·health(PORTAL-001), 규칙 배포·조회(PORTAL-002), 로그 메시지(PORTAL-003) | `Purplex.Agent.Core.Tests`·`Service.Tests`(에이전트가 보내는 글자) | 포털(저장소 밖). 포털 메시지 파일은 에이전트 시험이 읽음 |
 | `portal-rest/` | 포털 REST 응답 예시(Collector 목록, PORTAL-003 4.3절) | 포털(저장소 밖) | `Purplex.Agent.Core.Tests`(CollectorListReader) |
+| `collector-grpc/` | Collector gRPC 규격 파일 `purplex_collector_v1.proto`, 필드 번호 표 `field-numbers.tsv`, 이벤트를 Collector 메시지로 바꾼 값 예시 `*.fields.tsv`(COLL-001 4.2·4.5절) | 에이전트(Communication이 빌드 때 proto에서 클라이언트 코드를 만들고, 보낼 값은 Core가 정함). Collector(저장소 밖)는 이 proto를 복사해 서버를 만듦 | `Purplex.Agent.Core.Tests`(보낼 값), `Purplex.Agent.Communication.Tests`(필드 번호·메시지 옮기기). 네이티브 테스트 없음 |
 | `test-report/` | 네이티브 테스트의 케이스별 결과 NDJSON 한 줄(HAR-002) | `purplex-hostkit-tests` | (C#이 아니라 PowerShell `tools/tests/Test-RunIntegrationTests.ps1`이 읽음) |
 
 규칙
@@ -55,3 +56,8 @@ LDAP-004 추가분 (`ldap-event/`)
 - 일반 이벤트 줄에 키 `InputLimit`(문자열)이 늘 있습니다. `ExemptedRuleName` 바로 뒤, `NativeEventId` 앞이며 평소 값은 `""`입니다. 기존 예시 `search-blocked`, `add-allowed`, `modifydn`, `extended`, `escape`에 `"InputLimit":""`를 더했습니다.
 - `search-limit-exceeded.jsonl`·`.fields.tsv`: 검색 조건 깊이가 상한을 넘어 판정 없이 막은 검색입니다. `InputLimit`이 `filter_depth`이고 `Filter`는 `""`, `Attributes`는 빈 목록입니다. 쓰는 쪽은 `purplex-ldap-tests`, 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.
 - `dll-counters.jsonl`·`.fields.tsv`: 관리 이벤트 `dll_counters`입니다. 키 순서는 `Operation`, `User`, `Action`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `NativeEventId`, `Timestamp`이고 다섯 값은 0 이상의 정수입니다. 쓰는 쪽은 `purplex-ldap-tests`(줄 만들기는 `purplex-hostkit/core`의 코드), 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.
+
+COLL-001 변경분 (`ldap-event/`, `collector-grpc/`)
+
+- `ldap-event/`의 일반 이벤트 예시 6쌍(`search-blocked`, `add-allowed`, `modifydn`, `extended`, `escape`, `search-limit-exceeded`)에서 `"MatchedRuleJson":…` 키와 `.fields.tsv`의 `MatchedRuleJson` 행을 지웠습니다. 키는 20개이고 `RulesetHash` 바로 뒤가 `ExemptedRuleIndex`입니다. 관리 이벤트 예시는 원래 이 키가 없어 그대로입니다.
+- `collector-grpc/`는 Collector가 저장소 밖에 있어 C#만 읽습니다. 이 폴더를 바꾸는 것은 Collector와의 계약 변경입니다. 기존 필드의 번호와 형식을 바꾸거나 예약한 번호(LDAP 30·`matched_rule_json`, RPC 10·16·24)를 다시 쓰지 않고, 바꾼 뒤에는 Collector와 호환 시험을 합니다(COLL-001 BR-13). 자세한 내용은 그 폴더의 `README.md`에 있습니다.

@@ -10,6 +10,10 @@ public enum StatusReasonSlot
     RpcRulesFileInvalid,
     RpcRulesNotApplied,
     PlatformFilters,
+
+    // Collector 전송 사유는 내장 필터 다음, 포털 연결 앞이다(COLL-001 BR-57).
+    LdapCollector,
+    RpcCollector,
     PortalConnection,
     RpcInjectionStatusUnknown,
     RpcNotInjected,

@@ -27,7 +27,7 @@ ABI를 왜 이렇게 만들었는지 정리한 표입니다. 표의 말은 다�
 | 결과 메모리 소유권 | DLL이 결과 개체·정책을 할당하고 호출자는 `purplex_rules_result_free`·`purplex_rules_policy_free`로만 해제 | CRT가 정적이라 DLL과 호출자의 힙이 다릅니다. 해제 함수를 DLL에 두면 힙이 섞이지 않습니다. 길이가 변하는 결과를 한 번 호출로 받습니다 |
 | 오류 표현 | 상태 코드(호출 실패) + 결과 개체 안의 판정·오류 문자열(문서 거부) | 문서 거부는 호출 실패가 아닙니다. 결과를 JSON 문자열 하나로 돌려주면 양쪽에 파서가 하나 더 생깁니다 |
 | 입력 전달 | 입력 구조체 포인터 하나 | 파라미터 3개 제한을 지키기 위해서입니다. 구조체 배치가 ABI의 일부입니다 |
-| ABI 버전 | `purplex_rules_abi_version()` = 1, 에이전트는 같음만 확인 | 설치 폴더에 다른 빌드의 DLL이 남은 경우를 바로 드러냅니다. Phase 1과 LDAP-001은 함수만 **추가**하고 기존 시그니처를 바꾸지 않아 1을 유지했습니다(RULE-001 Q13, LDAP-001 4.2절). 새 함수가 없는 옛 DLL은 C#이 내보내기를 찾을 때 드러납니다 |
+| ABI 버전 | `purplex_rules_abi_version()` = 1, 에이전트는 같음만 확인 | 설치 폴더에 다른 빌드의 DLL이 남은 경우를 바로 드러냅니다. Phase 1과 LDAP-001은 함수만 **추가**하고 기존 시그니처를 바꾸지 않아 1을 유지했습니다(RULE-001 Q13, LDAP-001 4.2절). 새 함수가 없는 옛 DLL은 C#이 내보내기를 찾을 때 드러납니다. COLL-001은 `purplex_rules_policy_rule_json` 하나를 없앴지만 1을 유지했습니다. 에이전트(C#)는 이 함수를 부르지 않고, 세 DLL은 한 MSI로 함께 바뀌기 때문입니다(COLL-001 BR-6, Q2) |
 | SID 변환 | DLL은 OS 조회를 하지 않음. 검증 결과의 조회 목록 → 에이전트가 OS 조회 → 정규화 호출에 SID 표 | 규칙 해석 DLL을 순수 로직으로 유지합니다(FR-RULE-10·34, D-25). 콜백보다 경계가 단순합니다 |
 | 판정 위치 | 판정은 이 DLL의 C ABI로 내보내고 후킹 DLL이 부름. 에이전트는 판정 함수를 바인딩하지 않음 | 판정 코드가 한 바이너리에만 있어 버전 어긋남이 없습니다(D-1·D-11, RULE-002 Q1) |
 | 후킹 설정 문서 위치 | 만들기와 해석을 모두 이 DLL에 둠. 에이전트는 만들기만 부름 | 만드는 코드와 해석하는 코드가 한 곳에 있어 형식이 어긋나지 않습니다(LDAP-001 Q19) |
@@ -173,7 +173,7 @@ typedef struct PurplexRulesHookConfig PurplexRulesHookConfig; /* 불투명, 만�
 - `PurplexRulesResult`, `PurplexRulesPolicy`, `PurplexRulesHookConfig`는 안을 들여다볼 수 없는 형식입니다. 호출자는 포인터만 들고, 내용은 아래 함수로 조회합니다.
 - `PurplexRulesSidSupplier`는 요청자의 SID를 판정 함수에 넘겨주는 콜백입니다. 이 문서에서는 SID 제공 콜백 함수라고 부릅니다.
 
-## 함수 (내보내기 37개)
+## 함수 (내보내기 36개)
 
 모든 함수에 `PURPLEX_RULES_API`(빌드할 때 `__declspec(dllexport)`, 링크하는 쪽 `dllimport`)와 `PURPLEX_RULES_CALL`(`__cdecl`)이 붙습니다. C#은 `CallingConvention.Cdecl`로 부르며 포인터와 정수만 주고받습니다. `bool`·문자열 마샬링(언어 사이의 자동 변환)은 쓰지 않고, 문자열은 UTF-8 바이트를 직접 읽습니다.
 
@@ -200,7 +200,7 @@ const uint8_t* purplex_rules_result_canonical_bytes(const PurplexRulesResult* re
 size_t         purplex_rules_result_canonical_length(const PurplexRulesResult* result);
 uint64_t       purplex_rules_result_hash(const PurplexRulesResult* result);
 
-/* 정책 컴파일·판정 (RULE-002, 11개) */
+/* 정책 컴파일·판정 (RULE-002, 10개) */
 int32_t        purplex_rules_policy_compile(const PurplexRulesInput* input, PurplexRulesResult** result, PurplexRulesPolicy** policy);
 void           purplex_rules_policy_free(PurplexRulesPolicy* policy);
 uint64_t       purplex_rules_policy_hash(const PurplexRulesPolicy* policy);
@@ -208,7 +208,6 @@ size_t         purplex_rules_policy_rule_count(const PurplexRulesPolicy* policy)
 int32_t        purplex_rules_policy_kind(const PurplexRulesPolicy* policy);
 int32_t        purplex_rules_policy_debug(const PurplexRulesPolicy* policy);                     /* LDAP settings.debug, 그 밖 0 */
 const char*    purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index);   /* 이름 없으면 "", 범위 밖 NULL */
-const char*    purplex_rules_policy_rule_json(const PurplexRulesPolicy* policy, size_t index);   /* 범위 밖 NULL */
 int32_t        purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index);/* RPC verbose, 그 밖·범위 밖 0 */
 int32_t        purplex_rules_evaluate_ldap(const PurplexRulesPolicy* policy, const PurplexRulesLdapRequest* request, PurplexRulesDecision* decision);
 int32_t        purplex_rules_evaluate_rpc(const PurplexRulesPolicy* policy, const PurplexRulesRpcCall* call, PurplexRulesDecision* decision);
@@ -291,7 +290,7 @@ size_t         purplex_rules_hook_config_rule_set_length(const PurplexRulesHookC
 - 상태 0이면 `*result`는 언제나 있고, `*policy`는 통과일 때만 NULL이 아닙니다. 둘은 따로 해제합니다. 통과 결과의 경고·요약·해시는 정규화 결과와 같고, 정규화 바이트는 NULL·0입니다.
 - 정책 해시는 입력 바이트 전체의 FNV-1a 64입니다. 이 값은 에이전트가 정규화 결과에서 받은 해시와 같습니다.
 - 정책은 입력 버퍼와 결과 개체를 가리키지 않습니다. 그래서 컴파일 뒤 둘을 해제해도 정책은 그대로 쓸 수 있습니다. 정책끼리도 서로 독립입니다.
-- `purplex_rules_policy_rule_json`은 정규화 문서의 그 규칙 객체 바이트를 그대로 돌려줍니다. 한 줄이고, `name`이 있으면 맨 앞에 오며, NUL로 끝납니다. 이 값은 이벤트 `matched_rule_json`에 그대로 실립니다(FR-COLLECT-08).
+- 맞은 규칙의 JSON 한 줄을 돌려주던 `purplex_rules_policy_rule_json`은 COLL-001에서 없앴습니다(PRD D-47). 이벤트에는 맞은 규칙의 이름(`purplex_rules_policy_rule_name`)만 실립니다.
 
 ### 판정 `purplex_rules_evaluate_ldap`·`purplex_rules_evaluate_rpc`
 

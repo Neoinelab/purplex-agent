@@ -18,7 +18,6 @@ PURPLEX_TEST(diagnostics_follow_enabled_policy_and_captured_destination) {
     purplex_ldap::DiagnosticJournal journal;
     purplex_ldap::RequestEvent event;
     event.operation = "search"; event.action = "Blocked"; event.filter = "(cn=alice)";
-    event.matched_rule_json = "do not dump event queue contents";
     journal.record({false, "off.log"}, event);
     journal.record({true, "first.log"}, event);
     journal.record({false, "off-again.log"}, event);
@@ -30,7 +29,6 @@ PURPLEX_TEST(diagnostics_follow_enabled_policy_and_captured_destination) {
     check_that(output.paths == std::vector<std::string>({"first.log", "second.log"}));
     check_that(output.lines[0].find("(cn=alice)") != std::string::npos);
     check_that(output.lines[0].find("Blocked") != std::string::npos);
-    check_that(output.lines[0].find(event.matched_rule_json) == std::string::npos);
     check_that(output.lines[0].back() == '\n');
     check_that(journal.lost_count() == 0);
 }

@@ -1,0 +1,20 @@
+1	message_id	<uuid-v4>
+2	agent_id	DC01
+3	agent_ip	10.0.70.5
+4	timestamp	1700000000/123000000
+5	event_type	RPC_CALL
+11	protocol	ncacn_ip_tcp
+12	endpoint	49667
+13	source_address	10.0.0.9
+14	src_port	50123
+15	dest_address	10.0.0.1
+17	rpc_service_uuid	e3514235-4b06-11d1-ab04-00c04fc2dcd2
+18	operation_num	3
+19	client_name	CORP\\alice
+20	authn_level	PKT_PRIVACY
+21	authn_svc	WINNT
+22	client_sid	S-1-5-21-1111111111-2222222222-3333333333-1105
+23	function_name	NdrServerCall2
+30	action	block
+31	level	Warning
+32	matched_rule_name	DRSUAPI 차단 - 그 밖

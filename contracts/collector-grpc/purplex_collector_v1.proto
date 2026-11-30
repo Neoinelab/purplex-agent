@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package purplex.collector.v1;
+
+option csharp_namespace = "Purplex.Agent.Grpc";
+
+import "google/protobuf/timestamp.proto";
+
+// 필드 번호는 기존 Collector와 같아야 한다. 번호를 바꾸거나 예약 번호를 다시 쓰지 않는다(FR-COLLECT-11).
+
+service LdapEventCollector {
+  rpc IngestEvents(stream LdapEvent) returns (IngestSummary);
+}
+
+service RpcEventCollector {
+  rpc IngestRpcEvents(stream RpcEvent) returns (IngestSummary);
+}
+
+service AgentClusterService {
+  rpc GetClusterMembers(ClusterMembersRequest) returns (ClusterMembersReply);
+}
+
+message LdapEvent {
+  // 30은 맞은 규칙 JSON이 쓰던 자리다. 2026-11-30에 없앴다(COLL-001).
+  reserved 30;
+  reserved "matched_rule_json";
+
+  string message_id = 1;
+  string agent_id = 2;
+  string agent_ip = 3;
+  google.protobuf.Timestamp timestamp = 4;
+  string event_type = 5;
+
+  string operation = 10;
+  string source_ip = 11;
+  string source_port = 12;
+  string user = 13;
+  string dn = 14;
+  string filter = 15;
+  string scope = 16;
+  string oid = 17;
+  repeated string attributes = 18;
+  string action = 19;
+  string new_dn = 20;
+  int32 request_value_size = 21;
+
+  string matched_rule_name = 31;
+}
+
+message RpcEvent {
+  // 기존 Collector가 비워 둔 번호다. 다른 뜻으로 쓰지 않게 막는다.
+  reserved 10, 16, 24;
+
+  string message_id = 1;
+  string agent_id = 2;
+  string agent_ip = 3;
+  google.protobuf.Timestamp timestamp = 4;
+  string event_type = 5;
+
+  string protocol = 11;
+  string endpoint = 12;
+  string source_address = 13;
+  string src_port = 14;
+  string dest_address = 15;
+  string rpc_service_uuid = 17;
+  int32 operation_num = 18;
+  string client_name = 19;
+  string authn_level = 20;
+  string authn_svc = 21;
+  string client_sid = 22;
+  string function_name = 23;
+
+  string action = 30;
+  string level = 31;
+  string matched_rule_name = 32;
+}
+
+// 스트림을 닫으면 Collector가 돌려준다. LDAP·RPC가 같은 모양이다.
+message IngestSummary {
+  int64 accepted_count = 1;
+  int64 failed_count = 2;
+}
+
+message ClusterMembersRequest {}
+
+message CollectorMember {
+  string node_id = 1;
+  string ip = 2;
+  int32 grpc_port = 3;
+}
+
+message ClusterMembersReply {
+  repeated CollectorMember members = 1;
+}

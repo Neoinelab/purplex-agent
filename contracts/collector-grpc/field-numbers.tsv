@@ -1,0 +1,49 @@
+LdapEvent	message_id	1	string	single
+LdapEvent	agent_id	2	string	single
+LdapEvent	agent_ip	3	string	single
+LdapEvent	timestamp	4	google.protobuf.Timestamp	single
+LdapEvent	event_type	5	string	single
+LdapEvent	operation	10	string	single
+LdapEvent	source_ip	11	string	single
+LdapEvent	source_port	12	string	single
+LdapEvent	user	13	string	single
+LdapEvent	dn	14	string	single
+LdapEvent	filter	15	string	single
+LdapEvent	scope	16	string	single
+LdapEvent	oid	17	string	single
+LdapEvent	attributes	18	string	repeated
+LdapEvent	action	19	string	single
+LdapEvent	new_dn	20	string	single
+LdapEvent	request_value_size	21	int32	single
+LdapEvent	matched_rule_name	31	string	single
+LdapEvent	reserved	30
+LdapEvent	reserved	matched_rule_json
+RpcEvent	message_id	1	string	single
+RpcEvent	agent_id	2	string	single
+RpcEvent	agent_ip	3	string	single
+RpcEvent	timestamp	4	google.protobuf.Timestamp	single
+RpcEvent	event_type	5	string	single
+RpcEvent	protocol	11	string	single
+RpcEvent	endpoint	12	string	single
+RpcEvent	source_address	13	string	single
+RpcEvent	src_port	14	string	single
+RpcEvent	dest_address	15	string	single
+RpcEvent	rpc_service_uuid	17	string	single
+RpcEvent	operation_num	18	int32	single
+RpcEvent	client_name	19	string	single
+RpcEvent	authn_level	20	string	single
+RpcEvent	authn_svc	21	string	single
+RpcEvent	client_sid	22	string	single
+RpcEvent	function_name	23	string	single
+RpcEvent	action	30	string	single
+RpcEvent	level	31	string	single
+RpcEvent	matched_rule_name	32	string	single
+RpcEvent	reserved	10
+RpcEvent	reserved	16
+RpcEvent	reserved	24
+IngestSummary	accepted_count	1	int64	single
+IngestSummary	failed_count	2	int64	single
+CollectorMember	node_id	1	string	single
+CollectorMember	ip	2	string	single
+CollectorMember	grpc_port	3	int32	single
+ClusterMembersReply	members	1	purplex.collector.v1.CollectorMember	repeated

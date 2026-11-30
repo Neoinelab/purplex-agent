@@ -1,12 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Core 포트의 구현(규칙 공유 메모리, 변경 알림, 이벤트 파이프). 참조는 Core뿐입니다. 매핑된 메모리 접근과 P/Invoke에 unsafe를 허용합니다. -->
+  <!-- Core 포트의 구현(규칙 공유 메모리, 변경 알림, 이벤트 파이프, 포털, Collector gRPC). 참조는 Core뿐입니다. 매핑된 메모리 접근과 P/Invoke에 unsafe를 허용합니다. -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Purplex.Agent.Core\Purplex.Agent.Core.csproj" />
+  </ItemGroup>
+
+  <!-- COLL-001 BR-14·BR-15: Collector 규격 파일에서 빌드 때 클라이언트 코드만 만듭니다(생성 코드는 저장소에 넣지 않음, 네임스페이스 Purplex.Agent.Grpc). -->
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.Client" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+    <Protobuf Include="..\..\..\contracts\collector-grpc\purplex_collector_v1.proto" GrpcServices="Client" Link="Protos\purplex_collector_v1.proto" />
   </ItemGroup>
 
 </Project>

@@ -117,7 +117,7 @@ public sealed class EventTailFileTests : IDisposable
         producer.ProcessAvailable();
         var transport = new FakeEventTransport();
         using var stop = new CancellationTokenSource();
-        var run = new EventConsumer(queue, transport, _log).RunAsync(stop.Token);
+        var run = new EventConsumer(queue, transport, new EventConsumerReporting(_log, TimeProvider.System)).RunAsync(stop.Token);
         Assert.True(SpinWait.SpinUntil(() => transport.Received.Count >= count, TimeSpan.FromSeconds(10)));
         await stop.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));

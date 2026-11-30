@@ -3,7 +3,10 @@ using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Events;
 
-/// <summary>NDJSON 한 줄을 LDAP 이벤트로 읽는다. 읽는 흐름은 RPC와 공통이고 여기서는 LDAP 줄의 규칙만 가진다.</summary>
+/// <summary>
+/// NDJSON 한 줄을 LDAP 이벤트로 읽는다. 읽는 흐름은 RPC와 공통이고 여기서는 LDAP 줄의 규칙만 가진다.
+/// 예전 DLL이 보내는 MatchedRuleJson 키는 읽지 않는다. 그 줄을 버리면 재부팅 전까지 LDAP 이벤트를 모두 잃기 때문이다(COLL-001 BR-4).
+/// </summary>
 public sealed class LdapEventLineReader
 {
     private readonly EventLineParser<LdapEventEntry> _parser;
@@ -51,7 +54,6 @@ public sealed class LdapEventLineReader
             MatchedRuleName = fields.Text("MatchedRuleName"),
             Overrode = fields.Flag("Overrode"),
             RulesetHash = fields.Text("RulesetHash"),
-            MatchedRuleJson = fields.Text("MatchedRuleJson"),
             ExemptedRuleIndex = fields.Has("ExemptedRuleIndex") ? (int)fields.Number("ExemptedRuleIndex") : -1,
             ExemptedRuleName = fields.Text("ExemptedRuleName"),
             InputLimit = fields.Text("InputLimit"),

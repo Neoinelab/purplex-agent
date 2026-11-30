@@ -32,7 +32,6 @@ std::size_t expected_request_bytes(const RequestEvent& event) {
           &event.action,
           &event.new_dn,
           &event.matched_rule_name,
-          &event.matched_rule_json,
           &event.exempted_rule_name,
           &event.input_limit}) {
         total += text->size();
@@ -69,7 +68,6 @@ LineResult build_request_line(const RequestEvent& event) {
     } else {
         line.no_hash("RulesetHash");
     }
-    line.text("MatchedRuleJson", event.matched_rule_json);
     line.signed_number("ExemptedRuleIndex", event.exempted_rule_index);
     line.text("ExemptedRuleName", event.exempted_rule_name);
     line.text("InputLimit", event.input_limit);

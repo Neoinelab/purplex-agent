@@ -39,11 +39,17 @@ $script:ContractRules = @{
 	'test-report'        = @('purplex-hostkit-tests')
 	'portal-ws'          = @()  # 포털 메시지 예시는 C#만 읽고 씀. 포털 쪽 코드는 저장소 밖(PORTAL-001 4.2절)
 	'portal-rest'        = @()  # 포털 REST 응답 예시. 읽는 쪽은 C#(PORTAL-003 4.3절)
+	'collector-grpc'     = @()  # Collector gRPC 규격과 예시. 쓰는 쪽은 C#(Communication), 읽는 쪽 Collector는 저장소 밖(COLL-001 4.2절)
 }
 # Core.Tests 말고 fixture 를 읽는 C# 테스트가 더 있는 계약 종류. 포털 메시지는 Core(형식)와 Service(조립), Communication(REST) 테스트가 함께 읽습니다.
 $script:ContractExtraCsTests = @{
 	'portal-ws'   = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
 	'portal-rest' = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
+	'collector-grpc' = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
+}
+# fixture 가 바뀌면 컴파일까지 확인할 등급 프로젝트. Collector 루프백 시험(integration)이 proto 에서 만든 코드를 씁니다(COLL-001 BR-80).
+$script:ContractCsBuilds = @{
+	'collector-grpc' = @('purplex-agent/tests/Purplex.Agent.Integration.Tests')
 }
 $script:IgnoredPath = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
 $script:NativeSource = '^purplex-(rules|hostkit|ldap|rpc)/.+\.(cpp|cc|cxx|c|h|hpp|inl)$'
@@ -158,6 +164,7 @@ function Add-NativeTargets
 		$tests | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
 		[void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Core.Tests')
 		if ($script:ContractExtraCsTests.ContainsKey($Matches[1])) { $script:ContractExtraCsTests[$Matches[1]] | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
+		if ($script:ContractCsBuilds.ContainsKey($Matches[1])) { $script:ContractCsBuilds[$Matches[1]] | ForEach-Object { [void]$Sets.CsBuilds.Add($_) } }
 	}
 }
 

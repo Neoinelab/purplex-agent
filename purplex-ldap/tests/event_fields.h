@@ -96,7 +96,6 @@ inline purplex_ldap::RequestEvent request_from(const FieldMap& fields) {
     event.matched_rule_name = fields.at("MatchedRuleName");
     event.overrode = fields.at("Overrode") == "true";
     event.ruleset_hash = hash_from(fields.at("RulesetHash"));
-    event.matched_rule_json = fields.at("MatchedRuleJson");
     event.exempted_rule_index = std::stoll(fields.at("ExemptedRuleIndex"));
     event.exempted_rule_name = fields.at("ExemptedRuleName");
     event.input_limit = fields.at("InputLimit");

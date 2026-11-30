@@ -99,6 +99,62 @@ public sealed class LdapEventLineReaderTests
         }
     }
 
+    // Scenario: COLL-001/S-01 고친 이벤트 예시를 양쪽이 같게 만들고 읽는다
+    [Theory]
+    [Trait("Scenario", "COLL-001/S-01")]
+    [InlineData("search-blocked")]
+    [InlineData("add-allowed")]
+    [InlineData("modifydn")]
+    [InlineData("extended")]
+    [InlineData("escape")]
+    [InlineData("search-limit-exceeded")]
+    public void TryRead_SampleWithoutMatchedRuleJson_YieldsFieldsTsvAndKeepsNoRuleJsonSlot(string id)
+    {
+        var text = ContractSamples.ReadText($"ldap-event/{id}.jsonl");
+        var fields = ContractSamples.ReadText($"ldap-event/{id}.fields.tsv").Split('\n').Select(row => row.Split('\t', 2)).ToList();
+        var reader = new LdapEventLineReader(new ListAgentLog());
+
+        var read = reader.TryRead(Encoding.UTF8.GetBytes(text), out var entry);
+
+        Assert.True(read);
+        Assert.DoesNotContain("MatchedRuleJson", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(fields, field => field[0] == "MatchedRuleJson");
+        foreach (var field in fields)
+        {
+            Assert.Equal(Unescape(field[1]), Render(entry!, field[0]));
+        }
+
+        Assert.Null(typeof(LdapEventEntry).GetProperty("MatchedRuleJson"));
+    }
+
+    // Scenario: COLL-001/S-04 예전 DLL이 보낸 MatchedRuleJson 키가 있는 줄도 읽는다
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-04")]
+    public void TryRead_OldLineWithMatchedRuleJson_ReadsOtherValuesAndKeepsNoRuleJson()
+    {
+        const string hashKey = "\"RulesetHash\":\"a9ee143f9e6e3aaa\",";
+        const string oldKey = "\"MatchedRuleJson\":\"{\\\"name\\\":\\\"x\\\"}\",";
+        var original = ContractSamples.ReadText("ldap-event/search-blocked.jsonl");
+        var oldLine = original.Replace(hashKey, hashKey + oldKey, StringComparison.Ordinal);
+        var fields = ContractSamples.ReadText("ldap-event/search-blocked.fields.tsv").Split('\n').Select(row => row.Split('\t', 2));
+        var reader = new LdapEventLineReader(new ListAgentLog());
+
+        var read = reader.TryRead(Encoding.UTF8.GetBytes(oldLine), out var entry);
+
+        Assert.NotEqual(original, oldLine);
+        Assert.True(read);
+        Assert.Equal(0, reader.FailedCount);
+        foreach (var field in fields)
+        {
+            Assert.Equal(Unescape(field[1]), Render(entry!, field[0]));
+        }
+
+        var texts = typeof(LdapEventEntry).GetProperties()
+            .Where(property => property.PropertyType == typeof(string))
+            .Select(property => (string?)property.GetValue(entry));
+        Assert.DoesNotContain(texts, text => text is not null && text.Contains("\"name\"", StringComparison.Ordinal));
+    }
+
     // fields.tsv 문자열은 역슬래시 두 개, \n, \t, \u00xx만 풀어 읽는다(contracts/README.md). 앞에서부터 한 번에 풀어 겹침을 막는다.
     private static string Unescape(string value) => System.Text.RegularExpressions.Regex.Replace(
         value,
@@ -128,7 +184,6 @@ public sealed class LdapEventLineReaderTests
         "MatchedRuleName" => entry.MatchedRuleName,
         "Overrode" => entry.Overrode ? "true" : "false",
         "RulesetHash" => entry.RulesetHash,
-        "MatchedRuleJson" => entry.MatchedRuleJson,
         "ExemptedRuleIndex" => entry.ExemptedRuleIndex.ToString(CultureInfo.InvariantCulture),
         "ExemptedRuleName" => entry.ExemptedRuleName,
         "InputLimit" => entry.InputLimit,

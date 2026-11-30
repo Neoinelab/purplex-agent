@@ -4,9 +4,7 @@
 
 #include <memory>
 #include <string_view>
-#include <vector>
 
-#include "canonical_writer.h"
 #include "policy_model.h"
 #include "rule_model.h"
 
@@ -15,7 +13,6 @@ namespace purplex_rules {
 struct PolicySource {
     const RuleDocument& document;
     std::string_view canonical; // 다시 읽은 바이트이며 정규화된 문서 그 자체다.
-    const std::vector<TextSpan>& rule_spans;
 };
 
 std::unique_ptr<PurplexRulesPolicy> compile_policy(const PolicySource& source);

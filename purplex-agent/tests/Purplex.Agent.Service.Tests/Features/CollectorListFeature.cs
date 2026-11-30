@@ -11,6 +11,9 @@ public sealed class CollectorListFeature
     private const string Failed = "포털에서 Collector 목록을 받지 못했습니다: ";
     private const string Url = "https://mgmt-server:443/api/cluster/collectors/running";
 
+    // 다시 묻기를 끈 설정(COLL-001 BR-35). 한 번만 묻는 시나리오가 준비 조건으로 쓴다.
+    private static readonly Dictionary<string, string> NoRediscovery = new() { ["ClusterDiscoveryIntervalSec"] = "0" };
+
     private static IReadOnlyList<CollectorNode> NodesOf(LogRig rig) => rig.Rig.Get<RunningCollectors>().Nodes;
 
     // Scenario: PORTAL-003/S-50 요청은 GET에 Bearer 헤더를 싣고 5초 안에 답이 없으면 시간 초과로 실패한다
@@ -60,7 +63,7 @@ public sealed class CollectorListFeature
         var gate = new TaskCompletionSource();
         var body = ContractSamples.ReadText("portal-rest/collectors-running.portal.json");
         var plan = CollectorPlan.Ok(body) with { Gate = gate.Task };
-        using var rig = new LogRig(new LogRigOptions { Collector = plan });
+        using var rig = new LogRig(new LogRigOptions { Collector = plan, Settings = NoRediscovery });
         rig.Rig.Portal.Fallback = PortalPlan.Reject(503);
         // When
         await rig.Rig.StartAsync().WaitAsync(TimeSpan.FromSeconds(10));
@@ -79,7 +82,7 @@ public sealed class CollectorListFeature
     public async Task Start_CollectorListFails_ProtectionAndHeartbeatAreUnaffected()
     {
         // Given
-        using var rig = new LogRig(new LogRigOptions { Collector = CollectorPlan.Status(503) });
+        using var rig = new LogRig(new LogRigOptions { Collector = CollectorPlan.Status(503), Settings = NoRediscovery });
         // When
         await rig.StartConnectedAsync();
         Assert.True(rig.WaitForWarning(Failed + "HTTP 503"));

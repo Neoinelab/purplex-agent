@@ -19,6 +19,7 @@ public static class AgentSettingsFactory
 
         var interval = reader.IntAtLeast(SettingKeys.RuleCheckIntervalSec, defaults.RuleCheckIntervalSec, 1);
         var reconnectInitial = reader.IntInRange(SettingKeys.ReconnectInitialDelaySec, defaults.ReconnectInitialDelaySec, PortalSettingRanges.Seconds);
+        var grpcTls = reader.Boolean(SettingKeys.GrpcTls, defaults.GrpcTls);
 
         var settings = new AgentSettings
         {
@@ -53,6 +54,19 @@ public static class AgentSettingsFactory
             ReconnectInitialDelaySec = reconnectInitial,
             ReconnectMaxDelaySec = reader.ReconnectMax(defaults.ReconnectMaxDelaySec, reconnectInitial),
             LogDiskThresholdPercent = reader.IntInRange(SettingKeys.LogDiskThresholdPercent, defaults.LogDiskThresholdPercent, PortalSettingRanges.Percent),
+            LdapCollectorUrls = reader.FallbackUrls(SettingKeys.LdapCollectorUrls, grpcTls),
+            RpcCollectorUrls = reader.FallbackUrls(SettingKeys.RpcCollectorUrls, grpcTls),
+            ClusterDiscoveryIntervalSec = reader.IntUpTo(SettingKeys.ClusterDiscoveryIntervalSec, defaults.ClusterDiscoveryIntervalSec, CollectorSettingRanges.MaxDiscoverySeconds),
+            TopologyRefreshIntervalSec = reader.WholeNumberInRange(SettingKeys.TopologyRefreshIntervalSec, defaults.TopologyRefreshIntervalSec, CollectorSettingRanges.TopologySeconds),
+            GrpcOutputMode = reader.OutputMode(defaults.GrpcOutputMode),
+            GrpcStreamMaxMessages = reader.WholeNumberInRange(SettingKeys.GrpcStreamMaxMessages, defaults.GrpcStreamMaxMessages, CollectorSettingRanges.StreamMessages),
+            GrpcStreamMaxAgeMinutes = reader.WholeNumberInRange(SettingKeys.GrpcStreamMaxAgeMinutes, defaults.GrpcStreamMaxAgeMinutes, CollectorSettingRanges.StreamMinutes),
+            GrpcTls = grpcTls,
+            GrpcTlsCertPath = reader.OptionalFullPath(SettingKeys.GrpcTlsCertPath, defaults.GrpcTlsCertPath),
+            GrpcTlsKeyPath = reader.OptionalFullPath(SettingKeys.GrpcTlsKeyPath, defaults.GrpcTlsKeyPath),
+            GrpcTlsCaCertPath = reader.OptionalFullPath(SettingKeys.GrpcTlsCaCertPath, defaults.GrpcTlsCaCertPath),
+            GrpcInsecureSkipVerify = reader.Boolean(SettingKeys.GrpcInsecureSkipVerify, defaults.GrpcInsecureSkipVerify),
+            SentEventLogEnabled = reader.Boolean(SettingKeys.SentEventLogEnabled, defaults.SentEventLogEnabled),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

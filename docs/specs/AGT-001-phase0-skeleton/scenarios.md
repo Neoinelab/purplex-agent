@@ -560,6 +560,6 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
     Then 종료 코드는 0이고 마지막 줄은 "빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)"다
     And install/publish/에 purplex-agent.exe, appsettings.json, appsettings.Local.json, appsettings.Dev.json, appsettings.Production.json, purplex-rules.dll, purplex-ldap.dll, purplex-rpc.dll이 있고 *-tests.exe와 VC++ 런타임 DLL이 없다
     And dumpbin /dependents로 본 네이티브 DLL 3개의 가져오기에 VC++ 런타임 DLL이 없다
-    And dumpbin /exports로 본 purplex-ldap.dll·purplex-rpc.dll의 내보내기는 0개이고, purplex-rules.dll은 purplex_rules_로 시작하는 함수 37개를 내보낸다(Phase 0의 6개 + RULE-001 12개 + RULE-002 11개 + LDAP-001 8개, RULE-001 7절 1)
+    And dumpbin /exports로 본 purplex-ldap.dll·purplex-rpc.dll의 내보내기는 0개이고, purplex-rules.dll은 purplex_rules_로 시작하는 함수 36개를 내보낸다(Phase 0의 6개 + RULE-001 12개 + RULE-002 10개 + LDAP-001 8개, RULE-001 7절 1)
     And install\publish\purplex-agent.exe validate contracts\rules\ldap-empty.json의 종료 코드는 0이다
 ```

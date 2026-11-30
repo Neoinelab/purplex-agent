@@ -36,6 +36,7 @@ internal static class PortalLogWiring
         services.AddSingleton<CollectorListRequests>();
         services.AddSingleton<CollectorListReport>();
         services.AddSingleton<CollectorListTask>();
+        CollectorWiring.AddDiscovery(services, settings);
     }
 
     /// <summary>로그 다섯 메시지의 처리. 키는 메시지 종류이다.</summary>

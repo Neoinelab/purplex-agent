@@ -7,7 +7,7 @@
 스펙을 쓰고 관리하는 규칙은 다음과 같습니다.
 
 - 폴더: `docs/specs/<ID>-<slug>/` 안에 `spec.md`(무엇을 왜 만드는지)와 `scenarios.md`(Given/When/Then, 곧 준비·행동·결과로 적은 예)를 둡니다.
-- ID 접두어: 아래 일곱 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
+- ID 접두어: 아래 여덟 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
   - `RULE`: 규칙 코어 purplex-rules
   - `LDAP`: purplex-ldap
   - `RPC`: purplex-rpc
@@ -15,6 +15,7 @@
   - `INS`: 설치·MSI
   - `HAR`: 하네스(규칙을 기계가 먼저 확인하게 만든 장치)
   - `PORTAL`: 포털 통신(WebSocket·REST)
+  - `COLL`: Collector 전송과 이벤트 파이프라인(gRPC·WAL)
 - 상태: 스펙은 아래 순서로 상태가 바뀝니다.
 
   | 상태 | 뜻 |
@@ -51,3 +52,4 @@
 | [PORTAL-001](PORTAL-001-portal-connection/spec.md) | 포털 연결·인증·봉투 (Phase 5a: 설정 키 8개, DPAPI 토큰, wss 인증서 검증, 지터 재연결, 봉투·메시지 14종, register·heartbeat·health·종료 상태, 숫자 세기) | implemented | PRD FR-PORTAL-01~06·14, FR-PIPE-11, FR-HEALTH-02, D-46; `docs/operations.md` "포털 연결" |
 | [PORTAL-002](PORTAL-002-portal-rules/spec.md) | 포털 규칙 배포와 조회 (Phase 5b: push·pull, 응답 문구, DLL 보고 기다림과 되돌림, `dllUpdated`, 시작 때 REST 미리 받기) | implemented | PRD FR-PORTAL-07~10·12, FR-LDAP-09a; `docs/operations.md` "포털에서 규칙 배포와 조회" |
 | [PORTAL-003](PORTAL-003-portal-logs/spec.md) | 포털 로그 제어와 Collector 목록 (Phase 5c: 수준 바꾸기, 실시간 로그, 파일 목록·내려받기, Collector 목록 REST) | implemented | PRD FR-PORTAL-11·13, FR-LOG-01; `docs/operations.md` "포털에서 하는 로그 일" |
+| [COLL-001](COLL-001-collector-transport/spec.md) | Collector 전송 (Phase 6a: gRPC 규격 파일, 맞은 규칙 JSON 없애기, 라운드 로빈·다음 노드로 넘기기, mTLS, 목록 다시 묻기) | implemented | PRD FR-COLLECT-01~12; `contracts/collector-grpc/` |

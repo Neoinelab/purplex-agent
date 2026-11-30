@@ -40,12 +40,10 @@ struct NormalizeRequest {
 // 1 ~ 4단계와 6단계. 5단계와 6단계의 경고를 문서 순서로 합친다(BR-2).
 DocumentReport normalize_document(const NormalizeRequest& request);
 
-// 같은 정규화에 RULE-002 정책 컴파일러가 읽는 모델과 각 규칙 객체가 정규 바이트의
-// 어디에 있는지를 더한 것이다. 보고서가 거부이면 둘 다 비어 있다.
+// 같은 정규화에 RULE-002 정책 컴파일러가 읽는 모델을 더한 것이다. 보고서가 거부이면 모델은 비어 있다.
 struct NormalizedDocument {
     DocumentReport report;
     RuleDocument document;
-    std::vector<TextSpan> rule_spans;
 };
 
 NormalizedDocument normalize_keeping_model(const NormalizeRequest& request);

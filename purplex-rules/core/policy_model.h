@@ -19,7 +19,6 @@ namespace purplex_rules {
 
 struct RuleFacts {
     std::string name; // 이름이 없으면 "".
-    std::string json; // 정규화 문서의 규칙 객체(BR-6).
     bool audit = true;
     bool verbose = false;
 };

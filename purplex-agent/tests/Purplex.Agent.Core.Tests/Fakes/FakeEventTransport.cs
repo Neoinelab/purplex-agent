@@ -28,7 +28,7 @@ public sealed class FakeEventTransport : IEventTransport
 
     public void Unblock() => _gateOpen.TrySetResult();
 
-    public async Task<bool> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
+    public async Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
     {
         bool first;
         lock (_gate)
@@ -40,21 +40,21 @@ public sealed class FakeEventTransport : IEventTransport
 
         if (!first)
         {
-            return true;
+            return SendResult.Sent;
         }
 
         switch (OnFirstCall)
         {
             case FirstCallBehavior.ReturnFailure:
-                return false;
+                return SendResult.Retryable("가짜 실패");
             case FirstCallBehavior.Throw:
                 throw new InvalidOperationException("Fake 전송 예외");
             case FirstCallBehavior.BlockUntilUnblocked:
                 Blocked.Set();
                 await _gateOpen.Task;
-                return true;
+                return SendResult.Sent;
             default:
-                return true;
+                return SendResult.Sent;
         }
     }
 

@@ -736,6 +736,7 @@ Feature: 에이전트는 포털 REST로 실행 중인 Collector 목록을 묻는
   Scenario: 서비스 시작 때 WebSocket 연결을 기다리지 않고 Collector 목록을 한 번만 묻는다
     Given 메모리 모의 포털이 WebSocket 핸드셰이크를 늘 HTTP 503으로 거부하는 서비스 호스트
     And 메모리 REST 모의 포털이 contracts/portal-rest/collectors-running.portal.json으로 답한다
+    And 설정 ClusterDiscoveryIntervalSec가 0이다(다시 묻기를 끈 상태, COLL-001 BR-35)
     When 서비스가 시작하고 가짜 시계를 120초 옮긴다
     Then 메모리 REST 모의 포털이 받은 Collector 요청은 하나이다
     And 정보 L313이 남는다
@@ -746,6 +747,7 @@ Feature: 에이전트는 포털 REST로 실행 중인 Collector 목록을 묻는
   @PORTAL-003/S-54 @feature @csharp
   Scenario: Collector 목록을 받지 못해도 보호와 포털 연결과 상태 사유에 영향이 없다
     Given 메모리 REST 모의 포털이 Collector 요청에 HTTP 503으로 답하는 서비스 호스트
+    And 설정 ClusterDiscoveryIntervalSec가 0이다(다시 묻기를 끈 상태, COLL-001 BR-35)
     When 서비스가 시작하고 포털 WebSocket에 연결된다
     Then 서비스는 실행 중이다
     And LDAP·RPC 보호 시작 경로가 Collector 목록이 없을 때와 같은 결과로 진행된다
