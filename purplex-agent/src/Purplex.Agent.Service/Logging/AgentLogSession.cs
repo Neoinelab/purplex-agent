@@ -1,3 +1,5 @@
+using Purplex.Agent.Core.Portal.Logs;
+using Purplex.Agent.Core.Settings;
 using Serilog;
 using Serilog.Core;
 
@@ -9,17 +11,22 @@ public sealed class AgentLogSession : IDisposable
     private readonly Logger? _fileLogger;
     private readonly TextWriter _fallback;
 
-    private AgentLogSession(Logger? fileLogger, TextWriter fallback)
+    private AgentLogSession(Logger? fileLogger, TextWriter fallback, ILogLevelControl levelControl)
     {
         _fileLogger = fileLogger;
         _fallback = fallback;
+        LevelControl = levelControl;
     }
+
+    /// <summary>실행 중에 로그 수준을 바꾸는 입구(PORTAL-003 BR-12). 로그 파일이 없는 세션은 값만 든 대역이다.</summary>
+    public ILogLevelControl LevelControl { get; }
 
     public ILogger Logger => _fileLogger ?? Serilog.Core.Logger.None;
 
-    public static AgentLogSession ToFile(Logger fileLogger, TextWriter fallback) => new(fileLogger, fallback);
+    public static AgentLogSession ToFile(Logger fileLogger, TextWriter fallback, ILogLevelControl levelControl) =>
+        new(fileLogger, fallback, levelControl);
 
-    public static AgentLogSession Silent(TextWriter fallback) => new(null, fallback);
+    public static AgentLogSession Silent(TextWriter fallback) => new(null, fallback, new ValueLevelControl(AgentLogLevel.Information));
 
     /// <summary>설정 오류를 ERR로 남긴다. 로그 파일이 없으면 표준 오류에만 쓴다(BR-27).</summary>
     public void ReportSettingsErrors(IReadOnlyList<string> errors)

@@ -1,4 +1,6 @@
+using Purplex.Agent.Core.Portal.Rules;
 using Purplex.Agent.Core.Startup;
+using Purplex.Agent.Service.Portal.Rules;
 
 namespace Purplex.Agent.Service.Hosting;
 
@@ -13,12 +15,14 @@ public sealed class LdapProtectionRunner
 {
     private readonly StartPathSteps _steps;
     private readonly StartPathFailureReporter _failures;
+    private readonly RuleTurns _turns;
     private int _started;
 
-    public LdapProtectionRunner(StartPathSteps steps, StartPathFailureReporter failures)
+    public LdapProtectionRunner(StartPathSteps steps, StartPathFailureReporter failures, RuleTurns turns)
     {
         _steps = steps;
         _failures = failures;
+        _turns = turns;
     }
 
     /// <summary>안전 잠금을 통과해 파이프와 주기 처리를 시작했을 수 있는지. 멈출 때 정리할 일이 있는지 판단한다.</summary>
@@ -35,7 +39,9 @@ public sealed class LdapProtectionRunner
 
             Volatile.Write(ref _started, 1);
             var selection = _steps.Rules.Begin();
+            NoteStartup(selection);
             await _steps.Injection.RunAsync(selection, cancellationToken).ConfigureAwait(false);
+            _turns.Ldap.StartupDone();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -43,7 +49,21 @@ public sealed class LdapProtectionRunner
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            _turns.Ldap.StartupFailed(RuleStartFailure.PathError);
             _failures.Report(exception);
+        }
+    }
+
+    // 함수 위치를 구하지 못하면 문서를 만들 수 없어 첫 쓰기가 없다. 문서가 없는 다른 경우도 기다릴 첫 쓰기가 없다(PORTAL-002 BR-20).
+    private void NoteStartup(Purplex.Agent.Core.Rules.StartupRuleSelection selection)
+    {
+        if (selection.OffsetsUnavailable)
+        {
+            _turns.Ldap.StartupFailed(RuleStartFailure.OffsetsUnavailable);
+        }
+        else if (selection.Document is null)
+        {
+            _turns.Ldap.StartupDone();
         }
     }
 }

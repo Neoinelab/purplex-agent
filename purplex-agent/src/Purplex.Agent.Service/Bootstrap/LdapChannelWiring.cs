@@ -21,7 +21,7 @@ namespace Purplex.Agent.Service.Bootstrap;
 /// </summary>
 public static class LdapChannelWiring
 {
-    private const string HistoryFileName = "rule-apply-history.json";
+    internal const string HistoryFileName = "rule-apply-history.json";
     private const string RecentEventsFileName = "recent-events.jsonl";
     private const int ManagementBufferCapacity = 1024;
 

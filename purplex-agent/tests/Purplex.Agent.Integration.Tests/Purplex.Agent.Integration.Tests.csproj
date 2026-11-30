@@ -28,8 +28,11 @@
   <ItemGroup>
     <Compile Include="..\Purplex.Agent.Core.Tests\Contracts\ContractSamples.cs" Link="Linked\ContractSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\TempFolder.cs" Link="Linked\TempFolder.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\PortalLogs\LogSamples.cs" Link="Linked\LogSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\RpcEvents.cs" Link="Linked\RpcEvents.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ListAgentLog.cs" Link="Linked\ListAgentLog.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Portal\PortalSamples.cs" Link="Linked\PortalSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Portal\Rules\PortalRuleSamples.cs" Link="Linked\PortalRuleSamples.cs" />
   </ItemGroup>
 
   <ItemGroup>

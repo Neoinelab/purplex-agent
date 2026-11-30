@@ -1,0 +1,1 @@
+{"messageType":"ldap_config_push","data":{"document":"{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcRuleSet\",\"rules\":[]}"}}

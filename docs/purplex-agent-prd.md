@@ -653,34 +653,34 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PORTAL-01 | 에이전트는 `ServerPortalUrl` + `WebSocketPath`(기본 `/ws/agent`)로 만든 주소에 WebSocket으로 연결합니다. 이때 `http://`는 `ws://`로, `https://`는 `wss://`로 바꿉니다. 연결되면 바로 `register`를 보냅니다. 연결이 끊기면 **1초 → 2초 → 4초 … 최대 60초** 간격으로(대기 시간을 두 배씩 늘리는 지수 백오프) **횟수 제한 없이** 다시 연결합니다. | M |
-| FR-PORTAL-02 | 메시지의 바깥 형식(봉투)을 정합니다. 에이전트가 포털로 보낼 때는 `{messageType, agentId, agentIp, payload}`이고, 포털이 에이전트로 보낼 때는 `{messageType, data}`입니다. 포털 메시지에 data가 없으면 메시지 전체를 data로 봅니다. **응답은 요청과 같은 messageType**으로 보냅니다(`_response` 같은 접미사를 붙이지 않습니다). payload 안에 messageType을 또 넣지 않습니다. | M |
-| FR-PORTAL-03 | 포털 인증에는 고정 토큰을 씁니다. 설치 프로그램이 이 토큰을 Windows DPAPI(이 컴퓨터에서만 풀 수 있는 암호화)로 암호화해 숨김 파일(`<ProgramData>\.portal-token`)에 저장합니다. 이 파일에는 SYSTEM과 관리자만 접근할 수 있습니다. 에이전트는 시작할 때 파일을 한 번 읽어, WebSocket과 포털 REST 호출에 `Authorization: Bearer <토큰>` 헤더로 붙입니다. Collector 통신에는 이 토큰을 쓰지 않습니다. **토큰 값은 어떤 로그에도 남기지 않습니다.** 파일이 없으면 에이전트는 경고를 한 번 남기고 그대로 시작하며, 포털이 401(인증 실패)로 거부합니다. | M |
+| FR-PORTAL-01 | 에이전트는 `ServerPortalUrl` + `WebSocketPath`(기본 `/ws/agent`)로 만든 주소에 WebSocket으로 연결합니다. 이때 `http://`는 `ws://`로, `https://`는 `wss://`로 바꿉니다. 연결되면 바로 `register`를 보냅니다. 연결이 끊기면 **1초 → 2초 → 4초 … 최대 60초** 간격으로(대기 시간을 두 배씩 늘리는 지수 백오프) **횟수 제한 없이** 다시 연결합니다. 에이전트 여러 대가 포털이 되살아나는 순간 한꺼번에 다시 연결하지 않도록, 매번 대기 시간에 **±50% 무작위 폭**을 둡니다(기준 대기 시간 × 0.5~1.5배, D-46). 연결에 성공하면 기준 대기 시간을 1초로 되돌립니다. 연결 성공은 핸드셰이크(연결 시작 때 주고받는 인사)에 포털이 101로 답한 것입니다. 핸드셰이크는 30초 안에 끝나야 하고, 메시지 하나를 보내는 데는 10초 제한이 있습니다. 받은 메시지 하나는 10MB(10,485,760바이트)까지이며 넘으면 Close(코드 1009)를 보내고 끊김으로 봅니다. Close 프레임을 받거나 받기·보내기 오류가 나도 끊김입니다(PORTAL-001 BR-17~BR-24, BR-33, BR-38). | M |
+| FR-PORTAL-02 | 메시지의 바깥 형식(봉투)을 정합니다. 에이전트가 포털로 보낼 때는 `{messageType, agentId, agentIp, payload}`이고, 포털이 에이전트로 보낼 때는 `{messageType, data}`입니다. 포털 메시지에 data가 없으면 메시지 전체를 data로 봅니다. **응답은 요청과 같은 messageType**으로 보냅니다(`_response` 같은 접미사를 붙이지 않습니다). payload 안에 messageType을 또 넣지 않습니다. 에이전트는 키 `messageType`과 그 값을 대소문자까지 그대로 비교하고, `type` 같은 다른 키는 보지 않습니다. 보내는 JSON은 공백이 없고, ASCII가 아닌 글자와 `<`, `>`, `&`, `'`, `+`, 역따옴표는 `\uXXXX`로 적습니다(PORTAL-001 BR-27·BR-30). | M |
+| FR-PORTAL-03 | 포털 인증에는 고정 토큰을 씁니다. 설치 프로그램이 이 토큰을 Windows DPAPI(이 컴퓨터에서만 풀 수 있는 암호화)로 암호화해 숨김 파일(`<ProgramData>\.portal-token`)에 저장합니다. 이 파일에는 SYSTEM과 관리자만 접근할 수 있습니다. 에이전트는 시작할 때 파일을 한 번 읽어, WebSocket과 포털 REST 호출에 `Authorization: Bearer <토큰>` 헤더로 붙입니다. Collector 통신에는 이 토큰을 쓰지 않습니다. **토큰 값은 어떤 로그에도 남기지 않습니다.** 파일이 없거나, 읽지 못하거나, 풀지 못하거나, 토큰 형식이 아니어도 에이전트는 경고(없을 때) 또는 오류 로그를 한 번 남기고 헤더 없이 그대로 시작하며, 포털이 401(인증 실패)로 거부합니다. DPAPI는 컴퓨터 범위(`CRYPTPROTECT_LOCAL_MACHINE`)이고 보조 엔트로피는 `Purplex.Agent.PortalToken.v1`의 UTF-8 바이트입니다. 파일은 서비스 모드에서만 읽습니다(PORTAL-001 BR-5~BR-8, BR-60). | M |
 
 #### 메시지 목록
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PORTAL-04 | 지원하는 messageType은 다음과 같습니다: `register`(에이전트→포털, `{status:"running", startedAt}`), `unregister`(제거할 때만 보냄, 빈 payload), `heartbeat`(주기적으로 보냄), `health`, `log_level_change`, `ldap_config_push`, `ldap_config_pull`, `rpc_config_push`, `rpc_config_pull`, `log_runtime`, `log_runtime_stop`, `log_file_list`, `log_file_download`. 모르는 타입은 경고 로그만 남기고 무시합니다(응답하지 않습니다). 기존 제품의 옛 이름(`health_request`, `rule_config_pull`, `config_pull`, `config_request`, `log_download`)을 계속 받을지는 포털 호환에 따라 정합니다 **[결정 필요]**. | M |
-| FR-PORTAL-05 | `heartbeat`(에이전트가 살아 있음을 알리는 생존 신호)의 payload는 `{status, startedAt, message, eventsPerSecond, eventsPerMinute, eventsPerHour, acceptedPerDay, failedCount, pendingQueueCount}`입니다. message는 status가 fail/off일 때만 채웁니다. 모든 유실은 최근 24시간의 `failedCount` 하나로 보고합니다. 전송 간격은 `HeartbeatIntervalSec`(기본 30초)입니다. | M |
-| FR-PORTAL-06 | `health` 응답의 payload는 heartbeat 필드에 `cpuUsage, diskUsage, memoryUsage`와 `header{success, message}`를 더한 것입니다. | M |
+| FR-PORTAL-04 | 지원하는 messageType은 다음과 같습니다: `register`(에이전트→포털, `{status:"running", startedAt}`), `unregister`(제거할 때만 보냄, 빈 payload), `heartbeat`(주기적으로 보냄), `health`, `log_level_change`, `ldap_config_push`, `ldap_config_pull`, `rpc_config_push`, `rpc_config_pull`, `log_runtime`, `log_runtime_stop`, `log_file_list`, `log_file_download`. 모르는 타입은 경고 로그만 남기고 무시합니다(응답하지 않습니다). 포털이 쓰는 이름은 이 목록과 `log_runtime_appended`(에이전트→포털, 실시간 로그 추가분)가 전부입니다. 기존 제품의 옛 이름(`health_request`, `rule_config_pull`, `config_pull`, `config_request`, `log_download`)과 `event_failure`는 받지도 보내지도 않습니다(D-46).. | M |
+| FR-PORTAL-05 | `heartbeat`(에이전트가 살아 있음을 알리는 생존 신호)의 payload는 `{status, startedAt, message, eventsPerSecond, eventsPerMinute, eventsPerHour, acceptedPerDay, failedCount, pendingQueueCount}`입니다. message는 status가 fail/off일 때만 채웁니다. 모든 유실은 최근 24시간의 `failedCount` 하나로 보고합니다. 전송 간격은 `HeartbeatIntervalSec`(기본 30초)입니다. 필드는 이 순서로 보냅니다. `startedAt`은 서비스를 시작한 시각(UTC, `yyyy-MM-ddTHH:mm:ssZ`)이며 `register`·`health`도 같은 값을 씁니다. 서비스가 멈출 때 보내는 종료 heartbeat는 `status`가 `off`, `message`가 `graceful shutdown`입니다. 다섯 숫자는 1초마다 읽은 누적 수로 셉니다: `eventsPerSecond`(최근 1초), `eventsPerMinute`(60초), `eventsPerHour`(3,600초), `acceptedPerDay`·`failedCount`(최근 24시간). 유실은 수신 버퍼 가득 참, 읽지 못한 줄, 초당 처리 상한 초과, 메모리 큐 가득 참, 전송 창구 실패 다섯 가지의 합입니다. 원본의 `droppedCount`는 보내지 않습니다. 포털에 연결돼 있지 않은 차례는 건너뛰고 나중에 몰아 보내지 않습니다(PORTAL-001 BR-43~BR-45, BR-47, BR-50~BR-53). | M |
+| FR-PORTAL-06 | `health` 응답의 payload는 heartbeat 필드에 `cpuUsage, diskUsage, memoryUsage`와 `header{success, message}`를 더한 것입니다. 필드는 이 순서입니다: `header`, `status`, `message`, 다섯 숫자, `pendingQueueCount`, `cpuUsage`, `diskUsage`, `memoryUsage`, `startedAt`. 세 사용률은 0~100이고 소수 둘째 자리까지 적습니다(셋째 자리에서 반올림). 에이전트 프로세스의 CPU 시간 비율, `<ProgramData>` 드라이브 사용률, 프로세스 작업 집합 대비 전체 메모리 비율이며, 구하지 못하면 0입니다(PORTAL-001 BR-46·BR-48). | M |
 
 #### 규칙 받기/보내기
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PORTAL-07 | `ldap_config_push` / `rpc_config_push`의 data는 `{document: "<JSON 문서 전체를 담은 문자열>"}`입니다. 에이전트는 다음 순서로 처리합니다: JSON 읽기 → `kind` 확인(`LdapRuleSet` / `RpcRuleSet`) → 검증·정규화(5.3절) → 한 번에 통째로 저장 → 공유 메모리에 쓰고 변경 알림 이벤트 켜기(LDAP·RPC 모두) → (RPC면) Windows 내장 필터 재적용. 응답은 `{header{success, message}, validation_errors?}`입니다. 규칙이 실제로 적용되었는지는 DLL의 `config_updated` 보고로 확인합니다(FR-RULE-32). DLL이 거부하거나 시간 안에 보고가 없으면 FR-RULE-32a대로 되돌립니다. | M |
-| FR-PORTAL-08 | 배포 실패 응답의 메시지는 원인별로 다르게 씁니다. 원인은 다음과 같습니다: 해당 보호가 꺼짐(`ProtectionMode`), JSON 문법 오류(위치 포함), `kind`/`apiVersion` 불일치, 검증 실패(+`validation_errors`), 파일 쓰기 실패, 공유 메모리 쓰기 실패, (RPC) Windows 내장 필터 등록 실패, DLL이 거부함(`config_rejected`), LDAP DLL 보고 시간 초과. 거부와 시간 초과는 다른 원인으로 적습니다. 규칙 파일을 되돌렸으면 되돌린 사실을 메시지에 밝힙니다(FR-RULE-32a). | M |
-| FR-PORTAL-09 | `ldap_config_pull` / `rpc_config_pull`의 응답은 `{header, document, version, updatedAt}`입니다. `document`는 **지금 디스크에 있는 규칙 JSON 파일 내용 그대로**입니다(DLL 상태가 아닙니다). `version`/`updatedAt`은 그 문서를 정규화해서 얻은 `metadata` 값을 편의상 함께 싣는 것입니다. `version`이 없으면 null이고, `updatedAt`이 없으면 FR-RULE-18대로 파일 수정 시각을 씁니다. LDAP·RPC 응답에는 `dllUpdated`도 더합니다. 이 값은 DLL이 이 문서를 실제로 적용했는지를 나타냅니다. DLL의 `config_updated` 보고로 판단하며, 배포 직후 반영되기 전에는 false일 수 있습니다. | M |
+| FR-PORTAL-07 | `ldap_config_push` / `rpc_config_push`의 data는 `{document: "<JSON 문서 전체를 담은 문자열>"}`입니다. 에이전트는 다음 순서로 처리합니다: JSON 읽기 → `kind` 확인(`LdapRuleSet` / `RpcRuleSet`) → 검증·정규화(5.3절) → 한 번에 통째로 저장 → 공유 메모리에 쓰고 변경 알림 이벤트 켜기(LDAP·RPC 모두) → (RPC면) Windows 내장 필터 재적용. 응답은 `{header{success, message}, validation_errors?}`입니다. 규칙이 실제로 적용되었는지는 DLL의 `config_updated` 보고로 확인합니다(FR-RULE-32). DLL이 거부하거나 시간 안에 보고가 없으면 FR-RULE-32a대로 되돌립니다. 처리 앞에서 그 종류의 보호 상태를 먼저 확인하고, 종류마다 배포를 한 번에 하나씩 차례로 처리합니다(차례를 60초 안에 얻지 못하면 실패 응답). LDAP은 DLL의 적용 보고나 시간 초과(`LdapRuleApplyTimeoutSec`)까지 기다려 응답하되, DLL이 연결돼 있지 않으면 기다리지 않고 바로 성공으로 답합니다. RPC는 DLL 보고를 기다리지 않습니다. 공유 메모리 쓰기에 실패하면 방금 저장한 규칙 파일을 `.bak`으로 되돌립니다. 문서에 `metadata.updatedAt`이 없으면 받은 시각을 쓰고 파일 수정 시각을 그 값으로 맞춥니다(PORTAL-002 BR-3~BR-19). | M |
+| FR-PORTAL-08 | 배포 실패 응답의 메시지는 원인별로 다르게 씁니다. 원인은 다음과 같습니다: 해당 보호가 꺼짐(`ProtectionMode`), JSON 문법 오류(위치 포함), `kind`/`apiVersion` 불일치, 검증 실패(+`validation_errors`), 파일 쓰기 실패, 공유 메모리 쓰기 실패, (RPC) Windows 내장 필터 등록 실패, DLL이 거부함(`config_rejected`), LDAP DLL 보고 시간 초과. 거부와 시간 초과는 다른 원인으로 적습니다. 규칙 파일을 되돌렸으면 되돌린 사실을 메시지에 밝힙니다(FR-RULE-32a). 응답 문구는 PORTAL-002 4.3절 표가 정합니다. 문법 오류와 종류 오류에도 `validation_errors`를 싣습니다. `document` 키가 없거나 문자열이 아닌 경우, 차례를 기다리다 60초가 지난 경우, 예상하지 못한 예외도 각각 실패 응답을 보냅니다(PORTAL-002 BR-2, BR-11, BR-21). | M |
+| FR-PORTAL-09 | `ldap_config_pull` / `rpc_config_pull`의 응답은 `{header, document, version, updatedAt}`입니다. `document`는 **지금 디스크에 있는 규칙 JSON 파일 내용 그대로**입니다(DLL 상태가 아닙니다). `version`/`updatedAt`은 그 문서를 정규화해서 얻은 `metadata` 값을 편의상 함께 싣는 것입니다. `version`이 없으면 null이고, `updatedAt`이 없으면 FR-RULE-18대로 파일 수정 시각을 씁니다. LDAP·RPC 응답에는 `dllUpdated`도 더합니다. 이 값은 DLL이 이 문서를 실제로 적용했는지를 나타냅니다. DLL의 `config_updated` 보고로 판단하며, 배포 직후 반영되기 전에는 false일 수 있습니다. 파일 앞의 BOM(문서 맨 앞의 보이지 않는 표시)은 빼고 읽고, 파일이 없거나 읽지 못하거나 검증에 실패하는 경우의 응답은 PORTAL-002 BR-32가 정합니다. RPC의 `dllUpdated`는 PORTAL-002 BR-34의 세 조건을 모두 만족할 때만 true입니다. 보호가 꺼진 종류의 조회는 거부합니다(PORTAL-002 BR-31~BR-34). | M |
 | FR-PORTAL-10 | 포털이 보내는 JSON도 5.3절의 엄격한 검증을 받습니다. 포털은 저장 단계에서 같은 규칙(조건 없는 allow 거부, 값 형식)을 먼저 검사해서, 잘못된 규칙이 배포까지 가지 않게 하는 것이 바람직합니다(포털 요구사항). | S |
 
 #### 로그 제어와 REST 호출
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-PORTAL-11 | 로그를 제어하는 메시지는 다음과 같습니다: `log_level_change`(실행 중 로그 수준 변경), `log_runtime`(최근 로그 줄을 돌려주고 실시간 전송 시작. 이후 새 줄은 `log_runtime_appended`로 보냄), `log_runtime_stop`, `log_file_list`(로그 파일 목록), `log_file_download`(파일 전송. 나눠 보낼 수 있음). 모두 `header{success, message}`로 응답합니다. | M |
-| FR-PORTAL-12 | 에이전트는 시작할 때 REST(일반 HTTP 요청)로 LDAP 규칙을 미리 받습니다. 요청은 `GET <포털>/api/rule/config/export?agent_id=<id>&kind=LdapRuleSet`이고, 응답 본문은 JSON(`Content-Type: application/json`)입니다. 받은 문서는 push와 같은 검증을 거칩니다. 요청이 실패하면 5초 간격으로 3번 재시도한 뒤 디스크의 `ldap-rules.json`으로 진행합니다. 검증에 실패한 문서는 거부하고 디스크 규칙을 유지합니다. RPC 규칙도 같은 방식으로 받을지는 **[결정 필요]**입니다(기존 제품은 LDAP만 미리 받습니다). | M |
-| FR-PORTAL-13 | Collector 서버 목록은 `GET <포털>/api/cluster/collectors/running`으로 조회합니다. 이 호출은 **포털 TLS 설정**(`PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath`)을 따릅니다(Collector용 gRPC TLS 설정과 다릅니다). 실행 중(RUNNING)인 노드가 없거나 상태 값이 빠져 있으면 경고를 남깁니다. | M |
+| FR-PORTAL-11 | 로그를 제어하는 메시지는 다음과 같습니다: `log_level_change`(실행 중 로그 수준 변경), `log_runtime`(최근 로그 줄을 돌려주고 실시간 전송 시작. 이후 새 줄은 `log_runtime_appended`로 보냄), `log_runtime_stop`, `log_file_list`(로그 파일 목록), `log_file_download`(파일 전송. 나눠 보낼 수 있음). 모두 `header{success, message}`로 응답합니다. 요청 필드는 `log_level_change`의 `level`, `log_runtime`의 `lines`(1~5000), `log_file_download`의 `fileName`입니다. 실시간 전송은 2초마다 새 줄을 찾아 한 번에 100줄까지 보내고(넘는 줄은 버림), `log_runtime_stop`·연결 끊김·서비스 멈춤에서 멈춥니다. 파일 내려받기는 로그 폴더의 로그 파일만 허용하고 보낼 바이트는 10MB까지입니다. 1,572,864바이트씩 잘라 Base64로 싣고 `chunkIndex`는 0부터, `totalChunks`는 올림으로 셉니다. `DEBUG`로 바꾸려 할 때 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상이면 거부합니다(PORTAL-003 BR-8~BR-43). | M |
+| FR-PORTAL-12 | 에이전트는 시작할 때 REST(일반 HTTP 요청)로 LDAP 규칙을 미리 받습니다. RPC 규칙도 같은 방식으로 받습니다(`kind=RpcRuleSet`, D-46). 요청은 `GET <포털>/api/rule/config/export?agent_id=<id>&kind=LdapRuleSet`(RPC는 `kind=RpcRuleSet`)이고, 응답 본문은 JSON(`Content-Type: application/json`)입니다. 받은 문서는 push와 같은 검증을 거칩니다. 요청이 실패하면 처음 시도를 포함해 모두 3번, 5초 간격으로 시도하고(시도마다 10초 제한, 본문은 1MB까지, 본문이 상한을 넘으면 다시 시도하지 않음) 그래도 실패하면 디스크의 그 종류 규칙 파일로 진행합니다. 검증에 실패한 문서는 거부하고 디스크 규칙을 유지합니다. 두 종류는 따로 받고, 한쪽이 실패해도 다른 쪽은 계속 진행합니다(기존 제품은 LDAP만 미리 받았습니다). 받은 문서가 디스크 파일과 바이트까지 같으면 다시 쓰지 않고, 보호가 꺼진 종류는 받지 않습니다. 두 종류를 모두 받은 뒤에 WebSocket 연결을 시작합니다(PORTAL-002 BR-35~BR-45). | M |
+| FR-PORTAL-13 | Collector 서버 목록은 `GET <포털>/api/cluster/collectors/running`으로 조회합니다. 이 호출은 **포털 TLS 설정**(`PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath`)을 따릅니다(Collector용 gRPC TLS 설정과 다릅니다). 실행 중(RUNNING)인 노드가 없거나 상태 값이 빠져 있으면 경고를 남깁니다. 요청은 5초 안에 끝나야 하고 응답 본문은 1MB까지입니다. 서비스 모드에서 포털 연결을 시작한 직후 배경에서 한 번만 묻고(다시 묻기는 Phase 6), 실패해도 보호·포털 연결·상태에는 영향이 없습니다(PORTAL-003 BR-44~BR-53). | M |
 | FR-PORTAL-14 | 상태 보고(HealthInfo)에 필드를 더할 때는 "포털은 모르는 필드를 무시한다"고 가정합니다. 필드 이름, 실패 사유 문구, 순서는 한 번 정하면 바꾸지 않습니다(포털 화면이 그대로 보여 주기 때문입니다). | M |
 
 ### 5.5 Collector로 이벤트 보내기 (FR-COLLECT)
@@ -753,7 +753,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FR-PIPE-08 | WAL 레코드 하나의 상한은 `FasterLogMaxRecordBytes`(500바이트)입니다. 에이전트는 큰 이벤트(2,000자 넘는 검색 조건 등)를 여러 레코드로 나눠 쓰고, 읽을 때 합칩니다. 나눠 쓰는 도중의 레코드를 유실로 처리하면 안 됩니다. | M |
 | FR-PIPE-09 | 에이전트는 WAL에 아직 못 보낸 레코드가 `FasterLogFailurePendingThreshold`(10,000)를 넘으면 상태를 fail로 바꾸고 사유 `agent-fail: unconsumed WAL records N exceed T`를 보고합니다. 레코드 수가 그 아래로 내려가면 자동으로 running으로 돌아옵니다. | M |
 | FR-PIPE-10 | 디스크를 보호하는 규칙입니다. 에이전트는 쓰고 난 뒤의 사용률이 `MaxDiskUsagePercent`(95%)에 이를 것 같으면 새 WAL 쓰기를 막습니다. 이 상태에서 Collector까지 꺼져 있으면 3번 확인한 뒤 실패로 세고 Critical 로그를 남깁니다. | M |
-| FR-PIPE-11 | 에이전트는 정상 종료 때 메모리 큐에 남은 이벤트를 WAL로 옮기고, 정해진 시간 안에 포털에 종료 상태를 보냅니다. 재시작하면 큐가 이어집니다. Phase 2에서는 종료할 때 메모리 큐에 남은 이벤트를 버립니다. 큐를 WAL로 옮기는 일은 Phase 6, 종료 상태를 포털에 보내는 일은 Phase 5에서 합니다(D-41). | M |
+| FR-PIPE-11 | 에이전트는 정상 종료 때 메모리 큐에 남은 이벤트를 WAL로 옮기고, 정해진 시간 안에 포털에 종료 상태를 보냅니다. 재시작하면 큐가 이어집니다. Phase 2에서는 종료할 때 메모리 큐에 남은 이벤트를 버립니다. 큐를 WAL로 옮기는 일은 Phase 6, 종료 상태를 포털에 보내는 일은 Phase 5에서 합니다(D-41). 포털 종료는 보호 경로보다 먼저 합니다: 종료 heartbeat는 5,000ms, Close 프레임은 2,000ms 안에 끝내고, 연결이 없으면 새로 연결하지 않고 보내지 않습니다(PORTAL-001 BR-55~BR-57). | M |
 | FR-PIPE-12 | 에이전트는 최근 LDAP 이벤트를 `recent-events.jsonl`에 남깁니다. 2,000줄쯤 되면 최근 1,000줄만 유지합니다. | S |
 | FR-PIPE-13 | `WriteToEventLog`(기본 false)를 켜면 에이전트는 경고 이상의 로그를 Windows Application 이벤트 로그에도 기록합니다. 이 출력은 Phase 6에서 만듭니다(D-41). | S |
 
@@ -764,7 +764,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-HEALTH-01 | 에이전트는 `HealthCheckIntervalSec`(30초)마다 상태를 수집해 판정합니다. 실패 사유가 하나라도 있으면 `fail`이고, 없으면 `running`입니다. 사유가 여러 개면 `; `로 이어 붙입니다. | M |
-| FR-HEALTH-02 | 실패 사유 문구와 순서는 다음과 같습니다: `AD server down: LSASS process not found` / `AD server down: port 445 unreachable` / `DLL not injected into LSASS`(뒤에 `: <원인>`이 붙을 수 있음) / `LDAP rules file invalid: …` / `LDAP rules not applied by hook: …` / `RPC rules file invalid: …` / `RPC rules not applied by hook: …` / `RPC platform filters not applied: …` / `RPC platform filters partially applied: …`(Windows 내장 필터, RPC-005 BR-41) / `Collector disconnected after 3 consecutive attempts: <채널>[ - <오류>]` / `Collector disconnected: WebSocket` / `LDAP queue failure: …` / `RPC queue failure: …` / `agent-fail: unconsumed WAL records N exceed T` / `[RPC ]Queue full 상태로 데이터 전송 불가` / `RPC injection status unknown: …` / `RPC protection not injected: …`. | M |
+| FR-HEALTH-02 | 실패 사유 문구와 순서는 다음과 같습니다: `AD server down: LSASS process not found` / `AD server down: port 445 unreachable` / `DLL not injected into LSASS`(뒤에 `: <원인>`이 붙을 수 있음) / `LDAP rules file invalid: …` / `LDAP rules not applied by hook: …` / `RPC rules file invalid: …` / `RPC rules not applied by hook: …` / `RPC platform filters not applied: …` / `RPC platform filters partially applied: …`(Windows 내장 필터, RPC-005 BR-41) / `Collector disconnected after 3 consecutive attempts: <채널>[ - <오류>]` / `Collector disconnected: WebSocket`(포털 WebSocket 연결이 실패하거나 끊긴 동안 켜지는 사유, 글자는 이름 그대로) / `LDAP queue failure: …` / `RPC queue failure: …` / `agent-fail: unconsumed WAL records N exceed T` / `[RPC ]Queue full 상태로 데이터 전송 불가` / `RPC injection status unknown: …` / `RPC protection not injected: …`. | M |
 | FR-HEALTH-03 | 상태 정보(HealthInfo)의 필드는 다음과 같습니다: 대기 큐 수, 큐 크기(MB), 활성 규칙 수, 규칙 버전, 메모리·CPU·디스크 사용률, 디버그 모드 여부, 초/분/시간당 이벤트 수, 허용/차단 수, 총 처리 수, 하루 수락 수, 실패 수(최근 24시간을 1시간 단위로 세며 재시작하면 0), 마지막 규칙 배포 시각, 마지막 이벤트 시각, 상태, 상태 메시지, 에이전트 ID, 시각, 가동 시간, DLL 주입 여부, gRPC 연결 여부, 포털 연결 여부, RPC 주입된/빠진 프로세스 수. | M |
 | FR-HEALTH-04 | RPC 처리 건수는 처리량 제한을 통과한 이벤트만 셉니다(LDAP과 같은 시점). | M |
 | FR-HEALTH-05 | 에이전트는 Prometheus(널리 쓰이는 모니터링 도구)가 읽을 수 있는 HTTP 주소를 엽니다. 포트는 `MetricsPort`이고, Local/Dev 프로필은 9101, Production은 0입니다(0은 끔). 지표는 `purplex_ldap_queue_pending`, `purplex_ldap_queue_size_mb`, `purplex_ldap_queue_write_errors_total`, `purplex_rpc_queue_pending`입니다. 이 기능은 핵심 처리에 영향을 주지 않습니다. | S |
@@ -776,7 +776,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-LOG-01 | 에이전트는 주 로그를 날짜별 파일(`LogPath`, 예 `agent-20261102.log`)로 남깁니다(Serilog 라이브러리 사용). 수준은 `LogLevel`(Debug/Information/Warning/Error)이며, 포털의 `log_level_change`로 실행 중에 바꿀 수 있습니다. | M |
+| FR-LOG-01 | 에이전트는 주 로그를 날짜별 파일(`LogPath`, 예 `agent-20261102.log`)로 남깁니다(Serilog 라이브러리 사용). 수준은 `LogLevel`(Debug/Information/Warning/Error)이며, 포털의 `log_level_change`로 실행 중에 바꿀 수 있습니다. 바꾼 수준은 메모리에만 있어 서비스를 다시 시작하면 설정 값으로 돌아가고, 프레임워크 범주 규칙은 그대로 유지합니다. `DEBUG`는 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상이면 거부합니다(PORTAL-003 BR-12~BR-17). | M |
 | FR-LOG-02 | 에이전트는 로그를 보관하고 정리합니다. `LogRetentionDays`(30일)가 지나면 삭제하고, `LogCompressAfterDays`(7일)가 지나면 gzip으로 압축합니다. 로그 드라이브의 사용률이 `LogDiskThresholdPercent`(95%)에 이르면 압축과 삭제를 더 적극적으로 하고, 삭제 뒤 사용률을 다시 확인합니다. | M |
 | FR-LOG-03 | DLL은 LDAP 후킹 상세 로그를 `settings.debug: true`일 때만 후킹 설정의 로그 경로(기본 `<ProgramData>\ldap-hook.log`)에 남깁니다. 민감한 검색 내용이 들어갈 수 있기 때문입니다. 요청 경로는 상한 있는 진단 큐에 넣기만 하고 배경 스레드가 UTF-8 파일을 씁니다. 새 파일은 SYSTEM·Administrators 전용이며 기존 파일도 소유자·권한·실제 경로를 확인한 뒤 씁니다. 진단을 기록하지 못해도 요청 판정은 유지합니다(LDAP-003 BR-31). | S |
 | FR-LOG-04 | 사람이 읽는 로그, 문서, 주석은 한국어로 씁니다. 코드 식별자와 커밋 제목의 기술 용어는 영어를 허용합니다. | S |
@@ -801,8 +801,8 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 키 | 기본값 | 뜻 |
 | --- | --- | --- |
 | AgentId | auto | 포털·Collector가 이 에이전트를 부르는 이름. auto면 컴퓨터 이름 |
-| ServerPortalUrl | https://mgmt-server:443 | 포털 주소 |
-| WebSocketPath | /ws/agent | 포털 WebSocket 경로 |
+| ServerPortalUrl | https://mgmt-server:443 | 포털 주소. `http://` 또는 `https://`로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL |
+| WebSocketPath | /ws/agent | 포털 WebSocket 경로. `/`로 시작하고 `?`와 `#`이 없어야 함 |
 | ServerGrpcUrls | [] | Collector 주소. 비워 두면 런타임에 포털에서 채움 |
 | LdapCollectorUrls / RpcCollectorUrls | 없음 | 비상용 Collector 주소 |
 | ProtectionMode | Both | Ldap / Rpc / Both(둘 다) |
@@ -823,19 +823,19 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FasterLogProducerCapacity / CommitBatchSize / CommitIntervalMs / MaxRecordBytes / FailurePendingThreshold / PageSizeMB / MemorySizeMB / SegmentSizeMB / ConsumerRetryMs | 32768 / 256 / 20 / 500 / 10000 / 1 / 64 / 1024 / 1000 | WAL 세부 조정값 |
 | GrpcOutputMode | enriched | raw / enriched |
 | GrpcStreamMaxMessages / GrpcStreamMaxAgeMinutes | 10,000 / 60 | 스트림 교체 기준 |
-| GrpcTls / PortalTls | false / true | 암호화 사용 여부 |
+| GrpcTls / PortalTls | false / true | 암호화 사용 여부. 포털은 실제 암호화를 주소 방식이 정하며, `PortalTls`가 주소와 어긋나면 경고만 남기고 주소를 따름 |
 | GrpcTlsCertPath / GrpcTlsKeyPath / GrpcTlsCaCertPath | "" (설치 시 certs 경로로 채움) | Collector 인증서 파일 |
-| GrpcInsecureSkipVerify / PortalInsecureSkipVerify | false / 없음 | 인증서 검증 생략(운영에서 금지) |
-| TlsCaCertPath | "" | 포털 TLS 검증용 CA |
-| HeartbeatIntervalSec / HealthCheckIntervalSec / RestHeartbeatIntervalSec | 30 / 30 / 5 | 각종 주기(초) |
+| GrpcInsecureSkipVerify / PortalInsecureSkipVerify | false / false | 인증서 검증 생략(운영에서 금지) |
+| TlsCaCertPath | "" | 포털 TLS 검증용 CA. 빈 값 또는 절대 경로 |
+| HeartbeatIntervalSec / HealthCheckIntervalSec / RestHeartbeatIntervalSec | 30 / 30 / 5 | 각종 주기(초). `HeartbeatIntervalSec`(1~3600)은 Phase 5가 읽고, 나머지 둘은 쓰는 단계에서 더함(지금은 모르는 키로 경고) |
 | RpcInjectionProbeIntervalSec | 60 | RPC 주입 조사 주기(0 이하면 끔, 상한 86400) |
 | SymbolSearchPath | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 함수 주소를 찾을 때 쓰는 심볼 경로. 공백만 있는 값은 거부. 폐쇄망에서는 미리 받아 둔 캐시 폴더로 바꿈 |
 | RuleCheckIntervalSec | 1 | DLL이 변경 알림을 놓쳤을 때를 대비해 일련번호를 확인하는 주기(초). 공유 메모리 칸 정보로 DLL에 전달. 1 이상 |
 | LdapRuleApplyTimeoutSec | 10 | 에이전트가 LDAP DLL의 적용 보고를 기다리는 시간(초). `RuleCheckIntervalSec`보다 커야 함 |
 | TopologyRefreshIntervalSec / ClusterDiscoveryIntervalSec | 60 / 10 | 전송 노드 집합 갱신 / Collector 목록 재조회 |
-| ReconnectInitialDelaySec / ReconnectMaxDelaySec | 1 / 60 | 재연결 대기 시작값 / 최대값 |
-| LogLevel / LogPath / LogRetentionDays / LogCompressAfterDays / LogDiskThresholdPercent | Information / `…\logs\agent-.log` / 30 / 7 / 95 | 로그 |
-| SentEventLogEnabled / WriteToEventLog / EnableLogStreaming | false / false / false | 선택 기능 |
+| ReconnectInitialDelaySec / ReconnectMaxDelaySec | 1 / 60 | 재연결 대기 시작값 / 최대값(초). 시작값 1~3600, 최대값은 시작값 이상 3600 이하 |
+| LogLevel / LogPath / LogRetentionDays / LogCompressAfterDays / LogDiskThresholdPercent | Information / `…\logs\agent-.log` / 30 / 7 / 95 | 로그. `LogDiskThresholdPercent`는 1~100이며 포털에서 `DEBUG`로 바꾸는 것을 막는 기준(PORTAL-003) |
+| SentEventLogEnabled / WriteToEventLog | false / false | 선택 기능. 실시간 로그 전송 키 `EnableLogStreaming`은 두지 않음(포털이 `log_runtime`으로 켬, PORTAL-003 Q1) |
 | MetricsPort | 9101 (Production 0) | Prometheus 포트 |
 | NtdsaiOffsets | 설치 시 계산값 | 진단 기록용. 실제 후킹에는 쓰지 않음(매번 새로 계산) |
 
@@ -869,9 +869,9 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | 상황 | 에이전트 | DLL(LSASS 안) |
 | --- | --- | --- |
-| 서비스 시작 | 토큰 읽기 → 함수 주소 확보 → 포털 REST로 규칙 미리 받기 → 규칙 JSON 검증·정규화 → 공유 메모리에 쓰기 → LDAP 주입(또는 재연결)·RPC 주입 시작 → 포털 WebSocket `register` → Collector 목록 받기 → 파이프라인·상태·주입 조사·규칙 파일 감시 루프 시작(토큰·포털 REST·`register`·Collector 목록은 Phase 5·6, RPC 주입과 내장 필터는 Phase 3·4에서 붙습니다, D-41). 주입에 실패해도 서비스는 계속 돕니다. Windows 내장 필터는 안전 잠금을 통과한 뒤 `rpc-platform-filters.json` 감시를 먼저 시작하고, 서비스가 실행 중이 된 뒤 뒤쪽 작업으로 한 번 적용합니다. 적용에 실패해도 서비스와 다른 시작 단계는 계속됩니다(RPC-005 BR-23) | LDAP: 변경 알림 대기 → 첫 규칙 읽기 → 후킹 → `protection_added`. RPC: 규칙 통로 열기 → 후킹 → `protection_added`(값 0과 `""`) → 첫 규칙 읽기 → `config_updated`(RPC-003 BR-9·BR-11) |
-| 서비스 재시작·업그레이드·재부팅 전 종료 | 파이프와 핸들만 정리합니다. DLL 빼기 신호는 보내지 않습니다(공유 메모리는 DLL이 열고 있어 사라지지 않습니다). 종료 상태 하트비트를 보내고(Phase 5), 메모리 큐를 WAL로 옮깁니다(Phase 6, 그 전에는 버림, D-41) | 보호 대상 프로세스에 남아 마지막 규칙으로 계속 보호합니다. 이벤트는 큐에 쌓였다가 재연결 후 전송합니다 |
-| 제품 제거 | 제거 표시 파일 감지 → LDAP DLL 빼기 신호 → Windows 내장 필터 삭제(`filters remove`와 같은 "모두 지우기": 우리 필터·하위 계층·공급자를 한 트랜잭션으로, RPC-005 BR-20) → `unregister` | 10초 안에 후킹 풀기 시도 → `dll_counters`·`protection_removed` → 모든 스레드가 DLL 밖인지 확인한 뒤 스스로 언로드(10초 안에 못 풀면 DLL을 남김, FR-LDAP-17) |
+| 서비스 시작 | (서비스 모드에서만) 토큰 읽기 → 보호 시작 경로를 띄움(디스크 규칙으로 함수 주소 확보 → 규칙 JSON 검증·정규화 → 공유 메모리에 쓰기 → LDAP 주입(또는 재연결)·RPC 주입 시작) → 시작 경로를 기다리지 않고 포털 REST로 규칙 미리 받기 → 받기가 끝나면 포털 WebSocket 연결과 `register`(배경) → Collector 목록을 배경에서 한 번 받기 → 파이프라인·상태·주입 조사·규칙 파일 감시 루프 시작(토큰·포털 REST·`register`·Collector 목록은 Phase 5·6, RPC 주입과 내장 필터는 Phase 3·4에서 붙습니다, D-41). 주입에 실패해도 서비스는 계속 돕니다. Windows 내장 필터는 안전 잠금을 통과한 뒤 `rpc-platform-filters.json` 감시를 먼저 시작하고, 서비스가 실행 중이 된 뒤 뒤쪽 작업으로 한 번 적용합니다. 적용에 실패해도 서비스와 다른 시작 단계는 계속됩니다(RPC-005 BR-23) | LDAP: 변경 알림 대기 → 첫 규칙 읽기 → 후킹 → `protection_added`. RPC: 규칙 통로 열기 → 후킹 → `protection_added`(값 0과 `""`) → 첫 규칙 읽기 → `config_updated`(RPC-003 BR-9·BR-11) |
+| 서비스 재시작·업그레이드·재부팅 전 종료 | 파이프와 핸들만 정리합니다. DLL 빼기 신호는 보내지 않습니다(공유 메모리는 DLL이 열고 있어 사라지지 않습니다). 보호 경로보다 먼저 포털에 종료 heartbeat(5,000ms 제한)와 Close(2,000ms 제한)를 보내고, 메모리 큐를 WAL로 옮깁니다(Phase 6, 그 전에는 버림, D-41) | 보호 대상 프로세스에 남아 마지막 규칙으로 계속 보호합니다. 이벤트는 큐에 쌓였다가 재연결 후 전송합니다 |
+| 제품 제거 | 제거 표시 파일 감지 → LDAP DLL 빼기 신호 → Windows 내장 필터 삭제(`filters remove`와 같은 "모두 지우기": 우리 필터·하위 계층·공급자를 한 트랜잭션으로, RPC-005 BR-20) → `unregister`(에이전트는 "제거 중" 입력이 참일 때 종료 heartbeat 대신 이것을 보냅니다. 그 입력의 출처는 Phase 8이고 그 전에는 늘 거짓입니다) | 10초 안에 후킹 풀기 시도 → `dll_counters`·`protection_removed` → 모든 스레드가 DLL 밖인지 확인한 뒤 스스로 언로드(10초 안에 못 풀면 DLL을 남김, FR-LDAP-17) |
 | 운영자가 규칙 파일을 직접 고침 | 변경 감지 → 검증·정규화 → 통과하면 공유 메모리 갱신·알림, 실패하면 이전 규칙 유지 + 경고 | 변경 알림(또는 확인 주기, 기본 1초)에 새 규칙 |
 | 포털이 오래 꺼짐 | 횟수 제한 없이 재연결합니다. Collector 전송은 계속됩니다 | 영향 없음 |
 | Collector가 모두 꺼짐 | WAL에 보관하고, 대기 수가 늘어나며, 복구 후 재전송합니다 | 영향 없음 |
@@ -955,8 +955,9 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 | JSON을 한 줄씩(NDJSON) 보냅니다. 일반 이벤트(호출 하나의 판정 결과)의 필드는 이 순서로 21개입니다: Operation(언제나 `"call"`), FunctionName, ProcessID, ProcessName, Protocol, Endpoint, SourceAddress, UuidString, OpNum, ClientName, AuthnLevel, AuthnSvc, SrcPort, DestAddress, DstPort, ClientSID, Action("Allowed"/"Blocked"), MatchedRuleName, RulesetHash(16자리 소문자 16진수 글자), NativeEventId, Timestamp(밀리초). 값이 없을 때 쓰는 값과 JSON 형식은 스펙 RPC-001 4.3절에 있습니다. 관리 이벤트(보호 시작/해제, 규칙 적용·거부, 누적 유실·오류 수 `dll_counters`)도 포함합니다(RPC-001 4.4절, RPC-003 4.2절). RPC DLL의 보호 시작(`protection_added`)은 첫 규칙을 적용하기 전에 오므로 일련번호 0과 빈 해시를 담습니다(RPC-003 BR-11). 읽는 쪽 권한 값은 `0x00120082`이고, 에이전트는 줄의 `ProcessID`가 연결한 프로세스와 다르면 그 줄을 버립니다 |
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 | 이벤트 파이프로 보내는 관리 이벤트입니다. 적용하면 `config_updated`(일련번호, 문서 해시, 규칙 묶음 해시, 규칙 수)를, 거부하면 `config_rejected`(일련번호, 문서 해시, 이유)를 보냅니다. FR-RULE-32. RPC DLL은 적용 보고와 보호 시작·해제 줄에 `ProcessID`·`ProcessName`을 `Action` 바로 뒤에 싣습니다(FR-RULE-32b, RPC-001 4.4절). RPC 거부는 규칙을 되돌리지 않고 상태로만 알립니다(D-36) |
 | Collector gRPC | 에이전트 → Collector | 서비스는 3개입니다. `LdapEventCollector.IngestEvents`, `RpcEventCollector.IngestRpcEvents`, `AgentClusterService.GetClusterMembers`. LDAP 이벤트의 필드 번호는 1~5 메타, 10~21 DLL 원본, 30 matched_rule_json, 31 matched_rule_name입니다(기존 제품의 필드 번호를 유지합니다). RPC 이벤트는 1~5 메타, 11~23 DLL 원본, 30 action, 31 level, 32 matched_rule_name입니다 |
-| 포털 WebSocket | 에이전트 ↔ 포털 | 메시지의 겉 형식인 봉투(FR-PORTAL-02), 메시지 종류(FR-PORTAL-04), 규칙 메시지의 `document` 필드(FR-PORTAL-07, 09) |
-| 포털 REST | 에이전트 → 포털 | `GET /api/rule/config/export?agent_id=…&kind=…`(JSON 응답), `GET /api/cluster/collectors/running`. 인증은 Bearer 토큰으로 합니다 |
+| 포털 WebSocket | 에이전트 ↔ 포털 | 메시지의 겉 형식인 봉투(FR-PORTAL-02), 메시지 종류(FR-PORTAL-04), 규칙 메시지의 `document` 필드(FR-PORTAL-07, 09), 로그 메시지(FR-PORTAL-11). 예시 파일은 `contracts/portal-ws/`(PORTAL-001·002·003 4.2절) |
+| 포털 토큰 파일 | 설치 프로그램 → 에이전트 | `<ProgramData>\.portal-token`. 내용 전체가 DPAPI(컴퓨터 범위)로 암호화한 토큰 글자의 UTF-8, 보조 엔트로피 `Purplex.Agent.PortalToken.v1`(PORTAL-001 4.5절, 쓰는 쪽은 Phase 8) |
+| 포털 REST | 에이전트 → 포털 | `GET /api/rule/config/export?agent_id=…&kind=…`(JSON 응답), `GET /api/cluster/collectors/running`. 인증은 Bearer 토큰으로 합니다. Collector 목록 응답 예시는 `contracts/portal-rest/`(PORTAL-003 4.3절) |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll | 이벤트 객체 `Global\PurplexLdapUnload` |
 
 > **어디나 JSON입니다**: 규칙의 정의·저장·전달(포털 → 에이전트 → DLL), 이벤트 파이프(NDJSON), 포털 WebSocket 메시지 봉투, .NET 설정 파일(`appsettings*.json`)이 모두 JSON입니다. 다만 **규칙 JSON**과 **설정 JSON**은 스키마가 다릅니다(규칙은 부록 A, 설정은 5.9절). 규칙, 이벤트, 메시지, 설정이 한 형식이라 도구와 검증을 공유하기 쉽습니다.
@@ -1067,6 +1068,8 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | Q-14 | ~~Windows 내장 RPC 필터의 판정(보안 로그 5712)을 에이전트가 읽어 Collector로 보낼지, opnum 필터용 시스템 감사 정책을 에이전트가 켤지 정합니다(FR-RPC-06b)~~ **결정됨(D-44)**: 에이전트는 감사 정책을 바꾸지 않고 읽어서 꺼져 있으면 경고만 합니다. 5712를 읽어 Collector로 보낼지는 Phase 6에서 정합니다(RPC-005 BR-35~38) | 가시성 요구, 시스템 설정 변경 허용 범위 |
 | Q-15 | 32비트(WOW64) RPC 프로세스를 보호하기 위해 32비트 `purplex-rpc.dll`을 따로 빌드·주입할지 정합니다 | 32비트 RPC 서비스의 위험도 |
 | Q-16 | Collector가 새 이벤트 값을 받는지 확인합니다. 값은 `CONFIG_REJECTED`(내부 번호 267), 이벤트 `Scope` 글자(`base`, `onelevel`, `subtree`), RPC 이벤트의 내부 번호 513~518과 event_type `RPC_CALL`(FR-COLLECT-09, RPC-001 4.5절), DLL 누적 수 보고의 내부 번호 268(LDAP)·518(RPC)과 event_type `DLL_COUNTERS`(LDAP-004, RPC-003)입니다. Phase 6 전에 닫습니다 | Collector 담당 확인 |
+| Q-17 | 포털 `heartbeat`·`health`에 원본의 `droppedCount`를 더해야 하는지 포털 팀에 확인합니다. 확인되기 전에는 보내지 않습니다(PORTAL-001 Q5). 포털이 쓰는 메시지 이름이 14개가 맞는지도 함께 확인합니다(PORTAL-001 Q1, D-46) | 포털 담당 확인 |
+| Q-18 | 포털이 규칙 미리 받기(`/api/rule/config/export`)의 응답 본문을 규칙 문서 하나 그대로 주는지, 배포·조회 응답 문구(PORTAL-002 4.3절)와 로그 응답 문구(PORTAL-003 R1~R11)를 그대로 받아들이는지 확인합니다(PORTAL-002 Q2·Q11, PORTAL-003 Q15) | 포털 담당 확인 |
 
 ---
 
@@ -1123,6 +1126,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | D-43 | **RPC DLL에 LDAP 안전 결정(D-42)을 어떻게 적용하고, 첫 규칙 전 호출을 어떻게 다룰지 정합니다** (2026-11-12 사용자 승인, 스펙 RPC-003) | (1) 호출 정보가 상한을 넘어도 판정 없이 막지 않고 그 값을 "모름"으로 판정합니다. RPC DLL은 호출 인자를 읽지 않고, 판정에 쓰는 길이 있는 값은 RPC 런타임이 만드는 바인딩 문자열 하나뿐이기 때문입니다. (2) 후킹은 모두 걸거나 하나도 걸지 않습니다. 걸다 하드웨어 오류가 나면 보호를 시작하지 않고 DLL을 프로세스에 남깁니다. 후킹을 확정한 뒤에는 풀지 않고 내려가지 않으므로 풀기 재시도·스레드 위치 확인은 쓰지 않습니다. 보호 중 작업 스레드 오류에도 마지막 정상 규칙으로 보호를 이어 갑니다. (3) RPC DLL도 `dll_counters`(`ProcessID`·`ProcessName` 포함, 번호 518)를 `protection_removed` 앞과, 보고 주기(기본 30초, `DllCounterReportIntervalSec`)마다 확인해 값이 바뀌었을 때 보냅니다. 에이전트는 네 값 중 하나라도 0보다 크면 경고합니다. (4) `purplex-rules.dll`은 지연 로드하고 작업 스레드에서 미리 연결합니다. (5) RPC DLL은 규칙 통로를 열면 첫 규칙을 기다리지 않고 후킹하고, 첫 규칙 전의 원격 호출은 허용하고 기록합니다(5.11절 "빈 규칙 = 전부 허용 + 기록"). 통로를 25초 안에 열지 못하면 후킹 없이 빠지고, 후킹한 뒤 첫 규칙이 늦거나 거부되면 남아서 다음 규칙을 기다립니다 | `protocol` 조건이 있는 block 규칙은 바인딩 문자열이 상한을 넘는 호출에 맞지 않습니다. 걸기 오류가 난 프로세스에는 판정하지 않는 DLL이 프로세스 재시작까지 남습니다. 규칙이 계속 오지 않거나 거부되면 원격 호출마다 허용 이벤트가 생깁니다(큐 상한과 처리량 제한이 막음) |
 | D-44 | **Windows 내장 RPC 필터는 에이전트가 C# P/Invoke로 한 트랜잭션에 적용하고, 우리 하위 계층 하나에 허용 우선으로 배치합니다** (2026-11-12 결정, 사용자 위임, 스펙 RPC-005, Q-13의 WFP 부분과 Q-14를 닫음) | 도우미 DLL 없이 실행 파일 6개를 유지합니다. 바꾸는 도중 보호가 비지 않습니다. 실패하면 이전 필터가 그대로 남습니다. 다른 제품의 필터를 건드리지 않습니다 | opnum을 받지 않는 Windows에서는 opnum 규칙을 뺍니다. 조건 없는 규칙과 "모든 호출" 필터를 만들지 않아, 어느 규칙에도 맞지 않는 호출은 기록되지 않습니다. 보안 로그 5712 수집은 Phase 6에서 정하고, 감사 정책은 바꾸지 않습니다 |
 | D-45 | **Phase 0·1에서 다른 단계의 일과 겹치는 요구사항을 그 단계로 옮기고, Phase 1의 판정 관련 문구를 구현과 맞춥니다** (2026-11-13 PRD 반영, 결정 자체는 스펙 AGT-001·RULE-001·RULE-002의 범위 밖 표와 RULE-002 Q1에서 2026-11-04에 함) | 규칙 코어(Phase 1)는 LSASS 없이 일반 테스트로 끝나야 해서, 파일·OS·설치에 닿는 일은 그 일을 실제로 하는 단계에 둡니다. 옮긴 것: 규칙 파일 저장·`.bak`·감시(FR-RULE-18~20)와 그룹 이름·SDDL 별칭을 OS로 조회하는 에이전트 부품(FR-RULE-34의 조회) → Phase 2. DLL 적용 보고(FR-RULE-32·32a·32b) → Phase 2(LDAP)·3(RPC). 포털 `validation_errors` 봉투 → Phase 5. 예시 규칙 설치(FR-RULE-22) → Phase 8. FR-CONFIG-04 표의 포털·Collector·WAL·TLS·로그 보관 키 → 그 키를 쓰는 단계. Phase 1 완료 기준의 "같은 판정 결과"는 D-1에 따라 "같은 정규화 문서와 같은 해시, 판정은 네이티브 엔진 하나"로 읽습니다(RULE-002 Q1, S-02). 판정 색인은 "후보 8개 이하에서 꼼꼼 비교로 넘어감" 단계 없이 모든 조건 종류를 비트 묶음으로 좁힙니다(FR-RULE-23·24, RULE-002 BR-7, S-33) | 그 단계 전까지는 해당 기능이 없습니다. 예를 들어 Phase 8 전까지 MSI에는 `rules\samples\`가 없습니다. 판정 결과가 모든 규칙을 하나씩 비교한 결과와 같다는 것은 차등 테스트(S-33)가 보증하므로 판정은 바뀌지 않습니다 |
+| D-46 | **포털 메시지 이름과 시작·재연결 방식을 포털 현재 목록에 맞춥니다** (2026-11-19 사용자 결정, Phase 5) | 포털이 쓰는 messageType 14개(`register`, `unregister`, `heartbeat`, `health`, `log_level_change`, `ldap_config_push·pull`, `rpc_config_push·pull`, `log_runtime`, `log_runtime_appended`, `log_runtime_stop`, `log_file_list`, `log_file_download`)에만 맞춥니다. 기존 제품의 옛 이름은 받지 않고, 포털 목록에 없는 `event_failure`는 보내지 않습니다. 시작할 때 LDAP뿐 아니라 RPC 규칙도 미리 받습니다. 재연결 대기에는 ±50% 무작위 폭을 둡니다 | 포털이 아직 개발 중이라 옛 이름을 받을 이유가 없고, 포털이 모르는 메시지를 보내면 무시되거나 오류가 납니다. 여러 에이전트가 같은 순간에 다시 연결하면 포털에 부하가 몰립니다 | 포털이 새 메시지 이름을 더하면 이 표를 먼저 고칩니다. 처리하지 못한 이벤트의 개별 상세는 포털에 가지 않고 `failedCount` 하나로만 보입니다 |
 
 ---
 

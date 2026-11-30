@@ -10,6 +10,7 @@ using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Infrastructure.Events;
 using Purplex.Agent.Infrastructure.Rules;
 using Purplex.Agent.Service.Hosting;
+using Purplex.Agent.Service.Portal.Rules;
 using Purplex.Agent.Service.Runtime;
 
 namespace Purplex.Agent.Service.Bootstrap;
@@ -23,7 +24,8 @@ internal static class ProtectionPortWiring
             provider.GetRequiredService<AgentSettings>().LdapRulesPath,
             provider.GetRequiredService<RuleChangeProcessor>()));
         services.AddSingleton<IEventPipePort>(provider => new NamedPipeEventPort(provider.GetRequiredService<ChannelProfile>()));
-        services.AddSingleton<IPipeServerObserver, PipeEventObserver>();
+        services.AddSingleton<PipeEventObserver>();
+        services.AddSingleton<IPipeServerObserver, RelayingPipeObserver>();
         services.AddSingleton<EventPipeServer>();
         services.AddSingleton<IPipeStarter, PipeServerStarter>();
         services.AddSingleton<IBackgroundWork, PeriodicBackgroundWork>();
@@ -33,9 +35,18 @@ internal static class ProtectionPortWiring
     public static void AddEventRuntime(IServiceCollection services)
     {
         services.AddSingleton<ApplyOutcomeLogger>();
+        services.AddSingleton<ApplyOutcomeRelay>();
         services.AddSingleton<IApplyReportHandler, OutcomeLoggingReportHandler>();
         services.AddSingleton<IProtectionEventSink>(provider => provider.GetRequiredService<ProtectionWaiter>());
         services.AddSingleton(provider => new PeriodicWork(PeriodicItems(provider), provider.GetRequiredService<IAgentLog>()));
+    }
+
+    // 시간 초과로 정해진 결과를 로그로 남기고, 결과를 기다리는 포털 배포에도 전한다(PORTAL-002 BR-12).
+    private static void CheckTimeout(ApplyTracker tracker, ApplyOutcomeLogger outcomes, ApplyOutcomeRelay relay)
+    {
+        var outcome = tracker.CheckTimeout();
+        outcomes.Log(outcome);
+        relay.Observed(null, outcome);
     }
 
     public static IHookDocumentSink CreateRecordingSink(IServiceProvider provider) => new BaselineRecordingSink(
@@ -54,13 +65,15 @@ internal static class ProtectionPortWiring
         var tracker = provider.GetRequiredService<ApplyTracker>();
         var outcomes = provider.GetRequiredService<ApplyOutcomeLogger>();
         var processor = provider.GetRequiredService<RuleChangeProcessor>();
+        var relay = provider.GetRequiredService<ApplyOutcomeRelay>();
+        var turn = provider.GetRequiredService<RuleTurns>().Ldap;
         var tail = provider.GetRequiredService<EventTailFile>();
         var keeper = provider.GetRequiredService<LsassInjectionCoordinator>();
         return
         [
             new PeriodicItem("버퍼 처리", () => producer.ProcessAvailable()),
-            new PeriodicItem("시간 초과 확인", () => outcomes.Log(tracker.CheckTimeout())),
-            new PeriodicItem("규칙 변경", processor.Poll),
+            new PeriodicItem("시간 초과 확인", () => CheckTimeout(tracker, outcomes, relay)),
+            new PeriodicItem("규칙 변경", () => turn.RunWhenFree(processor.Poll)),
             new PeriodicItem("최근 이벤트 쓰기", tail.FlushIfDue),
             new PeriodicItem("표시 확인", keeper.Tick),
         ];

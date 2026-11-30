@@ -1,0 +1,1 @@
+{"messageType":"ldap_config_push","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":true,"message":"Configuration updated successfully"}}}

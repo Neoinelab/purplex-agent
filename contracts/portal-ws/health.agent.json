@@ -1,0 +1,1 @@
+{"messageType":"health","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":true,"message":""},"status":"running","message":"","eventsPerSecond":3,"eventsPerMinute":120,"eventsPerHour":5400,"acceptedPerDay":86000,"failedCount":0,"pendingQueueCount":2,"cpuUsage":1.25,"diskUsage":75,"memoryUsage":3.13,"startedAt":"2026-11-19T01:02:03Z"}}

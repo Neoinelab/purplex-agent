@@ -12,6 +12,8 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼. LDAP은 `sample-seq*.hex`, RPC는 `rpc-seq1.hex`(문서는 `rules/appendix-b/b2-1.canonical.json`) | `Purplex.Agent.Core.Tests`(C# 쓰기) | `purplex-hostkit-tests`(읽기, LDAP·RPC가 같은 헤더를 컴파일), RPC 예시는 `purplex-rpc-tests`도 읽고 정책 해시를 확인 |
 | `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-rules-tests`(ABI로 만들기), `Purplex.Agent.Core.Tests`(P/Invoke로 만들기) | `purplex-rules-tests`(해석) |
 | `rpc-injection/` | `purplex-agent injection` 출력(RPC-002 4.2·4.3절) | `Purplex.Agent.Core.Tests`(출력 형식) | 운영자·모니터링 스크립트(코드 없음) |
+| `portal-ws/` | 포털 WebSocket 메시지(에이전트가 보내는 `*.agent.json`, 포털이 보내는 `*.portal.json`, 메시지 이름 `message-types.tsv`, 옛 이름 `legacy-types.txt`). 연결·register·heartbeat·health(PORTAL-001), 규칙 배포·조회(PORTAL-002), 로그 메시지(PORTAL-003) | `Purplex.Agent.Core.Tests`·`Service.Tests`(에이전트가 보내는 글자) | 포털(저장소 밖). 포털 메시지 파일은 에이전트 시험이 읽음 |
+| `portal-rest/` | 포털 REST 응답 예시(Collector 목록, PORTAL-003 4.3절) | 포털(저장소 밖) | `Purplex.Agent.Core.Tests`(CollectorListReader) |
 | `test-report/` | 네이티브 테스트의 케이스별 결과 NDJSON 한 줄(HAR-002) | `purplex-hostkit-tests` | (C#이 아니라 PowerShell `tools/tests/Test-RunIntegrationTests.ps1`이 읽음) |
 
 규칙

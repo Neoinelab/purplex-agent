@@ -1,0 +1,1 @@
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":"2026.11.02-1","updatedAt":"2026-11-02T09:00:00Z"},"rules":[{"name":"LAPS 비밀번호 읽기 차단","action":"block","match":{"operations":["search"],"attributes":["ms-Mcs-AdmPwd"]}}]}

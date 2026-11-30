@@ -10,6 +10,7 @@ public enum StatusReasonSlot
     RpcRulesFileInvalid,
     RpcRulesNotApplied,
     PlatformFilters,
+    PortalConnection,
     RpcInjectionStatusUnknown,
     RpcNotInjected,
 }

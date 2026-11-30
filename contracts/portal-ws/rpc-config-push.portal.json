@@ -1,0 +1,1 @@
+{"messageType":"rpc_config_push","data":{"document":"{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcRuleSet\",\"metadata\":{\"version\":\"7\"},\"rules\":[{\"name\":\"DCSync 차단\",\"action\":\"block\",\"match\":{\"uuid\":\"e3514235-4b06-11d1-ab04-00c04fc2dcd2\",\"opnum\":3}}]}"}}

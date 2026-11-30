@@ -12,11 +12,32 @@ public sealed class ManualTimeProvider : TimeProvider
         get { lock (_gate) { return _timers.Count; } }
     }
 
+    /// <summary>지금 시각부터 <paramref name="span"/> 뒤에 깨어나도록 등록된 타이머가 있는가. 시계를 옮기기 전에 코드가 대기를 시작했는지 관찰하는 용도다.</summary>
+    public bool HasTimerDueIn(TimeSpan span) => HasTimerDueAt(GetUtcNow() + span);
+
+    /// <summary>정확히 <paramref name="moment"/>에 깨어나도록 등록된 타이머가 있는가.</summary>
+    public bool HasTimerDueAt(DateTimeOffset moment)
+    {
+        lock (_gate)
+        {
+            return _timers.Any(timer => timer.DueAt == moment);
+        }
+    }
+
     public override DateTimeOffset GetUtcNow()
     {
         lock (_gate)
         {
             return _now;
+        }
+    }
+
+    /// <summary>현재 시각을 바로 정한다. 타이머는 깨우지 않는다. 시험을 시작할 때 기준 시각을 맞추는 용도다.</summary>
+    public void SetUtcNow(DateTimeOffset value)
+    {
+        lock (_gate)
+        {
+            _now = value;
         }
     }
 
@@ -90,6 +111,8 @@ public sealed class ManualTimeProvider : TimeProvider
 
             return true;
         }
+
+        public DateTimeOffset? DueAt => _dueAt;
 
         public bool IsDue(DateTimeOffset now) => _dueAt is { } due && due <= now;
 

@@ -59,5 +59,45 @@ ConfigPipeServer
 ConfigPipeDeps
 PipeSecurityFactory
 
+# 기존 제품의 포털 통신 타입·멤버 이름 (PORTAL-001 Q22, PORTAL-003 Q15, 2026-11-23)
+# DispatchAsync 는 일반적인 메서드 이름이고 Core 시험이 이미 쓰고 있어 뺍니다(Phase 5 문서 반영 결정).
+\bWebSocketControlClient\b
+\bITcpConfigClient\b
+\bOnTcpDisconnected\b
+\bHealthInfoProvider\b
+\bConnectionManager\b
+\bReconnectBackoffPolicy\b
+\bPortalTokenProvider\b
+\bPortalTokenStore\b
+\bPortalAuthorization\b
+\bLocalIpResolver\b
+\bHealthInfo\b
+\bSendJsonAsync\b
+\bHandleConfigPushInternalAsync\b
+\bHandleConfigRequestAsync\b
+\bHandleRpcConfigRequestAsync\b
+\bPreFetchRuleConfigAsync\b
+\bFetchAndApplyRuleConfigAsync\b
+\bFirewallConfigValidator\b
+\bIConfigManager\b
+\bConfigApplyHistory\b
+\bLogFileService\b
+\bSpecLogLevel\b
+\bClusterDiscoveryService\b
+\bCollectorInfo\b
+\bResolveSafeLogPath\b
+\bSplitIntoBase64Chunks\b
+\bReadTailLinesAsync\b
+\bHandleLogLevelChangeAsync\b
+\bHandleLogRequestAsync\b
+\bStartRuntimeLogAppend\b
+\bHandleLogListRequestAsync\b
+\bHandleLogDownloadRequestAsync\b
+\bHandleLogStreamStopAsync\b
+\bGetLogDiskUsagePercent\b
+\bDiscoverNodesAsync\b
+\bFetchFromPortalRestAsync\b
+\bLogUploadCallback\b
+
 # 원본 오픈소스
 zeronetworks

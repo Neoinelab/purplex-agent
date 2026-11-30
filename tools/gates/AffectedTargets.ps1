@@ -37,6 +37,13 @@ $script:ContractRules = @{
 	'shared-rule-memory' = @('purplex-hostkit-tests', 'purplex-ldap-tests', 'purplex-rpc-tests')
 	'hook-config'        = @('purplex-rules-tests', 'purplex-ldap-tests')
 	'test-report'        = @('purplex-hostkit-tests')
+	'portal-ws'          = @()  # 포털 메시지 예시는 C#만 읽고 씀. 포털 쪽 코드는 저장소 밖(PORTAL-001 4.2절)
+	'portal-rest'        = @()  # 포털 REST 응답 예시. 읽는 쪽은 C#(PORTAL-003 4.3절)
+}
+# Core.Tests 말고 fixture 를 읽는 C# 테스트가 더 있는 계약 종류. 포털 메시지는 Core(형식)와 Service(조립), Communication(REST) 테스트가 함께 읽습니다.
+$script:ContractExtraCsTests = @{
+	'portal-ws'   = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
+	'portal-rest' = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
 }
 $script:IgnoredPath = '(^|/)(bin|obj|build|TestResults|third_party|packages)/'
 $script:NativeSource = '^purplex-(rules|hostkit|ldap|rpc)/.+\.(cpp|cc|cxx|c|h|hpp|inl)$'
@@ -150,6 +157,7 @@ function Add-NativeTargets
 		$tests = if ($script:ContractRules.ContainsKey($Matches[1])) { $script:ContractRules[$Matches[1]] } else { $script:NativeModules | ForEach-Object { "$_-tests" } }
 		$tests | ForEach-Object { [void]$Sets.NativeTests.Add($_) }
 		[void]$Sets.CsTests.Add('purplex-agent/tests/Purplex.Agent.Core.Tests')
+		if ($script:ContractExtraCsTests.ContainsKey($Matches[1])) { $script:ContractExtraCsTests[$Matches[1]] | ForEach-Object { [void]$Sets.CsTests.Add($_) } }
 	}
 }
 

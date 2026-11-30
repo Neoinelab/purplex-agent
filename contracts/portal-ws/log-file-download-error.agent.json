@@ -1,0 +1,1 @@
+{"messageType":"log_file_download","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":false,"message":"Invalid path: ../appsettings.json"},"chunkIndex":0,"totalChunks":0}}

@@ -4,6 +4,8 @@
   "values": {
     "collector.url": "",
     "portal.url": "",
+    "portal.mockLoopback": "true",
+    "portal.dpapi": "true",
     "ldapChannels.objectPrefix": "Local\\PurplexIt",
     "ldapChannels.pipePrefix": "PurplexIt",
     "accounts.adminsName": "BUILTIN\\Administrators",

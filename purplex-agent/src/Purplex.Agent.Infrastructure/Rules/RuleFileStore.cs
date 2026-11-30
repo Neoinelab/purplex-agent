@@ -44,9 +44,12 @@ public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new RuleFileSaveResult(false, exception.Message);
+            return new RuleFileSaveResult(false, exception.Message) { ExceptionType = exception.GetType().Name };
         }
     }
+
+    /// <summary>저장한 규칙 파일의 수정 시각을 맞춘다. 다시 시작해 파일 시각으로 정규화해도 같은 해시가 나오게 한다(PORTAL-002 BR-9).</summary>
+    public void SetModified(DateTimeOffset modified) => File.SetLastWriteTimeUtc(_rulesPath, modified.UtcDateTime);
 
     /// <summary>.bak 내용으로 규칙 파일을 되돌린다. .bak이 없거나 쓰지 못하면 파일은 그대로다.</summary>
     public RestoreFileResult RestoreFromBackup()

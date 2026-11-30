@@ -9,6 +9,7 @@ using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Infrastructure.Rules;
 using Purplex.Agent.Service.Hosting;
+using Purplex.Agent.Service.Portal.Rules;
 using Purplex.Agent.Service.Runtime;
 
 namespace Purplex.Agent.Service.Bootstrap;
@@ -60,6 +61,7 @@ internal static class RpcProtectionWiring
             provider.GetRequiredService<RpcRuleApplier>(),
             provider.GetRequiredKeyedService<RuleFileBaseline>(Key),
             new RpcStartupRetry(provider.GetRequiredService<RpcApplyTracker>(), provider.GetRequiredService<TimeProvider>())));
+        PortalRuleWiring.AddTurns(services);
         services.AddSingleton<RpcRuleStep>();
         services.AddSingleton(provider => new RpcWork(
             provider.GetRequiredKeyedService<IBackgroundWork>(Key),
@@ -81,11 +83,12 @@ internal static class RpcProtectionWiring
         var producer = provider.GetRequiredService<RpcEventProducer>();
         var processor = provider.GetRequiredKeyedService<RuleChangeProcessor>(Key);
         var firstWrite = provider.GetRequiredService<RpcFirstWrite>();
+        var turn = provider.GetRequiredService<RuleTurns>().Rpc;
         var marker = provider.GetRequiredService<LsassInjectionCoordinator>();
         return
         [
             new PeriodicItem(BufferItem, () => producer.ProcessAvailable()),
-            new PeriodicItem(RuleChangeItem, processor.Poll),
+            new PeriodicItem(RuleChangeItem, () => turn.RunWhenFree(processor.Poll)),
             new PeriodicItem("RPC 첫 문서 재시도", firstWrite.RetryIfNeeded),
             new PeriodicItem("공용 표시 확인", marker.Tick),
         ];

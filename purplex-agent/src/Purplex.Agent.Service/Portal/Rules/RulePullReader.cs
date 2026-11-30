@@ -1,0 +1,108 @@
+using System.Globalization;
+using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Portal.Rules;
+using Purplex.Agent.Core.Rules;
+using Purplex.Agent.Core.Settings;
+using Purplex.Agent.Infrastructure.Rules;
+
+namespace Purplex.Agent.Service.Portal.Rules;
+
+/// <summary>
+/// 조회가 보는 종류별 사실: 규칙 파일(없으면 null, 읽지 못하면 IO 예외), 그 경로, 문서 종류, DLL이 지금 규칙을 적용했는지.
+/// LDAP의 dllUpdated는 적용 이력 맨 앞 항목의 규칙 묶음 해시와 같을 때 참이고(PORTAL-002 BR-33),
+/// RPC는 현재 문서가 파일과 같고 적용 보고가 있고 거부·불일치 보고가 없을 때만 참이다(BR-34). fileHash는 16자리 소문자 16진수이다.
+/// </summary>
+public sealed record RulePullSource
+{
+    public required RuleDeployKind Kind { get; init; }
+
+    public required RuleKind DocumentKind { get; init; }
+
+    public required string Path { get; init; }
+
+    public required Func<RuleFileContent?> Read { get; init; }
+
+    public required Func<string, bool> DllUpdated { get; init; }
+
+    public static RulePullSource ForLdap(RuleFileStore store, RuleApplyHistoryStore history, AgentSettings settings) => new()
+    {
+        Kind = RuleDeployKind.Ldap,
+        DocumentKind = RuleKind.LdapRuleSet,
+        Path = settings.LdapRulesPath,
+        Read = store.ReadRulesFile,
+        DllUpdated = history.IsAppliedByDll,
+    };
+
+    /// <summary>RPC 보호 부품이 조립되지 않은 호스트에서는 추적기가 없어 dllUpdated는 늘 false이다.</summary>
+    public static RulePullSource ForRpc(RuleFileStore store, RpcApplyTracker? tracker, AgentSettings settings) => new()
+    {
+        Kind = RuleDeployKind.Rpc,
+        DocumentKind = RuleKind.RpcRuleSet,
+        Path = settings.RpcRulesPath,
+        Read = store.ReadRulesFile,
+        DllUpdated = fileHash => tracker is not null
+            && RpcDllUpdated.Judge(new RpcDllState(fileHash, tracker.Current?.Hash, tracker.Applied, tracker.Rejected, tracker.Mismatched)),
+    };
+}
+
+/// <summary>
+/// 조회 응답을 만든다(PORTAL-002 BR-31·BR-32). 배포 차례를 기다리지 않고 그 순간의 디스크 파일을 읽는다(BR-27).
+/// 보호가 꺼진 종류만 거절하고, 시작하지 못한 종류도 파일과 dllUpdated false를 돌려준다.
+/// </summary>
+public sealed class RulePullReader
+{
+    private readonly RuleNormalizationPipeline _pipeline;
+    private readonly RulePullSource _source;
+    private readonly RuleTurn _turn;
+
+    public RulePullReader(RuleNormalizationPipeline pipeline, RulePullSource source, RuleTurn turn)
+    {
+        _pipeline = pipeline;
+        _source = source;
+        _turn = turn;
+    }
+
+    public RuleDeployKind Kind => _source.Kind;
+
+    public RuleResponse Read()
+    {
+        if (!_turn.Enabled)
+        {
+            return RuleResponses.ProtectionOff(_source.Kind, _turn.Mode);
+        }
+
+        RuleFileContent? file;
+        try
+        {
+            file = _source.Read();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return RuleResponses.PullUnreadable(_source.Path, exception.GetType().Name);
+        }
+
+        return file is null ? RuleResponses.PullMissing(_source.Path) : Answer(file);
+    }
+
+    private RuleResponse Answer(RuleFileContent file)
+    {
+        try
+        {
+            var normalized = _pipeline.Run(file.Bytes.Span, _source.DocumentKind, file.Modified);
+            if (!normalized.Accepted)
+            {
+                return Invalid(file, normalized.Errors.Count);
+            }
+
+            var hash = normalized.Hash.ToString("x16", CultureInfo.InvariantCulture);
+            return RuleResponses.Pulled(new RulePullInput(file.Bytes, file.Modified, normalized.Summary, _source.DllUpdated(hash)));
+        }
+        catch (RulesLibraryException)
+        {
+            return Invalid(file, 1);
+        }
+    }
+
+    private static RuleResponse Invalid(RuleFileContent file, int errorCount) =>
+        RuleResponses.PullInvalid(new RulePullInput(file.Bytes, file.Modified, null, false), errorCount);
+}
