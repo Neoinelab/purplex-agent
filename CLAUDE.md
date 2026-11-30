@@ -20,7 +20,7 @@
 - **소 변경**(경계 하나, 수십 줄)은 수락 기준 1~3문장 → `/tdd`(실패하는 테스트 → 최소 구현 → 리팩터링). 오타·질문·한 줄 수정은 바로 처리합니다.
 - 테스트에는 시나리오 ID를 붙입니다(C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ `// Scenario: <ID>/S-NN`). 테스트 기대값 변경은 스펙 변경이므로 스펙·시나리오를 먼저 고치고 변경 이력에 남깁니다.
 - 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 확인 권장(위임으로 결정한 항목, 삭제·커밋·설치처럼 사람이 할 일)을 구분합니다.
-- 커밋은 사용자가 요청할 때만 합니다. 커밋한 뒤에는 묻지 않고 그 작업 브랜치를 `develop`에 `git merge --no-ff`로 머지하고, 머지 뒤 게이트를 다시 돌려 보고합니다. 커밋에 넣지 않은 다른 변경은 `git stash push -- <파일>`로 잠시 치웠다가 되돌리고, 충돌이 나면 `git merge --abort` 후 멈춰 알립니다. push와 `main` 머지는 요청할 때만 합니다(`docs/harness-guide.md` 13.5절).
+- 별도 작업 브랜치를 만들지 않고 `develop` 브랜치에서 바로 작업합니다. 시작 전에 현재 브랜치가 `develop`인지 확인합니다. 커밋은 사용자가 요청할 때만 `develop`에 바로 하고, 이번 작업이 아닌 변경은 커밋에 넣지 않습니다. push와 `main` 머지는 요청할 때만 합니다(`docs/harness-guide.md` 13.5절).
 - 순수 리팩터링은 기존 테스트가 그대로 통과하는지로 검증합니다. 기대값을 바꿔야 한다면 리팩터링이 아니므로 스펙 변경으로 다룹니다.
 - C#·C++ 경계(공유 메모리, 이벤트 NDJSON, 판정 규칙)를 건드리면 양쪽을 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill, 예시는 `contracts/`).
 
@@ -85,4 +85,5 @@
 | 2026-11-19 | `check-spec-trace.ps1`·`IntegrationCore.ps1`의 스펙 ID 형식을 `[A-Z]{2,5}-\d{3}`에서 `[A-Z]{2,6}-\d{3}`으로 넓힘(여섯 글자 `PORTAL`). `Test-CheckSpecTrace.ps1`에 여섯 글자 인식·테스트 없음·일곱 글자 거부 사례 추가 | PORTAL-001 승인(Q2): Phase 5 스펙 접두어 `PORTAL`이 기존 형식에 맞지 않아 게이트가 실패함 |
 | 2026-11-23 | `AffectedTargets.ps1`에 `contracts/portal-ws/`·`contracts/portal-rest/` 매핑 추가(네이티브 테스트 없음, C#은 Core·Service·Communication 테스트), `Test-RunGates.ps1` 사례 2개, `AGENTS.md` Tests 표와 계약 표에 포털 행 추가, `contracts/README.md`·`cross-boundary-contracts` Skill 표에 포털 WebSocket·REST·토큰 파일 행 추가 | PORTAL-001·002·003 승인: 포털 예시 파일은 C#만 읽고 쓰므로 기존 규칙(모르는 종류는 네이티브 전부)이 맞지 않음 |
 | 2026-11-24 | `tools/cleanroom/legacy-identifiers.txt`에 기존 제품의 포털 통신 타입·멤버 이름 37개 추가(`` 경계 포함 정규식). `DispatchAsync`는 일반 메서드 이름이고 Core 시험이 이미 써서 뺌 | PORTAL-001 Q22·PORTAL-003 Q15: 원본 소스를 가져와 쓰는 동안 이름이 남는 실수를 게이트가 잡게 함 |
+| 2026-11-30 | 작업 브랜치 규칙 폐지: 별도 브랜치 없이 `develop`에서 바로 작업·커밋(harness-guide 4장 6단계·13.4절 표·13.5절을 "develop에서 바로 작업"으로 바꿈, `AGENTS.md` 검증 절, `feature-dev-orchestrator` 5절, 이 파일 작업 방식). 머지되지 않은 옛 브랜치가 있으면 알리고 `--no-ff`로 합침. push·`main` 머지·PR은 그대로 요청 때만 | 사용자 지시("앞으로는 별도 브랜치 만들지말고 develop 브랜치에서 작업해줘") |
 | 2026-11-30 | `AffectedTargets.ps1`에 `contracts/collector-grpc/` 매핑 추가(네이티브 테스트 없음, C#은 Core·Communication·Service 테스트, 게이트 `build`가 `Purplex.Agent.Integration.Tests` 컴파일), `Test-RunGates.ps1` 사례(proto·예시·번호 표·`ldap-event` 그대로·포털은 등급 컴파일 없음). `tools/cleanroom/legacy-identifiers.txt`에 기존 gRPC 통신 이름 15개(COLL-001 7.1절, `\b` 경계 정규식), `integration-tests.example.json`에 `collector.mockLoopback`·`collector.tlsCertPath`·`collector.tlsKeyPath`·`collector.tlsCaCertPath`, `AGENTS.md` 계약 표·Tests 표에 Collector 행, harness-guide 13.2절 한 줄 | COLL-001 승인: Collector gRPC 규격 폴더 신설과 기존 gRPC 이름 금지 |

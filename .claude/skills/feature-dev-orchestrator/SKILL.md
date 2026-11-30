@@ -69,4 +69,4 @@ description: 여러 경계(C# Core·어댑터·네이티브)에 걸친 기능 �
 - 스펙을 `implemented`로 바꾸고 기준 문서 갱신 여부를 확인합니다.
 - 반복된 실패·지적은 `artifacts/improvement-log.md`에 적습니다(3회 이상이면 Skill·hook·테스트로 승격 제안).
 - 커밋·push는 사용자가 요청할 때만 합니다.
-- 커밋했으면 묻지 않고 그 작업 브랜치를 `develop`에 `git merge --no-ff`로 머지하고, 머지 뒤 `tools/run-gates.ps1 -Base <머지 전 develop>`을 돌려 보고합니다. 충돌이면 `git merge --abort` 후 멈춥니다(`docs/harness-guide.md` 13.5절).
+- 별도 작업 브랜치를 만들지 않고 `develop` 브랜치에서 바로 작업·커밋합니다(`docs/harness-guide.md` 13.5절).
