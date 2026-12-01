@@ -230,6 +230,8 @@ public sealed class RecordingLog : IAgentLog
     }
 
     public void Error(string message) => _lines.Error(message);
+
+    public void Critical(string message) => _lines.Critical(message);
 }
 
 /// <summary>Serilog 로그 줄을 모으는 받는 곳.</summary>

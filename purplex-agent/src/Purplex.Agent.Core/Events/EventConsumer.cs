@@ -1,19 +1,25 @@
+using Purplex.Agent.Core.Wal;
+
 namespace Purplex.Agent.Core.Events;
 
 /// <summary>
-/// 메모리 큐에서 꺼내 전송 창구로 넘긴다(LDAP-001 BR-88). 실패해도 다음 이벤트로 넘어가고, 종료 요청을 받으면 지금 보내는 이벤트까지만 처리한다.
-/// PIPE-001 전까지 보내지 못한 이벤트는 실패로 세고 버린다(COLL-001 BR-67).
+/// 메모리 큐와 WAL에서 꺼내 전송 창구로 넘긴다(LDAP-001 BR-88, PIPE-001 BR-7·BR-8·BR-25). 메모리 큐 하나, WAL 하나를 번갈아 보낸다.
+/// 새 이벤트가 WAL을 기다리지 않고, WAL도 새 이벤트에 밀려 멈추지 않게 하려는 것이다. 종료 요청을 받으면 지금 보내는 이벤트까지만 처리한다.
 /// </summary>
 public sealed class EventConsumer
 {
     private static readonly TimeSpan WarningInterval = TimeSpan.FromSeconds(60);
 
     private readonly EventMemoryQueue _queue;
+    private readonly EventWal? _ldap;
+    private readonly EventWal? _rpc;
     private readonly IEventTransport _transport;
     private readonly EventConsumerReporting _reporting;
     private long _failedCount;
     private DateTimeOffset? _lastWarning;
+    private bool _rpcTurn;
 
+    /// <summary>WAL 없이 보내기만 한다. 보내지 못한 이벤트는 보관할 곳이 없어 실패로 센다.</summary>
     public EventConsumer(EventMemoryQueue queue, IEventTransport transport, EventConsumerReporting reporting)
     {
         _queue = queue;
@@ -21,57 +27,120 @@ public sealed class EventConsumer
         _reporting = reporting;
     }
 
+    public EventConsumer(EventConsumerSources sources, IEventTransport transport, EventConsumerReporting reporting)
+        : this(sources?.Queue ?? throw new ArgumentNullException(nameof(sources)), transport, reporting)
+    {
+        _ldap = sources.Ldap;
+        _rpc = sources.Rpc;
+    }
+
+    /// <summary>메모리 큐 경로에서 "보낼 수 없음"으로 버린 수(BR-7). WAL 쪽 잃은 수는 각 WAL이 센다.</summary>
     public long FailedCount => Interlocked.Read(ref _failedCount);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
+            var busy = false;
             if (_queue.TryDequeue(out var next) && next is not null)
             {
-                await SendOneAsync(next, cancellationToken).ConfigureAwait(false);
+                await SendFromMemoryAsync(next, cancellationToken).ConfigureAwait(false);
+                busy = true;
             }
-            else if (!await WaitForItemAsync(cancellationToken).ConfigureAwait(false))
+
+            if (!cancellationToken.IsCancellationRequested && TakeWalTurn() is { } turn)
+            {
+                await SendFromWalAsync(turn.Wal, turn.Item, cancellationToken).ConfigureAwait(false);
+                busy = true;
+            }
+
+            if (!busy && !await WaitForWorkAsync(cancellationToken).ConfigureAwait(false))
             {
                 return;
             }
         }
     }
 
-    private async Task<bool> WaitForItemAsync(CancellationToken cancellationToken)
+    // LDAP·RPC WAL이 모두 보낼 수 있으면 차례를 번갈아 준다. 차례인 쪽이 보낼 것이 없으면 다른 쪽이 받는다.
+    private (EventWal Wal, WalItem Item)? TakeWalTurn()
     {
-        try
+        var (first, second) = _rpcTurn ? (_rpc, _ldap) : (_ldap, _rpc);
+        foreach (var wal in new[] { first, second })
         {
-            await _queue.WaitForItemAsync(cancellationToken).ConfigureAwait(false);
-            return true;
+            if (wal is not null && wal.TryPeek(out var item))
+            {
+                _rpcTurn = ReferenceEquals(wal, _ldap);
+                return (wal, item);
+            }
         }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
+
+        return null;
     }
 
-    private async Task SendOneAsync(NormalizedEvent next, CancellationToken cancellationToken)
+    private async Task<bool> WaitForWorkAsync(CancellationToken cancellationToken)
+    {
+        var waits = new List<Task> { _queue.WaitForItemAsync(cancellationToken) };
+        waits.AddRange(new[] { _ldap, _rpc }.OfType<EventWal>().Select(wal => wal.WaitReadableAsync(cancellationToken)));
+        await Task.WhenAny(waits).ConfigureAwait(false);
+        return !cancellationToken.IsCancellationRequested;
+    }
+
+    private async Task SendFromMemoryAsync(NormalizedEvent next, CancellationToken cancellationToken)
     {
         try
         {
             var result = await _transport.SendAsync(next, cancellationToken).ConfigureAwait(false);
-            if (result.Kind != SendResultKind.Sent)
+            if (result.Kind == SendResultKind.Retryable)
             {
-                // 원인 로그는 전송 창구가 상태가 바뀔 때만 남긴다. 여기서 이벤트마다 경고하면 Collector가 꺼진 동안 로그가 넘친다(BR-68).
+                Keep(next);
+            }
+            else if (result.Kind == SendResultKind.Unsendable)
+            {
+                // 크기 초과는 다시 보내도 소용없어 WAL에 쓰지 않는다. 원인 로그는 전송 창구가 남긴다(COLL-001 BR-68).
                 Interlocked.Increment(ref _failedCount);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // 종료 요청 중에 끊긴 전송은 실패로 세지 않는다.
+            // 멈추는 중이라 취소된 이벤트도 버리지 않고 WAL에 둔다(BR-8).
+            WalFor(next)?.EnqueueForShutdown(next);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            Interlocked.Increment(ref _failedCount);
+            Keep(next);
             WarnUnexpected(exception);
         }
     }
+
+    private async Task SendFromWalAsync(EventWal wal, WalItem item, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _transport.SendAsync(item.Event, cancellationToken).ConfigureAwait(false);
+            wal.Complete(item, result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // 진행 위치를 옮기지 않았으므로 다음 실행이 같은 이벤트를 다시 보낸다.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            wal.Fail(item, exception);
+        }
+    }
+
+    private void Keep(NormalizedEvent item)
+    {
+        if (WalFor(item) is { } wal)
+        {
+            wal.TryEnqueue(item);
+            return;
+        }
+
+        Interlocked.Increment(ref _failedCount);
+    }
+
+    private EventWal? WalFor(NormalizedEvent item) => item.Origin == EventOrigin.Rpc ? _rpc : _ldap;
 
     private void WarnUnexpected(Exception exception)
     {

@@ -171,10 +171,11 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-12 @unit @csharp
   Scenario: message_id는 이벤트 하나에 한 번만 정한다
-    Given 정규화한 LDAP 이벤트 E1과 E2
+    Given 처리 단계가 메모리 큐에 넣으며 message_id를 붙인 LDAP 이벤트 E1과 E2
     When E1의 보낼 값을 두 번 만들고 E2의 보낼 값을 한 번 만든다
     Then 세 message_id는 모두 정규식 ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$에 맞는다
     And E1의 두 값은 같고 E2의 값은 E1과 다르다
+    And 각 값은 그 이벤트에 붙은 message_id와 같다
 
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-13 @unit @csharp
@@ -636,17 +637,18 @@ Feature: 인증서가 없으면 암호화 없이 보내지 않는다
 
 ## 9. 전송 결과와 지금의 실패 처리
 
-이 절은 전송 결과 세 가지, consumer의 실패 세기, 이벤트마다 경고하지 않는 규칙을 확인합니다. 근거는 BR-65~BR-68입니다.
+이 절은 전송 결과 세 가지, consumer의 실패 세기, 이벤트마다 경고하지 않는 규칙을 확인합니다. 근거는 BR-65~BR-68입니다. PIPE-001 뒤로는 "다시 보낼 수 있음"과 예외를 실패로 세지 않고 WAL 쓰기 대기열에 넣으므로(PIPE-001 BR-7·BR-40) S-51~S-53의 기대값이 그에 맞게 바뀌었습니다.
 
 ```gherkin
-Feature: PIPE-001 전까지 보내지 못한 이벤트는 세고 버린다
+Feature: 보내지 못한 이벤트 중 다시 보낼 수 없는 것만 세고 버린다
 
   # 위치: Purplex.Agent.Core.Tests(Events/EventConsumerTests.cs)
   @COLL-001/S-51 @unit @csharp
-  Scenario: consumer는 실패 결과를 세고 다음 이벤트로 넘어간다
-    Given 메모리 큐에 이벤트 4개, 가짜 전송 창구가 차례로 보냄, 다시 보낼 수 있음, 보낼 수 없음, 보냄을 돌려준다
+  Scenario: consumer는 보낼 수 없는 결과만 세고 다시 보낼 수 있는 이벤트는 WAL 쓰기 대기열에 넣는다
+    Given 메모리 큐에 LDAP 이벤트 4개, 가짜 전송 창구가 차례로 보냄, 다시 보낼 수 있음, 보낼 수 없음, 보냄을 돌려준다
     When consumer가 큐를 비운다
-    Then consumer의 실패 수는 2이고 큐는 비어 있다
+    Then consumer의 실패 수는 1이고 큐는 비어 있다
+    And LDAP 쓰기 대기열에는 두 번째 이벤트 하나가 들어 있다
     And consumer는 경고를 남기지 않았다
 
   # 위치: Purplex.Agent.Core.Tests(Events/EventConsumerTests.cs)
@@ -655,20 +657,22 @@ Feature: PIPE-001 전까지 보내지 못한 이벤트는 세고 버린다
     Given 가짜 전송 창구가 <동작>
     When consumer가 이벤트 3개를 0ms, 1000ms, 61000ms에 처리한다
     Then 실패 수는 <실패 수>이고 경고 L414는 <L414 수>번 남는다
+    And 예외를 던진 이벤트는 LDAP 쓰기 대기열에 <쓰기 대기열 수>개 들어 있다(취소는 consumer가 멈추기 전에 보내던 이벤트 하나, PIPE-001 BR-8)
     Examples:
-      | 동작                                         | 실패 수 | L414 수 |
-      | 늘 InvalidOperationException을 던진다         | 3       | 2       |
-      | 서비스 멈춤 토큰이 취소된 뒤 취소 예외를 던진다 | 0       | 0       |
+      | 동작                                         | 실패 수 | L414 수 | 쓰기 대기열 수 |
+      | 늘 InvalidOperationException을 던진다         | 0       | 2       | 3              |
+      | 서비스 멈춤 토큰이 취소된 뒤 취소 예외를 던진다 | 0       | 0       | 1              |
 
   # 위치: Purplex.Agent.Service.Tests(Features/CollectorTransportFeature.cs)
   @COLL-001/S-53 @feature @csharp
-  Scenario: Collector가 꺼진 동안 이벤트 1000개는 실패 1000으로 세고 경고는 몇 줄뿐이다
+  Scenario: Collector가 꺼진 동안 이벤트 1000개는 WAL에 들어가고 실패로 세지 않으며 경고는 몇 줄뿐이다
     # Given
-    Given 서비스 모드, 전송 대상 [A, B], 둘 다 모든 연결을 거부
+    Given 서비스 모드, 전송 대상 [A, B], 둘 다 모든 연결을 거부, QueueDirectory는 임시 폴더
     # When
-    When LDAP 이벤트 1000개가 파이프로 들어와 consumer가 모두 처리한다
+    When LDAP 이벤트 1000개가 파이프로 들어와 consumer가 모두 처리하고 쓰기 작업이 모두 쓴다
     # Then
-    Then 포털 상태의 failedCount는 1000이다
+    Then 포털 상태의 failedCount는 0이고 pendingQueueCount는 1000이다
+    And LDAP WAL의 못 보낸 이벤트는 1000개다
     And 로그 파일의 L403은 2줄(A, B 한 번씩)이고 이벤트마다 남는 경고는 없다
 ```
 

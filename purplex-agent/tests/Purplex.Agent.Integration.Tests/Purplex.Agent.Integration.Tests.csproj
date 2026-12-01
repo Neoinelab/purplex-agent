@@ -44,6 +44,8 @@
   <ItemGroup>
     <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+    <!-- PIPE-001 S-61: 시험이 Application 로그를 직접 읽는다. -->
+    <PackageReference Include="System.Diagnostics.EventLog" />
     <Protobuf Include="..\..\..\contracts\collector-grpc\purplex_collector_v1.proto" GrpcServices="Server" Access="Internal" Link="Protos\purplex_collector_v1.proto" />
   </ItemGroup>
 

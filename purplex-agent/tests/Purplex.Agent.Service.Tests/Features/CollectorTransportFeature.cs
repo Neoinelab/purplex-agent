@@ -1,7 +1,9 @@
+using Microsoft.Extensions.DependencyInjection;
 using Purplex.Agent.Communication.Collector;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Tests.Contracts;
 using Purplex.Agent.Core.Tests.Fakes.Portal;
+using Purplex.Agent.Core.Wal;
 using Purplex.Agent.Service.Tests.Support;
 
 namespace Purplex.Agent.Service.Tests.Features;
@@ -34,10 +36,10 @@ public sealed class CollectorTransportFeature : IDisposable
         Assert.Contains(Disconnected, PortalProbe.PayloadText(health, "message"), StringComparison.Ordinal);
     }
 
-    // Scenario: COLL-001/S-53 Collector가 꺼진 동안 이벤트 1000개는 실패 1000으로 세고 경고는 몇 줄뿐이다
+    // Scenario: COLL-001/S-53 Collector가 꺼진 동안 이벤트 1000개는 WAL에 들어가고 실패로 세지 않으며 경고는 몇 줄뿐이다
     [Fact]
     [Trait("Scenario", "COLL-001/S-53")]
-    public async Task BothNodesRefuse_ThousandEventsCountAsFailuresWithTwoWarnings()
+    public async Task BothNodesRefuse_ThousandEventsGoToWalWithTwoWarnings()
     {
         // Given
         _rig.Rig.Collectors.Plan = CollectorPlan.Ok(ContractSamples.ReadText("portal-rest/collectors-running.portal.json"));
@@ -45,11 +47,21 @@ public sealed class CollectorTransportFeature : IDisposable
         // When
         _rig.EnqueueLdap(1000);
         _rig.StartConsumer();
-        Assert.True(PortalRig.WaitUntil(() => _rig.FailedCount == 1000), "1000건을 처리하지 못했습니다");
+        Assert.True(_rig.WaitForQueueEmpty(), "1000건을 처리하지 못했습니다");
+        var wal = _rig.Rig.Host.Host.Services.GetRequiredKeyedService<EventWal>(EventOrigin.Ldap);
+        // WAL 쓰기 작업은 가짜 시계의 20ms 묶음 시간이 지나야 쓴다(PIPE-001 BR-12).
+        for (var round = 0; round < 500 && wal.PendingCount < 1000; round++)
+        {
+            _rig.Rig.Advance(TimeSpan.FromMilliseconds(20));
+        }
+
         // 포털 failedCount는 1초 칸마다 표본을 떠서 세므로(PORTAL-001 BR-50) 표본이 한 번 이상 지나게 시계를 옮긴다.
         _rig.Rig.AdvanceSeconds(2);
         // Then
-        Assert.Equal("1000",PortalProbe.PayloadText(_rig.AskHealth(), "failedCount"));
+        var health = _rig.AskHealth();
+        Assert.Equal("0", PortalProbe.PayloadText(health, "failedCount"));
+        Assert.Equal("1000", PortalProbe.PayloadText(health, "pendingQueueCount"));
+        Assert.Equal(1000, wal.PendingCount);
         Assert.Equal(2, _rig.Log.Warnings.Count(line => line.StartsWith("Collector로 보내지 못했습니다: LDAP gRPC ", StringComparison.Ordinal)));
         Assert.True(_rig.Log.Warnings.Count < 20, $"경고가 너무 많습니다: {_rig.Log.Warnings.Count}줄");
     }
@@ -104,12 +116,13 @@ public sealed class CollectorTransportFeature : IDisposable
     }
 
     // 쉬는 시간(1초, 2초)이 지나야 같은 노드를 다시 시도해 연속 실패가 3이 된다.
+    // WAL에 들어간 이벤트도 1초마다 다시 보내므로(PIPE-001 BR-27) 시도 수는 이벤트 수보다 먼저 늘 수 있어 "적어도 count번"으로 기다린다.
     private void SendThreeEventsLettingPausesPass()
     {
         foreach (var count in new[] { 1, 2, 3 })
         {
             _rig.EnqueueLdap(1);
-            Assert.True(PortalRig.WaitUntil(() => _rig.Links.Node(A).ConnectAttempts == count), $"{count}번째 시도가 없습니다");
+            Assert.True(PortalRig.WaitUntil(() => _rig.Links.Node(A).ConnectAttempts >= count), $"{count}번째 시도가 없습니다");
             _rig.Rig.AdvanceSeconds(5);
         }
     }

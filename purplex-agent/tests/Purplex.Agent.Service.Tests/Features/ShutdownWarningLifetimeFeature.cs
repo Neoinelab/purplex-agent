@@ -85,6 +85,8 @@ public sealed class ShutdownWarningLifetimeFeature
 
         public void Error(string message) => _forwarder.Error(message);
 
+        public void Critical(string message) => _forwarder.Critical(message);
+
         public void Warning(string message)
         {
             state.WarningEntered.Set();

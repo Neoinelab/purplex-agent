@@ -33,6 +33,11 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\Documents.cs" Link="Linked\Documents.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\LdapEvents.cs" Link="Linked\LdapEvents.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\RpcEvents.cs" Link="Linked\RpcEvents.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\WalSamples.cs" Link="Linked\WalSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\WalRig.cs" Link="Linked\WalRig.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\ConsumerRig.cs" Link="Linked\ConsumerRig.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedWalFolder.cs" Link="Linked\ScriptedWalFolder.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\DurabilityFakes.cs" Link="Linked\DurabilityFakes.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeProcessInfoPort.cs" Link="Linked\FakeProcessInfoPort.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\ProbeSamples.cs" Link="Linked\ProbeSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\ProbeClockDriver.cs" Link="Linked\ProbeClockDriver.cs" />

@@ -71,6 +71,8 @@ public sealed class RpcLogGate
 
         public void Error(string message) => Pass(message, gate._inner.Error);
 
+        public void Critical(string message) => Pass(message, gate._inner.Critical);
+
         private void Pass(string message, Action<string> write)
         {
             if (gate.Admit(kind, message) is { } text)

@@ -99,4 +99,30 @@ public sealed record AgentSettings
     public required bool GrpcInsecureSkipVerify { get; init; }
 
     public required bool SentEventLogEnabled { get; init; }
+
+    /// <summary>LDAP WAL 폴더(PIPE-001 BR-10).</summary>
+    public required string QueueDirectory { get; init; }
+
+    /// <summary>RPC WAL 폴더. QueueDirectory와 다른 폴더다(BR-72).</summary>
+    public required string RpcQueueDirectory { get; init; }
+
+    /// <summary>WAL 쓰기를 막는 드라이브 사용률(BR-41).</summary>
+    public required int MaxDiskUsagePercent { get; init; }
+
+    public required int FasterLogProducerCapacity { get; init; }
+
+    public required int FasterLogCommitBatchSize { get; init; }
+
+    public required int FasterLogCommitIntervalMs { get; init; }
+
+    public required int FasterLogMaxRecordBytes { get; init; }
+
+    public required int FasterLogFailurePendingThreshold { get; init; }
+
+    public required int FasterLogSegmentSizeMB { get; init; }
+
+    public required int FasterLogConsumerRetryMs { get; init; }
+
+    /// <summary>Windows 이벤트 로그 쓰기(BR-57).</summary>
+    public required bool WriteToEventLog { get; init; }
 }

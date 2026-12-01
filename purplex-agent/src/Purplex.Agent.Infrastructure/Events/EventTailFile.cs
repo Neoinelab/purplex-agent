@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Logging;
 
@@ -34,7 +33,7 @@ public sealed class EventTailFile : IRecentEventSink, IDisposable
 
     public void Append(NormalizedEvent item)
     {
-        var line = ToLine(item.Source);
+        var line = RecentEventLine.Of(item);
         lock (_gate)
         {
             _pending.Add(line);
@@ -69,26 +68,6 @@ public sealed class EventTailFile : IRecentEventSink, IDisposable
             _disposed = true;
             FlushLocked();
         }
-    }
-
-    private static string ToLine(LdapEventEntry entry)
-    {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            writer.WriteStartObject();
-            writer.WriteNumber("timestamp", entry.Timestamp);
-            writer.WriteString("operation", entry.Operation);
-            writer.WriteString("sourceIp", entry.SourceIp);
-            writer.WriteString("user", entry.User);
-            writer.WriteString("action", entry.Action);
-            writer.WriteString("dn", entry.Dn);
-            writer.WriteString("filter", entry.Filter);
-            writer.WriteString("matchedRuleName", entry.MatchedRuleName);
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     private void FlushLocked()

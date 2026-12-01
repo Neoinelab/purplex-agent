@@ -67,6 +67,8 @@ public sealed class RigLog : IAgentLog
 
     public void Error(string message) => Record("ERR", message);
 
+    public void Critical(string message) => Record("FTL", message);
+
     internal void Record(string level, string message)
     {
         if (level == "WRN" && message.StartsWith(RejectionPrefix, StringComparison.Ordinal))

@@ -936,15 +936,16 @@ Feature: 이벤트는 메모리 큐를 거쳐 전송 창구까지 흘러간다
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-63 @unit @csharp
   Scenario Outline: 전송이 실패해도 다음 이벤트로 넘어간다
-    Given 첫 이벤트에서 <failure> mock 전송 창구와 이벤트 a, b
+    Given 첫 이벤트에서 <failure> mock 전송 창구와 LDAP 이벤트 a, b
     When consumer가 돈다
     Then 전송 창구는 a와 b를 모두 받는다
-    And 실패 수는 1이다
+    And 실패 수는 <failed>이고 LDAP 쓰기 대기열의 이벤트는 <queued>개다
 
     Examples:
-      | failure         |
-      | 실패를 돌려주는 |
-      | 예외를 던지는   |
+      | failure                         | failed | queued |
+      | 보낼 수 없음을 돌려주는         | 1      | 0      |
+      | 다시 보낼 수 있음을 돌려주는    | 0      | 1      |
+      | 예외를 던지는                   | 0      | 1      |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-90 @unit @csharp

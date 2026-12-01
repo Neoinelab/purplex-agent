@@ -47,6 +47,8 @@ public sealed class FakeEventTransport : IEventTransport
         {
             case FirstCallBehavior.ReturnFailure:
                 return SendResult.Retryable("가짜 실패");
+            case FirstCallBehavior.ReturnUnsendable:
+                return SendResult.Unsendable("메시지가 상한 4194304바이트를 넘음 (4194305바이트)");
             case FirstCallBehavior.Throw:
                 throw new InvalidOperationException("Fake 전송 예외");
             case FirstCallBehavior.BlockUntilUnblocked:
@@ -62,6 +64,7 @@ public sealed class FakeEventTransport : IEventTransport
     {
         Succeed,
         ReturnFailure,
+        ReturnUnsendable,
         Throw,
         BlockUntilUnblocked,
     }

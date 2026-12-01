@@ -15,6 +15,9 @@ public enum StatusReasonSlot
     LdapCollector,
     RpcCollector,
     PortalConnection,
+
+    // WAL 못 보낸 수 사유는 포털 연결 다음, RPC 주입 상태 앞이다(PIPE-001 BR-38).
+    WalBacklog,
     RpcInjectionStatusUnknown,
     RpcNotInjected,
 }

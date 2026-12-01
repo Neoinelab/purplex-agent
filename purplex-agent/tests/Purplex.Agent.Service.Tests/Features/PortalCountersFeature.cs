@@ -28,7 +28,7 @@ public sealed class PortalCountersFeature
     public async Task Heartbeat_FiveLossKindsFromBothProtections_SumsToFailedCount()
     {
         // Given
-        var transport = new FakeEventTransport { OnFirstCall = FakeEventTransport.FirstCallBehavior.Throw };
+        var transport = new FakeEventTransport { OnFirstCall = FakeEventTransport.FirstCallBehavior.ReturnUnsendable };
         using var rig = new PortalRig(new PortalRigOptions { Settings = PortalLossDriver.Settings, Transport = transport });
         await rig.StartConnectedAsync();
         await PortalLossDriver.ProduceAsync(rig, dllEventsLost: 5);

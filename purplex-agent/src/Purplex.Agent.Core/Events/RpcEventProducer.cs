@@ -31,12 +31,12 @@ public sealed class RpcEventProducer
         if (entry.Operation == "dll_counters")
         {
             RpcCounterWarning.Check(entry, _stages.CounterLog);
-            _queue.Enqueue(normalized);
+            _queue.Enqueue(EventMessageIds.Assign(normalized));
             return;
         }
 
         ReportSafely(entry);
-        _queue.Enqueue(normalized);
+        _queue.Enqueue(EventMessageIds.Assign(normalized));
     }
 
     // 보고 처리 실패가 이벤트 전달을 막지 않게 한다. 상태 표시용 판단이 틀어져도 이벤트는 흘려보낸다.
@@ -61,7 +61,7 @@ public sealed class RpcEventProducer
         }
 
         _stages.HashWatch.Check(entry.RulesetHash);
-        _queue.Enqueue(normalized);
+        _queue.Enqueue(EventMessageIds.Assign(normalized));
         _stages.Counters.RecordGeneral(normalized.Verdict == "block");
     }
 }

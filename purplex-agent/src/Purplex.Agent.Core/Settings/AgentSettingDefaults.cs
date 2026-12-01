@@ -26,6 +26,14 @@ public static class AgentSettingDefaults
     public const int TopologyRefreshIntervalSec = 60;
     public const int GrpcStreamMaxMessages = 10000;
     public const int GrpcStreamMaxAgeMinutes = 60;
+    public const int MaxDiskUsagePercent = 95;
+    public const int FasterLogProducerCapacity = 32768;
+    public const int FasterLogCommitBatchSize = 256;
+    public const int FasterLogCommitIntervalMs = 20;
+    public const int FasterLogMaxRecordBytes = 500;
+    public const int FasterLogFailurePendingThreshold = 10000;
+    public const int FasterLogSegmentSizeMB = 1024;
+    public const int FasterLogConsumerRetryMs = 1000;
     public const string SymbolSearchPath = @"srv*C:\Symbols*https://msdl.microsoft.com/download/symbols";
 
     public static AgentSettings For(SettingsContext context) => new()
@@ -74,5 +82,16 @@ public static class AgentSettingDefaults
         GrpcTlsCaCertPath = string.Empty,
         GrpcInsecureSkipVerify = false,
         SentEventLogEnabled = false,
+        QueueDirectory = Path.Combine(context.ProgramDataDirectory, "ldap-queue"),
+        RpcQueueDirectory = Path.Combine(context.ProgramDataDirectory, "rpc-queue"),
+        MaxDiskUsagePercent = MaxDiskUsagePercent,
+        FasterLogProducerCapacity = FasterLogProducerCapacity,
+        FasterLogCommitBatchSize = FasterLogCommitBatchSize,
+        FasterLogCommitIntervalMs = FasterLogCommitIntervalMs,
+        FasterLogMaxRecordBytes = FasterLogMaxRecordBytes,
+        FasterLogFailurePendingThreshold = FasterLogFailurePendingThreshold,
+        FasterLogSegmentSizeMB = FasterLogSegmentSizeMB,
+        FasterLogConsumerRetryMs = FasterLogConsumerRetryMs,
+        WriteToEventLog = false,
     };
 }

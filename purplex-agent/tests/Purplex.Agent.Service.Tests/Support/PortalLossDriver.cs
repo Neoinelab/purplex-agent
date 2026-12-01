@@ -8,7 +8,8 @@ namespace Purplex.Agent.Service.Tests.Support;
 /// <summary>
 /// 실제 LDAP·RPC 이벤트 처리 부품에 줄을 넣어 BR-52의 다섯 가지 유실을 만든다. 시험이 PipeEventBufferCapacity=1, MaxEventsPerSecond=1,
 /// MaxQueueItems=2로 시작한 호스트에서만 정해진 수가 나온다(<see cref="Settings"/>).
-/// 만드는 유실: 수신 버퍼 가득 1, 읽지 못한 LDAP 줄 1, 처리 상한 초과 2, 메모리 큐 넘침 1, 전송 창구 예외 1, 읽지 못한 RPC 줄 1 = 7건.
+/// 만드는 유실: 수신 버퍼 가득 1, 읽지 못한 LDAP 줄 1, 처리 상한 초과 2, 메모리 큐 넘침 1, 전송 창구의 보낼 수 없음 1, 읽지 못한 RPC 줄 1 = 7건.
+/// 전송 창구 예외는 PIPE-001부터 WAL에 들어가 유실이 아니므로 시험이 보낼 수 없음을 돌려주는 전송 창구를 넘긴다.
 /// </summary>
 public static class PortalLossDriver
 {

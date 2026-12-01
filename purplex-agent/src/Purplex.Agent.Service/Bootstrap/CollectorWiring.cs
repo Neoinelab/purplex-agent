@@ -38,7 +38,10 @@ public static class CollectorWiring
         services.AddSingleton<CollectorWork>();
     }
 
-    /// <summary>호출하는 쪽이 <see cref="ExecutionEnvironment"/>, <see cref="AgentSettings"/>, <see cref="IAgentLog"/>, <see cref="StatusReasons"/>, 포털 등록이 만드는 AgentIpKeeper를 먼저 등록해야 한다.</summary>
+    /// <summary>
+    /// 전송 창구와 WAL을 함께 등록한다. WAL은 Collector 전송 창구를 쓰는 호스트에만 있다(PIPE-001 BR-32).
+    /// 호출하는 쪽이 <see cref="ExecutionEnvironment"/>, <see cref="AgentSettings"/>, <see cref="IAgentLog"/>, <see cref="StatusReasons"/>, 메모리 큐(<see cref="SharedChannelWiring"/>), 포털 등록이 만드는 AgentIpKeeper를 먼저 등록해야 한다.
+    /// </summary>
     public static void AddTransport(IServiceCollection services)
     {
         AddCommon(services);
@@ -61,6 +64,8 @@ public static class CollectorWiring
                     provider.GetRequiredService<IAgentLog>()));
         });
         services.AddSingleton<CollectorVerifyNotice>();
+        services.AddSingleton<CollectorStreams>();
+        WalWiring.AddWal(services);
         services.AddSingleton<CollectorTransportLifetime>();
     }
 

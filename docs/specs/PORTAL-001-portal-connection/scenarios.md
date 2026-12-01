@@ -708,7 +708,7 @@ Feature: 에이전트는 처리 수와 유실 수를 시간 칸으로 나눠 센
   @PORTAL-001/S-56 @feature @csharp
   Scenario: failedCount는 에이전트 쪽 다섯 가지 유실을 LDAP·RPC 모두 더한다
     Given 연결된 서비스 호스트, 보호 모드 Both
-    And LDAP 파이프 수신 버퍼가 가득 차 1건, 읽지 못한 LDAP 줄 1건, 초당 처리 상한 초과 2건, 메모리 큐가 넘쳐 1건, 전송 창구 예외 1건, 읽지 못한 RPC 줄 1건을 잃는다
+    And LDAP 파이프 수신 버퍼가 가득 차 1건, 읽지 못한 LDAP 줄 1건, 초당 처리 상한 초과 2건, 메모리 큐가 넘쳐 1건, 전송 창구가 보낼 수 없음을 돌려줘 1건, 읽지 못한 RPC 줄 1건을 잃는다
     And LDAP DLL이 dll_counters로 EventsLost 5를 보고한다
     When 가짜 시계를 heartbeat 차례까지 옮긴다
     Then heartbeat의 failedCount는 7이다

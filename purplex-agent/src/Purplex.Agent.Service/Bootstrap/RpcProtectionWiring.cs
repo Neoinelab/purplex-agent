@@ -85,12 +85,19 @@ internal static class RpcProtectionWiring
         var firstWrite = provider.GetRequiredService<RpcFirstWrite>();
         var turn = provider.GetRequiredService<RuleTurns>().Rpc;
         var marker = provider.GetRequiredService<LsassInjectionCoordinator>();
-        return
+        List<PeriodicItem> items =
         [
             new PeriodicItem(BufferItem, () => producer.ProcessAvailable()),
             new PeriodicItem(RuleChangeItem, () => turn.RunWhenFree(processor.Poll)),
             new PeriodicItem("RPC 첫 문서 재시도", firstWrite.RetryIfNeeded),
             new PeriodicItem("공용 표시 확인", marker.Tick),
         ];
+        // WAL은 Collector 전송 창구를 쓰는 서비스 조립에만 있다(PIPE-001 BR-32).
+        if (provider.GetService<WalBacklogCheck>() is { } backlog)
+        {
+            items.Add(new PeriodicItem("WAL 대기 사유", backlog.Tick));
+        }
+
+        return items;
     }
 }

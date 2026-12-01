@@ -18,4 +18,6 @@ public sealed class SerilogAgentLog : IAgentLog
     public void Warning(string message) => _log.Warning("{Message:l}", message);
 
     public void Error(string message) => _log.Error("{Message:l}", message);
+
+    public void Critical(string message) => _log.Fatal("{Message:l}", message);
 }

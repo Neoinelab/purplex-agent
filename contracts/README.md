@@ -15,6 +15,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `portal-ws/` | 포털 WebSocket 메시지(에이전트가 보내는 `*.agent.json`, 포털이 보내는 `*.portal.json`, 메시지 이름 `message-types.tsv`, 옛 이름 `legacy-types.txt`). 연결·register·heartbeat·health(PORTAL-001), 규칙 배포·조회(PORTAL-002), 로그 메시지(PORTAL-003) | `Purplex.Agent.Core.Tests`·`Service.Tests`(에이전트가 보내는 글자) | 포털(저장소 밖). 포털 메시지 파일은 에이전트 시험이 읽음 |
 | `portal-rest/` | 포털 REST 응답 예시(Collector 목록, PORTAL-003 4.3절) | 포털(저장소 밖) | `Purplex.Agent.Core.Tests`(CollectorListReader) |
 | `collector-grpc/` | Collector gRPC 규격 파일 `purplex_collector_v1.proto`, 필드 번호 표 `field-numbers.tsv`, 이벤트를 Collector 메시지로 바꾼 값 예시 `*.fields.tsv`(COLL-001 4.2·4.5절) | 에이전트(Communication이 빌드 때 proto에서 클라이언트 코드를 만들고, 보낼 값은 Core가 정함). Collector(저장소 밖)는 이 proto를 복사해 서버를 만듦 | `Purplex.Agent.Core.Tests`(보낼 값), `Purplex.Agent.Communication.Tests`(필드 번호·메시지 옮기기). 네이티브 테스트 없음 |
+| `event-wal/` | WAL 디스크 형식(PIPE-001 4.2~4.4·4.9절): 이벤트 하나를 적은 WAL 문서 `*.wal.json`, 세그먼트 파일 바이트 `*.segment.hex`, 진행 위치 파일 바이트 `read-position.hex`, 위치·크기 표 `layout.tsv`. 예시는 `contracts/ldap-event/`·`contracts/rpc-event/`의 줄에서 만듦 | 에이전트(`Purplex.Agent.Core.Tests`, 문서·레코드·진행 위치 바이트 만들기) | 같은 에이전트의 다음 실행·다음 버전(`Purplex.Agent.Core.Tests`, 읽기). 네이티브 테스트 없음 |
 | `test-report/` | 네이티브 테스트의 케이스별 결과 NDJSON 한 줄(HAR-002) | `purplex-hostkit-tests` | (C#이 아니라 PowerShell `tools/tests/Test-RunIntegrationTests.ps1`이 읽음) |
 
 규칙
@@ -61,3 +62,10 @@ COLL-001 변경분 (`ldap-event/`, `collector-grpc/`)
 
 - `ldap-event/`의 일반 이벤트 예시 6쌍(`search-blocked`, `add-allowed`, `modifydn`, `extended`, `escape`, `search-limit-exceeded`)에서 `"MatchedRuleJson":…` 키와 `.fields.tsv`의 `MatchedRuleJson` 행을 지웠습니다. 키는 20개이고 `RulesetHash` 바로 뒤가 `ExemptedRuleIndex`입니다. 관리 이벤트 예시는 원래 이 키가 없어 그대로입니다.
 - `collector-grpc/`는 Collector가 저장소 밖에 있어 C#만 읽습니다. 이 폴더를 바꾸는 것은 Collector와의 계약 변경입니다. 기존 필드의 번호와 형식을 바꾸거나 예약한 번호(LDAP 30·`matched_rule_json`, RPC 10·16·24)를 다시 쓰지 않고, 바꾼 뒤에는 Collector와 호환 시험을 합니다(COLL-001 BR-13). 자세한 내용은 그 폴더의 `README.md`에 있습니다.
+
+PIPE-001 추가분 (`event-wal/`)
+
+- `event-wal/`은 쓰는 쪽과 읽는 쪽이 모두 에이전트입니다. 그래도 계약으로 다루는 까닭은, 이 형식이 디스크에 남아 다음 버전의 에이전트가 읽어야 하기 때문입니다. 업그레이드 중에 보관한 이벤트를 잃지 않으려면 형식이 버전 사이에서 바뀌면 안 됩니다.
+- 형식을 바꿀 때는 세그먼트 버전이나 문서 버전(`v`)을 올리고, 새 에이전트는 예전 버전도 읽습니다. 예전 에이전트는 더 새 버전 세그먼트를 지우지 않고 건너뜁니다(PIPE-001 BR-23, Q13).
+- 값은 제품 코드를 쓰지 않고 PIPE-001 4.2~4.4절의 표만으로 계산합니다(LDAP-001 예시와 같은 방식). 모든 예시는 message_id `3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90`, 에이전트 ID `DC01`입니다.
+- `*.segment.hex`·`read-position.hex`는 소문자 16진수로 줄마다 16바이트이고, 읽을 때 줄바꿈을 무시합니다.

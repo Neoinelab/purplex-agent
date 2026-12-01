@@ -105,6 +105,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 포털 REST | 에이전트 → 포털 (`/api/rule/config/export`, `/api/cluster/collectors/running`, 예시 `contracts/portal-rest/`, PORTAL-003 4.3절) |
 | 포털 토큰 파일 | 설치 프로그램 → 에이전트 (`<ProgramData>\.portal-token`, DPAPI 컴퓨터 범위, PORTAL-001 4.5절) |
 | Collector gRPC | 에이전트 → Collector (`contracts/collector-grpc/purplex_collector_v1.proto`, 패키지 `purplex.collector.v1`, COLL-001 4.2절) |
+| WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 (채널별 WAL 폴더의 세그먼트·레코드·WAL 문서·진행 위치 파일, 예시 `contracts/event-wal/`, PIPE-001 4.2~4.4절) |
 
 - 규칙 공유 메모리는 **SYSTEM만 쓰며 NULL DACL을 쓰지 않습니다**(PRD NFR-04·D-18).
 - 공유 메모리 머리말·이중 버퍼 형식은 `purplex-hostkit/core/shared_rule_header.*` 한 곳에서만 정의하고 LDAP·RPC가 같은 파일을 컴파일합니다.
@@ -192,6 +193,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `contracts/<종류>/` | 쓰는 쪽·읽는 쪽 테스트가 같은 fixture를 읽음(`contracts/README.md`) |
 | `contracts/portal-ws/`, `contracts/portal-rest/` | 네이티브 테스트 없음, `Purplex.Agent.Core.Tests`·`Service.Tests`·`Communication.Tests`(포털 쪽 코드는 저장소 밖) |
 | `contracts/collector-grpc/` | 네이티브 테스트 없음, `Purplex.Agent.Core.Tests`·`Communication.Tests`·`Service.Tests` + 게이트 `build`가 `Purplex.Agent.Integration.Tests`를 컴파일(Collector 쪽 코드는 저장소 밖, COLL-001) |
+| `contracts/event-wal/` | 네이티브 테스트 없음, `Purplex.Agent.Core.Tests`·`Service.Tests`(쓰는 쪽·읽는 쪽 모두 에이전트, PIPE-001) |
 | `purplex-agent/tests/Purplex.Agent.Integration.Tests`·`Functional.Tests` | 게이트 `build`가 그 프로젝트만 컴파일(실행은 `tools/run-integration-tests.ps1`) + `tools/tests/Test-TestTiers.ps1` |
 | `purplex-agent/tests/Purplex.Agent.TestEnvironment` | `Purplex.Agent.Core.Tests` + 두 등급 프로젝트 컴파일 + `tools/tests/Test-TestTiers.ps1` |
 | `purplex-agent/src/`, `purplex-agent/*.props`, `*.sln`, `.editorconfig` | 위 표의 테스트에 더해 두 등급 프로젝트 컴파일 |

@@ -8,7 +8,7 @@
 ```text
 Purplex.Agent.Core            모델, 인터페이스(Interfaces/), 검증(Validators/), 순수 로직. I/O 구현 없음.
    ↑
-Infrastructure / Communication / Injection    Core 인터페이스의 구현 (파일·FASTER 로그, gRPC/WebSocket, 주입·P/Invoke)
+Infrastructure / Communication / Injection    Core 인터페이스의 구현 (파일·WAL, gRPC/WebSocket, 주입·P/Invoke)
    ↑
 Purplex.Agent.Service         컴포지션 루트. DI 등록은 Bootstrap/ 에서만.
 ```

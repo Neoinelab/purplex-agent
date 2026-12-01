@@ -7,7 +7,7 @@ namespace Purplex.Agent.Core.Collector;
 
 /// <summary>
 /// 정규화된 이벤트를 보낼 값으로 바꾼다(COLL-001 BR-17~BR-31, 4.4절). 무작위인 message_id 말고는 입력만 보고 같은 결과를 낸다.
-/// 같은 이벤트 인스턴스에는 늘 같은 message_id를 준다. 다음 노드로 넘길 때 Collector가 중복을 가려내게 하려는 것이다(BR-20).
+/// message_id는 처리 단계가 큐에 넣을 때 붙인 값을 그대로 쓴다(PIPE-001 BR-2). 붙지 않은 이벤트(시험 등)만 인스턴스마다 한 번 정한다.
 /// </summary>
 public sealed class CollectorMessageBuilder
 {
@@ -56,7 +56,9 @@ public sealed class CollectorMessageBuilder
 
     private void AddMeta(CollectorMessageDraft draft, NormalizedEvent item, CollectorChannel channel)
     {
-        draft.Texts[MessageId] = _ids.GetValue(item, static _ => Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture));
+        draft.Texts[MessageId] = item.MessageId.Length > 0
+            ? item.MessageId
+            : _ids.GetValue(item, static _ => Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture));
         draft.Texts[AgentId] = item.AgentId;
         draft.Texts[AgentIp] = _agentIp;
         draft.Times[Timestamp] = CollectorTimestamp.FromMilliseconds(item.Source.Timestamp);

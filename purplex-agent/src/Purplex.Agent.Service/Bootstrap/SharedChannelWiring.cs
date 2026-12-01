@@ -53,7 +53,11 @@ public static class SharedChannelWiring
     {
         services.AddSingleton(provider => new EventMemoryQueue(provider.GetRequiredService<AgentSettings>().MaxQueueItems));
         services.AddSingleton(provider => new EventConsumerReporting(provider.GetRequiredService<IAgentLog>(), provider.GetRequiredService<TimeProvider>()));
-        services.AddSingleton<EventConsumer>();
+        // 생성자가 둘(큐만, 큐와 WAL)이라 컨테이너가 고르지 못한다. 여기서는 큐만 쓰는 쪽이고, Collector 전송 창구를 쓰는 서비스 조립이 WAL 쪽으로 바꾼다(PIPE-001 BR-32).
+        services.AddSingleton(provider => new EventConsumer(
+            provider.GetRequiredService<EventMemoryQueue>(),
+            provider.GetRequiredService<IEventTransport>(),
+            provider.GetRequiredService<EventConsumerReporting>()));
         services.AddSingleton<ISharedConsumer, SharedEventConsumer>();
     }
 }

@@ -24,6 +24,8 @@ public sealed class CollectorLogBatch : IAgentLog
 
     public void Error(string message) => Add('E', message);
 
+    public void Critical(string message) => Add('C', message);
+
     /// <summary>묻기 한 번이 끝났을 때 부른다. 앞 묶음과 다르면 모은 줄을 차례로 남긴다.</summary>
     public void Flush()
     {
@@ -63,6 +65,9 @@ public sealed class CollectorLogBatch : IAgentLog
                 break;
             case 'W':
                 _inner.Warning(message);
+                break;
+            case 'C':
+                _inner.Critical(message);
                 break;
             default:
                 _inner.Error(message);

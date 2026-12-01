@@ -33,7 +33,7 @@ public sealed class EventProducer
         {
             // 누적 수 보고는 적용 보고도 보호 알림도 아니므로 경고 판단 뒤 바로 큐에 넣는다(LDAP-004 BR-28).
             _counterWatch.Observe(entry, _stages.Log);
-            _queue.Enqueue(normalized);
+            _queue.Enqueue(EventMessageIds.Assign(normalized));
             return;
         }
 
@@ -52,7 +52,7 @@ public sealed class EventProducer
         }
 
         NotifyProtection(entry);
-        _queue.Enqueue(normalized);
+        _queue.Enqueue(EventMessageIds.Assign(normalized));
     }
 
     // 큐가 가득 차 이벤트가 버려져도 보호 판단은 이 알림으로 이미 전달된다. 알림 실패가 이벤트 처리를 막지 않게 잡는다.
@@ -89,8 +89,12 @@ public sealed class EventProducer
         }
 
         _stages.HashWatch.Check(entry.RulesetHash);
-        _queue.Enqueue(normalized);
-        _stages.RecentEvents.Append(normalized);
+        var item = EventMessageIds.Assign(_stages.Enrichment?.Enrich(normalized) ?? normalized);
+
+        // 출력 순서는 메모리 큐, Windows 이벤트 로그 대기열, 최근 이벤트 파일이다(PIPE-001 BR-64).
+        _queue.Enqueue(item);
+        _stages.EventLog?.OnLdapEvent(item);
+        _stages.RecentEvents.Append(item);
         _stages.Counters.RecordGeneral(normalized.Verdict == "block");
     }
 }

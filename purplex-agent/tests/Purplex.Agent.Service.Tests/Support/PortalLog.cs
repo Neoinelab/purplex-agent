@@ -55,6 +55,8 @@ public sealed class PortalLog : IAgentLog, ILogEventSink
 
     public void Error(string message) => Add(new PortalLogLine("ERR", message, [], null));
 
+    public void Critical(string message) => Add(new PortalLogLine("FTL", message, [], null));
+
     public void Emit(LogEvent logEvent)
     {
         var level = logEvent.Level switch

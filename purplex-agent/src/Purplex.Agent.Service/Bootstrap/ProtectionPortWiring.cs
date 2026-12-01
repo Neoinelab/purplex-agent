@@ -69,7 +69,7 @@ internal static class ProtectionPortWiring
         var turn = provider.GetRequiredService<RuleTurns>().Ldap;
         var tail = provider.GetRequiredService<EventTailFile>();
         var keeper = provider.GetRequiredService<LsassInjectionCoordinator>();
-        return
+        List<PeriodicItem> items =
         [
             new PeriodicItem("버퍼 처리", () => producer.ProcessAvailable()),
             new PeriodicItem("시간 초과 확인", () => CheckTimeout(tracker, outcomes, relay)),
@@ -77,5 +77,12 @@ internal static class ProtectionPortWiring
             new PeriodicItem("최근 이벤트 쓰기", tail.FlushIfDue),
             new PeriodicItem("표시 확인", keeper.Tick),
         ];
+        // WAL은 Collector 전송 창구를 쓰는 서비스 조립에만 있다(PIPE-001 BR-32).
+        if (provider.GetService<WalBacklogCheck>() is { } backlog)
+        {
+            items.Add(new PeriodicItem("WAL 대기 사유", backlog.Tick));
+        }
+
+        return items;
     }
 }

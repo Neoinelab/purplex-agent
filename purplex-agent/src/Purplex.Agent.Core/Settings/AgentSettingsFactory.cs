@@ -20,6 +20,7 @@ public static class AgentSettingsFactory
         var interval = reader.IntAtLeast(SettingKeys.RuleCheckIntervalSec, defaults.RuleCheckIntervalSec, 1);
         var reconnectInitial = reader.IntInRange(SettingKeys.ReconnectInitialDelaySec, defaults.ReconnectInitialDelaySec, PortalSettingRanges.Seconds);
         var grpcTls = reader.Boolean(SettingKeys.GrpcTls, defaults.GrpcTls);
+        var queueDirectory = reader.QueueFolder(SettingKeys.QueueDirectory, defaults.QueueDirectory);
 
         var settings = new AgentSettings
         {
@@ -67,6 +68,17 @@ public static class AgentSettingsFactory
             GrpcTlsCaCertPath = reader.OptionalFullPath(SettingKeys.GrpcTlsCaCertPath, defaults.GrpcTlsCaCertPath),
             GrpcInsecureSkipVerify = reader.Boolean(SettingKeys.GrpcInsecureSkipVerify, defaults.GrpcInsecureSkipVerify),
             SentEventLogEnabled = reader.Boolean(SettingKeys.SentEventLogEnabled, defaults.SentEventLogEnabled),
+            QueueDirectory = queueDirectory,
+            RpcQueueDirectory = reader.SecondQueueFolder(defaults.RpcQueueDirectory, queueDirectory),
+            MaxDiskUsagePercent = reader.WholeNumberInRange(SettingKeys.MaxDiskUsagePercent, defaults.MaxDiskUsagePercent, WalSettingRanges.Percent),
+            FasterLogProducerCapacity = reader.WholeNumberInRange(SettingKeys.FasterLogProducerCapacity, defaults.FasterLogProducerCapacity, WalSettingRanges.ProducerCapacity),
+            FasterLogCommitBatchSize = reader.WholeNumberInRange(SettingKeys.FasterLogCommitBatchSize, defaults.FasterLogCommitBatchSize, WalSettingRanges.CommitBatchSize),
+            FasterLogCommitIntervalMs = reader.WholeNumberInRange(SettingKeys.FasterLogCommitIntervalMs, defaults.FasterLogCommitIntervalMs, WalSettingRanges.CommitIntervalMs),
+            FasterLogMaxRecordBytes = reader.WholeNumberInRange(SettingKeys.FasterLogMaxRecordBytes, defaults.FasterLogMaxRecordBytes, WalSettingRanges.MaxRecordBytes),
+            FasterLogFailurePendingThreshold = reader.WholeNumberInRange(SettingKeys.FasterLogFailurePendingThreshold, defaults.FasterLogFailurePendingThreshold, WalSettingRanges.PendingThreshold),
+            FasterLogSegmentSizeMB = reader.WholeNumberInRange(SettingKeys.FasterLogSegmentSizeMB, defaults.FasterLogSegmentSizeMB, WalSettingRanges.SegmentSizeMB),
+            FasterLogConsumerRetryMs = reader.WholeNumberInRange(SettingKeys.FasterLogConsumerRetryMs, defaults.FasterLogConsumerRetryMs, WalSettingRanges.ConsumerRetryMs),
+            WriteToEventLog = reader.Boolean(SettingKeys.WriteToEventLog, defaults.WriteToEventLog),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

@@ -11,4 +11,7 @@ public interface IAgentLog
     void Warning(string message);
 
     void Error(string message);
+
+    /// <summary>심각 수준(PIPE-001 BR-69). 주 로그에는 Fatal로 남는다.</summary>
+    void Critical(string message);
 }

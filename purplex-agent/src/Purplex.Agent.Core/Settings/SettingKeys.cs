@@ -50,6 +50,17 @@ public static class SettingKeys
     public const string GrpcTlsCaCertPath = "GrpcTlsCaCertPath";
     public const string GrpcInsecureSkipVerify = "GrpcInsecureSkipVerify";
     public const string SentEventLogEnabled = "SentEventLogEnabled";
+    public const string QueueDirectory = "QueueDirectory";
+    public const string RpcQueueDirectory = "RpcQueueDirectory";
+    public const string MaxDiskUsagePercent = "MaxDiskUsagePercent";
+    public const string FasterLogProducerCapacity = "FasterLogProducerCapacity";
+    public const string FasterLogCommitBatchSize = "FasterLogCommitBatchSize";
+    public const string FasterLogCommitIntervalMs = "FasterLogCommitIntervalMs";
+    public const string FasterLogMaxRecordBytes = "FasterLogMaxRecordBytes";
+    public const string FasterLogFailurePendingThreshold = "FasterLogFailurePendingThreshold";
+    public const string FasterLogSegmentSizeMB = "FasterLogSegmentSizeMB";
+    public const string FasterLogConsumerRetryMs = "FasterLogConsumerRetryMs";
+    public const string WriteToEventLog = "WriteToEventLog";
 
     /// <summary>값이 목록인 키. 구성 이름은 항목마다 "Agent:LdapCollectorUrls:0"처럼 번호가 붙는다(COLL-001 BR-75).</summary>
     public static IReadOnlyList<string> Lists { get; } = [LdapCollectorUrls, RpcCollectorUrls];
@@ -98,5 +109,16 @@ public static class SettingKeys
         GrpcTlsCaCertPath,
         GrpcInsecureSkipVerify,
         SentEventLogEnabled,
+        QueueDirectory,
+        RpcQueueDirectory,
+        MaxDiskUsagePercent,
+        FasterLogProducerCapacity,
+        FasterLogCommitBatchSize,
+        FasterLogCommitIntervalMs,
+        FasterLogMaxRecordBytes,
+        FasterLogFailurePendingThreshold,
+        FasterLogSegmentSizeMB,
+        FasterLogConsumerRetryMs,
+        WriteToEventLog,
     ];
 }

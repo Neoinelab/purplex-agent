@@ -69,4 +69,10 @@ public sealed class TeeAgentLog : IAgentLog
         _file.Error("{Message:l}", message);
         _record.Error(message);
     }
+
+    public void Critical(string message)
+    {
+        _file.Fatal("{Message:l}", message);
+        _record.Critical(message);
+    }
 }

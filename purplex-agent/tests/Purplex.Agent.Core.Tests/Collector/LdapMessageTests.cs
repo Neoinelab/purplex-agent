@@ -79,14 +79,18 @@ public sealed class LdapMessageTests
     public void Build_SameEventTwiceAndOtherEvent_KeepsOneUuidPerEvent()
     {
         var builder = new CollectorMessageBuilder(CollectorOutputMode.Enriched, CollectorSamples.AgentIp);
-        var first = CollectorSamples.Ldap("search-blocked");
-        var second = CollectorSamples.Ldap("add-allowed");
+        var stage = new Support.StageRig();
+        stage.Receive(System.Text.Encoding.UTF8.GetBytes(Contracts.ContractSamples.ReadText("ldap-event/search-blocked.jsonl")));
+        stage.Receive(System.Text.Encoding.UTF8.GetBytes(Contracts.ContractSamples.ReadText("ldap-event/add-allowed.jsonl")));
+        var queued = stage.Queue.Snapshot();
+        var (first, second) = (queued[0], queued[1]);
 
         var ids = new[] { builder.Build(first).Text(1), builder.Build(first).Text(1), builder.Build(second).Text(1) };
 
         Assert.All(ids, id => Assert.True(CollectorSamples.IsUuidV4(id), $"UUID 버전 4가 아님: '{id}'"));
         Assert.Equal(ids[0], ids[1]);
         Assert.NotEqual(ids[0], ids[2]);
+        Assert.Equal((first.MessageId, second.MessageId), (ids[0], ids[2]));
     }
 
     // Scenario: COLL-001/S-14 시각과 요청 값 크기를 바꾼다

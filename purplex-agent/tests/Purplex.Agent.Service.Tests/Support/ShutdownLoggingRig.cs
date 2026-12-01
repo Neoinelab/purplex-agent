@@ -142,6 +142,8 @@ internal sealed class ControlledWarningLog(string? blockedFragment) : IAgentLog,
 
     public void Error(string message) => _delivered.Enqueue(message);
 
+    public void Critical(string message) => _delivered.Enqueue(message);
+
     public void Warning(string message)
     {
         _requested.Enqueue(message);

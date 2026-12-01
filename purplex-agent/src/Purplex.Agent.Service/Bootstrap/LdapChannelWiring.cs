@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Purplex.Agent.Communication.Channels;
 using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.Logging;
@@ -130,6 +131,8 @@ public static class LdapChannelWiring
             RecentEvents = provider.GetRequiredService<IRecentEventSink>(),
             Counters = provider.GetRequiredService<RuntimeCounters>(),
             Protection = provider.GetService<IProtectionEventSink>(),
+            EventLog = provider.GetService<IEventLogSink>(),
+            Enrichment = provider.GetService<DirectoryEnricher>(),
             Log = provider.GetRequiredService<IAgentLog>(),
         });
         services.AddSingleton<EventProducer>();
