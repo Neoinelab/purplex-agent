@@ -1,10 +1,11 @@
 using System.Globalization;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Events;
 
 /// <summary>LDAP 이벤트용 수신 버퍼(BR-80). 가득 참 규칙은 RPC와 같은 <see cref="BoundedEventBuffer{TEntry}"/>가 가지고, 여기서는 전이 로그만 남긴다.</summary>
-public sealed class ReceiveBuffer
+public sealed class ReceiveBuffer : IQueueFullSource
 {
     private readonly BoundedEventBuffer<LdapEventEntry> _inner;
     private readonly int _capacity;
@@ -28,6 +29,8 @@ public sealed class ReceiveBuffer
     public long DroppedCount => _inner.DroppedCount;
 
     public bool QueueFull => _inner.QueueFull;
+
+    public long FullCount => _inner.FullCount;
 
     public bool TryAdd(LdapEventEntry entry)
     {

@@ -4,6 +4,7 @@ using Purplex.Agent.Communication.Pipes;
 using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
@@ -64,6 +65,8 @@ public static class RpcChannelWiring
             Log = provider.GetRequiredService<IAgentLog>(),
             Gate = provider.GetRequiredService<RpcLogGate>(),
             HashWatch = provider.GetRequiredKeyedService<RulesetHashWatch>(Key),
+            Ledger = provider.GetRequiredService<PublishedRuleLedger>(),
+            Clock = provider.GetRequiredService<TimeProvider>(),
         }));
         services.AddSingleton<IRpcReportHandler>(provider => provider.GetRequiredService<RpcApplyTracker>());
         services.AddSingleton(provider => new RpcRuleApplier(
@@ -88,7 +91,7 @@ public static class RpcChannelWiring
         services.AddKeyedSingleton(Key, (provider, _) => new EventThrottle(
             provider.GetRequiredService<AgentSettings>().MaxEventsPerSecond,
             provider.GetRequiredService<TimeProvider>()));
-        services.AddKeyedSingleton(Key, (_, _) => new RuntimeCounters());
+        services.AddKeyedSingleton(Key, (provider, _) => new RuntimeCounters(provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new RpcEventLineReader(
             provider.GetRequiredService<RpcLogGate>().For(RpcLogKind.UnreadableLine)));
         services.AddSingleton(provider => new RpcEventIntake(

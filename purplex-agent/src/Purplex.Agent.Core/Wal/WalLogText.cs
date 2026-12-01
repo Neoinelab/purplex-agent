@@ -1,12 +1,13 @@
 using System.Globalization;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 
 namespace Purplex.Agent.Core.Wal;
 
 /// <summary>WAL 로그 문구 L501~L512·L518~L520(PIPE-001 4.8절, 글자 그대로). 이벤트 내용은 넣지 않는다.</summary>
 internal static class WalLogText
 {
-    public const string DiskLimitCause = "디스크 사용률 상한";
+    public const string DiskLimitCause = HealthReasonTexts.DiskLimitCause;
     public const string TooLargeCause = "이벤트가 너무 큼";
     public const string ShutdownLimitCause = "멈출 때 시간 상한 5000ms";
 

@@ -4,6 +4,7 @@ using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Rules;
@@ -88,6 +89,7 @@ public static class LdapChannelWiring
             Clock = provider.GetRequiredService<TimeProvider>(),
             ReportTimeout = TimeSpan.FromSeconds(provider.GetRequiredService<AgentSettings>().LdapRuleApplyTimeoutSec),
             Baseline = provider.GetRequiredService<RuleFileBaseline>(),
+            Ledger = provider.GetRequiredService<PublishedRuleLedger>(),
         });
         services.AddSingleton<ApplyTracker>();
         services.AddSingleton<IHookDocumentSink>(provider => provider.GetRequiredService<ApplyTracker>());
@@ -114,7 +116,8 @@ public static class LdapChannelWiring
         services.AddSingleton(provider => new EventThrottle(
             provider.GetRequiredService<AgentSettings>().MaxEventsPerSecond,
             provider.GetRequiredService<TimeProvider>()));
-        services.AddSingleton<RuntimeCounters>();
+        // 마지막 처리 시각(lastEventAt)을 재려면 시계를 받는 생성자를 써야 한다.
+        services.AddSingleton(provider => new RuntimeCounters(provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IRuntimeStatusSource, AgentRuntimeStatus>();
         services.AddSingleton(provider => new EventTailFile(
             Path.Combine(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, RecentEventsFileName),

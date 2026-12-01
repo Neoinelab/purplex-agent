@@ -16,6 +16,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `portal-rest/` | 포털 REST 응답 예시(Collector 목록, PORTAL-003 4.3절) | 포털(저장소 밖) | `Purplex.Agent.Core.Tests`(CollectorListReader) |
 | `collector-grpc/` | Collector gRPC 규격 파일 `purplex_collector_v1.proto`, 필드 번호 표 `field-numbers.tsv`, 이벤트를 Collector 메시지로 바꾼 값 예시 `*.fields.tsv`(COLL-001 4.2·4.5절) | 에이전트(Communication이 빌드 때 proto에서 클라이언트 코드를 만들고, 보낼 값은 Core가 정함). Collector(저장소 밖)는 이 proto를 복사해 서버를 만듦 | `Purplex.Agent.Core.Tests`(보낼 값), `Purplex.Agent.Communication.Tests`(필드 번호·메시지 옮기기). 네이티브 테스트 없음 |
 | `event-wal/` | WAL 디스크 형식(PIPE-001 4.2~4.4·4.9절): 이벤트 하나를 적은 WAL 문서 `*.wal.json`, 세그먼트 파일 바이트 `*.segment.hex`, 진행 위치 파일 바이트 `read-position.hex`, 위치·크기 표 `layout.tsv`. 예시는 `contracts/ldap-event/`·`contracts/rpc-event/`의 줄에서 만듦 | 에이전트(`Purplex.Agent.Core.Tests`, 문서·레코드·진행 위치 바이트 만들기) | 같은 에이전트의 다음 실행·다음 버전(`Purplex.Agent.Core.Tests`, 읽기). 네이티브 테스트 없음 |
+| `agent-health/` | 상태 파일·명령 출력·지표 텍스트(HEALTH-001 4.2~4.5·4.8절): 상태 파일 한 줄 `agent-status-running.json`·`agent-status-fail.json`, `status` 출력 `status-output-fail.txt`, `offsets` 출력 `offsets-output.txt`, 지표 본문 `metrics.txt` | 에이전트 서비스의 판정(`Purplex.Agent.Core.Tests`, 상태 파일 바이트·출력 글자·지표 텍스트 만들기) | 같은 `purplex-agent.exe`의 `status` 명령(`Purplex.Agent.Core.Tests`, 상태 파일 읽기), 운영자·Prometheus(코드 없음). 네이티브 테스트 없음 |
 | `test-report/` | 네이티브 테스트의 케이스별 결과 NDJSON 한 줄(HAR-002) | `purplex-hostkit-tests` | (C#이 아니라 PowerShell `tools/tests/Test-RunIntegrationTests.ps1`이 읽음) |
 
 규칙
@@ -69,3 +70,9 @@ PIPE-001 추가분 (`event-wal/`)
 - 형식을 바꿀 때는 세그먼트 버전이나 문서 버전(`v`)을 올리고, 새 에이전트는 예전 버전도 읽습니다. 예전 에이전트는 더 새 버전 세그먼트를 지우지 않고 건너뜁니다(PIPE-001 BR-23, Q13).
 - 값은 제품 코드를 쓰지 않고 PIPE-001 4.2~4.4절의 표만으로 계산합니다(LDAP-001 예시와 같은 방식). 모든 예시는 message_id `3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90`, 에이전트 ID `DC01`입니다.
 - `*.segment.hex`·`read-position.hex`는 소문자 16진수로 줄마다 16바이트이고, 읽을 때 줄바꿈을 무시합니다.
+
+HEALTH-001 추가분 (`agent-health/`)
+
+- `agent-health/`도 쓰는 쪽과 읽는 쪽이 모두 에이전트입니다. 서비스가 쓴 상태 파일을 같은 실행 파일의 `status` 명령이 읽고, 명령 출력과 지표 텍스트는 운영자의 스크립트와 Prometheus가 그대로 읽습니다. 그래서 필드 이름·순서·글자를 한 번 정하면 바꾸지 않습니다(HEALTH-001 8절 2항).
+- 상태 파일에 필드를 더할 때는 같은 형식 버전 안에서 끝에 덧붙입니다. `status` 명령은 모르는 키를 무시합니다. 필드를 바꾸거나 지우면 `formatVersion`을 올립니다(HEALTH-001 BR-36).
+- JSON과 `metrics.txt`는 바이트로, `status-output-fail.txt`와 `offsets-output.txt`는 줄 단위로 비교합니다(HEALTH-001 4.8절).

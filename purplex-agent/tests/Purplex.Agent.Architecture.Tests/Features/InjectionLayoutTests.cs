@@ -15,7 +15,10 @@ public sealed class InjectionLayoutTests
             .Where(path => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(path), "\"lsass(?:\\.exe)?\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             .ToArray();
 
-        Assert.EndsWith(Path.Combine("Bootstrap", "LdapProtectionWiring.cs"), Assert.Single(files), StringComparison.Ordinal);
+        // 허용 파일: 운영 조립(LdapProtectionWiring)과 HEALTH-001 BR-8의 서비스 확인(HealthServiceChecks) 둘뿐이다.
+        var names = files.Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(2, files.Length);
+        Assert.Equal(["HealthServiceChecks.cs", "LdapProtectionWiring.cs"], names);
     }
 
     [Fact]

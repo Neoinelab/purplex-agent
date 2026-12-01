@@ -6,6 +6,7 @@ using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Portal.Logs;
 using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Service.Collector;
+using Purplex.Agent.Service.Health;
 using Purplex.Agent.Service.Hosting;
 using Purplex.Agent.Service.Logging;
 using Purplex.Agent.Service.Portal;
@@ -65,6 +66,10 @@ public sealed class AgentHostFactory
         {
             // 가장 먼저 등록해 가장 늦게 멈춘다. 멈추는 동안 남는 경고도 Windows 이벤트 로그에 복사한다(PIPE-001 BR-61).
             builder.Services.AddHostedService(provider => provider.GetRequiredService<WindowsEventLogLifetime>());
+            // 바로 다음에 등록해 다른 멈춤 단계가 모두 끝난 뒤에 상태 파일에 off를 쓴다(HEALTH-001 BR-31).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<HealthShutdownRecord>());
+            // 아래 보호 경로보다 먼저 등록했으므로 보호 경로가 모두 멈춘 뒤, off 쓰기 앞에 판정 작업이 멈춘다. 보호 경로의 멈춤 순서와 시간을 건드리지 않으려는 것이다(HEALTH-001 BR-31, BR-50).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<HealthLifetime>());
             // 호스트는 등록의 반대 순서로 멈춘다. 먼저 등록해 보호 경로가 먼저 멈추고 내장 필터는 남은 종료 시간만 기다리게 한다(RPC-005 BR-33).
             builder.Services.AddHostedService(provider => provider.GetRequiredService<PlatformFilterService>());
             // 보호 경로보다 먼저 등록해 consumer가 멈춘 뒤에 메모리 큐를 WAL로 옮기고 스트림을 닫는다(COLL-001 BR-78, PIPE-001 BR-44).
@@ -126,6 +131,7 @@ public sealed class AgentHostFactory
 
         // 내장 필터 서비스는 두 잠금 중 하나라도 허락하면 등록한다. 무엇을 할지는 같은 두 판정으로 서비스가 정한다(RPC-005 BR-29·30).
         PlatformFilterWiring.AddPlatformFilters(services);
+        HealthWiring.AddHealth(services);
         return true;
     }
 

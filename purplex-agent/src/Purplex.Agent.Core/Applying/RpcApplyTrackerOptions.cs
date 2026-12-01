@@ -1,4 +1,5 @@
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Applying;
@@ -14,4 +15,10 @@ public sealed record RpcApplyTrackerOptions
 
     /// <summary>있으면 적용·불일치·거부·큰 일련번호 로그를 종류별로 60초에 한 번만 남긴다(BR-66). 없으면 <see cref="Log"/>에 그대로 남긴다.</summary>
     public RpcLogGate? Gate { get; init; }
+
+    /// <summary>쓰기에 성공한 문서의 규칙 수·버전을 적어 둘 장부. 없으면 적지 않는다(HEALTH-001 BR-19).</summary>
+    public PublishedRuleLedger? Ledger { get; init; }
+
+    /// <summary>장부에 적을 쓴 시각을 재는 시계. <see cref="Ledger"/>와 함께 있어야 장부에 적는다.</summary>
+    public TimeProvider? Clock { get; init; }
 }

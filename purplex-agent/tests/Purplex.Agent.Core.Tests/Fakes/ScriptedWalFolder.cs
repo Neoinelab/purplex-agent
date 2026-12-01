@@ -28,6 +28,9 @@ public sealed class ScriptedWalFolder : IWalFolder
     /// <summary>내려 쓰기 한 번이 가짜 시계로 이만큼 걸린다.</summary>
     public TimeSpan FlushDelay { get; set; }
 
+    /// <summary>값이 있으면 실패하는 내려 쓰기가 IOException 대신 이 예외를 던진다(HEALTH-001 큐 실패 원인).</summary>
+    public Exception? FlushError { get; set; }
+
     /// <summary>켜져 있으면 내려 쓰기가 <see cref="ReleaseFlush"/>까지 멈춘다.</summary>
     public bool HoldFlush { get; set; }
 
@@ -149,7 +152,7 @@ public sealed class ScriptedWalFolder : IWalFolder
 
         if (FailFlushes < 0 || Interlocked.Increment(ref _failedFlushes) <= FailFlushes)
         {
-            throw new IOException("디스크 오류");
+            throw FlushError ?? new IOException("디스크 오류");
         }
     }
 

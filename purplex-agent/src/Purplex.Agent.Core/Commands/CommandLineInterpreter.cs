@@ -1,3 +1,5 @@
+using Purplex.Agent.Core.Settings;
+
 namespace Purplex.Agent.Core.Commands;
 
 /// <summary>인수를 실행 형태로 해석한다. 대소문자를 구분하며 파일·콘솔을 건드리지 않는다.</summary>
@@ -6,6 +8,8 @@ public static class CommandLineInterpreter
     private const string ValidateCommand = "validate";
     private const string InjectionCommand = "injection";
     private const string FiltersCommand = "filters";
+    private const string StatusCommand = "status";
+    private const string OffsetsCommand = "offsets";
 
     public static ExecutionPlan Interpret(IReadOnlyList<string> arguments)
     {
@@ -35,6 +39,16 @@ public static class CommandLineInterpreter
             return InterpretFilters(arguments);
         }
 
+        if (first == StatusCommand)
+        {
+            return arguments.Count == 1 ? ExecutionPlan.Status() : ExecutionPlan.UsageError();
+        }
+
+        if (first == OffsetsCommand)
+        {
+            return InterpretOffsets(arguments);
+        }
+
         // 설정 인수·명령 혼합이나 '=' 없는 옵션은 잘못된 사용이고, 옵션이 아닌 첫 단어만 모르는 명령이다.
         return first.StartsWith('-') ? ExecutionPlan.UsageError() : ExecutionPlan.Unknown(first);
     }
@@ -43,6 +57,14 @@ public static class CommandLineInterpreter
     {
         1 => ExecutionPlan.Filters(),
         2 when arguments[1] == "remove" => ExecutionPlan.FiltersRemove(),
+        _ => ExecutionPlan.UsageError(),
+    };
+
+    // 이 명령은 설정 파일을 읽지 않으므로(AGT-001 BR-20) 인수가 없으면 설정 키의 기본값을 쓴다.
+    private static ExecutionPlan InterpretOffsets(IReadOnlyList<string> arguments) => arguments.Count switch
+    {
+        1 => ExecutionPlan.Offsets(AgentSettingDefaults.SymbolSearchPath),
+        2 when !string.IsNullOrWhiteSpace(arguments[1]) => ExecutionPlan.Offsets(arguments[1]),
         _ => ExecutionPlan.UsageError(),
     };
 

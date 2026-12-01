@@ -1,0 +1,12 @@
+# HELP purplex_ldap_queue_pending LDAP 이벤트 중 아직 Collector에 가지 않은 수
+# TYPE purplex_ldap_queue_pending gauge
+purplex_ldap_queue_pending 12
+# HELP purplex_ldap_queue_size_mb LDAP WAL 세그먼트 파일 크기 합(MB)
+# TYPE purplex_ldap_queue_size_mb gauge
+purplex_ldap_queue_size_mb 0
+# HELP purplex_ldap_queue_write_errors_total LDAP WAL 쓰기 시도가 실패한 횟수(서비스 시작부터)
+# TYPE purplex_ldap_queue_write_errors_total counter
+purplex_ldap_queue_write_errors_total 0
+# HELP purplex_rpc_queue_pending RPC 이벤트 중 아직 Collector에 가지 않은 수
+# TYPE purplex_rpc_queue_pending gauge
+purplex_rpc_queue_pending 0

@@ -24,7 +24,7 @@ public sealed class RpcInjectionStartFeature
         Assert.Equal(1, rig.RpcPipe.Starts);
         Assert.Equal(1, rig.Notifications.Starts);
         Assert.Equal(101, Assert.Single(rig.Attempt.Requests).ProcessId);
-        Assert.Equal(1, rig.Processes.StartedLists);
+        Assert.Equal(1, rig.Processes.InjectionStartedLists);
         Assert.Null(rig.Get<InjectionProbeCache>().Latest);
     }
 
@@ -45,7 +45,7 @@ public sealed class RpcInjectionStartFeature
         rig.StopAndMeasure();
         // Then
         Assert.Equal(0, rig.Notifications.Starts);
-        Assert.Equal(0, rig.Processes.StartedLists);
+        Assert.Equal(0, rig.Processes.InjectionStartedLists);
         Assert.DoesNotContain(rig.Attempt.Requests, request => request.ProcessId == 101);
     }
 
@@ -129,7 +129,7 @@ public sealed class RpcInjectionStartFeature
         rig.Clock.Advance(TimeSpan.FromMinutes(2));
         // Then
         Assert.Equal([101, 102], rig.Attempt.Requests.Select(request => request.ProcessId));
-        Assert.Equal(1, rig.Processes.StartedLists);
+        Assert.Equal(1, rig.Processes.InjectionStartedLists);
         Assert.Null(rig.Get<InjectionProbeCache>().Latest);
     }
 

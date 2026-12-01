@@ -41,6 +41,7 @@ $script:ContractRules = @{
 	'portal-rest'        = @()  # 포털 REST 응답 예시. 읽는 쪽은 C#(PORTAL-003 4.3절)
 	'collector-grpc'     = @()  # Collector gRPC 규격과 예시. 쓰는 쪽은 C#(Communication), 읽는 쪽 Collector는 저장소 밖(COLL-001 4.2절)
 	'event-wal'          = @()  # WAL 디스크 형식 예시. 쓰는 쪽·읽는 쪽 모두 에이전트(C#)이고 네이티브는 읽지 않음(PIPE-001 4.9절)
+	'agent-health'       = @()  # 상태 파일·status·offsets 출력·지표 텍스트 예시. 쓰는 쪽·읽는 쪽 모두 에이전트(C#)(HEALTH-001 4.8절)
 }
 # Core.Tests 말고 fixture 를 읽는 C# 테스트가 더 있는 계약 종류. 포털 메시지는 Core(형식)와 Service(조립), Communication(REST) 테스트가 함께 읽습니다.
 $script:ContractExtraCsTests = @{
@@ -48,6 +49,7 @@ $script:ContractExtraCsTests = @{
 	'portal-rest' = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
 	'collector-grpc' = @('purplex-agent/tests/Purplex.Agent.Service.Tests', 'purplex-agent/tests/Purplex.Agent.Communication.Tests')
 	'event-wal'   = @('purplex-agent/tests/Purplex.Agent.Service.Tests')
+	'agent-health' = @('purplex-agent/tests/Purplex.Agent.Service.Tests')
 }
 # fixture 가 바뀌면 컴파일까지 확인할 등급 프로젝트. Collector 루프백 시험(integration)이 proto 에서 만든 코드를 씁니다(COLL-001 BR-80).
 $script:ContractCsBuilds = @{

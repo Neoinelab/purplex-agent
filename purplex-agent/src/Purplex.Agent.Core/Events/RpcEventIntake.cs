@@ -1,4 +1,5 @@
 using System.Globalization;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Events;
@@ -8,7 +9,7 @@ namespace Purplex.Agent.Core.Events;
 /// 줄의 ProcessID가 연결 PID와 다르면 버린다. 서비스 하나가 다른 프로세스 이름으로 적용 보고를 보내는 일을 막으려는 것이다(BR-31).
 /// 파이프 서버 여러 개가 동시에 부르므로 버퍼는 잠금으로, 센 값은 원자적으로 다룬다.
 /// </summary>
-public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcEventEntry>
+public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcEventEntry>, IQueueFullSource
 {
     private readonly RpcEventLineReader _reader;
     private readonly IAgentLog _foreignLog;
@@ -39,6 +40,11 @@ public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcE
     public int ManagementCount => _control.Count;
 
     public bool ReceiveFull => _calls.QueueFull;
+
+    // 상태 판정이 읽는 가득 참 표시. 같은 일반 이벤트 버퍼를 본다(HEALTH-001 BR-12).
+    bool IQueueFullSource.QueueFull => _calls.QueueFull;
+
+    long IQueueFullSource.FullCount => _calls.FullCount;
 
     /// <summary>읽지 못한 줄, 연결 PID와 다른 줄, 버퍼가 넘쳐 버린 이벤트를 모두 더한 수.</summary>
     public long FailedCount =>

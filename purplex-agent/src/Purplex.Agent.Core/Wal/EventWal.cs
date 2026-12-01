@@ -1,4 +1,5 @@
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Wal;
@@ -7,7 +8,7 @@ namespace Purplex.Agent.Core.Wal;
 /// 채널 하나의 WAL(PIPE-001 3.2~3.5절). 이 파일은 쓰기 대기열과 배경 쓰기, EventWal.Reading.cs는 다시 보내기와 진행 위치를 맡는다.
 /// 파일 입출력은 잠금 밖에서 한다. 쓰는 중인 묶음 때문에 보내기 작업이 멈추지 않게 하려는 것이다(BR-9·BR-24).
 /// </summary>
-public sealed partial class EventWal : IAsyncDisposable
+public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
 {
     private readonly object _gate = new();
     private readonly WalOptions _options;
@@ -242,6 +243,7 @@ public sealed partial class EventWal : IAsyncDisposable
                 (_inFlight, _inFlightFromMemory) = (0, 0);
                 _lost += result.Lost;
                 _writeErrors += result.Errors;
+                NoteFailedBatchLocked(result);
                 TrackWrittenLocked(result);
             }
 

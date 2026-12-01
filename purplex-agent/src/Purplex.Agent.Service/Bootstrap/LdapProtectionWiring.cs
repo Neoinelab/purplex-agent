@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Offsets;
@@ -49,9 +50,11 @@ public static class LdapProtectionWiring
     private static void AddSharedServices(IServiceCollection services)
     {
         AddCommonInjection(services);
+        services.TryAddSingleton<LdapInjectionState>();
         services.AddSingleton(provider => ConnectMarkerToProtection(
             new ProtectionWaiter(provider.GetRequiredService<PathServices>()),
-            provider.GetRequiredService<LsassInjectionCoordinator>()));
+            provider.GetRequiredService<LsassInjectionCoordinator>(),
+            provider.GetRequiredService<LdapInjectionState>()));
         services.AddSingleton<IFileProbe, PhysicalFileProbe>();
         services.AddSingleton(provider => new InjectionPlan(
             CriticalImagePath,
@@ -76,7 +79,7 @@ public static class LdapProtectionWiring
     };
 
     /// <summary>보호 시작·해제 알림이 표시 파일의 10분 재기를 따르게 잇는다(BR-46). 주기 처리의 표시 확인이 지울 때를 본다.</summary>
-    private static ProtectionWaiter ConnectMarkerToProtection(ProtectionWaiter waiter, LsassInjectionCoordinator keeper)
+    private static ProtectionWaiter ConnectMarkerToProtection(ProtectionWaiter waiter, LsassInjectionCoordinator keeper, LdapInjectionState injection)
     {
         waiter.ProtectionAdded += (_, _) => keeper.ProtectionAdded("ldap");
         waiter.ProtectionRemoved += (_, _) => keeper.ProtectionRemoved("ldap");
@@ -85,6 +88,16 @@ public static class LdapProtectionWiring
             if (connected)
             {
                 keeper.ReportLdapConnection();
+            }
+        };
+        // 상태 정보의 dllInjected: 시작 보고 뒤 해제나 연결 끊김이 없었으면 참이다(HEALTH-001 BR-20).
+        waiter.ProtectionAdded += (_, _) => injection.OnProtectionAdded();
+        waiter.ProtectionRemoved += (_, _) => injection.OnProtectionRemoved("해제 보고");
+        waiter.ConnectionChanged += (_, connected) =>
+        {
+            if (!connected)
+            {
+                injection.OnProtectionRemoved("연결 끊김");
             }
         };
         return waiter;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.SharedMemory;
@@ -120,6 +121,7 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
             _log.Warning(written.Warning);
         }
 
+        _options.Ledger?.Record(EventOrigin.Ldap, new PublishedRuleSet(document.RuleCount, document.Version ?? string.Empty, Now()));
         _pending = new PendingDocument(written.Sequence, document, origin);
         _timerStart = _connected ? Now() : null;
         if (origin != ApplyOrigin.Rollback)

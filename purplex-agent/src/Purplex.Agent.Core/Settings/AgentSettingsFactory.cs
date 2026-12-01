@@ -79,6 +79,7 @@ public static class AgentSettingsFactory
             FasterLogSegmentSizeMB = reader.WholeNumberInRange(SettingKeys.FasterLogSegmentSizeMB, defaults.FasterLogSegmentSizeMB, WalSettingRanges.SegmentSizeMB),
             FasterLogConsumerRetryMs = reader.WholeNumberInRange(SettingKeys.FasterLogConsumerRetryMs, defaults.FasterLogConsumerRetryMs, WalSettingRanges.ConsumerRetryMs),
             WriteToEventLog = reader.Boolean(SettingKeys.WriteToEventLog, defaults.WriteToEventLog),
+            HealthCheckIntervalSec = reader.IntInRange(SettingKeys.HealthCheckIntervalSec, defaults.HealthCheckIntervalSec, PortalSettingRanges.Seconds),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

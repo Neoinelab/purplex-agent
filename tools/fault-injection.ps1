@@ -34,6 +34,7 @@ $Cases = @(
 	# 기존 gRPC 통신 이름이 Collector 전송 코드에 남는 경우(COLL-001 7.1절, Q28).
 	@{ Name = 'cleanroom-grpc'; Gate = 'cleanroom'; Expect = 'FaultCollectorSend\.cs:\d+'; Create = @{ 'purplex-agent/src/Purplex.Agent.Communication/FaultCollectorSend.cs' = "namespace Purplex.Agent.Communication;`n`ninternal sealed class GrpcChannelFactory`n{`n}`n" } },
 	@{ Name = 'cleanroom-wal'; Gate = 'cleanroom'; Expect = 'FaultEventStore\.cs:\d+'; Create = @{ 'purplex-agent/src/Purplex.Agent.Infrastructure/FaultEventStore.cs' = "namespace Purplex.Agent.Infrastructure;`n`ninternal sealed class HybridQueueEngine`n{`n}`n" } },
+	@{ Name = 'cleanroom-health'; Gate = 'cleanroom'; Expect = 'FaultHealthProbe\.cs:\d+'; Create = @{ 'purplex-agent/src/Purplex.Agent.Infrastructure/FaultHealthProbe.cs' = "namespace Purplex.Agent.Infrastructure;`n`ninternal sealed class SystemProbes`n{`n}`n" } },
 	@{ Name = 'cleanroom-version'; Gate = 'cleanroom'; Expect = 'version\.props:\d+'; NeedsFile = $true; Edit = @{ 'version.props' = { param($t) $t + "<!-- ldapfw -->`n" } } },
 	@{ Name = 'N1'; Gate = 'native-design'; Expect = 'N1'; Create = @{ 'purplex-rpc/host/fault_hook.cpp' = "int intercept_fault(void* a)`n{`n    return real_fault(a);`n}`n" } },
 	@{ Name = 'N2'; Gate = 'native-design'; Expect = 'N2'; Create = @{ 'purplex-ldap/core/fault_twin.cpp' = (Lines 25 { param($n) "int twin$n = $n;" }); 'purplex-rpc/core/fault_twin.cpp' = (Lines 25 { param($n) "int twin$n = $n;" }) } },

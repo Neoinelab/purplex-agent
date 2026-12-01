@@ -125,4 +125,7 @@ public sealed record AgentSettings
 
     /// <summary>Windows 이벤트 로그 쓰기(BR-57).</summary>
     public required bool WriteToEventLog { get; init; }
+
+    /// <summary>상태 판정 주기(초). 1~3600이고 서비스 시작 때 한 번 읽는다(HEALTH-001 BR-4).</summary>
+    public int HealthCheckIntervalSec { get; init; } = 30;
 }

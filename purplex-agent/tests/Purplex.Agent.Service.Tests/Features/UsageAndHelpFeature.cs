@@ -5,8 +5,8 @@ namespace Purplex.Agent.Service.Tests.Features;
 /// <summary>Feature: 운영자는 도움말을 보고, 잘못된 명령은 종료 코드 2와 안내를 받는다. 대체: 콘솔(문자열). 실제 purplex-rules.dll을 쓴다.</summary>
 public sealed class UsageAndHelpFeature : IDisposable
 {
-    // injection은 RPC-002 BR-30, filters는 RPC-005 BR-48이 만든 명령이라 도움말에 나온다(AGT-001 BR-17의 예외).
-    private static readonly string[] PhaseLaterCommands = ["offsets", "status"];
+    // status·offsets는 HEALTH-001 BR-51이 도움말에 더했다. 예전 기대(두 명령이 도움말에 없음)를 바꾼 것이다.
+    private static readonly string[] PhaseSevenUsageLines = ["        purplex-agent status", "        purplex-agent offsets [<심볼 경로>]"];
 
     private readonly AgentHarness _harness = AgentHarness.WithRulesLibrary();
 
@@ -54,7 +54,7 @@ public sealed class UsageAndHelpFeature : IDisposable
         Assert.Equal(0, exitCode);
         Assert.StartsWith("사용법:", _harness.Captured.OutputLines[0], StringComparison.Ordinal);
         Assert.Contains("validate <파일>", _harness.Captured.OutputText, StringComparison.Ordinal);
-        ThenNoLaterPhaseCommandIsMentioned();
+        ThenPhaseSevenCommandsAreListed();
     }
 
     // Scenario: AGT-001/S-17 도움말과 알 수 없는 명령
@@ -68,16 +68,16 @@ public sealed class UsageAndHelpFeature : IDisposable
         // Then
         Assert.Equal(2, exitCode);
         Assert.Contains("알 수 없는 명령입니다: bogus", _harness.Captured.ErrorText, StringComparison.Ordinal);
-        ThenNoLaterPhaseCommandIsMentioned();
+        ThenPhaseSevenCommandsAreListed();
     }
 
     public void Dispose() => _harness.Dispose();
 
     private Task<int> WhenRun(params string[] arguments) => _harness.RunAsync(arguments);
 
-    private void ThenNoLaterPhaseCommandIsMentioned()
+    private void ThenPhaseSevenCommandsAreListed()
     {
-        var everything = _harness.Captured.OutputText + _harness.Captured.ErrorText;
-        Assert.All(PhaseLaterCommands, word => Assert.DoesNotContain(word, everything, StringComparison.Ordinal));
+        var everything = _harness.Captured.OutputLines.Concat(_harness.Captured.ErrorLines).ToList();
+        Assert.All(PhaseSevenUsageLines, line => Assert.Contains(line, everything));
     }
 }

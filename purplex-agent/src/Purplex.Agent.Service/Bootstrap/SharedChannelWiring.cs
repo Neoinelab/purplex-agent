@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
@@ -31,6 +32,7 @@ public static class SharedChannelWiring
         services.TryAddSingleton(TimeProvider.System);
         // 안전 잠금이 거절하며 이미 만든 상태 사유 모음이 있으면 그것을 이어 쓴다.
         services.TryAddSingleton<StatusReasons>();
+        services.TryAddSingleton<PublishedRuleLedger>();
         services.AddSingleton(provider => new PathServices(
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IAgentLog>(),

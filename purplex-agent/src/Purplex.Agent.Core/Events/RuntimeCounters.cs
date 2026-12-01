@@ -6,15 +6,38 @@ namespace Purplex.Agent.Core.Events;
 /// </summary>
 public sealed class RuntimeCounters
 {
+    private readonly TimeProvider? _clock;
     private long _processed;
     private long _blocked;
+    private long _lastProcessedTicks;
+
+    /// <summary>시계가 없으면 마지막 처리 시각을 재지 않는다(<see cref="LastProcessedAt"/>은 늘 null).</summary>
+    public RuntimeCounters()
+    {
+    }
+
+    /// <summary>마지막 처리 시각을 이 시계로 잰다(HEALTH-001 4.2절 lastEventAt).</summary>
+    public RuntimeCounters(TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        _clock = clock;
+    }
 
     public long Processed => Interlocked.Read(ref _processed);
 
     public long Blocked => Interlocked.Read(ref _blocked);
 
+    /// <summary>처리 수에 마지막으로 들어간 이벤트의 시각. 아직 없으면 null.</summary>
+    public DateTimeOffset? LastProcessedAt =>
+        Interlocked.Read(ref _lastProcessedTicks) is var ticks and > 0 ? new DateTimeOffset(ticks, TimeSpan.Zero) : null;
+
     public void RecordGeneral(bool blocked)
     {
+        if (_clock is not null)
+        {
+            Interlocked.Exchange(ref _lastProcessedTicks, _clock.GetUtcNow().UtcTicks);
+        }
+
         Interlocked.Increment(ref _processed);
         if (blocked)
         {

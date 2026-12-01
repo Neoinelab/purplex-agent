@@ -21,9 +21,29 @@ public sealed class FunctionOffsetCalculator
         _log = log;
     }
 
+    /// <summary>서비스 시작 때 쓰는 계산. 결과는 로그로 남긴다.</summary>
     public HookOffsets? Calculate(string symbolSearchPath)
     {
-        var image = ReadImage();
+        var inspection = Inspect(symbolSearchPath);
+        if (inspection.ReadError is { } readError)
+        {
+            _log.Error(OffsetsFailureTexts.ReadFailed(_file.Path, readError));
+        }
+
+        if (inspection.Offsets is null)
+        {
+            _log.Error(OffsetsFailureTexts.NotFound(inspection.MissingKeys));
+            return null;
+        }
+
+        LogFound(inspection);
+        return inspection.Offsets;
+    }
+
+    /// <summary>같은 계산을 로그 없이 하고 찾은 수와 찾지 못한 키를 돌려준다. offsets 명령이 출력을 만드는 데 쓴다(HEALTH-001 BR-38).</summary>
+    public OffsetsInspection Inspect(string symbolSearchPath)
+    {
+        var (image, readError) = ReadImage();
         var resolved = new Dictionary<string, uint>(StringComparer.Ordinal);
         var exportCount = 0;
         var missing = new List<FunctionTarget>();
@@ -43,14 +63,8 @@ public sealed class FunctionOffsetCalculator
         var lookup = new SymbolLookup(new SymbolSessionRequest(symbolSearchPath, _file.Path), image);
         var symbolCount = FindInSymbols(lookup, missing, resolved);
         var absent = HookOffsets.KeyNames.Where(key => !resolved.ContainsKey(key)).ToList();
-        if (absent.Count > 0)
-        {
-            _log.Error("함수 위치를 찾지 못했습니다: " + string.Join(", ", absent));
-            return null;
-        }
-
-        LogFound(resolved, exportCount, symbolCount);
-        return new HookOffsets(HookOffsets.KeyNames.Select(key => resolved[key]).ToList());
+        var offsets = absent.Count > 0 ? null : new HookOffsets(HookOffsets.KeyNames.Select(key => resolved[key]).ToList());
+        return new OffsetsInspection(_file.Path, offsets, new OffsetsCounts(exportCount, symbolCount), absent) { ReadError = readError };
     }
 
     private static uint? Export(PeImage image, string name) =>
@@ -72,16 +86,15 @@ public sealed class FunctionOffsetCalculator
         return true;
     }
 
-    private PeImage ReadImage()
+    private (PeImage Image, string? ReadError) ReadImage()
     {
         try
         {
-            return _reader.Read(_file.ReadAllBytes());
+            return (_reader.Read(_file.ReadAllBytes()), null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _log.Error($"ntdsai.dll을 읽지 못했습니다 ({_file.Path}): {exception.Message}");
-            return PeImage.Unreadable;
+            return (PeImage.Unreadable, exception.Message);
         }
     }
 
@@ -106,10 +119,15 @@ public sealed class FunctionOffsetCalculator
         return found;
     }
 
-    private void LogFound(Dictionary<string, uint> resolved, int exportCount, int symbolCount) =>
+    private void LogFound(OffsetsInspection inspection)
+    {
+        var values = inspection.Offsets!.Values;
+        var searchVersion = values[HookOffsets.KeyNames.ToList().IndexOf("searchRequestVersion")];
+        var extendedVersion = values[HookOffsets.KeyNames.ToList().IndexOf("extendedRequestVersion")];
         _log.Information(
-            $"함수 위치를 구했습니다 (export {exportCount}개, 심볼 {symbolCount}개, "
-            + $"searchRequestVersion {resolved["searchRequestVersion"]}, extendedRequestVersion {resolved["extendedRequestVersion"]})");
+            $"함수 위치를 구했습니다 (export {inspection.Counts.Export}개, 심볼 {inspection.Counts.Symbol}개, "
+            + $"searchRequestVersion {searchVersion}, extendedRequestVersion {extendedVersion})");
+    }
 
     /// <summary>심볼 조회 한 번의 입력. 세션을 열 요청과 위치를 확인할 PE 정보.</summary>
     private sealed record SymbolLookup(SymbolSessionRequest Request, PeImage Image);

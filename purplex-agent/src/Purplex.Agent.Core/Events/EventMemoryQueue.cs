@@ -82,6 +82,24 @@ public sealed class EventMemoryQueue
         }
     }
 
+    /// <summary>채널별 대기 수. 상태 판정이 주기마다 부르므로 복사 없이 잠금 안에서 센다.</summary>
+    public int CountFor(EventOrigin origin)
+    {
+        lock (_gate)
+        {
+            var count = 0;
+            foreach (var item in _items)
+            {
+                if (item.Origin == origin)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
     /// <summary>큐에 이벤트가 생길 때까지 기다린다. 이미 있으면 바로 끝난다.</summary>
     public Task WaitForItemAsync(CancellationToken cancellationToken)
     {

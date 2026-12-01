@@ -23,7 +23,7 @@ public sealed class RpcInjectionStopFeature
         try
         {
             await rig.StartAsync();
-            Assert.True(StartPathRig.WaitUntil(() => rig.Processes.CompletedLists == 1 && rig.Clock.ActiveTimerCount > 0));
+            Assert.True(StartPathRig.WaitUntil(() => rig.Processes.InjectionCompletedLists == 1 && rig.Clock.ActiveTimerCount > 0));
             var cache = rig.Get<InjectionProbeCache>();
             Assert.Null(cache.Latest);
             rig.Processes.Add(101, "svc101.exe", ProbeSamples.Missing());
@@ -35,7 +35,7 @@ public sealed class RpcInjectionStopFeature
             advancing = Task.Factory.StartNew(() => rig.Clock.Advance(TimeSpan.FromSeconds(1)),
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
-            var listsBeforeStop = rig.Processes.StartedLists;
+            var listsBeforeStop = rig.Processes.InjectionStartedLists;
 
             // When
             stopping = rig.Get<RpcInjectionHost>().StopAsync();
@@ -48,13 +48,13 @@ public sealed class RpcInjectionStopFeature
             await stopping.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(StartPathRig.WaitUntil(() => rig.Log.Warnings.Any(line => line.Contains("10초", StringComparison.Ordinal))));
             rig.Notifications.Publish(101);
-            Assert.Equal(listsBeforeStop, rig.Processes.StartedLists);
+            Assert.Equal(listsBeforeStop, rig.Processes.InjectionStartedLists);
             Assert.Empty(rig.Attempt.Requests);
             Assert.Null(cache.Latest);
             release.Set();
             await advancing.WaitAsync(TimeSpan.FromSeconds(5));
             await rig.Get<InjectionProbeJob>().StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(listsBeforeStop, rig.Processes.StartedLists);
+            Assert.Equal(listsBeforeStop, rig.Processes.InjectionStartedLists);
             Assert.Empty(rig.Attempt.Requests);
             Assert.Null(cache.Latest);
         }

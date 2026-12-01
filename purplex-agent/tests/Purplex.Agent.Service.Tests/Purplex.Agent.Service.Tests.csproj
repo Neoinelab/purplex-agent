@@ -39,6 +39,10 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedWalFolder.cs" Link="Linked\ScriptedWalFolder.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\DurabilityFakes.cs" Link="Linked\DurabilityFakes.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeProcessInfoPort.cs" Link="Linked\FakeProcessInfoPort.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\HealthFakes.cs" Link="Linked\HealthFakes.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\HealthSamples.cs" Link="Linked\HealthSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\TestPe.cs" Link="Linked\TestPe.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\OffsetCandidates.cs" Link="Linked\OffsetCandidates.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\ProbeSamples.cs" Link="Linked\ProbeSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\ProbeClockDriver.cs" Link="Linked\ProbeClockDriver.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Portal\PortalSamples.cs" Link="Linked\PortalSamples.cs" />

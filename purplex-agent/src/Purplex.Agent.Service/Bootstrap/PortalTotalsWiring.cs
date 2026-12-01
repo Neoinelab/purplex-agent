@@ -17,11 +17,14 @@ public static class PortalTotalsWiring
         {
             var ldap = LdapTotals.From(provider);
             var rpc = RpcTotals.From(provider);
+            var counters = new CombinedRuntimeCounters(
+                provider.GetService<RuntimeCounters>(),
+                provider.GetKeyedService<RuntimeCounters>(RpcChannelWiring.ServiceKey));
             var queue = provider.GetService<EventMemoryQueue>();
             var consumer = provider.GetService<EventConsumer>();
             var wals = WalTotals.From(provider);
             return new PortalEventTotals(
-                () => ldap.Processed() + rpc.Processed(),
+                () => counters.Processed,
                 () => ldap.Lost() + rpc.Lost() + (queue?.DroppedCount ?? 0) + (consumer?.FailedCount ?? 0) + wals.Lost(),
                 () => (int)Math.Min(int.MaxValue, (queue?.Count ?? 0) + wals.Pending()));
         });
@@ -44,27 +47,21 @@ public static class PortalTotalsWiring
         private static long Of(EventWal? wal) => wal is null ? 0 : wal.QueuedCount + wal.PendingCount;
     }
 
-    private sealed record LdapTotals(RuntimeCounters? Counters, ReceiveBuffer? Buffer, LdapEventLineReader? Reader, EventThrottle? Throttle)
+    private sealed record LdapTotals(ReceiveBuffer? Buffer, LdapEventLineReader? Reader, EventThrottle? Throttle)
     {
         public static LdapTotals From(IServiceProvider provider) => new(
-            provider.GetService<RuntimeCounters>(),
             provider.GetService<ReceiveBuffer>(),
             provider.GetService<LdapEventLineReader>(),
             provider.GetService<EventThrottle>());
 
-        public long Processed() => Counters?.Processed ?? 0;
-
         public long Lost() => (Buffer?.DroppedCount ?? 0) + (Reader?.FailedCount ?? 0) + (Throttle?.FailedCount ?? 0);
     }
 
-    private sealed record RpcTotals(RuntimeCounters? Counters, RpcEventIntake? Intake, EventThrottle? Throttle)
+    private sealed record RpcTotals(RpcEventIntake? Intake, EventThrottle? Throttle)
     {
         public static RpcTotals From(IServiceProvider provider) => new(
-            provider.GetKeyedService<RuntimeCounters>(RpcChannelWiring.ServiceKey),
             provider.GetService<RpcEventIntake>(),
             provider.GetKeyedService<EventThrottle>(RpcChannelWiring.ServiceKey));
-
-        public long Processed() => Counters?.Processed ?? 0;
 
         public long Lost() => (Intake?.FailedCount ?? 0) + (Throttle?.FailedCount ?? 0);
     }

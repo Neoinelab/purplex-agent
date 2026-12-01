@@ -24,6 +24,7 @@
     "activeDirectory.host": "",
     "activeDirectory.containerDn": "",
     "activeDirectory.missingDn": "",
-    "eventLog.source": ""
+    "eventLog.source": "",
+    "health.metricsPort": "19101"
   }
 }

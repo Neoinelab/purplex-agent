@@ -14,6 +14,8 @@ public static class StageWiring
         services.AddSingleton<AgentHostFactory>();
         services.AddSingleton<InjectionCommand>();
         services.AddSingleton<PlatformFilterCommand>();
+        services.AddSingleton<StatusCommand>();
+        services.AddSingleton<OffsetsCommand>();
         services.AddSingleton<CommandRunner>();
         services.AddSingleton<HostRunner>();
     }

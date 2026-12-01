@@ -17,12 +17,18 @@ public sealed class AgentComposition : IAsyncDisposable
         _provider = provider;
         Commands = provider.GetRequiredService<CommandRunner>();
         Filters = provider.GetRequiredService<PlatformFilterCommand>();
+        Status = provider.GetRequiredService<StatusCommand>();
+        Offsets = provider.GetRequiredService<OffsetsCommand>();
         Host = provider.GetRequiredService<HostRunner>();
     }
 
     public CommandRunner Commands { get; }
 
     public PlatformFilterCommand Filters { get; }
+
+    public StatusCommand Status { get; }
+
+    public OffsetsCommand Offsets { get; }
 
     public HostRunner Host { get; }
 

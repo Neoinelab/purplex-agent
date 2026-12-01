@@ -11,6 +11,9 @@ public sealed record ExecutionPlan
 
     public string? UnknownCommand { get; init; }
 
+    /// <summary>offsets 명령이 쓸 심볼 경로. 다른 명령에서는 null이다(HEALTH-001 BR-39).</summary>
+    public string? SymbolSearchPath { get; init; }
+
     public static ExecutionPlan Host(IReadOnlyList<string> settingsArguments) =>
         new() { Kind = ExecutionKind.Host, SettingsArguments = settingsArguments };
 
@@ -24,6 +27,11 @@ public sealed record ExecutionPlan
     public static ExecutionPlan Filters() => new() { Kind = ExecutionKind.Filters };
 
     public static ExecutionPlan FiltersRemove() => new() { Kind = ExecutionKind.FiltersRemove };
+
+    public static ExecutionPlan Status() => new() { Kind = ExecutionKind.Status };
+
+    public static ExecutionPlan Offsets(string symbolSearchPath) =>
+        new() { Kind = ExecutionKind.Offsets, SymbolSearchPath = symbolSearchPath };
 
     public static ExecutionPlan UsageError() => new() { Kind = ExecutionKind.UsageError };
 

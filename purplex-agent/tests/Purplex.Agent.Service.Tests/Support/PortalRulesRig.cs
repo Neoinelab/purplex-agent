@@ -1,12 +1,15 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Purplex.Agent.Communication.Channels;
+using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.PlatformFilters;
 using Purplex.Agent.Core.Portal.Rules;
 using Purplex.Agent.Core.Rules;
+using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.SharedMemory;
 using Purplex.Agent.Infrastructure.Rules;
 using Purplex.Agent.Core.Tests.Portal.Rules;
@@ -37,6 +40,12 @@ public sealed record PortalRulesOptions
 
     /// <summary>참이면 시작한 뒤 LDAP DLL이 파이프에 연결된 것으로 한다.</summary>
     public bool DllConnected { get; init; } = true;
+
+    /// <summary>값이 있으면 LDAP 규칙 쓰기를 가짜 대신 실제 조립(장부 기록을 포함)으로 하되 이 프로필의 공유 메모리 이름을 쓴다. 시험용 이름이다.</summary>
+    public ChannelProfile? LdapMemory { get; init; }
+
+    /// <summary>값이 있으면 RPC 규칙 쓰기도 실제 조립으로 하고 이 프로필의 공유 메모리 이름을 쓴다.</summary>
+    public ChannelProfile? RpcMemory { get; init; }
 }
 
 /// <summary>
@@ -221,14 +230,38 @@ public sealed class PortalRulesRig : IDisposable
 
     private void Register(IServiceCollection services)
     {
-        services.AddSingleton<ISharedRuleWriter>(Ldap);
+        if (_options.LdapMemory is { } ldapMemory)
+        {
+            RegisterRealMemory(services, ldapMemory, _options.RpcMemory);
+        }
+        else
+        {
+            services.AddSingleton<ISharedRuleWriter>(Ldap);
+            services.AddSingleton<IApplyEffects>(provider => new ApplyEffects(
+                Ldap, provider.GetRequiredService<RulesetHashWatch>(), provider.GetRequiredService<ApplyFileTargets>()));
+        }
+
         services.AddSingleton<ISidResolver>(new EmptySidResolver());
         services.AddSingleton<IRuleFileSystem>(Disk);
-        services.AddSingleton<IApplyEffects>(provider => new ApplyEffects(
-            Ldap, provider.GetRequiredService<RulesetHashWatch>(), provider.GetRequiredService<ApplyFileTargets>()));
         services.AddSingleton<IHookDocumentSink>(provider => _sink = new RecordingHookSink(provider.GetRequiredService<ApplyTracker>()));
         services.AddSingleton<IRuleExportSource>(Export);
         services.AddSingleton<IPlatformFilterReprocessor>(Filters);
+    }
+
+    // 운영 조립이 만든 쓰기 경로를 그대로 쓰고 공유 메모리 이름만 시험용으로 바꾼다. RPC는 호스트 Fake가 덮은 LDAP 적용 효과와 RPC 적용기를 운영 등록으로 되돌린다.
+    private static void RegisterRealMemory(IServiceCollection services, ChannelProfile ldap, ChannelProfile? rpc)
+    {
+        services.AddSingleton(ldap);
+        services.Add(services.First(descriptor => descriptor.ServiceType == typeof(IApplyEffects)));
+        if (rpc is null)
+        {
+            return;
+        }
+
+        var production = services.First(descriptor => descriptor.ServiceType == typeof(RpcRuleApplier));
+        services.AddKeyedSingleton("rpc", (provider, _) => new LazySharedRuleWriter(
+            rpc, SharedRuleSlotSettings.ForRpc(provider.GetRequiredService<AgentSettings>())));
+        services.Add(production);
     }
 
     private void WriteInitialFiles()

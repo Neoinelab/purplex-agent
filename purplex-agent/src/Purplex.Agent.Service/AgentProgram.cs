@@ -37,6 +37,8 @@ public sealed class AgentProgram
             ExecutionKind.Host => await composition.Host.RunAsync(plan.SettingsArguments, stopToken),
             ExecutionKind.Filters => composition.Filters.List(),
             ExecutionKind.FiltersRemove => composition.Filters.Remove(),
+            ExecutionKind.Status => composition.Status.Run(),
+            ExecutionKind.Offsets => composition.Offsets.Run(plan.SymbolSearchPath!),
             _ => composition.Commands.Run(plan),
         };
     }

@@ -11,4 +11,6 @@ public enum ExecutionKind
     Injection,
     Filters,
     FiltersRemove,
+    Status,
+    Offsets,
 }

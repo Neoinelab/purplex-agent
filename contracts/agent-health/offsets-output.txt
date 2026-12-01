@@ -1,0 +1,17 @@
+offsets: file=C:\Windows\System32\ntdsai.dll export=12 symbol=2
+addRequest=358560
+delRequest=359120
+modifyRequest=360448
+modifyDNRequest=361904
+compareRequest=362816
+searchRequest=481272
+searchRequestVersion=2
+extendedRequest=492032
+extendedRequestVersion=5
+init=300112
+cleanup=301520
+setSecurityContextAtts=305664
+getUserNameA=410880
+getUserSIDFromCurrentToken=411392
+impersonateAnyClient=412160
+unImpersonateAnyClient=412544

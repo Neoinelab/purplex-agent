@@ -12,6 +12,7 @@ public sealed class BoundedEventBuffer<TEntry>
     private readonly int _capacity;
     private long _droppedCount;
     private long _droppedBeforeFull;
+    private long _fullCount;
     private bool _queueFull;
 
     public BoundedEventBuffer(int capacity)
@@ -42,6 +43,18 @@ public sealed class BoundedEventBuffer<TEntry>
         }
     }
 
+    /// <summary>가득 참이 켜진 횟수. 상태 판정이 두 판정 사이에 잠깐 가득 찼던 일도 보게 한다(HEALTH-001 BR-12).</summary>
+    public long FullCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _fullCount;
+            }
+        }
+    }
+
     public bool QueueFull
     {
         get
@@ -67,6 +80,7 @@ public sealed class BoundedEventBuffer<TEntry>
                 if (!_queueFull)
                 {
                     _queueFull = true;
+                    _fullCount++;
                     _droppedBeforeFull = _droppedCount;
                     transition = new BufferTransition(BufferTransitionKind.BecameFull, 0);
                 }

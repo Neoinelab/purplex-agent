@@ -7,7 +7,7 @@
 스펙을 쓰고 관리하는 규칙은 다음과 같습니다.
 
 - 폴더: `docs/specs/<ID>-<slug>/` 안에 `spec.md`(무엇을 왜 만드는지)와 `scenarios.md`(Given/When/Then, 곧 준비·행동·결과로 적은 예)를 둡니다.
-- ID 접두어: 아래 아홉 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
+- ID 접두어: 아래 열 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
   - `RULE`: 규칙 코어 purplex-rules
   - `LDAP`: purplex-ldap
   - `RPC`: purplex-rpc
@@ -17,6 +17,7 @@
   - `PORTAL`: 포털 통신(WebSocket·REST)
   - `COLL`: Collector 전송(gRPC)
   - `PIPE`: 이벤트 파이프라인(WAL 보관·다시 보내기·AD 정보 보강·Windows 이벤트 로그)
+  - `HEALTH`: 상태 판정·지표·운영 명령
 - 상태: 스펙은 아래 순서로 상태가 바뀝니다.
 
   | 상태 | 뜻 |
@@ -55,3 +56,4 @@
 | [PORTAL-003](PORTAL-003-portal-logs/spec.md) | 포털 로그 제어와 Collector 목록 (Phase 5c: 수준 바꾸기, 실시간 로그, 파일 목록·내려받기, Collector 목록 REST) | implemented | PRD FR-PORTAL-11·13, FR-LOG-01; `docs/operations.md` "포털에서 하는 로그 일" |
 | [COLL-001](COLL-001-collector-transport/spec.md) | Collector 전송 (Phase 6a: gRPC 규격 파일, 맞은 규칙 JSON 없애기, 라운드 로빈·다음 노드로 넘기기, mTLS, 목록 다시 묻기) | implemented | PRD FR-COLLECT-01~12; `contracts/collector-grpc/` |
 | [PIPE-001](PIPE-001-event-durability/spec.md) | 이벤트 보관과 다시 보내기 (Phase 6b: 실패분만 WAL, 직접 만든 세그먼트 형식, 번갈아 다시 보내기, 디스크 상한, 종료 때 큐 보관, AD 정보 보강, Windows 이벤트 로그) | implemented | PRD FR-PIPE-05~13, FR-COLLECT-10, NFR-02; `contracts/event-wal/`, `docs/operations.md` |
+| [HEALTH-001](HEALTH-001-health-status/spec.md) | 상태 판정과 운영 명령 (Phase 7a: 30초 판정과 빠진 사유 6개, 상태 파일 `agent-status.json`, 루프백 Prometheus 지표, `status`·`offsets` 명령) | implemented | PRD FR-HEALTH-01~06, FR-PIPE-04, FR-INSTALL-13, D-41; `contracts/agent-health/`, `docs/operations.md` |

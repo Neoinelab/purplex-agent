@@ -1,5 +1,6 @@
 using System.Globalization;
 using Purplex.Agent.Core.Events;
+using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Applying;
@@ -61,6 +62,10 @@ public sealed class RpcApplyTracker : IRpcReportHandler
         }
 
         _options.HashWatch?.Remember(document.Hash);
+        if (_options.Ledger is { } ledger && _options.Clock is { } clock)
+        {
+            ledger.Record(EventOrigin.Rpc, new PublishedRuleSet(document.RuleCount, document.Version ?? string.Empty, clock.GetUtcNow()));
+        }
     }
 
     /// <summary>쓰기에 실패했다. 현재 문서와 세 집합은 그대로 두고 사유만 켠다.</summary>

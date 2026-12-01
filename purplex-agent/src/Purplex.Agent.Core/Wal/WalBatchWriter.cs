@@ -13,6 +13,9 @@ internal sealed record WalBatchResult
     /// <summary>실패한 시도 수(디스크 상한 포함, BR-13).</summary>
     public int Errors { get; init; }
 
+    /// <summary>시도 3번이 모두 실패해 묶음을 잃었을 때의 원인(예외 형식 이름 또는 디스크 사용률 상한). 아니면 null(HEALTH-001 BR-13).</summary>
+    public string? FailureKind { get; init; }
+
     public long? ActiveSegment { get; init; }
 
     public long Length { get; init; }
@@ -79,7 +82,7 @@ internal sealed class WalBatchWriter : IDisposable
             return Result(0, tooLarge, 0);
         }
 
-        var (cause, diskOnly) = (string.Empty, true);
+        var (cause, kind, diskOnly) = (string.Empty, string.Empty, true);
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
             if (attempt > 0)
@@ -95,6 +98,7 @@ internal sealed class WalBatchWriter : IDisposable
             }
 
             cause = failure.Value.Cause;
+            kind = failure.Value.Kind;
             diskOnly &= failure.Value.Disk;
         }
 
@@ -105,7 +109,7 @@ internal sealed class WalBatchWriter : IDisposable
         }
 
         _lossNotice.Add(written, cause);
-        return Result(0, written + tooLarge, Attempts);
+        return Result(0, written + tooLarge, Attempts) with { FailureKind = kind };
     }
 
     /// <summary>덧붙이는 중인 세그먼트를 닫는다. 다음 쓰기는 새 세그먼트에 한다.</summary>
@@ -170,11 +174,11 @@ internal sealed class WalBatchWriter : IDisposable
         }
     }
 
-    private (string Cause, bool Disk)? TryOnce(byte[] bytes)
+    private (string Cause, bool Disk, string Kind)? TryOnce(byte[] bytes)
     {
         if (!DiskAllows(bytes.Length))
         {
-            return (WalLogText.DiskLimitCause, true);
+            return (WalLogText.DiskLimitCause, true, WalLogText.DiskLimitCause);
         }
 
         var before = -1L;
@@ -195,7 +199,7 @@ internal sealed class WalBatchWriter : IDisposable
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             RollBack(before);
-            return (WalLogText.CauseOf(exception), false);
+            return (WalLogText.CauseOf(exception), false, exception.GetType().Name);
         }
     }
 

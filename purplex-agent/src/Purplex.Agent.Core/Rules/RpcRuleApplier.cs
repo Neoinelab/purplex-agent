@@ -53,7 +53,7 @@ public sealed class RpcRuleApplier : IRuleApplier
             _tracker.WriteWarned(written.Warning);
         }
 
-        _tracker.DocumentWritten(new RpcPublishedDocument(written.Sequence, document.Hash, document.RuleCount));
+        _tracker.DocumentWritten(new RpcPublishedDocument(written.Sequence, document.Hash, document.RuleCount) { Version = document.Version });
         return new RulePublishOutcome(true, []);
     }
 }
