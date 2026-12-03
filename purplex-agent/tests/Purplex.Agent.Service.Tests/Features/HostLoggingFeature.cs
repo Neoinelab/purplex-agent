@@ -138,6 +138,30 @@ public sealed class HostLoggingFeature : IDisposable
         Assert.Single(LogFiles.LinesOf(file), line => Regex.IsMatch(line, HostErrorLinePattern));
     }
 
+    // Scenario: LOG-001/S-42 에이전트 로그 파일을 열고 하루를 넘겨 써도 오래된 날짜 파일은 그대로 남는다
+    [Fact]
+    [Trait("Scenario", "LOG-001/S-42")]
+    public void OpenAndWrite_SixtyOneOldDatedFiles_AreAllLeftInPlace()
+    {
+        // Given
+        GivenLogPathBelowFolderThatDoesNotExistYet();
+        var folder = LogFolder();
+        Directory.CreateDirectory(folder);
+        var oldNames = Enumerable.Range(0, 61).Select(day => $"agent-{new DateTime(2026, 10, 1).AddDays(day):yyyyMMdd}.log").ToList();
+        oldNames.ForEach(name => File.WriteAllText(Path.Combine(folder, name), "옛 로그\n"));
+        // When
+        using (var session = new AgentLogOpener(_harness.Captured.Streams, TimeProvider.System).Open(Path.Combine(folder, "agent-.log"), AgentLogLevel.Information))
+        {
+            new SerilogAgentLog(session.Logger).Information("오늘 첫 줄");
+        }
+
+        // Then
+        var names = Directory.GetFiles(folder).Select(path => Path.GetFileName(path)).ToList();
+        Assert.All(oldNames, name => Assert.Contains(name, names));
+        Assert.All(oldNames, name => Assert.Equal("옛 로그\n", File.ReadAllText(Path.Combine(folder, name))));
+        Assert.Contains($"agent-{DateTime.Now:yyyyMMdd}.log", names);
+    }
+
     public void Dispose() => _harness.Dispose();
 
     private void WhenHostLoggerOfCategoryWrites(string category, Action<ILogger> write)

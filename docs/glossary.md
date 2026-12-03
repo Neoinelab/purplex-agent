@@ -211,3 +211,32 @@ LDAP, 주입, 큐, 설치처럼 제품 자체의 용어는 PRD 13장에 더 자�
 | 상태 파일 | 서비스가 판정마다 결과를 적는 파일 `<ProgramData>\agent-status.json`입니다. `purplex-agent.exe status` 명령이 이 파일을 읽어 보여 줍니다. 마지막 판정 시각이 판정 주기의 3배보다 오래되면 `status`가 경고합니다. |
 | 지표(Prometheus) | 모니터링 도구 Prometheus가 HTTP로 가져가는, 이름과 값으로 된 숫자 한 줄입니다. 예: `purplex_ldap_queue_pending 12`. 에이전트는 같은 컴퓨터에서만 닿는 주소(루프백)에서만 지표를 내놓습니다. |
 | 루프백 주소 | 같은 컴퓨터 안에서만 닿는 주소입니다(`localhost`, `127.0.0.1`). 다른 컴퓨터는 이 주소로 연결할 수 없습니다. |
+
+## 로그 정리
+
+에이전트가 오래된 로그 파일을 압축하고 지울 때 쓰는 말입니다. 동작 규칙은 `docs/specs/LOG-001-log-retention/spec.md`에 있습니다.
+
+| 말 | 뜻 |
+| --- | --- |
+| 파일 나이 | 로그 파일 이름에 든 날짜와 오늘 날짜의 차이(날 수)입니다. 파일을 마지막으로 고친 시각은 보지 않습니다. |
+| 보통 정리 | 나이가 `LogCompressAfterDays`보다 크면 압축하고, `LogRetentionDays`보다 크면 지우는 평소 정리입니다. |
+| 적극 정리 | 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상일 때 하는 정리입니다. 나이 1 이상 파일을 모두 압축하고, 그래도 기준 이상이면 오래된 것부터 하나씩 지웁니다. |
+| 로그 드라이브 사용률 | 로그 폴더가 있는 드라이브에서 (전체 − 남은 공간) × 100 ÷ 전체의 정수 부분입니다. 포털이 `DEBUG` 전환을 막는 기준과 같은 값입니다. |
+
+
+## 설치
+
+MSI(Windows 설치 파일)가 설치할 때 하는 일에 나오는 말입니다. 동작 규칙은 스펙 INS-002에 있고, 사용법은 `docs/operations.md`의 "설치 때 하는 일"에 있습니다.
+
+| 말 | 뜻 |
+| --- | --- |
+| `setup` 명령 | `purplex-agent.exe`의 하위 명령입니다. MSI가 설치 도중 한 번 실행해, 설치 옵션을 검사하고 설정·토큰·규칙 파일과 폴더 권한을 준비합니다. 설치 프로그램 전용이라 `--help`에 나오지 않습니다. |
+| 설치 속성(MSI 속성) | 설치할 때 `이름=값`으로 넘기는 옵션입니다. 이 제품은 9개를 받습니다(`SERVER_PORTAL_URL`, `PROTECTION_MODE`, `AGENT_PROFILE`, `AGENT_ID`, `USE_TLS`, `GRPC_TLS`, `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`, `PORTAL_TOKEN`). |
+| 설정 덮어쓰기 파일(override 파일) | 설치 폴더의 `appsettings.override.json`입니다. `setup`이 설치 속성을 설정 키로 옮겨 쓰며, 에이전트가 설정을 겹쳐 읽을 때 기본 설정 파일 위에 얹습니다. |
+| Custom Action | MSI가 설치 도중 실행하는 추가 작업입니다. 이 제품은 설치된 `purplex-agent.exe setup`을 실행하는 것 하나만 씁니다. |
+| 지연 실행(deferred) | Custom Action이 설치 계획을 다 세운 뒤 실제로 파일을 바꾸는 단계에서 도는 방식입니다. 이 제품의 Custom Action은 SYSTEM 계정으로 돕니다. |
+| 롤백 | 설치 중 실패가 나면 MSI가 그때까지 한 파일 복사와 서비스 등록을 되돌리는 일입니다. `setup`이 데이터 폴더에 쓴 것은 MSI가 모르므로 되돌리지 않습니다. |
+| Restart Manager | 바꿀 파일을 쓰고 있는 프로그램을 MSI가 멈췄다가 다시 띄우게 해 주는 Windows 기능입니다. 이 제품은 DC의 다른 프로그램이 멈추지 않도록 끕니다(`MSIRESTARTMANAGERCONTROL=Disable`). |
+| 연결 지점(reparse point) | 폴더처럼 보이지만 실제로는 다른 위치를 가리키는 파일 시스템 항목입니다. 정션과 심볼릭 링크가 여기에 듭니다. `setup`은 연결 지점인 데이터 폴더에는 권한과 파일을 쓰지 않고 실패합니다. |
+| 보호된 DACL | 부모 폴더의 권한을 물려받지 않도록 상속을 끊은 권한 목록입니다. 데이터 폴더와 토큰 파일이 `SYSTEM`·`Administrators`만 쓸 수 있게 하는 데 씁니다. |
+| 설치 기록(`install-setup.log`) | `setup`이 실행할 때마다 `C:\ProgramData\PurpleXAgent\`에 새로 쓰는 기록 파일입니다. MSI는 `setup`의 출력을 버리므로 설치가 실패하면 이 파일을 읽습니다. |

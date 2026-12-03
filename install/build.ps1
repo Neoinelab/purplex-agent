@@ -34,6 +34,7 @@ function Get-BuildPaths
 		Notices      = Join-Path $repoRoot 'install\THIRD-PARTY-NOTICES.txt'
 		Msi          = Join-Path $repoRoot "install\bin\Release\PurplexAgent-$version.msi"
 		WixProject   = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
+		RuleSamples  = Join-Path $repoRoot 'contracts\rules\appendix-b'
 	}
 }
 
@@ -176,6 +177,12 @@ function Get-DebuggerBinary
 	throw "Debugging Tools for Windows의 x64 파일을 찾지 못했습니다: $Name"
 }
 
+# INS-002 BR-46: 설치할 예시 규칙 19개. B.1.10(쓰지 마세요)과 B.4 거부 예시, 시험용 곁파일은 넣지 않는다.
+function Get-RuleSampleNames
+{
+	@(1..9 | ForEach-Object { "b1-$_.json" }) + @(1..9 | ForEach-Object { "b2-$_.json" }) + 'b3.json'
+}
+
 # 명시한 파일을 모은 뒤 제품 네이티브 DLL 3개의 CRT 가져오기를 검사한다.
 function Invoke-PublishCollect
 {
@@ -204,6 +211,20 @@ function Invoke-PublishCollect
 			return 1
 		}
 		Copy-Item -LiteralPath $source -Destination $paths.Publish
+	}
+
+	# 예시 규칙은 패키지의 RuleSamples 목록과 같은 이름만 samples 폴더로 복사한다(BR-48).
+	$samplesPublish = Join-Path $paths.Publish 'samples'
+	New-Item -ItemType Directory -Path $samplesPublish | Out-Null
+	foreach ($name in Get-RuleSampleNames)
+	{
+		$sample = Join-Path $paths.RuleSamples $name
+		if (-not (Test-Path -LiteralPath $sample -PathType Leaf))
+		{
+			Write-Host "설치 파일을 찾을 수 없습니다: $sample"
+			return 1
+		}
+		Copy-Item -LiteralPath $sample -Destination $samplesPublish
 	}
 
 	foreach ($name in $nativeNames)

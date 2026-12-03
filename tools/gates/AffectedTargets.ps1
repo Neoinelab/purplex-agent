@@ -73,7 +73,7 @@ $script:ToolTestRules = @(
 	@('^tools/(check-doc-wording|docs/|tests/Test-CheckDocWording)', 'tools/tests/Test-CheckDocWording.ps1'),
 	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
 	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1'),
-	@('^(install/[^/]+\.ps1$|install/(?!publish/).+\.(wxs|wxl|wxi|wixproj)$|build-msi\.cmd$|version\.props$|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1'),
+	@('^(install/[^/]+\.ps1$|install/(?!publish/).+\.(wxs|wxl|wxi|wixproj)$|build-msi\.cmd$|version\.props$|contracts/rules/appendix-b/|tools/tests/Test-InstallBuild)', 'tools/tests/Test-InstallBuild.ps1'),
 	@('^(tools/run-integration-tests\.ps1$|tools/integration/|contracts/test-report/|tools/tests/Test-RunIntegrationTests)', 'tools/tests/Test-RunIntegrationTests.ps1'),
 	@('^(CMakePresets\.json$|\.gitignore$|purplex-agent/[^/]+\.(sln|slnx)$|purplex-agent/tests/Purplex\.Agent\.(Integration\.Tests|Functional\.Tests|TestEnvironment)/|tools/integration/|tools/tests/Test-TestTiers)', 'tools/tests/Test-TestTiers.ps1')
 )

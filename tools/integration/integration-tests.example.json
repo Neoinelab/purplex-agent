@@ -25,6 +25,7 @@
     "activeDirectory.containerDn": "",
     "activeDirectory.missingDn": "",
     "eventLog.source": "",
-    "health.metricsPort": "19101"
+    "health.metricsPort": "19101",
+    "install.aclTests": "false"
   }
 }

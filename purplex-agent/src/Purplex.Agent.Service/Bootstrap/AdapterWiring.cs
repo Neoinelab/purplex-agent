@@ -18,6 +18,7 @@ public static class AdapterWiring
         services.AddSingleton<IProcessInfoPort, WindowsProcessInfoPort>();
         PlatformFilterWiring.AddEngine(services);
         AddOffsetsPorts(services);
+        SetupWiring.AddSetup(services);
         services.AddSingleton<IRuleDocumentValidator>(provider =>
             new NativeRuleDocumentValidator(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
     }

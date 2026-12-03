@@ -55,6 +55,8 @@ public static class AgentSettingsFactory
             ReconnectInitialDelaySec = reconnectInitial,
             ReconnectMaxDelaySec = reader.ReconnectMax(defaults.ReconnectMaxDelaySec, reconnectInitial),
             LogDiskThresholdPercent = reader.IntInRange(SettingKeys.LogDiskThresholdPercent, defaults.LogDiskThresholdPercent, PortalSettingRanges.Percent),
+            LogRetentionDays = reader.IntInRange(SettingKeys.LogRetentionDays, defaults.LogRetentionDays, RetentionSettingRanges.Days),
+            LogCompressAfterDays = reader.IntInRange(SettingKeys.LogCompressAfterDays, defaults.LogCompressAfterDays, RetentionSettingRanges.Days),
             LdapCollectorUrls = reader.FallbackUrls(SettingKeys.LdapCollectorUrls, grpcTls),
             RpcCollectorUrls = reader.FallbackUrls(SettingKeys.RpcCollectorUrls, grpcTls),
             ClusterDiscoveryIntervalSec = reader.IntUpTo(SettingKeys.ClusterDiscoveryIntervalSec, defaults.ClusterDiscoveryIntervalSec, CollectorSettingRanges.MaxDiscoverySeconds),

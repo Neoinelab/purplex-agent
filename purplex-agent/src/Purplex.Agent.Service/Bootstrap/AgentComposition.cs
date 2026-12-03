@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Purplex.Agent.Core.InstallSetup;
 using Purplex.Agent.Service.Commands;
 using Purplex.Agent.Service.Hosting;
 
@@ -20,6 +21,7 @@ public sealed class AgentComposition : IAsyncDisposable
         Status = provider.GetRequiredService<StatusCommand>();
         Offsets = provider.GetRequiredService<OffsetsCommand>();
         Host = provider.GetRequiredService<HostRunner>();
+        Setup = provider.GetRequiredService<SetupRunner>();
     }
 
     public CommandRunner Commands { get; }
@@ -31,6 +33,8 @@ public sealed class AgentComposition : IAsyncDisposable
     public OffsetsCommand Offsets { get; }
 
     public HostRunner Host { get; }
+
+    public SetupRunner Setup { get; }
 
     public static AgentComposition Create(ExecutionEnvironment environment, ConsoleStreams console, CompositionOptions options)
     {

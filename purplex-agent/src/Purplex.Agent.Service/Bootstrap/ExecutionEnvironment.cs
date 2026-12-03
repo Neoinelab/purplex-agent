@@ -19,4 +19,7 @@ public sealed record ExecutionEnvironment
 
     /// <summary>프로세스 계정 이름. LocalSystem이면 SYSTEM이다(LDAP-002 BR-1).</summary>
     public string AccountName { get; init; } = string.Empty;
+
+    /// <summary>setup이 권한을 거는 심볼 캐시 폴더. 기본 심볼 검색 경로의 캐시와 같은 곳이다(INS-002 BR-35).</summary>
+    public string SymbolCacheDirectory { get; init; } = @"C:\Symbols";
 }

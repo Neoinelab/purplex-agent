@@ -310,7 +310,7 @@ Purplex Agent는 **Windows 도메인 컨트롤러(DC)에 설치되는 보안 에
 
 > **왜 매번 계산하나**: Windows 업데이트가 `ntdsai.dll`을 바꾸면 함수 위치가 달라집니다. 옛 위치에 후킹하면 LSASS가 죽고 서버가 재부팅됩니다. 그래서 설치할 때 한 번 계산한 값을 믿으면 안 됩니다.
 >
-> **폐쇄망 주의**: 심볼 서버에 접속할 수 없는 서버에서는 미리 받아 둔 심볼 캐시(`C:\Symbols`)가 있어야 주입됩니다. 이 폴더를 만들고 관리자만 쓸 수 있게 권한을 거는 일은 설치 프로그램이 Phase 8에서 합니다(D-41).
+> **폐쇄망 주의**: 심볼 서버에 접속할 수 없는 서버에서는 미리 받아 둔 심볼 캐시(`C:\Symbols`)가 있어야 주입됩니다. 이 폴더를 만들고 관리자만 쓸 수 있게 권한을 거는 일은 설치 프로그램의 `setup` 명령이 합니다(INS-002 BR-35~BR-37, D-41). 이미 있는 보통 폴더는 내용을 두고 권한만 맞추고, 파일이나 연결 지점이면 경고만 남깁니다.
 
 #### DLL 주입
 
@@ -480,7 +480,7 @@ Windows 내장 RPC 필터는 우리 DLL이 아니라 Windows가 직접 판정하
 | FR-RULE-19 | 에이전트는 규칙 파일 세 개를 **모두 감시**합니다. 운영자가 직접 고치면 에이전트가 자동으로 다시 읽어 **포털 배포와 같은 검증**을 합니다. 통과하면 적용하고, 실패하면 이전 규칙을 유지하고 경고 로그에 오류 목록을 남깁니다. 운영자가 직접 고친 파일은, 포털이 다시 배포하기 전까지는 에이전트가 함부로 다시 쓰지 않습니다. DLL이 이 문서를 거부하거나 시간 안에 보고가 없어도 파일은 되돌리지 않습니다(FR-RULE-32a). | M |
 | FR-RULE-20 | 에이전트는 문서를 저장하기 전에 기존 파일을 `.bak`으로 남깁니다. 그리고 임시 파일에 다 쓴 뒤 이름을 바꿔 한 번에 통째로 저장합니다. 그래서 반만 써진 파일이 생기지 않습니다. | M |
 | FR-RULE-21 | 규칙 이름(`name`)은 한 줄 문자열입니다(줄바꿈은 거부합니다). 이름은 판정에 쓰지 않고 이벤트의 `matched_rule_name`에 그대로 실립니다. 검증기는 같은 문서 안에서 이름이 겹치면 거부하지 않고 경고만 남깁니다. 이벤트에서 구분이 어려워지므로 겹치지 않게 쓰기를 권장합니다. | M |
-| FR-RULE-22 | 설치 프로그램은 예시 규칙 파일(부록 B의 예시)을 `rules\samples\` 폴더에 함께 넣습니다. 예시는 적용되지 않습니다. 이 일은 Phase 8에서 합니다(D-45). | S |
+| FR-RULE-22 | 설치 프로그램은 예시 규칙 파일(부록 B의 예시)을 `rules\samples\` 폴더에 함께 넣습니다. 예시는 적용되지 않습니다. 이 일은 Phase 8의 INS-002에서 합니다(D-45). | S |
 | FR-RULE-27 | JSON을 읽고 검사하는 코드는 **규칙 해석 DLL 하나**(`purplex-rules.dll`, C++)에 둡니다. `purplex-ldap.dll`과 `purplex-rpc.dll`은 이 DLL을 링크해 쓰고, 에이전트(C#)는 같은 DLL을 **P/Invoke**(.NET 코드에서 C/C++ DLL 함수를 부르는 방법)로 부릅니다. 그래서 "에이전트는 통과시켰는데 DLL은 거부하는" 어긋남이 생기지 않습니다. 역할 분담(에이전트=정책 검증+정규화, DLL=안전한 재읽기+적용)은 5.3.8절에 있습니다. | M |
 | FR-RULE-28 | LSASS·RPC 프로세스 안의 JSON 해석은 안전 규칙을 지킵니다. (1) 후킹 스레드가 아니라 규칙 수신 스레드에서만 해석합니다. (2) 문서 1MB, 중첩 깊이 32, 규칙 수에 상한을 둡니다. (3) 예외가 스레드 밖으로 나가지 않습니다(모두 잡아 오류 코드로 바꿉니다). (4) 해석이나 검증에 실패하면 이전 정책을 유지합니다. (5) C++ 런타임을 정적 링크합니다. 해석기에는 깨진 입력, 거대 입력, 깊은 중첩을 넣는 퍼징(fuzzing, 이상한 입력을 대량으로 넣어 프로그램이 죽는지 찾는 시험) 시험을 합니다. | M |
 | FR-RULE-29 | 네이티브 JSON 라이브러리의 조건은 이렇습니다. 표준 JSON(RFC 8259) 엄격 모드(주석·후행 쉼표 거부), 중복 키 감지(라이브러리가 못 하면 `purplex-rules.dll`이 직접 검사), 오류 위치 제공, 예외 없이 오류를 돌려주거나 그렇게 감쌀 수 있음, 중첩 깊이 상한 설정 가능, 정적 링크 가능, 사용 허가(라이선스)가 상용 배포에 맞음. 후보였던 RapidJSON, nlohmann/json, simdjson 대신 `purplex-rules/core`에 이 조건을 지키는 읽기 코드를 직접 작성했습니다(RULE-001 Q1). | M |
@@ -658,7 +658,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | --- | --- | --- |
 | FR-PORTAL-01 | 에이전트는 `ServerPortalUrl` + `WebSocketPath`(기본 `/ws/agent`)로 만든 주소에 WebSocket으로 연결합니다. 이때 `http://`는 `ws://`로, `https://`는 `wss://`로 바꿉니다. 연결되면 바로 `register`를 보냅니다. 연결이 끊기면 **1초 → 2초 → 4초 … 최대 60초** 간격으로(대기 시간을 두 배씩 늘리는 지수 백오프) **횟수 제한 없이** 다시 연결합니다. 에이전트 여러 대가 포털이 되살아나는 순간 한꺼번에 다시 연결하지 않도록, 매번 대기 시간에 **±50% 무작위 폭**을 둡니다(기준 대기 시간 × 0.5~1.5배, D-46). 연결에 성공하면 기준 대기 시간을 1초로 되돌립니다. 연결 성공은 핸드셰이크(연결 시작 때 주고받는 인사)에 포털이 101로 답한 것입니다. 핸드셰이크는 30초 안에 끝나야 하고, 메시지 하나를 보내는 데는 10초 제한이 있습니다. 받은 메시지 하나는 10MB(10,485,760바이트)까지이며 넘으면 Close(코드 1009)를 보내고 끊김으로 봅니다. Close 프레임을 받거나 받기·보내기 오류가 나도 끊김입니다(PORTAL-001 BR-17~BR-24, BR-33, BR-38). | M |
 | FR-PORTAL-02 | 메시지의 바깥 형식(봉투)을 정합니다. 에이전트가 포털로 보낼 때는 `{messageType, agentId, agentIp, payload}`이고, 포털이 에이전트로 보낼 때는 `{messageType, data}`입니다. 포털 메시지에 data가 없으면 메시지 전체를 data로 봅니다. **응답은 요청과 같은 messageType**으로 보냅니다(`_response` 같은 접미사를 붙이지 않습니다). payload 안에 messageType을 또 넣지 않습니다. 에이전트는 키 `messageType`과 그 값을 대소문자까지 그대로 비교하고, `type` 같은 다른 키는 보지 않습니다. 보내는 JSON은 공백이 없고, ASCII가 아닌 글자와 `<`, `>`, `&`, `'`, `+`, 역따옴표는 `\uXXXX`로 적습니다(PORTAL-001 BR-27·BR-30). | M |
-| FR-PORTAL-03 | 포털 인증에는 고정 토큰을 씁니다. 설치 프로그램이 이 토큰을 Windows DPAPI(이 컴퓨터에서만 풀 수 있는 암호화)로 암호화해 숨김 파일(`<ProgramData>\.portal-token`)에 저장합니다. 이 파일에는 SYSTEM과 관리자만 접근할 수 있습니다. 에이전트는 시작할 때 파일을 한 번 읽어, WebSocket과 포털 REST 호출에 `Authorization: Bearer <토큰>` 헤더로 붙입니다. Collector 통신에는 이 토큰을 쓰지 않습니다. **토큰 값은 어떤 로그에도 남기지 않습니다.** 파일이 없거나, 읽지 못하거나, 풀지 못하거나, 토큰 형식이 아니어도 에이전트는 경고(없을 때) 또는 오류 로그를 한 번 남기고 헤더 없이 그대로 시작하며, 포털이 401(인증 실패)로 거부합니다. DPAPI는 컴퓨터 범위(`CRYPTPROTECT_LOCAL_MACHINE`)이고 보조 엔트로피는 `Purplex.Agent.PortalToken.v1`의 UTF-8 바이트입니다. 파일은 서비스 모드에서만 읽습니다(PORTAL-001 BR-5~BR-8, BR-60). | M |
+| FR-PORTAL-03 | 포털 인증에는 고정 토큰을 씁니다. 설치 프로그램의 `setup` 명령이 숨긴 MSI 속성 `PORTAL_TOKEN`으로 받은 이 토큰을 Windows DPAPI(이 컴퓨터에서만 풀 수 있는 암호화)로 암호화해 숨김 파일(`<ProgramData>\.portal-token`)에 저장합니다. 이 파일에는 SYSTEM과 관리자만 접근할 수 있습니다. 에이전트는 시작할 때 파일을 한 번 읽어, WebSocket과 포털 REST 호출에 `Authorization: Bearer <토큰>` 헤더로 붙입니다. Collector 통신에는 이 토큰을 쓰지 않습니다. **토큰 값은 어떤 로그에도 남기지 않습니다.** 파일이 없거나, 읽지 못하거나, 풀지 못하거나, 토큰 형식이 아니어도 에이전트는 경고(없을 때) 또는 오류 로그를 한 번 남기고 헤더 없이 그대로 시작하며, 포털이 401(인증 실패)로 거부합니다. DPAPI는 컴퓨터 범위(`CRYPTPROTECT_LOCAL_MACHINE`)이고 보조 엔트로피는 `Purplex.Agent.PortalToken.v1`의 UTF-8 바이트입니다. 파일은 서비스 모드에서만 읽습니다(PORTAL-001 BR-5~BR-8, BR-60). | M |
 
 #### 메시지 목록
 
@@ -715,7 +715,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | FR-COLLECT-09 | LDAP 이벤트의 event_type 값은 다음과 같습니다: search→`LDAP_SEARCH_CALL`, add→`LDAP_ADD_CALL`, delete→`LDAP_DELETE_CALL`, modify→`LDAP_MODIFY_CALL`, modifydn→`LDAP_MODIFYDN_CALL`, compare→`LDAP_COMPARE_CALL`, extended→`LDAP_EXTENDED_CALL`, 규칙 갱신→`CONFIG_UPDATED`, 규칙 거부→`CONFIG_REJECTED`, 보호 시작/해제→`PROTECTION_ADDED`/`PROTECTION_REMOVED`(내부 번호 257~267, Q-16), DLL 누적 수 보고→`DLL_COUNTERS`(내부 번호 268, LDAP-004). RPC 이벤트의 event_type 값은 call→`RPC_CALL`, 보호 시작/해제→`PROTECTION_ADDED`/`PROTECTION_REMOVED`, 규칙 갱신→`CONFIG_UPDATED`, 규칙 거부→`CONFIG_REJECTED`, DLL 누적 수 보고→`DLL_COUNTERS`이고, 내부 번호는 차례로 513, 514, 515, 516, 517, 518입니다. LDAP 번호와 겹치지 않게 따로 둡니다(RPC-001 4.5절, Q-16). | M |
 | FR-COLLECT-10 | 심각도(`level`)는 차단이면 Warning, 허용이면 Information입니다. Collector 메시지에는 RPC 이벤트에만 `level` 자리가 있어 RPC만 보냅니다. LDAP 메시지에는 이 자리가 없으므로 보내지 않고, LDAP 심각도는 같은 규칙으로 Windows 이벤트 로그(FR-PIPE-13)에 씁니다(PIPE-001, COLL-001 BR-23). | M |
 | FR-COLLECT-11 | 통신 규격(protobuf, 구글이 만든 메시지 형식 정의 언어)을 바꿀 때 기존 필드 번호를 재사용하거나 바꾸지 않습니다. 없애는 필드는 "예약(reserved)" 처리합니다. 규격 변경은 Collector·포털과 함께 호환 시험을 해야 끝납니다. 규격 파일은 `contracts/collector-grpc/purplex_collector_v1.proto` 하나이고, 지금 예약한 번호는 LDAP 30과 이름 `matched_rule_json`, RPC 10·16·24입니다(COLL-001 BR-9·BR-11·BR-13). | M |
-| FR-COLLECT-12 | `SentEventLogEnabled`(기본 false)를 켜면 "실제로 Collector에 전송된" 이벤트를 `sent-logs\ldap-sent-YYYYMMDD.log / rpc-sent-YYYYMMDD.log`에 따로 남깁니다(전송 증거용). 한 줄은 `<보낸 시각(UTC)>` 탭 `<message_id>` 탭 `<event_type>` 탭 `<노드 주소>`이고, 사용자·DN·검색 조건 같은 이벤트 내용은 넣지 않습니다(FR-LOG-05). 기록은 보내기를 기다리게 하지 않고, 기록에 실패해도 전송 결과는 바뀌지 않습니다. 파일 정리와 압축은 Phase 7입니다(COLL-001 BR-70~BR-73). | S |
+| FR-COLLECT-12 | `SentEventLogEnabled`(기본 false)를 켜면 "실제로 Collector에 전송된" 이벤트를 `sent-logs\ldap-sent-YYYYMMDD.log / rpc-sent-YYYYMMDD.log`에 따로 남깁니다(전송 증거용). 한 줄은 `<보낸 시각(UTC)>` 탭 `<message_id>` 탭 `<event_type>` 탭 `<노드 주소>`이고, 사용자·DN·검색 조건 같은 이벤트 내용은 넣지 않습니다(FR-LOG-05). 기록은 보내기를 기다리게 하지 않고, 기록에 실패해도 전송 결과는 바뀌지 않습니다. 파일 정리와 압축은 LOG-001이 같은 규칙으로 하며, 기록을 꺼도 남은 파일은 정리합니다(COLL-001 BR-70~BR-73). | S |
 
 ### 5.6 이벤트 파이프라인과 내구성 (FR-PIPE)
 
@@ -780,7 +780,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
 | FR-LOG-01 | 에이전트는 주 로그를 날짜별 파일(`LogPath`, 예 `agent-20261102.log`)로 남깁니다(Serilog 라이브러리 사용). 수준은 `LogLevel`(Debug/Information/Warning/Error)이며, 포털의 `log_level_change`로 실행 중에 바꿀 수 있습니다. 바꾼 수준은 메모리에만 있어 서비스를 다시 시작하면 설정 값으로 돌아가고, 프레임워크 범주 규칙은 그대로 유지합니다. `DEBUG`는 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상이면 거부합니다(PORTAL-003 BR-12~BR-17). | M |
-| FR-LOG-02 | 에이전트는 로그를 보관하고 정리합니다. `LogRetentionDays`(30일)가 지나면 삭제하고, `LogCompressAfterDays`(7일)가 지나면 gzip으로 압축합니다. 로그 드라이브의 사용률이 `LogDiskThresholdPercent`(95%)에 이르면 압축과 삭제를 더 적극적으로 하고, 삭제 뒤 사용률을 다시 확인합니다. | M |
+| FR-LOG-02 | 에이전트는 로그를 보관하고 정리합니다. `LogRetentionDays`(30일)가 지나면 삭제하고, `LogCompressAfterDays`(7일)가 지나면 gzip으로 압축합니다. 나이는 파일 이름의 날짜로 세고(오늘 − 파일 날짜), 나이가 설정보다 클 때 처리하며, 오늘 파일은 어떤 경우에도 건드리지 않습니다. 로그 드라이브의 사용률이 `LogDiskThresholdPercent`(95%)에 이르면 압축과 삭제를 더 적극적으로 하고(오래된 것부터 하나씩 지우며 사용률을 다시 확인), 기준 아래가 되면 멈춥니다. 정리 대상은 주 로그 폴더와 `sent-logs` 폴더입니다. 정리 작업은 서비스 모드 호스트에서만 시작 60초 뒤 첫 회차, 이후 앞 회차가 끝난 때부터 한 시간마다 돕니다(LOG-001). | M |
 | FR-LOG-03 | DLL은 LDAP 후킹 상세 로그를 `settings.debug: true`일 때만 후킹 설정의 로그 경로(기본 `<ProgramData>\ldap-hook.log`)에 남깁니다. 민감한 검색 내용이 들어갈 수 있기 때문입니다. 요청 경로는 상한 있는 진단 큐에 넣기만 하고 배경 스레드가 UTF-8 파일을 씁니다. 새 파일은 SYSTEM·Administrators 전용이며 기존 파일도 소유자·권한·실제 경로를 확인한 뒤 씁니다. 진단을 기록하지 못해도 요청 판정은 유지합니다(LDAP-003 BR-31). | S |
 | FR-LOG-04 | 사람이 읽는 로그, 문서, 주석은 한국어로 씁니다. 코드 식별자와 커밋 제목의 기술 용어는 영어를 허용합니다. | S |
 | FR-LOG-05 | 에이전트와 DLL은 토큰, 개인키, 큐 안의 이벤트 내용을 로그나 진단 수집에 절대 포함하지 않습니다. | M |
@@ -836,10 +836,10 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | LdapRuleApplyTimeoutSec | 10 | 에이전트가 LDAP DLL의 적용 보고를 기다리는 시간(초). `RuleCheckIntervalSec`보다 커야 함 |
 | TopologyRefreshIntervalSec / ClusterDiscoveryIntervalSec | 60 / 10 | 전송 노드 집합 갱신 / Collector 목록 재조회. 허용 10~3600 / 86400 이하(0 이하는 다시 묻기를 끔, 1~4는 5로 씀) |
 | ReconnectInitialDelaySec / ReconnectMaxDelaySec | 1 / 60 | 재연결 대기 시작값 / 최대값(초). 시작값 1~3600, 최대값은 시작값 이상 3600 이하. 포털 재연결과 실패한 Collector 노드의 쉬는 시간에 함께 씀(COLL-001 BR-46) |
-| LogLevel / LogPath / LogRetentionDays / LogCompressAfterDays / LogDiskThresholdPercent | Information / `…\logs\agent-.log` / 30 / 7 / 95 | 로그. `LogDiskThresholdPercent`는 1~100이며 포털에서 `DEBUG`로 바꾸는 것을 막는 기준(PORTAL-003) |
+| LogLevel / LogPath / LogRetentionDays / LogCompressAfterDays / LogDiskThresholdPercent | Information / `…\logs\agent-.log` / 30 / 7 / 95 | 로그. `LogRetentionDays`·`LogCompressAfterDays`는 1~3650(LOG-001). `LogDiskThresholdPercent`는 1~100이며 포털에서 `DEBUG`로 바꾸는 것을 막는 기준(PORTAL-003)이자 로그 적극 정리 기준(LOG-001) |
 | SentEventLogEnabled / WriteToEventLog | false / false | 선택 기능. `SentEventLogEnabled`는 Collector로 보낸 이벤트 기록(FR-COLLECT-12). `WriteToEventLog`는 Windows 이벤트 로그 출력(FR-PIPE-13). 실시간 로그 전송 키 `EnableLogStreaming`은 두지 않음(포털이 `log_runtime`으로 켬, PORTAL-003 Q1) |
 | MetricsPort | 9101 (Production 0) | Prometheus 포트. 0이면 열지 않음. 1~65535이면 판정을 하는 서비스 모드 호스트에서 루프백 주소(`localhost`, `127.0.0.1`)에서만 받음(HEALTH-001 BR-44·BR-45) |
-| NtdsaiOffsets | 설치 시 계산값 | 진단 기록용. 실제 후킹에는 쓰지 않음(매번 새로 계산) |
+| NtdsaiOffsets | (키 없음) | 설정 키를 만들지 않습니다. 설치 때 계산한 값(`RUN_OFFSET_EXTRACTION=1`)은 `install-setup.log`에만 남기고, 실제 후킹에는 쓰지 않습니다(매번 새로 계산, INS-002 BR-40) |
 
 ### 5.10 설치와 배포 (FR-INSTALL)
 
@@ -847,13 +847,13 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-INSTALL-01 | 설치 프로그램은 WiX 도구로 만든 64비트 MSI 하나입니다. 이 MSI는 4.1절의 실행 파일 6개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`, `dbghelp.dll`)와 설정 기본값, 인증서 샘플, 규칙 예시 파일을 설치합니다. 별도 RPC 매니저 exe나 진단 스크립트는 없습니다. 진단은 `purplex-agent.exe`의 하위 명령으로 합니다(FR-INSTALL-13). | M |
+| FR-INSTALL-01 | 설치 프로그램은 WiX 도구로 만든 64비트 MSI 하나입니다. 이 MSI는 4.1절의 실행 파일 6개(`purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, `symsrv.dll`, `dbghelp.dll`)와 설정 기본값, 규칙 예시 파일(`rules\samples\`)을 설치합니다. 인증서는 샘플도 넣지 않습니다(INS-002 BR-34). 별도 RPC 매니저 exe나 진단 스크립트는 없습니다. 진단은 `purplex-agent.exe`의 하위 명령으로 합니다(FR-INSTALL-13). | M |
 | FR-INSTALL-02 | 설치 위치는 두 곳으로 나눕니다. **`C:\Program Files\PurpleXAgent`** 에는 바뀌지 않는 것만(6개 실행 파일, 설정 기본값, 도구) 두고, **`C:\ProgramData\PurpleXAgent`** 에는 실행 중 바뀌는 것만(규칙, 큐, 인증서, 로그, 토큰) 둡니다. **로그와 큐처럼 실행 중에 바뀌는 파일을 Program Files에 두지 않습니다.** Program Files는 설치 뒤 바뀌지 않는 프로그램 파일을 두는 자리입니다. 코드 폴더에 쓰기 파일을 섞으면 네 가지 문제가 생깁니다. (1) 권한 상승과 DLL 심기(가짜 DLL을 대신 불러오게 하는 공격)의 위험이 커집니다. (2) WDAC(허가된 코드만 실행하게 하는 Windows 기능)나 무결성 감시와 충돌합니다. (3) MSI 메이저 업그레이드가 그 폴더를 지웠다가 다시 깔아서 로그가 사라집니다. (4) 제거 후 잔존물과 복구 프롬프트의 원인이 됩니다. 그래서 실행 중에 바뀌는 데이터는 ProgramData에 둡니다(원본 제품과 같습니다). LSASS·RPC 프로세스가 로드하는 네이티브 DLL은 **설치 폴더에서** 전체 경로로 주입하고 `System32`에는 두지 않습니다. 제거 후에 파일이 남거나 버전이 섞이는 일을 막기 위해서입니다(D-9). 네이티브 DLL은 C++ 런타임을 안에 포함하므로(정적 링크) VC++ 재배포 패키지를 따로 설치하지 않습니다. | M |
-| FR-INSTALL-03 | 설치 옵션은 MSI 속성으로 줍니다: `SERVER_PORTAL_URL`, `PROTECTION_MODE`(Ldap/Rpc/Both), `AGENT_PROFILE`(Local/Dev/Production 중 선택), `AGENT_ID`, `USE_TLS`(포털), `GRPC_TLS`(Collector), `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`(설치 중 함수 주소 계산 여부), `REBOOT`. 화면 설치와 `/qn` 무인 설치가 같은 옵션을 씁니다. Collector 주소 입력란은 없습니다. | M |
-| FR-INSTALL-04 | 설치 중 실행하는 추가 작업(Custom Action)과 순서는 다음과 같습니다: 파일 복사 → override 설정 파일 생성 → 포털 토큰 저장(고정 토큰을 DPAPI로 암호화, 설치·재설치·업그레이드마다 덮어씀) → 빈 규칙 파일 생성(`ldap-rules.json`, `rpc-rules.json`을 `rules: []`로, 없을 때만) → 함수 주소 계산(선택, 실패해도 설치는 계속) → 서비스 등록·시작. RPC 주입과 Windows 내장 필터는 서비스가 시작하면서 스스로 하므로 별도 등록 작업이 없습니다. | M |
+| FR-INSTALL-03 | 설치 옵션은 MSI 속성으로 줍니다: `SERVER_PORTAL_URL`, `PROTECTION_MODE`(Ldap/Rpc/Both), `AGENT_PROFILE`(Local/Dev/Production 중 선택), `AGENT_ID`, `USE_TLS`(포털), `GRPC_TLS`(Collector), `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`(설치 중 함수 주소 계산 여부, 기본 `0`), `PORTAL_TOKEN`(포털 토큰, 숨김 속성), `REBOOT`. `AGENT_PROFILE`의 기본값은 `Production`입니다. 업그레이드·재설치·복구 때 속성을 다시 주지 않으면 설정이 기본값으로 돌아갑니다. 이전 입력값 보존은 INS-003(FR-INSTALL-07)이 맡습니다. 화면 설치와 `/qn` 무인 설치가 같은 옵션을 씁니다. Collector 주소 입력란은 없습니다. | M |
+| FR-INSTALL-04 | 설치 중 실행하는 추가 작업(Custom Action)과 순서는 다음과 같습니다: 파일 복사 → `purplex-agent.exe setup` 하나가 차례로 합니다: 데이터 폴더 권한 → override 설정 파일 생성 → 포털 토큰 저장(`PORTAL_TOKEN` 속성을 DPAPI로 암호화, 속성이 비어 있으면 기존 파일을 그대로 둠) → 빈 규칙 파일 생성(`ldap-rules.json`, `rpc-rules.json`을 `rules: []`로, 없을 때만) → 인증서 폴더 → 심볼 캐시 폴더 `C:\Symbols` 권한 → 함수 주소 계산(선택, 실패해도 설치는 계속) → 서비스 등록·시작(서비스 시작 실패에도 설치는 성공). 결과는 `<ProgramData>\install-setup.log`에 남고, `setup`의 종료 코드는 0 성공·1 속성 검증 실패·2 사용 오류·3 필수 단계 실패입니다(INS-002). RPC 주입과 Windows 내장 필터는 서비스가 시작하면서 스스로 하므로 별도 등록 작업이 없습니다. | M |
 | FR-INSTALL-05 | Windows 서비스는 다음과 같이 등록합니다: 서비스 이름 `PurplexAgent`, 표시 이름 `Purplex Agent`, LocalSystem 계정, 자동(지연) 시작. 서비스가 실패하면 1·2·3차 모두 5초 뒤에 재시작하고, 실패 횟수는 하루 뒤 초기화합니다. | M |
 | FR-INSTALL-06 | 설치 프로그램은 `REBOOT=ReallySuppress`로 **DC를 자동 재부팅하지 않습니다.** LSASS가 잡고 있는 DLL은 다음 부팅 때 교체되도록 예약됩니다(Windows의 PendingFileRenameOperations 기능). MSI는 종료 코드 3010("성공, 재부팅 필요")을 돌려줄 수 있습니다. | M |
-| FR-INSTALL-07 | 설치 프로그램은 재설치나 업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\PurpleXAgent\Settings`에 저장)을 미리 채웁니다. 인증서 3종은 설치할 때마다 덮어씁니다. **[결정 필요: 고객이 바꾼 인증서를 보존할지. 기존 제품은 덮어씀]** | M |
+| FR-INSTALL-07 | 설치 프로그램은 재설치나 업그레이드 때 설치 화면에 이전 입력값(레지스트리 `HKLM\Software\PurpleXAgent\Settings`에 저장)을 미리 채웁니다. 인증서는 설치하지도 덮어쓰지도 않습니다(INS-002 Q3: 고객이 넣은 인증서를 재설치·업그레이드 뒤에도 보존). 이전 입력값 저장·미리 채우기는 INS-003이 만듭니다. INS-002까지는 속성을 다시 줘야 합니다. | M |
 | FR-INSTALL-08 | 제거할 때 설치 프로그램은 다음을 합니다: 서비스 하나 제거, LDAP 후킹 해제(제거 표시 파일 → DLL 빼기 신호), RPC 프로세스의 DLL은 해당 프로세스 종료·재시작 때 빠짐, **Windows 내장 RPC 필터와 하위 계층, 공급자를 우리 공급자 GUID로 모두 삭제**(`purplex-agent.exe filters remove`와 같은 "모두 지우기"를 한 트랜잭션으로 부름, FR-RPC-06a, RPC-005 BR-20), 포털에 `unregister` 전송, 데이터 폴더·토큰 파일 삭제. ProgramData 데이터와 인증서는 정책에 따라 남을 수 있습니다. | M |
 | FR-INSTALL-09 | 업그레이드는 "옛 제품 제거 후 새 제품 설치"(MSI major upgrade) 방식입니다. 릴리스마다 MSI 버전, .NET 버전, 어셈블리 버전, 파일 버전을 **의도적으로 올립니다.** 같은 버전으로 다시 만든 MSI는 정식 업그레이드에 쓰지 않습니다. 파일이 교체되지 않을 수 있기 때문입니다. | M |
 | FR-INSTALL-10 | 빌드는 스크립트 하나가 처음부터 끝까지 합니다. 순서는 다음과 같습니다: 규칙 해석 DLL(`purplex-rules.dll`) → LDAP 네이티브 → RPC 네이티브 → 에이전트 게시 → 설치 파일 모으기 → 코드 서명 → MSI 생성 → MSI 서명. | M |
@@ -958,7 +958,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 | 이벤트 파이프로 보내는 관리 이벤트입니다. 적용하면 `config_updated`(일련번호, 문서 해시, 규칙 묶음 해시, 규칙 수)를, 거부하면 `config_rejected`(일련번호, 문서 해시, 이유)를 보냅니다. FR-RULE-32. RPC DLL은 적용 보고와 보호 시작·해제 줄에 `ProcessID`·`ProcessName`을 `Action` 바로 뒤에 싣습니다(FR-RULE-32b, RPC-001 4.4절). RPC 거부는 규칙을 되돌리지 않고 상태로만 알립니다(D-36) |
 | Collector gRPC | 에이전트 → Collector | 규격 파일은 `contracts/collector-grpc/purplex_collector_v1.proto` 하나이고, 패키지는 `purplex.collector.v1`, C# 네임스페이스는 `Purplex.Agent.Grpc`입니다. 서비스는 3개입니다. `LdapEventCollector.IngestEvents`, `RpcEventCollector.IngestRpcEvents`(둘 다 클라이언트 스트리밍, 응답 `IngestSummary`), `AgentClusterService.GetClusterMembers`(`ClusterMembersRequest` → `ClusterMembersReply`). 호출 경로는 `/purplex.collector.v1.<서비스>/<메서드>`입니다. LDAP 이벤트(`LdapEvent`)의 필드 번호는 1~5 메타, 10~21 DLL 원본, 31 matched_rule_name이고, 30(이름 `matched_rule_json`)은 예약입니다. RPC 이벤트(`RpcEvent`)는 1~5 메타, 11~23 DLL 원본(10·16·24는 예약), 30 action, 31 level, 32 matched_rule_name입니다. 기존 제품의 필드 번호를 유지합니다(COLL-001 4.2절) |
 | 포털 WebSocket | 에이전트 ↔ 포털 | 메시지의 겉 형식인 봉투(FR-PORTAL-02), 메시지 종류(FR-PORTAL-04), 규칙 메시지의 `document` 필드(FR-PORTAL-07, 09), 로그 메시지(FR-PORTAL-11). 예시 파일은 `contracts/portal-ws/`(PORTAL-001·002·003 4.2절) |
-| 포털 토큰 파일 | 설치 프로그램 → 에이전트 | `<ProgramData>\.portal-token`. 내용 전체가 DPAPI(컴퓨터 범위)로 암호화한 토큰 글자의 UTF-8, 보조 엔트로피 `Purplex.Agent.PortalToken.v1`(PORTAL-001 4.5절, 쓰는 쪽은 Phase 8) |
+| 포털 토큰 파일 | 설치 프로그램 → 에이전트 | `<ProgramData>\.portal-token`. 내용 전체가 DPAPI(컴퓨터 범위)로 암호화한 토큰 글자의 UTF-8, 보조 엔트로피 `Purplex.Agent.PortalToken.v1`(PORTAL-001 4.5절, 쓰는 쪽은 `purplex-agent setup`, INS-002 BR-22) |
 | 포털 REST | 에이전트 → 포털 | `GET /api/rule/config/export?agent_id=…&kind=…`(JSON 응답), `GET /api/cluster/collectors/running`. 인증은 Bearer 토큰으로 합니다. Collector 목록 응답 예시는 `contracts/portal-rest/`(PORTAL-003 4.3절) |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll | 이벤트 객체 `Global\PurplexLdapUnload` |
 | WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 | 채널별 폴더의 `segment-<8자리 번호>.wal`(머리말 `PXWL`, 레코드 `PXRC`), 이벤트 하나를 적은 JSON 문서(`v` 1), 진행 위치 파일 `read-position.bin`(`PXRP`). 숫자는 리틀 엔디언, 확인 값은 CRC-32. 형식을 바꿀 때는 버전을 올리고 예전 버전 읽기를 남깁니다. 예시는 `contracts/event-wal/`(PIPE-001 4.2~4.4·4.9절) |
@@ -977,7 +977,9 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | `C:\Program Files\PurpleXAgent\` | `purplex-agent.exe`, appsettings*.json, appsettings.override.json, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`, symsrv.dll, dbghelp.dll |
 | `C:\ProgramData\PurpleXAgent\rules\` | ldap-rules.json(+ .bak), rpc-rules.json(+ .bak), rpc-platform-filters.json, samples\(예시) |
 | `C:\ProgramData\PurpleXAgent\` | rule-apply-history.json(적용 이력), ldap-start-marker.json(크래시 반복 방지 표시), logs\, ldap-hook.log, recent-events.jsonl, ldap-queue\, rpc-queue\, sent-logs\, certs\(client.crt, client.key, collector-ca.crt), .portal-token(숨김) |
-| 레지스트리 | `HKLM\Software\PurpleXAgent\Settings`(설치 입력값), 시스템 환경 변수 `PURPLEX_PROFILE` |
+| `C:\ProgramData\PurpleXAgent\install-setup.log` | `setup`이 실행할 때마다 새로 쓰는 설치 기록(INS-002 BR-41) |
+| `C:\Symbols` | 심볼 캐시. `SYSTEM`·`Administrators`만 쓸 수 있음(INS-002 BR-35) |
+| 레지스트리 | `HKLM\Software\PurpleXAgent\Settings`(설치 입력값, INS-003에서 만듦), `HKLM\SYSTEM\CurrentControlSet\Services\PurplexAgent`의 `Environment` 값 `PURPLEX_PROFILE=<프로필>`(서비스 프로세스에만 보임, INS-002 BR-53) |
 | Named Pipe | `\\.\pipe\PurplexLdapEvents`(LDAP 이벤트), `\\.\pipe\PurplexRpcEvents`(RPC 이벤트) |
 | 커널 객체 | `Global\PurplexLdapUnload`(DLL 빼기 신호), `Global\PurplexLdapRules`·`Global\PurplexLdapRulesChanged`(LDAP 규칙 공유 메모리·변경 알림), `Global\PurplexRpcRules`·`Global\PurplexRpcRulesChanged`(RPC 규칙 공유 메모리·변경 알림) |
 
@@ -1089,7 +1091,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | D-2 | 허용 우선을 씁니다(옛 "처음 맞는 규칙" 방식은 폐기) | 포털의 검증 규칙과 일치합니다 | 포털, 문서, 테스트를 전면 수정해야 합니다 |
 | D-3 | 규칙 원본은 JSON 파일입니다(LDAP·RPC 각 하나, 통합 스키마) | 포털과 운영자가 같은 형식을 씁니다 | — (0.5에서 확정) |
 | D-4 | Collector 주소는 포털에서만 받습니다 | 설치 입력이 단순합니다 | 포털 없는 환경을 지원하려면 설치 옵션을 복원해야 합니다 |
-| D-5 | 고정 포털 토큰을 설치 파일에 내장합니다 | 토큰을 바꾸려면 MSI를 다시 빌드해야 합니다 | 설치할 때 토큰을 입력받거나 등록 API를 쓰는 방법을 검토합니다 |
+| D-5 | 고정 포털 토큰을 설치 파일에 내장합니다(2026-12-03 D-49로 바뀜: 설치할 때 숨긴 속성으로 받음) | 토큰을 바꾸려면 MSI를 다시 빌드해야 합니다 | 설치할 때 토큰을 입력받거나 등록 API를 쓰는 방법을 검토합니다 |
 | D-6 | 메모리를 우선으로 쓰고 WAL에는 실패분만 넣습니다(순서를 보장하지 않습니다) | 정상일 때 디스크 I/O가 0입니다 | 순서 보장이 필요하면 WAL을 늘 거치는 경로로 되돌아갑니다 |
 | D-7 | 모든 유실을 failedCount 24시간 창 하나로 보고합니다 | 포털과 호환되는지 확인해야 합니다(Q-3) | — |
 | D-8 | 인증서를 설치할 때마다 덮어씁니다 | 고객 인증서를 잃을 위험이 있습니다 | 덮어쓰지 않거나 외부 폴더를 참조합니다 |
@@ -1133,6 +1135,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | D-46 | **포털 메시지 이름과 시작·재연결 방식을 포털 현재 목록에 맞춥니다** (2026-11-19 사용자 결정, Phase 5) | 포털이 쓰는 messageType 14개(`register`, `unregister`, `heartbeat`, `health`, `log_level_change`, `ldap_config_push·pull`, `rpc_config_push·pull`, `log_runtime`, `log_runtime_appended`, `log_runtime_stop`, `log_file_list`, `log_file_download`)에만 맞춥니다. 기존 제품의 옛 이름은 받지 않고, 포털 목록에 없는 `event_failure`는 보내지 않습니다. 시작할 때 LDAP뿐 아니라 RPC 규칙도 미리 받습니다. 재연결 대기에는 ±50% 무작위 폭을 둡니다 | 포털이 아직 개발 중이라 옛 이름을 받을 이유가 없고, 포털이 모르는 메시지를 보내면 무시되거나 오류가 납니다. 여러 에이전트가 같은 순간에 다시 연결하면 포털에 부하가 몰립니다 | 포털이 새 메시지 이름을 더하면 이 표를 먼저 고칩니다. 처리하지 못한 이벤트의 개별 상세는 포털에 가지 않고 `failedCount` 하나로만 보입니다 |
 | D-47 | **맞은 규칙 JSON(`matched_rule_json`)을 만들지 않고 Collector로도 보내지 않습니다. Collector 메시지의 필드 30은 예약합니다** (2026-11-30 사용자 지시, 스펙 COLL-001, D-15를 대체) | LDAP DLL이 판정 뒤에 맞은 규칙의 JSON을 꺼내 이벤트 줄에 싣지 않으므로 줄이 짧아집니다. `purplex-rules.dll`은 `purplex_rules_policy_rule_json`을 더 이상 내보내지 않습니다(37개 → 36개, ABI 버전 1 유지). 맞은 규칙은 이름(`matched_rule_name`)으로 알립니다. 필드 30과 이름 `matched_rule_json`은 예약해 다른 뜻으로 다시 쓰지 않습니다(FR-COLLECT-11) | 규칙 내용 전체가 필요하면 Collector나 포털이 규칙 이름과 규칙 묶음 해시로 규칙 문서를 찾아야 합니다. 다시 실으려면 필드 30이 아닌 새 번호로 더하고 Collector와 호환 시험을 합니다. 재부팅 전 LSASS에 남은 예전 LDAP DLL이 이 키를 보내도 에이전트는 줄을 버리지 않고 값만 무시합니다(COLL-001 BR-4) |
 | D-48 | **WAL은 FASTER Log 대신 직접 정한 덧붙이기 전용 파일 형식으로 만들고, message_id는 이벤트를 메모리 큐에 넣을 때 정하며, AD 정보 보강 값은 Collector로 보내지 않습니다** (2026-11-30 승인, 스펙 PIPE-001 Q1·Q11) | 새 패키지가 필요 없고(에이전트는 파일 하나로 배포), 레코드마다 확인 값(CRC-32)이 있어 깨진 부분만 건너뛰고 계속 읽습니다. 형식이 표로 정해져 있어 예시 파일과 임시 폴더만으로 시험합니다. message_id를 큐에 넣을 때 정하면 agent_ip가 바뀌거나 WAL에서 다시 보내도 같은 값이라 Collector가 중복을 가려낼 수 있습니다. Collector 규격에 보강 값을 실을 자리가 없어 필드 추가는 Collector와 별도 스펙으로 합니다 | 쓰기·복구·다시 읽기를 직접 만들어야 합니다. 디스크 형식은 에이전트 버전이 바뀌어도 읽혀야 하므로, 바꿀 때 버전을 올리고 예전 버전 읽기를 남깁니다. 보강 값은 Collector에서 보이지 않고 WAL·최근 이벤트 파일·Windows 이벤트 로그에만 있습니다 |
+| D-49 | **Phase 8을 INS-002(설치 때 하는 일)·INS-003(제거·업그레이드·설치 화면)·INS-004(서명·출시)로 나누고, 포털 토큰은 숨긴 MSI 속성으로 받으며, 인증서는 설치하지도 덮어쓰지도 않습니다** (2026-12-03 결정, 사용자 위임, 스펙 INS-002 Q2·Q3·Q4·Q12, D-5를 대체) | 토큰이 저장소·MSI 파일에 없고(`PORTAL_TOKEN` 속성, 숨김), 업그레이드해도 고객 인증서가 남아 Collector mTLS가 끊기지 않습니다. 프로필은 서비스 키의 `Environment` 값으로 넘겨 재부팅 없이 서비스에 보이고, Restart Manager를 꺼 DC의 다른 프로그램이 멈추지 않습니다 | 업그레이드·재설치 때 속성을 다시 줘야 합니다(이전 입력값 보존은 INS-003). 토큰이 설치 명령줄에 실행되는 동안 같은 컴퓨터의 관리자에게 보일 수 있습니다 |
 
 ---
 
@@ -1373,7 +1376,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 5 | 포털 연동 | 에이전트 통신(WebSocket·REST·토큰) | FR-PORTAL-01~14, FR-LDAP-09a의 `dllUpdated` 응답, FR-PIPE-11의 종료 상태 전송 | 모의 포털로 register/heartbeat, 규칙 push/pull(JSON 왕복), 토큰 인증, 시작할 때 규칙을 미리 받는 선적재를 확인합니다. 규칙 응답에 `dllUpdated`가 실립니다 |
 | 6 | 이벤트 파이프라인·Collector | WAL, gRPC 전송, AD 정보 보강 | FR-COLLECT-01~12, FR-PIPE 전체(Phase 2가 남긴 AD 보강, WAL, Windows 이벤트 로그 FR-PIPE-13, 종료 때 큐 보관 FR-PIPE-11 포함) | Collector 장애 중 **무손실**이고 복구 후 재전송합니다. 무손실은 디스크 사용률 상한(FR-PIPE-10), WAL 쓰기 3번 실패, 쓰기 대기열 가득 참, 멈출 때 5,000ms 초과의 경우를 빼고 말합니다(PIPE-001 5절). 라운드로빈·failover, mTLS가 동작합니다. `matched_rule_json`은 만들지도 보내지도 않고 필드 30은 예약합니다(D-47). Phase 6은 COLL-001(gRPC 전송)과 PIPE-001(큐·WAL·AD 정보 보강·Windows 이벤트 로그)로 나눠 진행합니다. `WriteToEventLog`를 켜면 Windows 이벤트 로그에 남습니다 |
 | 7 | 상태·지표·로그·운영 명령 | 상태 판정, Prometheus, 로그 정리, CLI | FR-HEALTH, FR-LOG, FR-INSTALL-13 | 실패 사유 문구가 정확합니다. 장애가 풀리면 자동으로 복구합니다. `purplex-agent validate/injection/filters/offsets/status`가 동작합니다(`filters`는 Phase 4에서 만듦, RPC-005). Phase 2가 쌓아 둔 상태 사유(주입 실패, 크래시 반복 등)가 상태 응답과 `status`에 보입니다 |
-| 8 | 설치와 출시 | `install`(MSI·서명·업그레이드·제거) | FR-INSTALL-01~12, FR-LDAP-17의 제거 신호 켜기, FR-LDAP-18, FR-RULE-22(예시 규칙 `rules\samples\`, D-45) | 무인 설치, 토큰·빈 규칙 생성, 서비스 등록, 재부팅 억제(3010), 완전 제거(필터·후킹 포함, 제거 Custom Action이 LDAP DLL 빼기 신호를 켬), 심볼 캐시 폴더 `C:\Symbols` 권한 |
+| 8 | 설치와 출시 | `install`(MSI·서명·업그레이드·제거) | FR-INSTALL-01~12, FR-LDAP-17의 제거 신호 켜기, FR-LDAP-18, FR-RULE-22(예시 규칙 `rules\samples\`, D-45) | 무인 설치(INS-002), 토큰·빈 규칙 생성(INS-002), 서비스 등록(INS-002), 재부팅 억제(3010, INS-002), 완전 제거(필터·후킹 포함, 제거 Custom Action이 LDAP DLL 빼기 신호를 켬), 심볼 캐시 폴더 `C:\Symbols` 권한 |
 | 9 | 수용 시험·안정화 | 시험 자동화·문서 | 9.2 전체, NFR 전체 | 9.2의 영역별 시나리오를 통과합니다. 전원 차단·부하·폐쇄망·WDAC 환경을 확인합니다 |
 
 ### 16.3 의존과 병행
@@ -1394,7 +1397,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 - **Phase 5 포털 연동**: WebSocket 봉투·메시지(FR-PORTAL-01~11), 토큰(DPAPI), 규칙 push/pull(JSON), REST 선적재와 Collector 목록(FR-PORTAL-12~13)을 만듭니다. 모의 포털로 검증합니다.
 - **Phase 6 이벤트 파이프라인·Collector**: 버퍼·메모리 큐·WAL 하이브리드(FR-PIPE-01~13)와 gRPC 클라이언트 스트리밍·라운드로빈·mTLS(FR-COLLECT-01~12)를 만듭니다. Collector 장애 중 무손실이 핵심입니다.
 - **Phase 7 상태·지표·로그·운영 명령**: 상태 판정과 실패 사유(FR-HEALTH), Prometheus(FR-HEALTH-05), 로그 보관(FR-LOG), 운영자 하위 명령(FR-INSTALL-13)을 만듭니다.
-- **Phase 8 설치와 출시**: `install` 모듈의 MSI(FR-INSTALL-01~09, 11~12), 예시 규칙 파일 설치(FR-RULE-22), Custom Action, 서명, 업그레이드와 제거를 만듭니다. 제거할 때 후킹 해제와 WFP 필터 정리를 포함합니다.
+- **Phase 8 설치와 출시**: 크기가 커서 셋으로 나눕니다. INS-002 설치 때 하는 일(MSI 속성 9개, `setup` 명령, 예시 규칙 파일 설치 FR-RULE-22, 서비스 등록, 재부팅 억제), INS-003 제거·업그레이드·설치 화면(FR-INSTALL-07 이전 입력값 포함), INS-004 서명·출시(FR-INSTALL-09·11·12)입니다. `install` 모듈의 MSI(FR-INSTALL-01~09, 11~12), Custom Action, 서명, 업그레이드와 제거를 만듭니다. 제거할 때 후킹 해제와 WFP 필터 정리를 포함합니다.
 - **Phase 9 수용 시험·안정화**: 9.2의 60개 시나리오 요약을 자동 또는 수동으로 돌립니다. 전원 차단, 부하, 폐쇄망(심볼 캐시), WDAC, RunAsPPL 환경을 확인합니다. 미결(11장)은 측정 데이터로 닫습니다.
 
 > **단계 크기 조절**: 한 Phase가 2~4주를 넘으면 더 쪼갭니다. Phase 2는 2a 통로·계약(개발 PC 자동 시험으로 끝남), 2b 주소 확보·주입, 2c 후킹·DC 시험으로 나눠 진행합니다. Phase 3도 3a 통로·계약, 3b 주입·주입 가시성, 3c 후킹·DC 시험으로 나눕니다(D-39). 예를 들어 Phase 6은 "큐·WAL"과 "gRPC 전송"으로 나눌 수 있습니다. 반대로 인력이 한 팀이면 Phase 4를 3 뒤에, 7을 6 뒤에 자연스럽게 이어 붙입니다.

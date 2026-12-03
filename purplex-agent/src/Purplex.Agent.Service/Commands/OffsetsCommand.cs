@@ -21,10 +21,13 @@ public sealed class OffsetsCommand
         _symbols = symbols;
     }
 
+    /// <summary>표준 출력에 쓰지 않고 줄과 종료 코드만 계산한다. setup의 함수 주소 계산 단계가 같은 계산을 재사용한다.</summary>
+    public OffsetsOutputResult Compute(string symbolSearchPath) =>
+        OffsetsOutput.Render(new FunctionOffsetCalculator(_file, _symbols, QuietAgentLog.Instance).Inspect(symbolSearchPath));
+
     public int Run(string symbolSearchPath)
     {
-        var inspection = new FunctionOffsetCalculator(_file, _symbols, QuietAgentLog.Instance).Inspect(symbolSearchPath);
-        var output = OffsetsOutput.Render(inspection);
+        var output = Compute(symbolSearchPath);
         foreach (var line in output.Lines)
         {
             _console.Output.WriteLine(line);

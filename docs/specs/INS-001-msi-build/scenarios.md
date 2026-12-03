@@ -269,7 +269,7 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
   Scenario: 설치 파일은 명시 목록이다
     Given install/PurplexAgent.wxs
     When File 요소를 모두 읽는다
-    Then Source는 정확히 "publish\purplex-agent.exe", "publish\appsettings.json", "publish\appsettings.Local.json", "publish\appsettings.Dev.json", "publish\appsettings.Production.json", "publish\purplex-rules.dll", "publish\purplex-ldap.dll", "publish\purplex-rpc.dll", "publish\symsrv.dll", "publish\dbghelp.dll", "publish\THIRD-PARTY-NOTICES.txt"의 11개다
+    Then 설치 폴더의 Source는 정확히 "publish\purplex-agent.exe", "publish\appsettings.json", "publish\appsettings.Local.json", "publish\appsettings.Dev.json", "publish\appsettings.Production.json", "publish\purplex-rules.dll", "publish\purplex-ldap.dll", "publish\purplex-rpc.dll", "publish\symsrv.dll", "publish\dbghelp.dll", "publish\THIRD-PARTY-NOTICES.txt"의 11개(설치 폴더)와 "publish\samples\<이름>"의 19개(예시 규칙, INS-002 BR-46)를 합친 30개다
     And 어느 Source에도 "*"와 "?"가 없다
     And Files 요소가 없다
 
@@ -279,14 +279,14 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     Given 임시 폴더에 5단계 원본 파일이 모두 있다
     When 설치 파일 모으기를 실행한다
     Then 종료 코드는 0이다
-    And 임시 Publish 폴더의 파일 이름 집합은 install/PurplexAgent.wxs의 File Source 파일 이름 집합과 같다
+    And 임시 Publish 폴더의 파일 경로 집합(설치 폴더 11개 + samples\<이름> 19개)은 install/PurplexAgent.wxs의 File Source 경로 집합과 같다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-22 @unit @powershell
-  Scenario: 패키지에 서비스·Custom Action·확장이 없다
+  Scenario: 패키지에 설치 화면·확장이 없다 (INS-002 승인으로 서비스·Custom Action 금지를 뺌)
     Given install/PurplexAgent.wxs
     When XML로 읽는다
-    Then ServiceInstall, ServiceControl, CustomAction, Custom, Binary, RegistryValue, RegistryKey, UI, UIRef 요소가 없다
+    Then Binary, RegistryKey, UI, UIRef, ScheduleReboot, ForceReboot 요소가 없다
     And 루트 요소에 "http://wixtoolset.org/schemas/v4/wxs" 밖의 이름공간 선언이 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
@@ -297,7 +297,7 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     Then 요소 이름과 속성 이름은 spec 4.5절 표 밖의 것이 없다
     And Property, StandardDirectory, Directory는 각각 한 개이고 StandardDirectory의 Id는 "ProgramFiles64Folder"다
     And Feature의 Level은 "1"이고 ComponentGroup의 Directory는 "INSTALLFOLDER"다
-    And Component는 11개이고 속성이 없다
+    And 요소별 개수와 값은 INS-002 4.4절 표를 따른다(Property 11개, StandardDirectory 2개, Directory 4개, Component 30개 등)
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-37 @unit @powershell
@@ -451,17 +451,17 @@ Feature: 빌드 담당자는 설치하지 않고 실제 MSI의 내용을 확인�
     Then <expected>
     Examples:
       | target                           | expected                                                                                                   |
-      | File 표                          | 11행이고 FileName의 긴 이름(세로줄 뒤, 없으면 전체)이 spec 4.4절의 11개와 같다                               |
-      | Component 표                     | 11행이고 모든 Attributes에 64비트 비트(256)가 켜져 있다                                                     |
+      | File 표 | 30행이고 FileName의 긴 이름(세로줄 뒤, 없으면 전체)이 spec 4.4절의 11개와 INS-002 BR-46의 19개와 같다 |
+      | Component 표 | 30행이고 30행 모두 Attributes에 64비트 비트(256)가 켜져 있다 |
       | Directory 표                     | 부모가 ProgramFiles64Folder인 행의 DefaultDir 긴 이름이 PurpleXAgent이고 Directory가 INSTALLFOLDER다       |
-      | Property 표                      | ProductName=Purplex Agent, Manufacturer=Purplex, ProductVersion=<버전>, ALLUSERS=1, REBOOT=ReallySuppress다 |
+      | Property 표 | 값은 INS-002 S-38이 정한다(ProductName, Manufacturer, ProductVersion, ALLUSERS, REBOOT와 속성 9개) |
       | Property 표의 UpgradeCode        | {176BF79E-2964-4F88-B701-31F5E140411D}다                                                                   |
       | Upgrade 표                       | 같은 UpgradeCode의 행이 있다                                                                               |
       | InstallExecuteSequence 표        | RemoveExistingProducts의 Sequence가 InstallInitialize의 Sequence보다 작다                                  |
       | Media 표                         | 1행이고 Cabinet이 "#"으로 시작한다                                                                         |
       | 요약 정보 7번(Template)          | x64;1033이다                                                                                               |
-      | ServiceInstall·ServiceControl 표 | 표가 없거나 0행이다                                                                                        |
-      | CustomAction 표                  | 표가 없거나 0행이다                                                                                        |
+      | ServiceInstall·ServiceControl 표 | INS-002 S-38이 정한다(서비스를 등록하므로 1행) |
+      | CustomAction 표 | INS-002 S-38이 정한다(1행) |
 
   # 위치: docs/e2e-test-scenario.md (개발 PC 또는 quality-gate, 시스템 전역 변경 없음)
   @INS-001/S-31 @manual @powershell
@@ -504,8 +504,9 @@ Feature: 버전 파일 한 곳을 고치면 산출물의 버전이 함께 바뀐
 Feature: 시험 담당자는 파일만 복사하는 MSI를 테스트 VM에서 설치·교체·제거한다
 
   # 위치: docs/e2e-test-scenario.md (테스트 VM, 개발 PC에서 하지 않음)
+  # 기대값 변경 이력(2026-12-03): INS-002가 서비스 등록·Custom Action을 더해 이 시나리오는 INS-002 S-39로 대체됩니다. 시나리오 ID는 테스트가 가리켜 지우지 않습니다.
   @INS-001/S-33 @manual @powershell
-  Scenario: 설치하면 파일만 복사되고 서비스·주입·재부팅이 없다
+  Scenario: 설치하면 파일만 복사되고 서비스·주입·재부팅이 없다 (INS-002 S-39로 대체)
     Given Purplex Agent가 설치되지 않은 테스트 VM
     When 관리자 권한으로 msiexec /i PurplexAgent-<버전>.msi /qn /l*v install.log를 실행한다
     Then 종료 코드는 0 또는 3010이다

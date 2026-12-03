@@ -8,6 +8,7 @@ using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Service.Collector;
 using Purplex.Agent.Service.Health;
 using Purplex.Agent.Service.Hosting;
+using Purplex.Agent.Service.LogCleanup;
 using Purplex.Agent.Service.Logging;
 using Purplex.Agent.Service.Portal;
 using Serilog;
@@ -90,6 +91,12 @@ public sealed class AgentHostFactory
             builder.Services.AddHostedService(provider => provider.GetRequiredService<PortalConnectionService>());
         }
 
+        if (serviceMode)
+        {
+            // 가장 나중에 등록해 가장 먼저 멈춘다. 정리 회차가 멈춤을 지연시키지 않게 하려는 것이다(LOG-001 BR-32).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<LogCleanupWork>());
+        }
+
         _overrides?.Invoke(builder.Services);
         return builder.Build();
     }
@@ -132,6 +139,7 @@ public sealed class AgentHostFactory
         // 내장 필터 서비스는 두 잠금 중 하나라도 허락하면 등록한다. 무엇을 할지는 같은 두 판정으로 서비스가 정한다(RPC-005 BR-29·30).
         PlatformFilterWiring.AddPlatformFilters(services);
         HealthWiring.AddHealth(services);
+        LogCleanupWiring.AddLogCleanup(services);
         return true;
     }
 

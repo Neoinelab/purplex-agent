@@ -7,7 +7,7 @@
 스펙을 쓰고 관리하는 규칙은 다음과 같습니다.
 
 - 폴더: `docs/specs/<ID>-<slug>/` 안에 `spec.md`(무엇을 왜 만드는지)와 `scenarios.md`(Given/When/Then, 곧 준비·행동·결과로 적은 예)를 둡니다.
-- ID 접두어: 아래 열 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
+- ID 접두어: 아래 열한 가지를 씁니다. 번호는 세 자리이고 재사용하지 않습니다.
   - `RULE`: 규칙 코어 purplex-rules
   - `LDAP`: purplex-ldap
   - `RPC`: purplex-rpc
@@ -18,6 +18,7 @@
   - `COLL`: Collector 전송(gRPC)
   - `PIPE`: 이벤트 파이프라인(WAL 보관·다시 보내기·AD 정보 보강·Windows 이벤트 로그)
   - `HEALTH`: 상태 판정·지표·운영 명령
+  - `LOG`: 로그 보관·압축·정리
 - 상태: 스펙은 아래 순서로 상태가 바뀝니다.
 
   | 상태 | 뜻 |
@@ -38,6 +39,7 @@
 | [AGT-001](AGT-001-phase0-skeleton/spec.md) | Phase 0 기반과 뼈대 (모듈 골격, purplex-rules C ABI·P/Invoke, 설정·로그·실행 형태, 빌드 스크립트) | implemented | PRD 4.1·4.2, 5.3.8, 5.8~5.10, 16.2·16.4; `docs/dev/build.md`, `docs/operations.md`, (신설) `docs/dev/rules-abi.md` |
 | [HAR-001](HAR-001-architecture-tests/spec.md) | C# 아키텍처 테스트 A1~A12 정의 (검사 대상 찾기, 규칙별 판정·키·예외, KnownDebt 형식과 부채 0 고정) | implemented | `docs/harness-guide.md` 8.3·13.4·14.1, `purplex-agent/AGENTS.md`, `tools/fault-injection.ps1` |
 | [INS-001](INS-001-msi-build/spec.md) | MSI 빌드 (`build-msi.cmd` 실행기, `install/build.ps1` 7단계, 파일 복사 전용 WiX 패키지, clean-room·영향 영역 게이트 연결) | implemented | PRD 5.10(FR-INSTALL-01·02·06·09·10), 14장; `docs/dev/build.md`, AGT-001 3.6·4.6, `docs/harness-guide.md` 8.5 |
+| [INS-002](INS-002-install-setup/spec.md) | 설치 때 하는 일 (Phase 8a: 속성 9개, `setup` 명령, override 설정·DPAPI 토큰·빈 규칙·예시 규칙 19개, `C:\Symbols` 권한, 서비스 등록, 재부팅 억제) | implemented | PRD FR-INSTALL-01~05·07·12, FR-RULE-22; `docs/operations.md` |
 | [RULE-001](RULE-001-rule-document/spec.md) | 규칙 문서 해석·검증·정규화 (엄격 JSON 읽기, 5단계 검증·오류 문구, `"*"`·빈 문자열 규칙, 정규화 바이트·FNV-1a 해시, SID 표 반영, DLL 재읽기, C ABI 확장, `contracts/rules/` fixture) | implemented | PRD 5.3.2~5.3.5·5.3.8, A.2~A.9, 부록 B, D-11·D-13·D-14·D-22~D-25; `docs/dev/rule-format.md`, `docs/dev/rules-abi.md`, `contracts/rules/README.md` |
 | [RULE-002](RULE-002-rule-evaluation/spec.md) | 규칙 판정 엔진 (정책 컴파일, LDAP·RPC 판정 ABI, 허용 우선·면제·Overrode·audit, IP 숫자 비교, 검색 조건식 포함 비교, 힙 할당 없는 판정, 성능) | implemented | PRD 5.3.3·5.3.4·5.3.6·5.3.7, A.4·A.5, FR-RULE-23~26·33~35, FR-COLLECT-08, D-1·D-24·D-26; `docs/dev/rule-semantics.md`, `docs/dev/rules-abi.md` |
 | [LDAP-001](LDAP-001-ldap-channels/spec.md) | LDAP 통로와 계약 (Phase 2a: 공유 메모리 머리말, 이벤트 줄, 후킹 설정 문서 ABI, 에이전트 쓰기·수신, producer/consumer와 메모리 큐) | implemented | PRD 0.5·5.1·5.6·7장, 부록 A.10, `docs/dev/rules-abi.md` |
@@ -57,3 +59,4 @@
 | [COLL-001](COLL-001-collector-transport/spec.md) | Collector 전송 (Phase 6a: gRPC 규격 파일, 맞은 규칙 JSON 없애기, 라운드 로빈·다음 노드로 넘기기, mTLS, 목록 다시 묻기) | implemented | PRD FR-COLLECT-01~12; `contracts/collector-grpc/` |
 | [PIPE-001](PIPE-001-event-durability/spec.md) | 이벤트 보관과 다시 보내기 (Phase 6b: 실패분만 WAL, 직접 만든 세그먼트 형식, 번갈아 다시 보내기, 디스크 상한, 종료 때 큐 보관, AD 정보 보강, Windows 이벤트 로그) | implemented | PRD FR-PIPE-05~13, FR-COLLECT-10, NFR-02; `contracts/event-wal/`, `docs/operations.md` |
 | [HEALTH-001](HEALTH-001-health-status/spec.md) | 상태 판정과 운영 명령 (Phase 7a: 30초 판정과 빠진 사유 6개, 상태 파일 `agent-status.json`, 루프백 Prometheus 지표, `status`·`offsets` 명령) | implemented | PRD FR-HEALTH-01~06, FR-PIPE-04, FR-INSTALL-13, D-41; `contracts/agent-health/`, `docs/operations.md` |
+| [LOG-001](LOG-001-log-retention/spec.md) | 로그 보관·압축·정리 (Phase 7b: 보관·압축 기간 키, 날짜 이름 기준 나이, gzip 임시 파일과 이름 바꾸기, 드라이브 사용률 기준 적극 정리, `sent-logs` 정리, 한 시간 주기) | implemented | PRD FR-LOG-01~06, FR-COLLECT-12, 5.9; `docs/operations.md` |

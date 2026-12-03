@@ -39,7 +39,24 @@ public sealed class AgentProgram
             ExecutionKind.FiltersRemove => composition.Filters.Remove(),
             ExecutionKind.Status => composition.Status.Run(),
             ExecutionKind.Offsets => composition.Offsets.Run(plan.SymbolSearchPath!),
+            ExecutionKind.Setup => await RunSetupAsync(composition, plan, stopToken),
             _ => composition.Commands.Run(plan),
         };
+    }
+
+    private async Task<int> RunSetupAsync(AgentComposition composition, ExecutionPlan plan, CancellationToken stopToken)
+    {
+        var outcome = await composition.Setup.RunAsync(plan.SetupArguments, stopToken);
+        foreach (var line in outcome.Lines)
+        {
+            _console.Output.WriteLine(line);
+        }
+
+        foreach (var line in outcome.ErrorLines)
+        {
+            _console.Error.WriteLine(line);
+        }
+
+        return outcome.ExitCode;
     }
 }

@@ -53,7 +53,8 @@ public sealed class LogLevelHandler
         try
         {
             var disk = _drive.Read();
-            var used = (int)((disk.TotalBytes - disk.FreeBytes) * 100 / disk.TotalBytes);
+            // 전체가 0이면 예전처럼 나누기 예외로 다루어 같은 경고(예외 형식 이름)가 남게 한다.
+            var used = DiskUsagePercent.Of(disk) ?? throw new DivideByZeroException();
             return used >= _thresholdPercent ? used : null;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or DivideByZeroException)

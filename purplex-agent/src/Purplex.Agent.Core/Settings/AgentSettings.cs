@@ -71,6 +71,12 @@ public sealed record AgentSettings
     /// <summary>로그 드라이브 사용률이 이 값 이상이면 DEBUG 전환을 막는다(PORTAL-003 BR-17). 1~100.</summary>
     public required int LogDiskThresholdPercent { get; init; }
 
+    /// <summary>나이가 이 값보다 큰 정리 대상 로그 파일을 지운다(LOG-001 BR-11). 1~3650.</summary>
+    public required int LogRetentionDays { get; init; }
+
+    /// <summary>나이가 이 값보다 크고 지울 나이가 아닌 로그 파일을 압축한다(LOG-001 BR-11). 1~3650.</summary>
+    public required int LogCompressAfterDays { get; init; }
+
     /// <summary>LDAP 비상 주소. 찾은 목록이 비어 있을 때만 쓴다(COLL-001 BR-33).</summary>
     public required IReadOnlyList<string> LdapCollectorUrls { get; init; }
 

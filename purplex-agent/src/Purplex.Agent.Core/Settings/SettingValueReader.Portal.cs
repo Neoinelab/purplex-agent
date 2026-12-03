@@ -5,7 +5,6 @@ namespace Purplex.Agent.Core.Settings;
 /// <summary>포털 키 검증(PORTAL-001 BR-1). 허용 문구는 스펙 표의 글자 그대로다.</summary>
 internal sealed partial class SettingValueReader
 {
-    private const string UrlAllowed = "http:// 또는 https://로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL";
     private const string PathAllowed = "/로 시작하고 ?와 #이 없는 경로";
 
     public string PortalUrl(string fallback)
@@ -15,12 +14,12 @@ internal sealed partial class SettingValueReader
             return fallback;
         }
 
-        if (IsPlainHttpUrl(value))
+        if (PortalUrlRule.IsPlainHttpUrl(value))
         {
             return value;
         }
 
-        Reject(SettingKeys.ServerPortalUrl, value, UrlAllowed);
+        Reject(SettingKeys.ServerPortalUrl, value, PortalUrlRule.AllowedText);
         return fallback;
     }
 
@@ -92,16 +91,5 @@ internal sealed partial class SettingValueReader
         var lower = belowInitial ? $"{SettingKeys.ReconnectInitialDelaySec}({initial.ToString(CultureInfo.InvariantCulture)})" : SettingKeys.ReconnectInitialDelaySec;
         Reject(key, value, $"{lower} 이상 3600 이하의 정수");
         return fallback;
-    }
-
-    private static bool IsPlainHttpUrl(string value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-        {
-            return false;
-        }
-
-        var isHttp = uri.Scheme is "http" or "https";
-        return isHttp && uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
     }
 }

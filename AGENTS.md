@@ -77,7 +77,7 @@ dotnet test purplex-agent/Purplex.Agent.sln
 build-msi.cmd
 ```
 
-지금 MSI는 파일만 복사합니다. 서비스 등록·Custom Action·서명은 Phase 8에서 더하며, 그 전에는 테스트 VM 전용입니다(INS-001).
+MSI는 파일을 복사한 뒤 Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한을 준비), 서비스 `PurplexAgent`를 등록해 시작합니다(INS-002). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있습니다. 제거 정리·설치 화면은 INS-003, 서명은 INS-004에서 더하며, 그 전에는 테스트 VM 전용입니다. 업그레이드·재설치 때는 설치 속성을 다시 줘야 합니다.
 
 ### VS Code
 
@@ -103,7 +103,9 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`) |
 | 포털 WebSocket | 에이전트 ↔ 포털 (봉투 `{messageType, agentId, agentIp, payload}`와 메시지 14종, 예시 `contracts/portal-ws/`, PORTAL-001·002·003 4.2절) |
 | 포털 REST | 에이전트 → 포털 (`/api/rule/config/export`, `/api/cluster/collectors/running`, 예시 `contracts/portal-rest/`, PORTAL-003 4.3절) |
-| 포털 토큰 파일 | 설치 프로그램 → 에이전트 (`<ProgramData>\.portal-token`, DPAPI 컴퓨터 범위, PORTAL-001 4.5절) |
+| 포털 토큰 파일 | `purplex-agent setup`(MSI 속성 `PORTAL_TOKEN`) → 에이전트 (`<ProgramData>\.portal-token`, DPAPI 컴퓨터 범위, PORTAL-001 4.5절, INS-002 BR-22) |
+| `setup` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent setup` (`<이름>=<값>` 9개, 종료 코드 0~3, INS-002 4.1·4.3절) |
+| 설정 덮어쓰기 파일 | `purplex-agent setup` → 에이전트 (설치 폴더의 `appsettings.override.json`, 최상위 키 `Agent`, INS-002 4.2절) |
 | Collector gRPC | 에이전트 → Collector (`contracts/collector-grpc/purplex_collector_v1.proto`, 패키지 `purplex.collector.v1`, COLL-001 4.2절) |
 | WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 (채널별 WAL 폴더의 세그먼트·레코드·WAL 문서·진행 위치 파일, 예시 `contracts/event-wal/`, PIPE-001 4.2~4.4절) |
 | 상태 파일 | 에이전트 서비스의 판정 → 같은 `purplex-agent.exe`의 `status` 명령 (`<ProgramData>\agent-status.json`, 필드 34개, 예시 `contracts/agent-health/`, HEALTH-001 4.2절) |
@@ -206,7 +208,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `docs/specs/`, 테스트 파일, `docs/e2e-test-scenario.md` | `tools/check-spec-trace.ps1` |
 | `docs/**/*.md`, `tools/docs/` | `tools/check-doc-wording.ps1` |
 | `tools/*`, `.claude/hooks/guard*` | 그 도구의 `tools/tests/Test-*.ps1` |
-| `install/*.ps1`(빌드 스크립트), `install/**/*.wxs`·`*.wxl`·`*.wxi`·`*.wixproj`(패키지), `build-msi.cmd`(실행기), `version.props`(제품 버전) | `tools/tests/Test-InstallBuild.ps1` |
+| `install/*.ps1`(빌드 스크립트), `install/**/*.wxs`·`*.wxl`·`*.wxi`·`*.wixproj`(패키지), `build-msi.cmd`(실행기), `version.props`(제품 버전), `contracts/rules/appendix-b/`(설치 예시 규칙 원본) | `tools/tests/Test-InstallBuild.ps1` |
 
 네이티브 테스트 실행:
 
@@ -231,7 +233,7 @@ ctest --preset release -R purplex-rules-tests --output-on-failure
 - vendored 의존성(`**/third_party/**`, `**/packages/**`)은 수정하지 않습니다(.claude/settings.json에서 막힘).
 - 네이티브 include 경로는 CMake target의 `target_include_directories`로 두고 `$(SolutionDir)` 같은 절대 참조를 쓰지 않습니다.
 - 경계 계약을 바꾸면 양쪽과 기준 문서(`docs/dev/*`, PRD 7·14장)를 같은 변경에서 고칩니다.
-- 포털 토큰: 설치 프로그램이 DPAPI로 숨긴 `C:\ProgramData\PurpleXAgent\.portal-token`에 저장하고 에이전트가 시작 때 한 번 읽습니다. 토큰 값은 로그·예외·이벤트에 넣지 않습니다(PRD NFR-04).
+- 포털 토큰: 설치 프로그램의 `setup` 명령이 MSI 속성 `PORTAL_TOKEN`을 DPAPI로 숨긴 `C:\ProgramData\PurpleXAgent\.portal-token`에 저장하고 에이전트가 시작 때 한 번 읽습니다. 토큰 값은 로그·예외·이벤트에 넣지 않습니다(PRD NFR-04).
 - 언어별 규칙: `purplex-agent/AGENTS.md`(C#), `docs/dev/native-rules.md`(C++).
 
 ## 검증

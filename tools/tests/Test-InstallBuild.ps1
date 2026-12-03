@@ -1,4 +1,4 @@
-﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
+﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
 # INS-001 사례는 실제 WiX·dotnet·빌드·msiexec를 실행하지 않는다. 7단계는 점(.)으로 불러온 함수를 같은 이름으로 다시 정의해 대체하고,
 # build-msi.cmd 사례만 임시 폴더의 가짜 저장소(또는 -DryRun)로 자식 프로세스를 돌린다. 없는 파일 때문에 중간에 죽지 않고 실패만 센다.
 # build.ps1 이 지켜야 할 모양(스펙 BR-39~BR-44):
@@ -227,7 +227,7 @@ try
 	{
 		$repo = New-FakeRepo -ExitCode 0
 		[void](Invoke-Launcher $repo.Launcher $case.Line (New-OtherFolder))
-		$received = if (Test-Path -LiteralPath $repo.ArgsLog) { @(Read-LogLines $repo.ArgsLog) } else { @('<기록 없음>') }
+		$received = @(if (Test-Path -LiteralPath $repo.ArgsLog) { @(Read-LogLines $repo.ArgsLog) } else { @('<기록 없음>') })
 		Assert-SameLines $case.Expected $received "S-02 인수 [$($case.Line)]"
 	}
 
@@ -323,37 +323,50 @@ try
 	Assert-True ($shown.Length -gt 0 -and $downgradeMessage.Length -gt 0 -and @($shown.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }).Count -eq 0) 'S-19 MSI에 들어가는 문자열은 ASCII'
 
 	# Scenario: INS-001/S-20 설치 파일은 명시 목록이다
-	$expectedSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll', 'publish\symsrv.dll', 'publish\dbghelp.dll', 'publish\THIRD-PARTY-NOTICES.txt')
+	# 기대값 변경(INS-002 승인): 설치 폴더 11개에 예시 규칙 19개(publish\samples\<이름>)를 더한 30개다.
+	$installSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll', 'publish\symsrv.dll', 'publish\dbghelp.dll', 'publish\THIRD-PARTY-NOTICES.txt')
+	$sampleNames = @((1..9 | ForEach-Object { "b1-$_.json" }) + (1..9 | ForEach-Object { "b2-$_.json" }) + 'b3.json')
+	$expectedSources = $installSources + @($sampleNames | ForEach-Object { "publish\samples\$_" })
 	$sources = @(Get-Nodes $pkg 'File' | ForEach-Object { $_.GetAttribute('Source') })
-	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 11개'
+	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 30개(설치 폴더 11 + 예시 규칙 19)'
 	Assert-True ($sources.Count -gt 0 -and @($sources | Where-Object { $_ -match '[*?]' }).Count -eq 0) 'S-20 Source에 * ? 가 없음'
 	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Files').Count -eq 0) 'S-20 Files 요소가 없음'
 
-	# Scenario: INS-001/S-22 패키지에 서비스·Custom Action·확장이 없다
-	$forbidden = 'ServiceInstall', 'ServiceControl', 'CustomAction', 'Custom', 'Binary', 'RegistryValue', 'RegistryKey', 'UI', 'UIRef'
+	# Scenario: INS-001/S-22 패키지에 설치 화면·확장이 없다 (INS-002 승인으로 서비스·Custom Action 금지를 뺌)
+	$forbidden = 'Binary', 'RegistryKey', 'UI', 'UIRef', 'ScheduleReboot', 'ForceReboot'
 	Assert-True ($null -ne $pkg) 'S-22 install/PurplexAgent.wxs를 XML로 읽을 수 있음'
 	Assert-SameLines @() @($forbidden | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 }) 'S-22 금지된 요소가 없음'
-	$foreignNamespaces = if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') }
+	$foreignNamespaces = @(if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') })
 	Assert-True ($null -ne $pkg -and $foreignNamespaces.Count -eq 0) 'S-22 루트에 WiX 밖 이름공간 선언이 없음'
 
-	# 허용 목록(spec 4.5절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
+	# 허용 목록(INS-001 4.5절 + INS-002 4.4절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
 	$allowedAttributes = [ordered]@{
 		Wix               = @()
 		Package           = @('Name', 'Manufacturer', 'Version', 'UpgradeCode', 'Scope', 'Language', 'Codepage')
 		MajorUpgrade      = @('AllowSameVersionUpgrades', 'DowngradeErrorMessage')
 		MediaTemplate     = @('EmbedCab')
-		Property          = @('Id', 'Value')
+		Property          = @('Id', 'Value', 'Secure', 'Hidden')
 		StandardDirectory = @('Id')
 		Directory         = @('Id', 'Name')
 		ComponentGroup    = @('Id', 'Directory')
 		Component         = @()
-		File              = @('Source')
+		File              = @('Id', 'Source')
 		Feature           = @('Id', 'Level')
 		ComponentGroupRef = @('Id')
+		ServiceInstall    = @('Name', 'DisplayName', 'Type', 'Start', 'ErrorControl', 'Account', 'Vital')
+		ServiceConfig     = @('DelayedAutoStart', 'OnInstall', 'OnReinstall')
+		ServiceConfigFailureActions = @('OnInstall', 'OnReinstall', 'ResetPeriod')
+		Failure           = @('Action', 'Delay')
+		ServiceControl    = @('Id', 'Name', 'Start', 'Stop', 'Remove', 'Wait')
+		RegistryValue     = @('Root', 'Key', 'Name', 'Type', 'Value')
+		RemoveFile        = @('Id', 'Name', 'On')
+		CustomAction      = @('Id', 'FileRef', 'Execute', 'Impersonate', 'Return', 'HideTarget', 'ExeCommand')
+		InstallExecuteSequence = @()
+		Custom            = @('Action', 'After', 'Condition')
 	}
 
 	# Scenario: INS-001/S-36 패키지 정의의 요소와 속성은 허용 목록 그대로다
-	$allElements = if ($pkg) { @($pkg.SelectNodes('//*')) } else { @() }
+	$allElements = @(if ($pkg) { @($pkg.SelectNodes('//*')) } else { @() })
 	Assert-True ($allElements.Count -gt 0) 'S-36 install/PurplexAgent.wxs를 XML로 읽을 수 있음'
 	$outsideAllowed = New-Object System.Collections.ArrayList
 	foreach ($element in $allElements)
@@ -367,23 +380,24 @@ try
 		}
 	}
 	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
-	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 1 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 1 -and @(Get-Nodes $pkg 'Directory').Count -eq 1) 'S-36 Property·StandardDirectory·Directory는 각각 한 개'
+	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 11 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4) 'S-36 Property 11개, StandardDirectory 2개, Directory 4개(INS-002 4.4절)'
 	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
 	$features = @(Get-Nodes $pkg 'Feature')
 	Assert-True ($features.Count -ge 1 -and @($features | Where-Object { $_.GetAttribute('Level') -cne '1' }).Count -eq 0) 'S-36 Feature의 Level은 1'
 	$groups = @(Get-Nodes $pkg 'ComponentGroup')
-	Assert-True ($groups.Count -ge 1 -and @($groups | Where-Object { $_.GetAttribute('Directory') -cne 'INSTALLFOLDER' }).Count -eq 0) 'S-36 ComponentGroup의 Directory는 INSTALLFOLDER'
+	$groupDirectories = @($groups | ForEach-Object { "$($_.GetAttribute('Id'))/$($_.GetAttribute('Directory'))" } | Sort-Object)
+	Assert-SameLines @('AgentFiles/INSTALLFOLDER', 'RuleSamples/SAMPLESFOLDER') $groupDirectories 'S-36 ComponentGroup는 AgentFiles/INSTALLFOLDER와 RuleSamples/SAMPLESFOLDER'
 	$components = @(Get-Nodes $pkg 'Component')
-	Assert-True ($components.Count -eq 11 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 11개이고 속성이 없음' "개수 $($components.Count)"
+	Assert-True ($components.Count -eq 30 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 30개이고 속성이 없음' "개수 $($components.Count)"
 
 	# Scenario: INS-001/S-37 WiX 프로젝트의 속성은 정해진 셋뿐이다
-	$projChildren = if ($proj) { @($proj.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName }) } else { @('<읽기 실패>') }
+	$projChildren = @(if ($proj) { @($proj.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName }) } else { @('<읽기 실패>') })
 	Assert-SameLines @('Import', 'PropertyGroup') $projChildren 'S-37 Project의 자식은 Import와 PropertyGroup 하나씩'
 	$projImport = @(Get-Nodes $proj 'Import') | Select-Object -First 1
 	Assert-True ($projImport -and $projImport.GetAttribute('Project') -ceq '..\version.props') 'S-37 Import는 ..\version.props'
 	$propertyGroups = @(Get-Nodes $proj 'PropertyGroup')
 	Assert-True ($propertyGroups.Count -eq 1) 'S-37 PropertyGroup은 하나' "개수 $($propertyGroups.Count)"
-	$propertyNames = if ($propertyGroups.Count -ge 1) { @($propertyGroups[0].ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName } | Sort-Object) } else { @('<없음>') }
+	$propertyNames = @(if ($propertyGroups.Count -ge 1) { @($propertyGroups[0].ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName } | Sort-Object) } else { @('<없음>') })
 	Assert-SameLines @('DefineConstants', 'InstallerPlatform', 'OutputName') $propertyNames 'S-37 PropertyGroup의 자식은 InstallerPlatform, OutputName, DefineConstants 셋뿐'
 	Assert-True (@(Get-Nodes $proj 'OutputName' | Where-Object { $_.InnerText -ceq 'PurplexAgent-$(PurplexVersion)' }).Count -eq 1) 'S-37 OutputName은 PurplexAgent-$(PurplexVersion)'
 	Assert-True (@(Get-Nodes $proj 'DefineConstants' | Where-Object { $_.InnerText -ceq 'ProductVersion=$(PurplexVersion)' }).Count -eq 1) 'S-37 DefineConstants는 ProductVersion=$(PurplexVersion)'
@@ -586,27 +600,176 @@ try
 		Assert-True $rejected "S-11 $badCase 거부"
 	}
 
-	# Scenario: INS-001/S-21 5단계가 모으는 파일과 패키지의 파일 목록이 같다
-	$s21 = Join-Path $tmpRoot 's21'
-	$layout = @{
-		RepoRoot = $s21; NativeBin = (Join-Path $s21 'native'); AgentStage = (Join-Path $s21 'stage')
-		Publish = (Join-Path $s21 'publish'); SettingsDir = (Join-Path $s21 'settings')
-		Notices = (Join-Path $s21 'THIRD-PARTY-NOTICES.txt')
-	}
-	foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
-	'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll', 'symsrv.dll', 'dbghelp.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
-	[IO.File]::WriteAllText($layout.Notices, 'license')
-	[IO.File]::WriteAllText((Join-Path $layout.AgentStage 'purplex-agent.exe'), 'x')
-	'appsettings.json', 'appsettings.Local.json', 'appsettings.Dev.json', 'appsettings.Production.json' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.SettingsDir $_), '{}') }
-	$script:FakePaths = $layout
+	# 5단계 대체: 가짜 저장소 하나에 5단계 원본을 만들고 Get-BuildPaths가 그곳을 돌려주게 한다.
+	# 부록 B 원본에는 넣으면 안 되는 시험 파일(b1-10, b4-*, canonical·hash 같은 곁파일)도 섞어 둔다.
 	function Get-PeImportNames { param([string]$Path) ,@() }
 	function Get-DebuggerBinary { param([string]$Name, [string]$Directory) Join-Path $script:FakePaths.NativeBin $Name }
-	$collected = try { @(& $realPublishCollect) } catch { @("예외: $($_.Exception.Message)") }
-	$collectCodes = @($collected | Where-Object { $_ -is [int] })
-	Assert-True ($collectCodes.Count -gt 0 -and $collectCodes[-1] -eq 0) 'S-21 설치 파일 모으기 종료 코드 0' "출력: $($collected -join ' | ')"
-	$collectedNames = @(Get-ChildItem -LiteralPath $layout.Publish -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
-	$packageNames = @($sources | ForEach-Object { Split-Path -Leaf ($_ -replace '/', '\') })
-	Assert-SameLines ($packageNames | Sort-Object) ($collectedNames | Sort-Object) 'S-21 모은 파일 이름과 패키지 File Source 이름이 같음'
+	function New-CollectLayout
+	{
+		param([string]$CaseName, [string]$MissingSample = '')
+		$root = Join-Path $tmpRoot $CaseName
+		$layout = @{
+			RepoRoot = $root; NativeBin = (Join-Path $root 'native'); AgentStage = (Join-Path $root 'stage')
+			Publish = (Join-Path $root 'publish'); SettingsDir = (Join-Path $root 'settings')
+			Notices = (Join-Path $root 'THIRD-PARTY-NOTICES.txt'); RuleSamples = (Join-Path $root 'contracts\rules\appendix-b')
+		}
+		foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir, $layout.RuleSamples) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
+		'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll', 'symsrv.dll', 'dbghelp.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
+		[IO.File]::WriteAllText($layout.Notices, 'license')
+		[IO.File]::WriteAllText((Join-Path $layout.AgentStage 'purplex-agent.exe'), 'x')
+		'appsettings.json', 'appsettings.Local.json', 'appsettings.Dev.json', 'appsettings.Production.json' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.SettingsDir $_), '{}') }
+		$appendix = @($sampleNames) + @('b1-10.json', 'b4-1.json', 'b4-2.json', 'b1-1.canonical.json', 'b1-1.hash', 'b2-4.summary.txt')
+		foreach ($fileName in $appendix) { if ($fileName -cne $MissingSample) { [IO.File]::WriteAllText((Join-Path $layout.RuleSamples $fileName), '{}') } }
+		$script:FakePaths = $layout
+		$layout
+	}
+	function Invoke-RealCollect
+	{
+		$output = try { @(& $realPublishCollect 6>&1) } catch { @("예외: $($_.Exception.Message)") }
+		@{ Codes = @($output | Where-Object { $_ -is [int] }); Lines = @($output | Where-Object { $_ -isnot [int] } | ForEach-Object { "$_" }) }
+	}
+
+	# Scenario: INS-001/S-21 5단계가 모으는 파일과 패키지의 파일 목록이 같다
+	# 기대값 변경(INS-002 승인): 설치 폴더 11개 + samples\<이름> 19개의 경로 집합이 패키지 File Source 경로 집합과 같다.
+	$layout = New-CollectLayout 's21'
+	$collect = Invoke-RealCollect
+	Assert-True ($collect.Codes.Count -gt 0 -and $collect.Codes[-1] -eq 0) 'S-21 설치 파일 모으기 종료 코드 0' "출력: $($collect.Lines -join ' | ')"
+	$publishRoot = $layout.Publish
+	$collectedPaths = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($publishRoot.Length + 1) })
+	$packagePaths = @($sources | ForEach-Object { ($_ -replace '/', '\') -replace '^publish\\', '' })
+	Assert-SameLines ($packagePaths | Sort-Object) ($collectedPaths | Sort-Object) 'S-21 모은 파일 경로(설치 폴더 11 + samples 19)와 패키지 File Source 경로가 같음'
+	Assert-True (@($collectedPaths | Where-Object { $_ -like 'samples\*' }).Count -eq 19 -and $collectedPaths.Count -eq 30) 'S-21 모은 파일은 설치 폴더 11 + samples 19의 30개' "개수 $($collectedPaths.Count)"
+
+	# ======================================================================
+	# INS-002: 설치 속성, setup Custom Action, 서비스 등록, 예시 규칙 (패키지 정의 읽기 + 5단계 대체)
+	# ======================================================================
+	$installNames = @('SERVER_PORTAL_URL', 'PROTECTION_MODE', 'AGENT_PROFILE', 'AGENT_ID', 'USE_TLS', 'GRPC_TLS', 'TLS_CERT_DIR', 'RUN_OFFSET_EXTRACTION', 'PORTAL_TOKEN')
+
+	function Get-Attr
+	{
+		param($Node, [string]$Name)
+		if ($null -eq $Node) { return '<요소 없음>' }
+		if (-not $Node.HasAttribute($Name)) { return '<속성 없음>' }
+		$Node.GetAttribute($Name)
+	}
+
+	# 요소가 File Id=AgentExe가 든 Component 안에 있는지 본다(BR-54).
+	function Test-InAgentExeComponent
+	{
+		param($Node)
+		if ($null -eq $Node) { return $false }
+		$component = $Node.ParentNode
+		while ($null -ne $component -and $component.LocalName -ne 'Component') { $component = $component.ParentNode }
+		if ($null -eq $component) { return $false }
+		@($component.SelectNodes("*[local-name()='File'][@Id='AgentExe']")).Count -eq 1
+	}
+
+	# Scenario: INS-002/S-27 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
+	$properties = @(Get-Nodes $pkg 'Property')
+	$propertyIds = @($properties | ForEach-Object { $_.GetAttribute('Id') })
+	Assert-True ($properties.Count -eq 11) 'S-27 Property는 11개' "개수 $($properties.Count)"
+	Assert-SameLines (($installNames + 'REBOOT', 'MSIRESTARTMANAGERCONTROL') | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 REBOOT, MSIRESTARTMANAGERCONTROL'
+	$notSecure = @($properties | Where-Object { $installNames -ccontains $_.GetAttribute('Id') -and $_.GetAttribute('Secure') -cne 'yes' } | ForEach-Object { $_.GetAttribute('Id') })
+	Assert-True ($properties.Count -gt 0 -and $notSecure.Count -eq 0) 'S-27 속성 9개는 모두 Secure="yes"' "아닌 것: $($notSecure -join ',')"
+	$withValue = @($properties | Where-Object { $_.HasAttribute('Value') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Value'))" } | Sort-Object)
+	Assert-SameLines @('AGENT_PROFILE=Production', 'MSIRESTARTMANAGERCONTROL=Disable', 'REBOOT=ReallySuppress', 'RUN_OFFSET_EXTRACTION=0') $withValue 'S-27 Value가 있는 것은 네 개뿐'
+	$hidden = @($properties | Where-Object { $_.HasAttribute('Hidden') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Hidden'))" })
+	Assert-SameLines @('PORTAL_TOKEN=yes') $hidden 'S-27 Hidden="yes"는 PORTAL_TOKEN 하나뿐'
+
+	# Scenario: INS-002/S-28 setup Custom Action은 정해진 속성과 명령줄로 파일 복사 뒤에 제거가 아닐 때만 돈다
+	$actions = @(Get-Nodes $pkg 'CustomAction')
+	$action = $actions | Select-Object -First 1
+	Assert-True ($actions.Count -eq 1) 'S-28 CustomAction은 하나' "개수 $($actions.Count)"
+	$actionValues = [ordered]@{ Id = 'RunAgentSetup'; FileRef = 'AgentExe'; Execute = 'deferred'; Impersonate = 'no'; Return = 'check'; HideTarget = 'yes' }
+	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "S-28 CustomAction/@$attribute" "실제 '$(Get-Attr $action $attribute)'" }
+	$expectedCommand = 'setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]" "AGENT_PROFILE=[AGENT_PROFILE]" "AGENT_ID=[AGENT_ID]" "USE_TLS=[USE_TLS]" "GRPC_TLS=[GRPC_TLS]" "TLS_CERT_DIR=[TLS_CERT_DIR]" "RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]" "PORTAL_TOKEN=[PORTAL_TOKEN]"'
+	Assert-True ((Get-Attr $action 'ExeCommand') -ceq $expectedCommand) 'S-28 ExeCommand는 spec 4.3절의 글자' "실제 '$(Get-Attr $action 'ExeCommand')'"
+	$customs = @(Get-Nodes $pkg 'Custom')
+	$custom = $customs | Select-Object -First 1
+	Assert-True ($customs.Count -eq 1 -and @(Get-Nodes $pkg 'InstallExecuteSequence').Count -eq 1) 'S-28 Custom은 하나이고 InstallExecuteSequence 안에 있음'
+	Assert-True ((Get-Attr $custom 'Action') -ceq 'RunAgentSetup' -and (Get-Attr $custom 'After') -ceq 'InstallFiles') 'S-28 Custom은 InstallFiles 뒤의 RunAgentSetup' "실제 '$(Get-Attr $custom 'Action')' '$(Get-Attr $custom 'After')'"
+	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL"') 'S-28 Custom 조건은 NOT REMOVE~="ALL"' "실제 '$(Get-Attr $custom 'Condition')'"
+	$agentExe = @(Get-Nodes $pkg 'File' | Where-Object { $_.GetAttribute('Id') -ceq 'AgentExe' }) | Select-Object -First 1
+	Assert-True ((Get-Attr $agentExe 'Source') -ceq 'publish\purplex-agent.exe') 'S-28 File AgentExe의 Source는 publish\purplex-agent.exe' "실제 '$(Get-Attr $agentExe 'Source')'"
+
+	# Scenario: INS-002/S-29 서비스는 정해진 이름·계정·시작 방식으로 등록된다
+	$services = @(Get-Nodes $pkg 'ServiceInstall')
+	$service = $services | Select-Object -First 1
+	Assert-True ($services.Count -eq 1 -and (Test-InAgentExeComponent $service)) 'S-29 ServiceInstall은 하나이고 AgentExe와 같은 Component 안에 있음'
+	$serviceValues = [ordered]@{ Name = 'PurplexAgent'; DisplayName = 'Purplex Agent'; Type = 'ownProcess'; Start = 'auto'; ErrorControl = 'normal'; Account = 'LocalSystem'; Vital = 'yes' }
+	foreach ($attribute in $serviceValues.Keys) { Assert-True ((Get-Attr $service $attribute) -ceq $serviceValues[$attribute]) "S-29 ServiceInstall/@$attribute" "실제 '$(Get-Attr $service $attribute)'" }
+	Assert-True ($null -ne $service -and -not $service.HasAttribute('Arguments') -and -not $service.HasAttribute('Password')) 'S-29 Arguments와 Password 속성이 없음'
+
+	# Scenario: INS-002/S-30 서비스는 지연 시작하고 세 번 모두 5초 뒤 재시작하며 하루 뒤 실패 횟수를 지운다
+	$configs = @(if ($service) { @($service.SelectNodes("*[local-name()='ServiceConfig']")) } else { @() })
+	Assert-True ($configs.Count -eq 1 -and (Get-Attr $configs[0] 'DelayedAutoStart') -ceq 'yes' -and (Get-Attr $configs[0] 'OnInstall') -ceq 'yes' -and (Get-Attr $configs[0] 'OnReinstall') -ceq 'yes') 'S-30 ServiceConfig는 하나이고 DelayedAutoStart·OnInstall·OnReinstall이 yes'
+	$failureActions = @(if ($service) { @($service.SelectNodes("*[local-name()='ServiceConfigFailureActions']")) } else { @() })
+	$failureNode = $failureActions | Select-Object -First 1
+	Assert-True ($failureActions.Count -eq 1 -and (Get-Attr $failureNode 'OnInstall') -ceq 'yes' -and (Get-Attr $failureNode 'OnReinstall') -ceq 'yes' -and (Get-Attr $failureNode 'ResetPeriod') -ceq '86400') 'S-30 ServiceConfigFailureActions는 하나이고 OnInstall·OnReinstall yes, ResetPeriod 86400'
+	$failures = @(if ($failureNode) { @($failureNode.SelectNodes("*[local-name()='Failure']")) } else { @() })
+	Assert-True ($failures.Count -eq 3 -and @($failures | Where-Object { (Get-Attr $_ 'Action') -cne 'restartService' -or (Get-Attr $_ 'Delay') -cne '5000' }).Count -eq 0) 'S-30 Failure는 셋이고 모두 restartService, 5000'
+
+	# Scenario: INS-002/S-31 서비스는 설치 때 기다리지 않고 시작하고, 설치·제거 때 멈추며, 제거 때 지워진다
+	$controls = @(Get-Nodes $pkg 'ServiceControl')
+	$control = $controls | Select-Object -First 1
+	Assert-True ($controls.Count -eq 1 -and (Test-InAgentExeComponent $control)) 'S-31 ServiceControl은 하나이고 AgentExe와 같은 Component 안에 있음'
+	$controlValues = [ordered]@{ Id = 'AgentServiceControl'; Name = 'PurplexAgent'; Start = 'install'; Stop = 'both'; Remove = 'uninstall'; Wait = 'no' }
+	foreach ($attribute in $controlValues.Keys) { Assert-True ((Get-Attr $control $attribute) -ceq $controlValues[$attribute]) "S-31 ServiceControl/@$attribute" "실제 '$(Get-Attr $control $attribute)'" }
+
+	# Scenario: INS-002/S-32 프로필은 서비스 환경 값으로만 넘어간다
+	$registryValues = @(Get-Nodes $pkg 'RegistryValue')
+	$registryValue = $registryValues | Select-Object -First 1
+	Assert-True ($registryValues.Count -eq 1 -and (Test-InAgentExeComponent $registryValue)) 'S-32 RegistryValue는 하나이고 AgentExe와 같은 Component 안에 있음'
+	$registryExpected = [ordered]@{ Root = 'HKLM'; Key = 'SYSTEM\CurrentControlSet\Services\PurplexAgent'; Name = 'Environment'; Type = 'multiString'; Value = 'PURPLEX_PROFILE=[AGENT_PROFILE]' }
+	foreach ($attribute in $registryExpected.Keys) { Assert-True ((Get-Attr $registryValue $attribute) -ceq $registryExpected[$attribute]) "S-32 RegistryValue/@$attribute" "실제 '$(Get-Attr $registryValue $attribute)'" }
+	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Environment').Count -eq 0) 'S-32 Environment 요소가 없음(시스템 환경 변수를 만들지 않음)'
+
+	# Scenario: INS-002/S-33 제거하면 설정 덮어쓰기 파일을 지운다
+	$removeFiles = @(Get-Nodes $pkg 'RemoveFile')
+	$removeFile = $removeFiles | Select-Object -First 1
+	Assert-True ($removeFiles.Count -eq 1 -and (Test-InAgentExeComponent $removeFile)) 'S-33 RemoveFile은 하나이고 AgentExe와 같은 Component 안에 있음'
+	$removeExpected = [ordered]@{ Id = 'RemoveOverrideFile'; Name = 'appsettings.override.json'; On = 'uninstall' }
+	foreach ($attribute in $removeExpected.Keys) { Assert-True ((Get-Attr $removeFile $attribute) -ceq $removeExpected[$attribute]) "S-33 RemoveFile/@$attribute" "실제 '$(Get-Attr $removeFile $attribute)'" }
+
+	# Scenario: INS-002/S-34 예시 규칙 19개는 패키지와 빌드 5단계의 목록이 같다
+	$layout = New-CollectLayout 's34'
+	$collect = Invoke-RealCollect
+	Assert-True ($collect.Codes.Count -gt 0 -and $collect.Codes[-1] -eq 0) 'S-34 설치 파일 모으기 종료 코드 0' "출력: $($collect.Lines -join ' | ')"
+	$collectedSamples = @(Get-ChildItem -LiteralPath (Join-Path $layout.Publish 'samples') -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+	$sampleGroup = @(Get-Nodes $pkg 'ComponentGroup' | Where-Object { $_.GetAttribute('Id') -ceq 'RuleSamples' }) | Select-Object -First 1
+	$groupFiles = @(if ($sampleGroup) { @($sampleGroup.SelectNodes('.//*[local-name()=''File'']')) } else { @() })
+	$packageSamples = @($groupFiles | ForEach-Object { ($_.GetAttribute('Source') -replace '/', '\') -replace '^.*\\', '' })
+	Assert-SameLines ($sampleNames | Sort-Object) ($packageSamples | Sort-Object) 'S-34 패키지 RuleSamples 파일 이름은 b1-1~9, b2-1~9, b3의 19개'
+	Assert-SameLines ($sampleNames | Sort-Object) ($collectedSamples | Sort-Object) 'S-34 5단계가 publish\samples에 복사한 파일 이름은 같은 19개'
+	Assert-True ((Get-Attr $sampleGroup 'Directory') -ceq 'SAMPLESFOLDER') 'S-34 RuleSamples의 Directory는 SAMPLESFOLDER' "실제 '$(Get-Attr $sampleGroup 'Directory')'"
+	$chain = @()
+	$cursor = @(Get-Nodes $pkg 'Directory' | Where-Object { $_.GetAttribute('Id') -ceq 'SAMPLESFOLDER' }) | Select-Object -First 1
+	while ($null -ne $cursor -and $cursor.LocalName -in 'Directory', 'StandardDirectory')
+	{
+		$chain += "$($cursor.LocalName):$($cursor.GetAttribute('Id')):$($cursor.GetAttribute('Name'))"
+		$cursor = $cursor.ParentNode
+	}
+	Assert-SameLines @('Directory:SAMPLESFOLDER:samples', 'Directory:RULESFOLDER:rules', 'Directory:DATAFOLDER:PurpleXAgent', 'StandardDirectory:CommonAppDataFolder:') $chain 'S-34 samples → rules → PurpleXAgent → CommonAppDataFolder 순서'
+	Assert-True ($groupFiles.Count -eq 19 -and @($groupFiles | Where-Object { ($_.GetAttribute('Source') -replace '/', '\') -cnotmatch '^publish\\samples\\[^\\]+$' }).Count -eq 0) 'S-34 각 File Source는 publish\samples\<이름>' "개수 $($groupFiles.Count)"
+
+	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 확장·재부팅 요소가 없으며 예시 원본이 저장소에 있다
+	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절) 밖의 요소·속성이 없음'
+	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 11 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4 -and @(Get-Nodes $pkg 'Component').Count -eq 30 -and @(Get-Nodes $pkg 'CustomAction').Count -eq 1) 'S-35 Property 11, StandardDirectory 2, Directory 4, Component 30, CustomAction 1'
+	$stillForbidden = @('ScheduleReboot', 'ForceReboot', 'Binary', 'UI', 'UIRef' | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 })
+	Assert-SameLines @() $stillForbidden 'S-35 ScheduleReboot·ForceReboot·Binary·UI·UIRef 요소가 없음'
+	$foreign = @(if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') })
+	Assert-True ($null -ne $pkg -and $foreign.Count -eq 0) 'S-35 WiX 밖 이름공간 선언이 없음'
+	$appendixDir = Join-Path $repoRoot 'contracts\rules\appendix-b'
+	$missingInRepo = @($packageSamples | Where-Object { -not (Test-Path -LiteralPath (Join-Path $appendixDir $_) -PathType Leaf) })
+	Assert-True ($packageSamples.Count -eq 19 -and $missingInRepo.Count -eq 0) 'S-35 RuleSamples의 19개 이름이 저장소 contracts/rules/appendix-b에 있음' "없는 것: $($missingInRepo -join ',')"
+	Assert-True (@($packageSamples | Where-Object { $_ -ceq 'b1-10.json' -or $_.StartsWith('b4') }).Count -eq 0) 'S-35 b1-10.json과 b4로 시작하는 이름이 없음'
+
+	# Scenario: INS-002/S-36 예시 파일 하나가 없으면 5단계가 실패한다
+	$null = New-CollectLayout 's36' 'b2-4.json'
+	$collect = Invoke-RealCollect
+	Assert-True ($collect.Codes.Count -gt 0 -and $collect.Codes[-1] -eq 1) 'S-36 단계 종료 코드는 1' "코드 $($collect.Codes -join ',')"
+	$missingLines = @($collect.Lines | Where-Object { $_.StartsWith('설치 파일을 찾을 수 없습니다: ') -and $_.EndsWith('b2-4.json') })
+	Assert-True ($missingLines.Count -ge 1) 'S-36 "설치 파일을 찾을 수 없습니다: "로 시작하고 b2-4.json으로 끝나는 줄이 있음' "출력: $($collect.Lines -join ' | ')"
 }
 finally
 {

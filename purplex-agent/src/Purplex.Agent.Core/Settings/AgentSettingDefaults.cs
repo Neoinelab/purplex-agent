@@ -22,6 +22,8 @@ public static class AgentSettingDefaults
     public const int ReconnectInitialDelaySec = 1;
     public const int ReconnectMaxDelaySec = 60;
     public const int LogDiskThresholdPercent = 95;
+    public const int LogRetentionDays = 30;
+    public const int LogCompressAfterDays = 7;
     public const int ClusterDiscoveryIntervalSec = 10;
     public const int TopologyRefreshIntervalSec = 60;
     public const int GrpcStreamMaxMessages = 10000;
@@ -69,6 +71,8 @@ public static class AgentSettingDefaults
         ReconnectInitialDelaySec = ReconnectInitialDelaySec,
         ReconnectMaxDelaySec = ReconnectMaxDelaySec,
         LogDiskThresholdPercent = LogDiskThresholdPercent,
+        LogRetentionDays = LogRetentionDays,
+        LogCompressAfterDays = LogCompressAfterDays,
         LdapCollectorUrls = [],
         RpcCollectorUrls = [],
         ClusterDiscoveryIntervalSec = ClusterDiscoveryIntervalSec,

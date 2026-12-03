@@ -18,11 +18,11 @@
 | --- | --- | --- |
 | 1 | `appsettings.json` | `Agent` 구역만 두고 값은 비어 있음 |
 | 2 | `appsettings.<프로필>.json` | `MetricsPort`만 담음(Local·Dev 9101, Production 0) |
-| 3 | `appsettings.override.json` | 지금은 운영자가 직접 만들고 MSI는 이 파일을 건드리지 않음. Phase 8부터 설치 프로그램이 만듦(FR-INSTALL-04) |
+| 3 | `appsettings.override.json` | 설치 프로그램이 설치 폴더에 만듦(`purplex-agent setup`, FR-INSTALL-04). 설치·재설치·업그레이드마다 다시 씀. 자세한 내용은 아래 "설치 때 하는 일" |
 | 4 | 환경 변수 (접두어 `PURPLEX_`) | `PURPLEX_Agent__MetricsPort=0` (`__`가 `:`를 뜻함) |
 | 5 | 명령줄 | `--Agent:LogLevel=Debug` |
 
-프로필은 실행 환경을 나타내는 이름입니다. 환경 변수 `PURPLEX_PROFILE`로 고르며, 값은 `Local`(기본), `Dev`, `Production` 중 하나입니다. 대소문자는 구분하지 않습니다. 모르는 값은 설정 오류입니다.
+프로필은 실행 환경을 나타내는 이름입니다. 환경 변수 `PURPLEX_PROFILE`로 고릅니다. 서비스로 설치하면 MSI가 서비스 키(`HKLM\SYSTEM\CurrentControlSet\Services\PurplexAgent`)의 `Environment` 값에 `PURPLEX_PROFILE=<프로필>`을 넣으므로 시스템 환경 변수는 만들지 않습니다. 값은 `Local`(기본), `Dev`, `Production` 중 하나입니다. 대소문자는 구분하지 않습니다. 모르는 값은 설정 오류입니다.
 
 아래 표는 설정 키를 보여 줍니다. "허용" 열은 넣을 수 있는 값이고, "쓰는 곳" 열은 그 값을 지금 어디에 쓰는지 알려 줍니다. "읽고 검증만"은 값을 읽어 올바른지 확인만 한다는 뜻입니다.
 
@@ -40,7 +40,9 @@
 | `WebSocketPath` | `/ws/agent` | `/`로 시작하고 `?`와 `#`이 없는 경로 | 포털 연결 |
 | `PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath` | `true`, `false`, `""` | `true, false` / `true, false` / 빈 값 또는 절대 경로 | 포털 인증서 검증 |
 | `HeartbeatIntervalSec`, `ReconnectInitialDelaySec`, `ReconnectMaxDelaySec` | `30`, `1`, `60` | `1~3600` (최대값은 시작값 이상) | heartbeat 주기, 다시 연결 대기 |
-| `LogDiskThresholdPercent` | `95` | `1~100` | 포털에서 `DEBUG`로 바꾸는 것을 막는 기준 |
+| `LogRetentionDays` | `30` | `1~3650` | 이 날 수보다 오래된 로그를 지웁니다(아래 "로그 보관과 정리") |
+| `LogCompressAfterDays` | `7` | `1~3650` | 이 날 수보다 오래된 로그를 gzip으로 압축합니다 |
+| `LogDiskThresholdPercent` | `95` | `1~100` | 포털에서 `DEBUG`로 바꾸는 것을 막는 기준이고, 로그 적극 정리를 시작하는 기준 |
 | `LogLevel` | `Information` | `Debug, Information, Warning, Error` (대소문자 무관) | 로그 수준 |
 | `LogPath` | `<ProgramData>\logs\agent-.log` | 절대 경로 | 로그 파일 |
 | `MetricsPort` | `9101` (Production 프로필 `0`) | `0~65535` | Prometheus 지표 주소(루프백에서만, `0`이면 열지 않음, 아래 "Prometheus 지표") |
@@ -484,7 +486,9 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 | `HeartbeatIntervalSec` | `30` | `1~3600` | heartbeat(살아 있다는 신호)를 보내는 주기(초) |
 | `ReconnectInitialDelaySec` | `1` | `1~3600` | 다시 연결할 때 기다리는 시간의 시작값(초) |
 | `ReconnectMaxDelaySec` | `60` | `ReconnectInitialDelaySec` 이상 3600 이하 | 기다리는 시간의 상한(초) |
-| `LogDiskThresholdPercent` | `95` | `1~100` | 로그 드라이브 사용률이 이 값 이상이면 포털에서 `DEBUG`로 바꾸는 것을 거부합니다(PORTAL-003) |
+| `LogRetentionDays` | `30` | `1~3650` | 이 날 수보다 오래된 로그를 지웁니다(아래 "로그 보관과 정리") |
+| `LogCompressAfterDays` | `7` | `1~3650` | 이 날 수보다 오래된 로그를 gzip으로 압축합니다 |
+| `LogDiskThresholdPercent` | `95` | `1~100` | 로그 드라이브 사용률이 이 값 이상이면 포털에서 `DEBUG`로 바꾸는 것을 거부하고(PORTAL-003), 오래된 로그를 더 적극적으로 정리합니다(LOG-001) |
 
 - 포털 토큰은 설정 키가 아닙니다. `Agent:PortalToken` 같은 키는 모르는 키 경고만 남기고 값은 어디에도 적지 않습니다.
 - `HealthCheckIntervalSec`는 상태 판정 주기입니다(아래 "상태 판정과 상태 파일"). `RestHeartbeatIntervalSec`은 아직 쓰는 곳이 없어 모르는 키로 다룹니다.
@@ -507,7 +511,7 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 
 ### 포털 토큰 파일
 
-토큰은 포털이 이 에이전트를 믿을지 정하는 비밀입니다. 파일은 `C:\ProgramData\PurpleXAgent\.portal-token`이고 설치 프로그램(Phase 8)이 만듭니다. 내용 전체가 DPAPI(이 컴퓨터에서만 풀 수 있는 Windows 암호화)로 암호화한 바이트이고, 보조 엔트로피는 글자 `Purplex.Agent.PortalToken.v1`입니다. 에이전트는 서비스를 시작할 때 한 번 읽어 포털과 REST 호출의 `Authorization: Bearer <토큰>` 헤더에 붙입니다. 토큰 값은 어떤 로그에도 남기지 않습니다. 어느 경우에도 에이전트는 멈추지 않고 연결을 시도합니다.
+토큰은 포털이 이 에이전트를 믿을지 정하는 비밀입니다. 파일은 `C:\ProgramData\PurpleXAgent\.portal-token`이고 설치 프로그램의 `setup` 명령이 `PORTAL_TOKEN` 속성으로 받은 값으로 만듭니다. 내용 전체가 DPAPI(이 컴퓨터에서만 풀 수 있는 Windows 암호화)로 암호화한 바이트이고, 보조 엔트로피는 글자 `Purplex.Agent.PortalToken.v1`입니다. 에이전트는 서비스를 시작할 때 한 번 읽어 포털과 REST 호출의 `Authorization: Bearer <토큰>` 헤더에 붙입니다. 토큰 값은 어떤 로그에도 남기지 않습니다. 어느 경우에도 에이전트는 멈추지 않고 연결을 시도합니다.
 
 | 파일 상태 | 인증 헤더 | 로그 |
 | --- | --- | --- |
@@ -701,7 +705,32 @@ C7·C8의 상세는 줄바꿈과 제어 문자를 공백으로 바꾸고 앞에�
 - 한 줄: `<보낸 시각(UTC)>` 탭 `<message_id>` 탭 `<event_type>` 탭 `<노드 주소>`. 예: `2026-11-30T01:02:03.456Z	3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90	LDAP_SEARCH_CALL	https://10.0.80.11:3030`. `raw` 모드라 message_id가 없으면 `-`입니다.
 - 사용자, DN, 검색 조건 같은 이벤트 내용은 넣지 않습니다. message_id로 Collector 쪽 기록과 맞춰 봅니다.
 - 기록은 보내기를 기다리게 하지 않고, 기록에 실패해도 전송 결과는 바뀌지 않습니다(경고 L412).
-- **켜 둔 채 오래 두면 디스크를 씁니다.** DC의 이벤트 수만큼 줄이 쌓이고, 이 파일을 정리하거나 압축하는 기능은 Phase 7에서 만듭니다. 그 전에는 필요한 기간에만 켜고, 다 쓰면 끄고 파일을 지웁니다.
+- **켜 둔 채 오래 두면 디스크를 씁니다.** DC의 이벤트 수만큼 줄이 쌓입니다. 이 파일은 로그 정리 작업이 같은 규칙으로 압축하고 지웁니다(아래 "로그 보관과 정리"). 기록을 꺼도 남은 파일은 정리합니다. 전송 증거를 더 오래 두려면 `LogRetentionDays`를 늘리거나 파일을 다른 곳에 옮겨 두세요.
+
+### 로그 보관과 정리
+
+에이전트는 오래된 로그를 스스로 압축하고 지웁니다. 로그가 디스크를 채워 DC가 느려지는 일을 막으려는 것입니다. 이 일은 서비스 모드 호스트(Windows 서비스로 실행되고 안전 잠금이 보호를 허락한 호스트)에서만 합니다.
+
+- 대상: 주 로그 폴더의 `agent-YYYYMMDD.log`(같은 날짜 파일을 못 열었을 때 생기는 `agent-YYYYMMDD_001.log` 포함)와 `sent-logs` 폴더의 `ldap-sent-YYYYMMDD.log`·`rpc-sent-YYYYMMDD.log`, 그리고 이 이름 뒤에 `.gz`가 붙은 파일입니다. 그 밖의 파일(`ldap-hook.log` 등)은 건드리지 않습니다.
+- 나이: 파일 이름의 날짜로 셉니다(오늘 날짜 − 파일 날짜). 나이가 설정 값보다 **클 때** 처리합니다. 예: `LogRetentionDays=30`이면 나이 30인 파일은 남고 31부터 지웁니다. 파일을 마지막으로 고친 시각은 보지 않습니다.
+- 오늘 날짜 파일은 어떤 경우에도 압축하거나 지우지 않습니다. 지금 쓰고 있는 파일이기 때문입니다.
+- 압축: `X.gz.tmp`에 쓴 뒤 `X.gz`로 이름을 바꾸고, 그 **뒤에만** 원본을 지웁니다. 도중에 실패하면 원본은 그대로 남습니다.
+- 적극 정리: 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상이면 나이 1 이상 파일을 모두 압축하고, 그래도 기준 이상이면 오래된 것부터 하나씩 지우며 사용률을 다시 확인합니다. 기준 아래가 되면 멈춥니다. **지우는 파일 수에 하한이 없습니다(오늘 파일만 남음).** 전송 증거인 `sent-logs`도 지워질 수 있습니다.
+- 주기: 서비스가 시작하고 60초 뒤 첫 회차, 그 뒤 앞 회차가 끝난 때부터 한 시간마다 돕니다. 주기 설정 키는 없습니다.
+- 지운 로그는 복구할 수 없습니다.
+- 정리가 실패해도 보호와 이벤트 처리는 멈추지 않고, 상태 사유도 켜지지 않습니다. 결과는 아래 로그로만 봅니다. 로그에는 파일 이름·수·바이트·사용률·예외 형식 이름만 남고 파일 내용은 넣지 않습니다.
+
+| ID | 수준 | 문구 |
+| --- | --- | --- |
+| L601 | 정보 | `로그 정리를 마쳤습니다 (압축 <n>개, 삭제 <m>개, 건너뜀 <s>개, 실패 <f>개, 줄어든 바이트 <b>)` |
+| L602 | 경고 | `로그 파일을 압축하지 못했습니다: <파일 이름> (<예외 형식 이름>)` |
+| L603 | 경고 | `로그 파일을 지우지 못했습니다: <파일 이름> (<예외 형식 이름>)` |
+| L604 | 경고 | `로그 드라이브 사용률이 기준 이상이라 오래된 로그부터 압축하고 지웁니다 (<드라이브>, 사용률 <u>%, 기준 <t>%)` |
+| L605 | 경고 | `로그를 정리했지만 로그 드라이브 사용률이 아직 기준 이상입니다 (<드라이브>, 사용률 <u>%, 기준 <t>%)` |
+| L606 | 정보 | `로그 드라이브 사용률이 기준 아래로 내려갔습니다 (<드라이브>, 사용률 <u>%, 기준 <t>%)` |
+| L607 | 경고 | `로그 드라이브 사용률을 구하지 못해 적극 정리를 하지 않습니다 (<드라이브>): <예외 형식 이름>` |
+| L608 | 오류 | `로그 정리 중 오류가 났습니다: <예외 형식 이름>` |
+| L609 | 경고 | `로그 폴더를 읽지 못했습니다: <폴더> (<예외 형식 이름>)` |
 
 ### 서비스가 멈출 때 (Collector)
 
@@ -1111,3 +1140,78 @@ intervalSec: 30
 `RpcInjectionProbeIntervalSec`이 0 이하이면 정기 조사만 꺼집니다. 전체 조회와 WMI 생성 알림은 동작합니다. WMI 구독 실패는 10초마다 재시도하지만, 정기 조사를 꺼 두면 알림 공백이나 늦은 RPC 시작으로 일부 대상을 놓칠 수 있습니다. RPC 전용 모드도 공용 LSASS 크래시 표시를 사용하므로 표시를 지우기 전에는 LDAP과 RPC 양쪽의 장애 원인을 확인합니다.
 
 자세한 대상·통로 준비·공용 표시·중지 규칙은 `docs/dev/rpc-injection.md`를 따릅니다. 이 변경은 DLL의 기존 첫 문서 전 허용·기록 동작을 바꾸지 않습니다.
+
+## 설치 때 하는 일 (Phase 8, INS-002)
+
+MSI(Windows 설치 파일)는 파일을 복사한 뒤 `purplex-agent.exe setup`을 한 번 실행합니다. 이 명령이 설치 옵션을 검사하고, 설정 파일·토큰 파일·빈 규칙 파일·폴더 권한을 준비합니다. 그 뒤 MSI가 서비스 `PurplexAgent`를 등록하고 시작합니다. 설치 옵션이 틀리면 서비스가 잘못된 설정으로 등록되지 않도록 설치가 실패하고 되돌려집니다.
+
+이 MSI는 아직 **테스트 VM 전용**입니다. 제거할 때 LDAP DLL을 LSASS에서 빼지 않고 데이터 폴더도 남기기 때문입니다(INS-003에서 고칩니다).
+
+### 설치 속성
+
+설치 옵션은 MSI 속성(이름=값)으로 줍니다. 이름은 모두 대문자입니다.
+
+| 속성 | 기본값 | 허용하는 값 | 설정 키 |
+| --- | --- | --- | --- |
+| `SERVER_PORTAL_URL` | 없음 | `http://` 또는 `https://`로 시작하고 사용자 정보·쿼리·조각이 없는 절대 주소 | `ServerPortalUrl` |
+| `PROTECTION_MODE` | 없음 | `Ldap`, `Rpc`, `Both` | `ProtectionMode` |
+| `AGENT_PROFILE` | `Production` | `Local`, `Dev`, `Production` (빈 값은 거부) | 서비스 환경 값 `PURPLEX_PROFILE` |
+| `AGENT_ID` | 없음 | `auto` 또는 비어 있지 않은 이름 | `AgentId` |
+| `USE_TLS` | 없음 | `1`, `0`, `true`, `false` | `PortalTls` |
+| `GRPC_TLS` | 없음 | `1`, `0`, `true`, `false` | `GrpcTls` |
+| `TLS_CERT_DIR` | `<ProgramData>\certs` | 드라이브부터 쓴 절대 경로 | `GrpcTlsCertPath`·`GrpcTlsKeyPath`·`GrpcTlsCaCertPath` |
+| `RUN_OFFSET_EXTRACTION` | `0` | `0`, `1` | 없음(설치 기록에만 남김) |
+| `PORTAL_TOKEN` | 없음 | 공백·제어 문자가 없는 글자(숨김 속성) | 토큰 파일 `.portal-token` |
+
+- 기본값이 "없음"인 속성을 주지 않으면 설정 덮어쓰기 파일에 그 키가 들어가지 않고, 에이전트가 자기 기본값을 씁니다.
+- 화면 없는 설치 예: `msiexec /i PurplexAgent-2.0.0.msi /qn SERVER_PORTAL_URL=https://portal.example:8443 PROTECTION_MODE=Ldap AGENT_ID=dc01 AGENT_PROFILE=Dev PORTAL_TOKEN=<토큰>`
+- **끝 역슬래시와 큰따옴표 주의**: 값이 `\`로 끝나거나(`TLS_CERT_DIR=D:\certs\`) 값에 `"`가 있으면 Windows가 인수를 잘못 나눠 설치가 실패합니다. `D:\certs`처럼 끝 역슬래시 없이 주세요. 이때 `setup`은 `사용 오류: <n>번째 인수의 형식이 올바르지 않습니다`를 표준 오류에 쓰고 종료 코드 2로 끝납니다. 오류 줄에는 값(토큰이 섞여 있을 수 있음)을 싣지 않고 몇 번째 인수인지만 적습니다.
+- 토큰은 설치 명령줄에 들어갑니다. MSI의 자세한 기록(`/l*v`)에는 별표로 가려지지만, 명령이 실행되는 짧은 동안 같은 컴퓨터의 관리자에게는 보일 수 있습니다.
+
+### 업그레이드와 재설치의 한계
+
+**업그레이드·재설치 때는 설치 속성을 다시 줘야 합니다. 이전 값을 기억하는 기능은 다음 조각(INS-003)에서 만듭니다.** 속성을 다시 주지 않으면 설정 덮어쓰기 파일에서 그 키가 빠져 기본값으로 돌아갑니다. 예를 들어 `SERVER_PORTAL_URL`을 다시 주지 않으면 포털 연결이 끊기고, `PROTECTION_MODE`는 `Both`가 됩니다. `PORTAL_TOKEN`만은 다시 주지 않으면 기존 토큰 파일이 그대로 남습니다. 운영자의 규칙 파일과 인증서도 그대로 남습니다.
+
+### `setup` 명령
+
+`purplex-agent setup <이름>=<값> ...`은 설치 프로그램이 부르는 명령이라 도움말(`--help`)에 나오지 않습니다. 속성 9개의 이름이 각각 한 번씩 있어야 합니다(순서는 상관없음). 하는 일은 순서대로 아래와 같습니다.
+
+| 순서 | 단계 | 하는 일 |
+| --- | --- | --- |
+| 1 | 데이터 폴더 | `C:\ProgramData\PurpleXAgent`를 만들고 `SYSTEM`·`Administrators`만 쓸 수 있게 권한을 맞춥니다. 연결 지점이거나 소유자가 낯설면 실패합니다 |
+| - | 속성 검증 | 9개 값을 모두 검사합니다. 틀리면 아래 단계를 하지 않습니다 |
+| 2 | 설정 덮어쓰기 파일 | 설치 폴더의 `appsettings.override.json`을 새로 씁니다 |
+| 3 | 포털 토큰 | `PORTAL_TOKEN`이 있으면 DPAPI로 암호화해 `.portal-token`(숨김, 관리자 전용)에 씁니다. 없으면 기존 파일을 그대로 둡니다 |
+| 4 | 빈 규칙 파일 | `rules\ldap-rules.json`·`rules\rpc-rules.json`이 없을 때만 규칙 0개짜리로 만듭니다 |
+| 5 | 인증서 폴더 | `TLS_CERT_DIR`이 비어 있으면 `certs\`를 만듭니다. 인증서 파일은 설치하지도 덮어쓰지도 않습니다 |
+| 6 | 심볼 캐시 폴더 | `C:\Symbols`를 만들고 관리자 전용 권한을 맞춥니다. 실패해도 경고만 남기고 계속합니다 |
+| 7 | 함수 주소 계산 | `RUN_OFFSET_EXTRACTION=1`일 때만 합니다(120초 상한). 실패해도 설치는 계속됩니다 |
+
+종료 코드는 아래와 같습니다. 0이 아니면 MSI는 오류 1603으로 끝나고 파일 복사와 서비스 등록을 되돌립니다. 다만 `setup`이 데이터 폴더에 쓴 것은 되돌아가지 않습니다.
+
+| 종료 코드 | 뜻 |
+| --- | --- |
+| 0 | 성공(경고가 있을 수 있음) |
+| 1 | 속성 검증 실패. 설정·토큰·규칙·인증서·심볼 캐시를 건드리지 않음 |
+| 2 | 사용 오류(인수 모양이 틀림). 아무것도 만들지 않음 |
+| 3 | 필수 단계(1~5단계) 실패. 그 뒤 단계는 하지 않음 |
+
+### 설치 기록
+
+`setup`은 실행할 때마다 `C:\ProgramData\PurpleXAgent\install-setup.log`를 새로 씁니다(한 줄에 한 항목). 단계마다 `완료: <단계>`, `경고: <단계> (<이유>)`, `실패: <단계> (<이유>)` 줄이 있고 마지막 줄은 늘 `종료 코드 <n>`입니다. MSI는 `setup`의 출력을 버리므로 설치가 실패하면 이 파일을 읽으세요. 토큰 값은 이 파일에도 없습니다. 사용 오류(종료 코드 2)는 기록 파일을 만들지 않습니다.
+
+### 서비스 등록값
+
+| 항목 | 값 |
+| --- | --- |
+| 서비스 이름 | `PurplexAgent`(표시 이름 `Purplex Agent`) |
+| 시작 | 자동, 지연 시작 |
+| 계정 | `LocalSystem` |
+| 실패했을 때 | 5초 뒤 다시 시작(1·2·3차 모두), 실패 횟수는 하루(86,400초) 뒤 초기화 |
+| 프로필 | 서비스 키의 `Environment` 값 `PURPLEX_PROFILE=<AGENT_PROFILE>` |
+
+서비스가 시작하지 못해도 설치는 성공으로 끝납니다. 이때는 `purplex-agent status`로 확인하세요. 예시 규칙 19개는 `C:\ProgramData\PurpleXAgent\rules\samples\`에 들어가며 적용되지 않습니다.
+
+### 재부팅 억제
+
+MSI는 `MSIRESTARTMANAGERCONTROL=Disable`과 `REBOOT=ReallySuppress`를 두어, 설치가 다른 프로그램을 멈추거나 DC를 재부팅하지 않게 합니다. 쓰고 있어서 바꾸지 못한 파일(예: LSASS 안의 `purplex-ldap.dll`)은 다음 부팅 때 바뀌도록 예약되고, 설치는 종료 코드 3010("성공, 재부팅 필요")으로 끝납니다. 3010은 성공입니다.

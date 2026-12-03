@@ -95,7 +95,7 @@
   - 제거 시점은 설치 시작 전입니다. 그래서 `Schedule`을 적지 않습니다.
   - 예: 설치된 `2.0.0`에 `2.0.1`이나 다시 빌드한 `2.0.0`을 설치하면 교체됩니다. 설치된 `2.0.1`에 `2.0.0`을 설치하면 거부됩니다(S-34).
 - BR-22: `Property` 표에 `REBOOT=ReallySuppress`를 둡니다(FR-INSTALL-06).
-- BR-23: 패키지에는 서비스 설치·제어, Custom Action, 설치 화면, 레지스트리 값, ProgramData 폴더가 없습니다.
+- BR-23: 패키지에는 설치 화면이 없습니다. 서비스 설치·제어, Custom Action, 레지스트리 값, ProgramData 폴더는 INS-002(2026-12-03 승인)가 더합니다.
 - BR-24: cabinet(설치할 파일을 압축해 담는 `.cab` 파일)을 MSI 안에 넣어, 산출물은 MSI 파일 하나로 설치할 수 있습니다. `install/bin/Release/`에 `*.cab`이 없습니다.
 - BR-25: MSI에 들어가는 문자열(제품 이름, 제조사, BR-21 문구)은 ASCII입니다. 패키지의 언어·코드 페이지에 따라 표시가 달라지지 않게 하기 위해서입니다(확인 질문 Q4). `.wxs` 주석은 한국어로 씁니다. 주석은 MSI에 들어가지 않습니다.
 - BR-26: Windows Installer 검증(ICE, 패키지에 잘못된 곳이 없는지 보는 검사)을 끄지 않습니다. `SuppressValidation`을 두지 않고, `AllowSameVersionUpgrades`가 내는 ICE61 경고는 허용합니다(확인 질문 Q5).
@@ -201,6 +201,8 @@ dotnet build <WixProject> -c Release --no-incremental
 
 ### 4.4 설치 파일 (AGT-001 4.6절과 같음)
 
+설치 폴더에 들어가는 파일은 아래 11개 그대로입니다. 예시 규칙 19개는 INS-002 BR-46이 `<ProgramData>\rules\samples\`에 더합니다.
+
 `File/@Source`는 프로젝트 기준 `publish\<파일 이름>`입니다. `symsrv.dll`·`dbghelp.dll`과 Detours 고지는 LDAP-003에서 추가했습니다.
 
 ```text
@@ -218,6 +220,8 @@ THIRD-PARTY-NOTICES.txt
 ```
 
 ### 4.5 패키지 정의 허용 목록 (BR-26a)
+
+INS-002 4.4절이 이 허용 목록을 대체합니다(INS-002 승인 뒤의 기준은 그쪽 표입니다).
 
 `.wxs`에는 아래 표의 요소와 속성만 쓸 수 있습니다. "정해진 값" 칸이 비어 있으면 값을 따로 정하지 않은 것입니다.
 
@@ -281,7 +285,7 @@ THIRD-PARTY-NOTICES.txt
 - AC-10: 성공의 끝 줄은 `빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)`입니다 → S-16, S-29
 - AC-11: 프로젝트와 패키지 값이 BR-16~BR-18·BR-21·BR-22·BR-24·BR-26, 4.3절과 같습니다 → S-17, S-18, S-19, S-29, S-30
 - AC-12: 설치 파일 11개가 명시 목록이고 5단계가 모으는 목록과 같으며, 하나라도 없으면 빌드가 실패합니다 → S-20, S-21, S-30, S-32
-- AC-13: 패키지에 서비스·Custom Action·확장이 없습니다 → S-22, S-30
+- AC-13: 패키지에 확장이 없습니다(서비스·Custom Action은 INS-002가 더함) → S-22, S-30
 - AC-14: 금지어가 든 `.wxs`·`.wxl`·`.wxi`·`.wixproj`·`build-msi.cmd`·`version.props`가 게이트 `cleanroom`에 걸리고, 대상 밖 파일은 전과 같습니다 → S-23, S-24, S-25, S-28
 - AC-15: 새 파일 종류가 `Test-InstallBuild.ps1`과 clean-room에 연결되고 산출물은 제외됩니다 → S-26, S-27
 - AC-16: 테스트 VM에 설치하면 파일 11개가 복사되고 서비스·주입·재부팅이 없습니다 → S-33
@@ -407,3 +411,4 @@ BR-41~BR-44, S-34, S-35, AGT-001 4.6절은 바뀌지 않습니다. AGT-001 9장 
 | 2026-11-05 | 태그 이름만 바꿈: `@functional`을 `@feature`로 바꿨습니다(1줄). 시나리오 문장, 테스트, 동작은 그대로입니다 | HAR-002 BR-56: `@functional`이 새 등급 이름이 되어 지금 태그의 이름을 바꿈 |
 | 2026-11-09 | LDAP-003에 따라 SDK x64 symsrv.dll과 Detours 라이선스 고지를 포함. 설치 파일·컴포넌트 수를 10개로 변경 | 승인된 Phase 2c 구현과 배포 의존성 반영 |
 | 2026-11-10 | SDK dbghelp.dll을 추가해 설치 파일과 컴포넌트를 11개로 변경 | LDAP-003의 사용자 승인. 실행 파일 6개·설정 4개·고지 1개 |
+| 2026-12-03 | INS-002 승인에 따라 서비스·Custom Action·예시 규칙 추가를 반영: BR-23, 4.4·4.5절, AC-13, 시나리오 S-20·21·22·30·33·36의 기대값 변경 | INS-002 10장 |

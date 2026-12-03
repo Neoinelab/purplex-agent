@@ -37,6 +37,8 @@ public static class SettingKeys
     public const string ReconnectInitialDelaySec = "ReconnectInitialDelaySec";
     public const string ReconnectMaxDelaySec = "ReconnectMaxDelaySec";
     public const string LogDiskThresholdPercent = "LogDiskThresholdPercent";
+    public const string LogRetentionDays = "LogRetentionDays";
+    public const string LogCompressAfterDays = "LogCompressAfterDays";
     public const string LdapCollectorUrls = "LdapCollectorUrls";
     public const string RpcCollectorUrls = "RpcCollectorUrls";
     public const string ClusterDiscoveryIntervalSec = "ClusterDiscoveryIntervalSec";
@@ -99,6 +101,8 @@ public static class SettingKeys
         ReconnectInitialDelaySec,
         ReconnectMaxDelaySec,
         LogDiskThresholdPercent,
+        LogRetentionDays,
+        LogCompressAfterDays,
         ClusterDiscoveryIntervalSec,
         TopologyRefreshIntervalSec,
         GrpcOutputMode,

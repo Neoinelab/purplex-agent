@@ -288,5 +288,10 @@ foreach ($file in 'install/publish/x.wxs', 'install/bin/Release/x.wixproj', 'ins
 	Assert-True (Test-NoTargets (Targets $file)) "S-27 $file 은 실행할 대상 없음"
 }
 
+# ---- INS-002 예시 규칙 원본 매핑 ----
+# Scenario: INS-002/S-35 예시 규칙 원본 폴더가 바뀌면 설치 빌드 테스트가 돈다
+$sample = Targets 'contracts/rules/appendix-b/b1-1.json'
+Assert-True (@($sample.ScriptChecks) -contains 'tools/tests/Test-InstallBuild.ps1') 'S-35 예시 규칙 파일은 설치 빌드 테스트에 연결'
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))
