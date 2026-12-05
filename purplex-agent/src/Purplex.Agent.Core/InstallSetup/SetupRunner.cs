@@ -3,8 +3,7 @@ using System.Text;
 namespace Purplex.Agent.Core.InstallSetup;
 
 /// <summary>
-/// setup 명령의 단계 실행과 기록(BR-41~BR-45). 판정은 계획기와 단계 클래스가 하고 여기서는 순서와 종료 코드만 정한다.
-/// 협력자는 포트 4개와 시계(120초 상한용)다.
+/// setup 명령의 단계 실행과 기록(INS-002 BR-41~BR-45, INS-003 BR-48). 판정은 계획기와 단계 클래스가 하고 여기서는 순서와 종료 코드만 정한다.
 /// </summary>
 public sealed class SetupRunner
 {
@@ -16,6 +15,7 @@ public sealed class SetupRunner
     private readonly SetupFolderSteps _folders;
     private readonly SetupFileSteps _fileSteps;
     private readonly SetupOffsetsStep _offsets;
+    private readonly SetupRegistrySteps _registry;
 
     public SetupRunner(SetupPaths paths, SetupPorts ports, TimeProvider timeProvider)
     {
@@ -24,14 +24,15 @@ public sealed class SetupRunner
         _folders = new SetupFolderSteps(paths, ports.Security);
         _fileSteps = new SetupFileSteps(paths, ports.Files, new PortalTokenFileWriter(ports.Protector, ports.Files));
         _offsets = new SetupOffsetsStep(ports.Offsets, timeProvider);
+        _registry = new SetupRegistrySteps(ports.Settings, ports.ServiceEnvironment);
     }
 
     public async Task<SetupOutcome> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
-        var plan = SetupPlanner.Plan(arguments, _paths);
-        if (plan.ExitCode == SetupPlan.UsageErrorCode)
+        // 사용 오류는 아무것도 건드리기 전에 가린다. 값 검증은 데이터 폴더를 확인하고 기억한 값을 읽은 뒤에 한다.
+        if (SetupArguments.Split(arguments).UsageLine is { } usage)
         {
-            return SetupOutcome.UsageError(plan.ErrorLines);
+            return SetupOutcome.UsageError([usage]);
         }
 
         var lines = new List<string>();
@@ -42,6 +43,9 @@ public sealed class SetupRunner
             return Finish(lines, StepFailureCode, writeLog: false);
         }
 
+        var previous = _registry.ReadPrevious();
+        var plan = SetupPlanner.Plan(arguments, _paths, previous.Values);
+        lines.AddRange(previous.Warning?.Lines ?? plan.PreviousInputLines);
         if (plan.Options is not { } options)
         {
             lines.AddRange(plan.ErrorLines);
@@ -51,6 +55,7 @@ public sealed class SetupRunner
         var code = RunRequiredSteps(plan, options, lines);
         if (code == 0)
         {
+            lines.AddRange(_registry.SaveInputs(plan.InputStorage).Lines);
             lines.AddRange(_folders.SymbolCache().Lines);
             if (options.RunOffsetExtraction)
             {
@@ -70,6 +75,7 @@ public sealed class SetupRunner
             () => _fileSteps.Token(options),
             _fileSteps.RuleFiles,
             () => _fileSteps.CertificateFolder(plan),
+            () => _registry.ServiceEnvironment(options),
         ];
         foreach (var step in steps)
         {

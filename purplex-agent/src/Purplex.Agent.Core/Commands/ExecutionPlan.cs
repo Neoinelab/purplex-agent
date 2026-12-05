@@ -17,6 +17,9 @@ public sealed record ExecutionPlan
     /// <summary>setup 명령의 이름=값 인수. 명령 이름 자신은 뺀다. 다른 명령에서는 비어 있다.</summary>
     public IReadOnlyList<string> SetupArguments { get; init; } = Array.Empty<string>();
 
+    /// <summary>uninstall 명령 뒤의 인수. 다른 명령에서는 비어 있다.</summary>
+    public IReadOnlyList<string> UninstallArguments { get; init; } = Array.Empty<string>();
+
     public static ExecutionPlan Host(IReadOnlyList<string> settingsArguments) =>
         new() { Kind = ExecutionKind.Host, SettingsArguments = settingsArguments };
 
@@ -38,6 +41,9 @@ public sealed record ExecutionPlan
 
     public static ExecutionPlan Setup(IReadOnlyList<string> arguments) =>
         new() { Kind = ExecutionKind.Setup, SetupArguments = arguments };
+
+    public static ExecutionPlan Uninstall(IReadOnlyList<string> arguments) =>
+        new() { Kind = ExecutionKind.Uninstall, UninstallArguments = arguments };
 
     public static ExecutionPlan UsageError() => new() { Kind = ExecutionKind.UsageError };
 

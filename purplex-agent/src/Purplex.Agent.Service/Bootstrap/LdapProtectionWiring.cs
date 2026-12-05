@@ -22,7 +22,7 @@ namespace Purplex.Agent.Service.Bootstrap;
 public static class LdapProtectionWiring
 {
     private const string MarkerFileName = "ldap-start-marker.json";
-    private const string TargetFileName = "lsass.exe";
+    internal const string TargetFileName = "lsass.exe";
 
     public static string CriticalImagePath => Path.Combine(Environment.SystemDirectory, TargetFileName);
 

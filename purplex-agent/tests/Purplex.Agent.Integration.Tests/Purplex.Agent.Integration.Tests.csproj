@@ -37,6 +37,9 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\HealthSamples.cs" Link="Linked\HealthSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\InstallSetupFakes.cs" Link="Linked\InstallSetupFakes.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Support\SetupSamples.cs" Link="Linked\SetupSamples.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\UninstallFakes.cs" Link="Linked\UninstallFakes.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ManualTimeProvider.cs" Link="Linked\ManualTimeProvider.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\UninstallRig.cs" Link="Linked\UninstallRig.cs" />
   </ItemGroup>
 
   <!-- COLL-001: 루프백 모의 Collector(BR-80). 같은 proto에서 서버 코드를 만듭니다. 메시지 형식이 Communication이 만든 공개 형식과 이름이 같아서,

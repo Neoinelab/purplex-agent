@@ -27,7 +27,7 @@
 
 - **기본 속성 묶음**: 9개 이름을 모두 담은 인수 목록입니다. 값은 `SERVER_PORTAL_URL=`, `PROTECTION_MODE=`, `AGENT_PROFILE=Production`, `AGENT_ID=`, `USE_TLS=`, `GRPC_TLS=`, `TLS_CERT_DIR=`, `RUN_OFFSET_EXTRACTION=0`, `PORTAL_TOKEN=`입니다. 시나리오는 이 묶음에서 바꾸는 값만 적습니다.
 - **가짜 경로**: 데이터 폴더(`<ProgramData>`), 설치 폴더, 심볼 캐시 폴더(`C:\Symbols` 자리)를 각각 임시 폴더로 바꿉니다. 아래 `<데이터>`·`<설치>`는 그 임시 폴더입니다.
-- **가짜 OS 경계**: DPAPI 암호화는 받은 바이트·엔트로피·범위를 기록하고 정해진 바이트를 돌려줍니다. 권한 걸기는 요청(경로, 보호 여부, 계정 목록, 상속, 소유자)을 기록만 합니다. 폴더 상태(없음, 보통 폴더, 파일, 연결 지점, 소유자)와 실패는 시나리오가 정합니다.
+- **가짜 OS 경계**: DPAPI 암호화는 받은 바이트·엔트로피·범위를 기록하고 정해진 바이트를 돌려줍니다. 권한 걸기는 요청(경로, 보호 여부, 계정 목록, 상속, 소유자)을 기록만 합니다. 폴더 상태(없음, 보통 폴더, 파일, 연결 지점, 소유자)와 실패는 시나리오가 정합니다. 설치 입력값 레지스트리와 서비스 환경 값 쓰기도 가짜입니다(INS-003 승인으로 더함). 따로 적지 않으면 레지스트리는 비어 있고 쓰기는 성공합니다.
 - **토큰 T**: `tok-INS002-abc`입니다. 출력 검사는 이 글자가 어디에도 없는지 봅니다.
 - **패키지 정의 읽기**: INS-001과 같이 `install/PurplexAgent.wxs`를 XML로 읽고 이름공간을 뺀 이름으로 요소를 찾습니다. WiX를 실행하지 않습니다.
 - **5단계 대체**: INS-001 S-09~S-16처럼 `install/build.ps1`을 점(.)으로 불러오고, `Get-BuildPaths`가 임시 폴더의 가짜 `contracts/rules/appendix-b`와 `install/publish`를 돌려주게 합니다.
@@ -45,7 +45,7 @@ Feature: setup은 설치 옵션을 에이전트 설정과 같은 기준으로 �
     Given 기본 속성 묶음에서 SERVER_PORTAL_URL=https://portal.example:8443, PROTECTION_MODE=Rpc, AGENT_ID=dc01, USE_TLS=1, GRPC_TLS=false, TLS_CERT_DIR=D:\certs, RUN_OFFSET_EXTRACTION=1, PORTAL_TOKEN=tok-INS002-abc로 바꾼 인수
     When 인수를 해석하고 검증한다
     Then 오류 줄이 없다
-    And 쓰기 단계 계획이 BR-42 표의 2~7단계를 차례로 담는다
+    And 쓰기 단계 계획이 BR-42 표의 2~9단계를 차례로 담는다
 
   # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (순수 로직)
   @INS-002/S-02 @unit @csharp
@@ -59,7 +59,6 @@ Feature: setup은 설치 옵션을 에이전트 설정과 같은 기준으로 �
       | SERVER_PORTAL_URL     | ftp://portal       | http:// 또는 https://로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL |
       | SERVER_PORTAL_URL     | https://u:p@portal | http:// 또는 https://로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL |
       | PROTECTION_MODE       | ldpa               | Ldap, Rpc, Both                                                         |
-      | AGENT_PROFILE         | (빈 글자)          | Local, Dev, Production                                                  |
       | AGENT_PROFILE         | Test               | Local, Dev, Production                                                  |
       | AGENT_ID              | (공백 세 칸)       | auto 또는 비어 있지 않은 이름                                           |
       | USE_TLS               | yes                | 1, 0, true, false                                                       |
@@ -191,11 +190,11 @@ Feature: setup은 단계를 정해진 순서로 실행하고 결과를 한 줄�
     And 기록에 "실패: <step> (<reason>)" 줄이 있다
     And 마지막 줄은 "종료 코드 3"이다
     Examples:
-      | step               | ran                                                                     | reason      |
-      | 설정 덮어쓰기 파일 | 데이터 폴더, 설정 덮어쓰기 파일                                         | 디스크 오류 |
-      | 포털 토큰          | 데이터 폴더, 설정 덮어쓰기 파일, 포털 토큰                              | IOException |
-      | 빈 규칙 파일       | 데이터 폴더, 설정 덮어쓰기 파일, 포털 토큰, 빈 규칙 파일                | 디스크 오류 |
-      | 인증서 폴더        | 데이터 폴더, 설정 덮어쓰기 파일, 포털 토큰, 빈 규칙 파일, 인증서 폴더   | 디스크 오류 |
+      | step               | ran                                                                                | reason      |
+      | 설정 덮어쓰기 파일 | 데이터 폴더, 이전 입력값, 설정 덮어쓰기 파일                                       | 디스크 오류 |
+      | 포털 토큰          | 데이터 폴더, 이전 입력값, 설정 덮어쓰기 파일, 포털 토큰                            | IOException |
+      | 빈 규칙 파일       | 데이터 폴더, 이전 입력값, 설정 덮어쓰기 파일, 포털 토큰, 빈 규칙 파일              | 디스크 오류 |
+      | 인증서 폴더        | 데이터 폴더, 이전 입력값, 설정 덮어쓰기 파일, 포털 토큰, 빈 규칙 파일, 인증서 폴더 | 디스크 오류 |
 
   # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (폴더 상태 가짜)
   @INS-002/S-12 @unit @csharp
@@ -251,7 +250,7 @@ Feature: setup은 단계를 정해진 순서로 실행하고 결과를 한 줄�
     Given 기본 속성 묶음에서 PORTAL_TOKEN=tok-INS002-abc로 바꾼 인수
     And 규칙 파일 둘이 없는 데이터 폴더
     When setup을 실행한다
-    Then 기록 줄은 차례로 "완료: 데이터 폴더", "완료: 설정 덮어쓰기 파일", "완료: 포털 토큰", "완료: 빈 규칙 파일 (만든 파일 2개)", "완료: 인증서 폴더", "완료: 심볼 캐시 폴더", "종료 코드 0"이다
+    Then 기록 줄은 차례로 "완료: 데이터 폴더", "완료: 이전 입력값 (가져온 값 0개)", "완료: 설정 덮어쓰기 파일", "완료: 포털 토큰", "완료: 빈 규칙 파일 (만든 파일 2개)", "완료: 인증서 폴더", "완료: 서비스 환경 값", "완료: 설치 입력값 저장", "완료: 심볼 캐시 폴더", "종료 코드 0"이다
     And 표준 출력의 줄도 같다
 
   # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (단계 실행 가짜)
@@ -323,7 +322,7 @@ Feature: 설치 프로그램은 setup 한 번으로 서비스가 처음 시작�
     Then 종료 코드는 1이다
     And <설치>에 appsettings.override.json이 없다
     And <데이터> 안에 있는 것은 install-setup.log 하나뿐이다
-    And 기록 줄은 차례로 "완료: 데이터 폴더", "설정 오류: PROTECTION_MODE 값 'ldpa'이(가) 올바르지 않습니다 (허용: Ldap, Rpc, Both)", "종료 코드 1"이다
+    And 기록 줄은 차례로 "완료: 데이터 폴더", "완료: 이전 입력값 (가져온 값 0개)", "설정 오류: PROTECTION_MODE 값 'ldpa'이(가) 올바르지 않습니다 (허용: Ldap, Rpc, Both)", "종료 코드 1"이다
     And 심볼 캐시 자리에 권한 요청이 없다
 
   # 위치: purplex-agent/tests/Purplex.Agent.Service.Tests/Features/InstallSetupFeature.cs (명령줄 해석과 도움말, 임시 폴더)
@@ -398,19 +397,19 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   Scenario: 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
     Given install/PurplexAgent.wxs
     When Property 요소를 모두 읽는다
-    Then Property는 11개이고 Id는 BR-1의 9개, REBOOT, MSIRESTARTMANAGERCONTROL이다
-    And BR-1의 9개는 모두 Secure="yes"다
-    And Value가 있는 것은 AGENT_PROFILE=Production, RUN_OFFSET_EXTRACTION=0, REBOOT=ReallySuppress, MSIRESTARTMANAGERCONTROL=Disable 넷뿐이다
+    Then Property는 12개이고 Id는 BR-1의 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL이다
+    And BR-1의 9개와 KEEP_DATA는 모두 Secure="yes"다
+    And Value가 있는 것은 RUN_OFFSET_EXTRACTION=0, REBOOT=ReallySuppress, MSIRESTARTMANAGERCONTROL=Disable 셋뿐이다
     And Hidden="yes"는 PORTAL_TOKEN 하나뿐이다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-002/S-28 @unit @powershell
-  Scenario: setup Custom Action은 정해진 속성과 명령줄로 파일 복사 뒤에 제거가 아닐 때만 돈다
+  Scenario: setup Custom Action은 정해진 속성과 명령줄로 서비스 등록 뒤에 제거가 아닐 때만 돈다
     Given install/PurplexAgent.wxs
     When CustomAction과 InstallExecuteSequence의 Custom을 읽는다
-    Then CustomAction은 하나이고 Id=RunAgentSetup, FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
+    Then CustomAction은 4개이고(제거용 셋은 INS-003 S-36), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
     And ExeCommand는 spec 4.3절의 글자와 같다
-    And Custom은 하나이고 Action=RunAgentSetup, After=InstallFiles, Condition은 NOT REMOVE~="ALL"이다
+    And Action=RunAgentSetup인 Custom은 하나이고 After=InstallServices, Condition은 NOT REMOVE~="ALL"이다
     And File Id=AgentExe의 Source는 publish\purplex-agent.exe다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
@@ -433,19 +432,19 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-002/S-31 @unit @powershell
-  Scenario: 서비스는 설치 때 기다리지 않고 시작하고, 설치·제거 때 멈추며, 제거 때 지워진다
+  Scenario: 서비스는 설치 때 기다리지 않고 시작하고, 설치·제거 때 멈추기를 기다리며, 제거 때 지워진다
     Given install/PurplexAgent.wxs
     When ServiceControl을 읽는다
-    Then ServiceControl은 하나이고 File Id=AgentExe와 같은 Component 안에 있다
-    And Id=AgentServiceControl, Name=PurplexAgent, Start=install, Stop=both, Remove=uninstall, Wait=no다
+    Then ServiceControl은 2개이고 둘 다 File Id=AgentExe와 같은 Component 안에 있다
+    And AgentServiceStart는 Name=PurplexAgent, Start=install, Wait=no이고 Stop·Remove가 없다
+    And AgentServiceStop은 Name=PurplexAgent, Stop=both, Remove=uninstall, Wait=yes이고 Start가 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-002/S-32 @unit @powershell
-  Scenario: 프로필은 서비스 환경 값으로만 넘어간다
+  Scenario: 패키지는 서비스 환경 값과 환경 변수를 만들지 않는다
     Given install/PurplexAgent.wxs
     When RegistryValue와 Environment 요소를 읽는다
-    Then RegistryValue는 하나이고 File Id=AgentExe와 같은 Component 안에 있다
-    And Root=HKLM, Key=SYSTEM\CurrentControlSet\Services\PurplexAgent, Name=Environment, Type=multiString, Value=PURPLEX_PROFILE=[AGENT_PROFILE]이다
+    Then RegistryValue 요소가 없다(서비스 환경 값은 setup이 씀, INS-003 BR-45)
     And Environment 요소가 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
@@ -470,9 +469,9 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   Scenario: 패키지 정의는 새 허용 목록 그대로이고 확장·재부팅 요소가 없으며 예시 원본이 저장소에 있다
     Given install/PurplexAgent.wxs와 저장소의 contracts/rules/appendix-b
     When 모든 요소와 속성을 읽는다
-    Then 요소와 속성은 INS-001 4.5절과 INS-002 4.4절을 합친 목록 밖의 것이 없다
-    And Property 11개, StandardDirectory 2개, Directory 4개, Component 30개, CustomAction 1개다
-    And ScheduleReboot, ForceReboot, Binary, UI, UIRef 요소와 WiX 밖 이름공간 선언이 없다
+    Then 요소와 속성은 INS-001 4.5절과 INS-002 4.4절(INS-003 4.4절의 변경을 반영)을 합친 목록 밖의 것이 없다
+    And Property 12개, StandardDirectory 2개, Directory 4개, Component 30개, CustomAction 4개다
+    And Binary, RegistryKey, RegistryValue, RegistrySearch, UI, UIRef, ScheduleReboot, ForceReboot 요소와 WiX 밖 이름공간 선언이 없다
     And RuleSamples의 19개 이름이 모두 저장소 contracts/rules/appendix-b에 있고, b1-10.json과 b4로 시작하는 이름이 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (5단계 대체)
@@ -512,13 +511,13 @@ Feature: 실제 WiX가 새 요소를 받아들이고 MSI 표에 정해진 값이
       | ServiceInstall 표                    | 1행. Name=PurplexAgent, DisplayName=Purplex Agent, StartType=2(자동), ServiceType=16(자기 프로세스), StartName=LocalSystem       |
       | MsiServiceConfig 표                  | PurplexAgent의 지연 자동 시작 설정 행이 있다                                                                                    |
       | MsiServiceConfigFailureActions 표    | PurplexAgent 행의 ResetPeriod=86400이고 재시작 동작 셋, 지연 5000 셋이다                                                         |
-      | ServiceControl 표                    | PurplexAgent 행이 설치 때 시작, 설치·제거 때 멈춤, 제거 때 지움이고 Wait=0이다                                                   |
+      | ServiceControl 표                    | 2행. AgentServiceStart는 Event=1·Wait=0, AgentServiceStop은 Event=162·Wait=1이다(INS-003 4.3절)                                 |
       | CustomAction 표                      | RunAgentSetup 행의 Type=11282, Source=AgentExe이고 Target이 "setup "으로 시작한다                                               |
-      | InstallExecuteSequence 표            | RunAgentSetup의 순서 번호가 InstallFiles보다 크고 InstallServices보다 작다                                                      |
-      | Property 표                          | AGENT_PROFILE=Production, RUN_OFFSET_EXTRACTION=0, MSIRESTARTMANAGERCONTROL=Disable, REBOOT=ReallySuppress                     |
+      | InstallExecuteSequence 표            | RunAgentSetup의 순서 번호가 InstallServices보다 크고 StartServices보다 작다                                                     |
+      | Property 표                          | AGENT_PROFILE 행이 없고 RUN_OFFSET_EXTRACTION=0, MSIRESTARTMANAGERCONTROL=Disable, REBOOT=ReallySuppress다                      |
       | Property 표의 SecureCustomProperties | BR-1의 9개 이름이 모두 있다                                                                                                     |
       | Property 표의 MsiHiddenProperties    | PORTAL_TOKEN이 있다                                                                                                             |
-      | Registry 표                          | 키 SYSTEM\CurrentControlSet\Services\PurplexAgent, 이름 Environment의 행이 있고 값에 PURPLEX_PROFILE=[AGENT_PROFILE]이 들어 있다 |
+      | Registry 표                          | 키 SYSTEM\CurrentControlSet\Services\PurplexAgent의 행이 없다                                                                   |
       | RemoveFile 표                        | FileName이 appsettings.override.json이고 InstallMode=2(제거 때)다                                                               |
 ```
 
@@ -587,7 +586,7 @@ Feature: 운영자는 화면 없는 설치 한 번으로 보호를 시작한다
     When 같은 MSI를 msiexec /fa PurplexAgent-<버전>.msi /qn으로 PORTAL_TOKEN 없이 다시 설치한다
     Then .portal-token의 해시가 같다
     And install-setup.log에 "경고: 포털 토큰 (속성이 비어 있어 기존 파일을 그대로 둡니다)"가 있다
-    And 다른 속성도 다시 주지 않았으므로 appsettings.override.json에는 그 속성의 키가 없고 설정이 기본값으로 돌아간다(INS-002의 한계, 이전 입력값 보존은 INS-003이 해결한다)
+    And 다른 속성도 다시 주지 않았지만 setup이 저장한 이전 입력값을 써서 appsettings.override.json의 ServerPortalUrl과 ProtectionMode가 S-39에서 준 값 그대로다(INS-003 BR-39)
 
   # 위치: docs/e2e-test-scenario.md (테스트 VM, 인터넷 차단, C:\Symbols 비어 있음)
   @INS-002/S-44 @manual @powershell
@@ -615,7 +614,7 @@ Feature: 운영자는 화면 없는 설치 한 번으로 보호를 시작한다
     And sc query PurplexAgent는 서비스가 없다고 답한다
     And 재부팅 뒤 C:\Program Files\PurpleXAgent가 없다
     And C:\ProgramData\PurpleXAgent\rules\samples\가 없다
-    And C:\ProgramData\PurpleXAgent\rules\ldap-rules.json과 .portal-token은 남아 있다(정리 정책은 INS-003)
+    And C:\ProgramData\PurpleXAgent\rules\ldap-rules.json과 .portal-token이 없다(KEEP_DATA 없이 제거하면 데이터를 지우고 토큰은 늘 지움, INS-003 BR-32·BR-33)
 ```
 
 ## 변경 이력
@@ -623,3 +622,4 @@ Feature: 운영자는 화면 없는 설치 한 번으로 보호를 시작한다
 | 날짜 | 변경 | 사유 |
 | --- | --- | --- |
 | 2026-12-03 | 초안 작성(46개: unit C# 16, feature 7, integration 3, unit PowerShell 10, manual 개발 PC 2, manual VM 8) | spec.md 초안과 같음 |
+| 2026-12-03 | INS-003 승인에 따른 변경(시나리오 ID와 수는 그대로): 공통 준비에 가짜 레지스트리·서비스 환경 값, S-01(2~9단계), S-02(`AGENT_PROFILE` 빈 값 행 삭제, 빈 값은 INS-003 S-05), S-11·S-15·S-21(`이전 입력값`·`서비스 환경 값`·`설치 입력값 저장` 단계), S-27(속성 12개), S-28(`After=InstallServices`, 제목), S-31(서비스 제어 둘, 제목), S-32(`RegistryValue` 없음, 제목), S-35(허용 목록·개수), S-38(MSI 표 값), S-43(이전 입력값이 이어짐), S-46(토큰·규칙이 지워짐) | INS-003 10절, spec.md BR-42 |

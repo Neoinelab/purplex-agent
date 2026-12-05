@@ -40,6 +40,7 @@ public sealed class AgentProgram
             ExecutionKind.Status => composition.Status.Run(),
             ExecutionKind.Offsets => composition.Offsets.Run(plan.SymbolSearchPath!),
             ExecutionKind.Setup => await RunSetupAsync(composition, plan, stopToken),
+            ExecutionKind.Uninstall => await RunUninstallAsync(composition, plan, stopToken),
             _ => composition.Commands.Run(plan),
         };
     }
@@ -47,16 +48,27 @@ public sealed class AgentProgram
     private async Task<int> RunSetupAsync(AgentComposition composition, ExecutionPlan plan, CancellationToken stopToken)
     {
         var outcome = await composition.Setup.RunAsync(plan.SetupArguments, stopToken);
-        foreach (var line in outcome.Lines)
+        Write(outcome.Lines, outcome.ErrorLines);
+        return outcome.ExitCode;
+    }
+
+    private async Task<int> RunUninstallAsync(AgentComposition composition, ExecutionPlan plan, CancellationToken stopToken)
+    {
+        var outcome = await composition.Uninstall.RunAsync(plan.UninstallArguments, stopToken);
+        Write(outcome.Lines, outcome.ErrorLines);
+        return outcome.ExitCode;
+    }
+
+    private void Write(IReadOnlyList<string> lines, IReadOnlyList<string> errorLines)
+    {
+        foreach (var line in lines)
         {
             _console.Output.WriteLine(line);
         }
 
-        foreach (var line in outcome.ErrorLines)
+        foreach (var line in errorLines)
         {
             _console.Error.WriteLine(line);
         }
-
-        return outcome.ExitCode;
     }
 }

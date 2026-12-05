@@ -14,6 +14,15 @@ public sealed record SetupPlan
 
     public SetupOptions? Options { get; init; }
 
+    /// <summary>설치 입력값 7개의 합친 값과 출처(INS-003 BR-39). 사용 오류면 비어 있다.</summary>
+    public IReadOnlyDictionary<string, SetupInput> Inputs { get; init; } = new Dictionary<string, SetupInput>();
+
+    /// <summary>이전 입력값 단계의 기록 줄(INS-003 BR-41·BR-42).</summary>
+    public IReadOnlyList<string> PreviousInputLines { get; init; } = [];
+
+    /// <summary>기억할 값의 변경(INS-003 BR-43). 검증에 실패하면 비어 있다.</summary>
+    public IReadOnlyList<StoredInputChange> InputStorage { get; init; } = [];
+
     /// <summary>TLS_CERT_DIR이 비었을 때만 만들 기본 인증서 폴더다. 운영자 폴더는 건드리지 않는다.</summary>
     public string? CertificateFolderToCreate { get; init; }
 

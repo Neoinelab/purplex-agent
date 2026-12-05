@@ -1,4 +1,4 @@
-﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
+﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36, INS-003 S-35~S-40). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
 # INS-001 사례는 실제 WiX·dotnet·빌드·msiexec를 실행하지 않는다. 7단계는 점(.)으로 불러온 함수를 같은 이름으로 다시 정의해 대체하고,
 # build-msi.cmd 사례만 임시 폴더의 가짜 저장소(또는 -DryRun)로 자식 프로세스를 돌린다. 없는 파일 때문에 중간에 죽지 않고 실패만 센다.
 # build.ps1 이 지켜야 할 모양(스펙 BR-39~BR-44):
@@ -339,7 +339,7 @@ try
 	$foreignNamespaces = @(if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') })
 	Assert-True ($null -ne $pkg -and $foreignNamespaces.Count -eq 0) 'S-22 루트에 WiX 밖 이름공간 선언이 없음'
 
-	# 허용 목록(INS-001 4.5절 + INS-002 4.4절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
+	# 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
 	$allowedAttributes = [ordered]@{
 		Wix               = @()
 		Package           = @('Name', 'Manufacturer', 'Version', 'UpgradeCode', 'Scope', 'Language', 'Codepage')
@@ -358,11 +358,10 @@ try
 		ServiceConfigFailureActions = @('OnInstall', 'OnReinstall', 'ResetPeriod')
 		Failure           = @('Action', 'Delay')
 		ServiceControl    = @('Id', 'Name', 'Start', 'Stop', 'Remove', 'Wait')
-		RegistryValue     = @('Root', 'Key', 'Name', 'Type', 'Value')
 		RemoveFile        = @('Id', 'Name', 'On')
 		CustomAction      = @('Id', 'FileRef', 'Execute', 'Impersonate', 'Return', 'HideTarget', 'ExeCommand')
 		InstallExecuteSequence = @()
-		Custom            = @('Action', 'After', 'Condition')
+		Custom            = @('Action', 'After', 'Before', 'Condition')
 	}
 
 	# Scenario: INS-001/S-36 패키지 정의의 요소와 속성은 허용 목록 그대로다
@@ -380,7 +379,7 @@ try
 		}
 	}
 	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
-	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 11 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4) 'S-36 Property 11개, StandardDirectory 2개, Directory 4개(INS-002 4.4절)'
+	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 12 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4) 'S-36 Property 12개, StandardDirectory 2개, Directory 4개(INS-002 4.4절, INS-003 4.4절)'
 	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
 	$features = @(Get-Nodes $pkg 'Feature')
 	Assert-True ($features.Count -ge 1 -and @($features | Where-Object { $_.GetAttribute('Level') -cne '1' }).Count -eq 0) 'S-36 Feature의 Level은 1'
@@ -667,27 +666,34 @@ try
 	# Scenario: INS-002/S-27 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
 	$properties = @(Get-Nodes $pkg 'Property')
 	$propertyIds = @($properties | ForEach-Object { $_.GetAttribute('Id') })
-	Assert-True ($properties.Count -eq 11) 'S-27 Property는 11개' "개수 $($properties.Count)"
-	Assert-SameLines (($installNames + 'REBOOT', 'MSIRESTARTMANAGERCONTROL') | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 REBOOT, MSIRESTARTMANAGERCONTROL'
-	$notSecure = @($properties | Where-Object { $installNames -ccontains $_.GetAttribute('Id') -and $_.GetAttribute('Secure') -cne 'yes' } | ForEach-Object { $_.GetAttribute('Id') })
-	Assert-True ($properties.Count -gt 0 -and $notSecure.Count -eq 0) 'S-27 속성 9개는 모두 Secure="yes"' "아닌 것: $($notSecure -join ',')"
+	Assert-True ($properties.Count -eq 12) 'S-27 Property는 12개' "개수 $($properties.Count)"
+	Assert-SameLines (($installNames + 'KEEP_DATA', 'REBOOT', 'MSIRESTARTMANAGERCONTROL') | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL'
+	$secureNames = $installNames + 'KEEP_DATA'
+	$notSecure = @($secureNames | Where-Object { $name = $_; @($properties | Where-Object { $_.GetAttribute('Id') -ceq $name -and $_.GetAttribute('Secure') -ceq 'yes' }).Count -ne 1 })
+	Assert-True ($notSecure.Count -eq 0) 'S-27 속성 9개와 KEEP_DATA는 모두 Secure="yes"' "아닌 것: $($notSecure -join ',')"
 	$withValue = @($properties | Where-Object { $_.HasAttribute('Value') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Value'))" } | Sort-Object)
-	Assert-SameLines @('AGENT_PROFILE=Production', 'MSIRESTARTMANAGERCONTROL=Disable', 'REBOOT=ReallySuppress', 'RUN_OFFSET_EXTRACTION=0') $withValue 'S-27 Value가 있는 것은 네 개뿐'
+	Assert-SameLines @('MSIRESTARTMANAGERCONTROL=Disable', 'REBOOT=ReallySuppress', 'RUN_OFFSET_EXTRACTION=0') $withValue 'S-27 Value가 있는 것은 세 개뿐'
 	$hidden = @($properties | Where-Object { $_.HasAttribute('Hidden') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Hidden'))" })
 	Assert-SameLines @('PORTAL_TOKEN=yes') $hidden 'S-27 Hidden="yes"는 PORTAL_TOKEN 하나뿐'
 
-	# Scenario: INS-002/S-28 setup Custom Action은 정해진 속성과 명령줄로 파일 복사 뒤에 제거가 아닐 때만 돈다
+	# Scenario: INS-002/S-28 setup Custom Action은 정해진 속성과 명령줄로 서비스 등록 뒤에 제거가 아닐 때만 돈다
+	function Get-ById
+	{
+		param([string]$Element, [string]$Attribute, [string]$Value)
+		@(Get-Nodes $pkg $Element | Where-Object { $_.GetAttribute($Attribute) -ceq $Value })
+	}
 	$actions = @(Get-Nodes $pkg 'CustomAction')
-	$action = $actions | Select-Object -First 1
-	Assert-True ($actions.Count -eq 1) 'S-28 CustomAction은 하나' "개수 $($actions.Count)"
+	$setupActions = @(Get-ById 'CustomAction' 'Id' 'RunAgentSetup')
+	$action = $setupActions | Select-Object -First 1
+	Assert-True ($actions.Count -eq 4 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 4개이고 RunAgentSetup은 하나' "개수 $($actions.Count)"
 	$actionValues = [ordered]@{ Id = 'RunAgentSetup'; FileRef = 'AgentExe'; Execute = 'deferred'; Impersonate = 'no'; Return = 'check'; HideTarget = 'yes' }
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "S-28 CustomAction/@$attribute" "실제 '$(Get-Attr $action $attribute)'" }
 	$expectedCommand = 'setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]" "AGENT_PROFILE=[AGENT_PROFILE]" "AGENT_ID=[AGENT_ID]" "USE_TLS=[USE_TLS]" "GRPC_TLS=[GRPC_TLS]" "TLS_CERT_DIR=[TLS_CERT_DIR]" "RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]" "PORTAL_TOKEN=[PORTAL_TOKEN]"'
 	Assert-True ((Get-Attr $action 'ExeCommand') -ceq $expectedCommand) 'S-28 ExeCommand는 spec 4.3절의 글자' "실제 '$(Get-Attr $action 'ExeCommand')'"
-	$customs = @(Get-Nodes $pkg 'Custom')
-	$custom = $customs | Select-Object -First 1
-	Assert-True ($customs.Count -eq 1 -and @(Get-Nodes $pkg 'InstallExecuteSequence').Count -eq 1) 'S-28 Custom은 하나이고 InstallExecuteSequence 안에 있음'
-	Assert-True ((Get-Attr $custom 'Action') -ceq 'RunAgentSetup' -and (Get-Attr $custom 'After') -ceq 'InstallFiles') 'S-28 Custom은 InstallFiles 뒤의 RunAgentSetup' "실제 '$(Get-Attr $custom 'Action')' '$(Get-Attr $custom 'After')'"
+	$setupCustoms = @(Get-ById 'Custom' 'Action' 'RunAgentSetup')
+	$custom = $setupCustoms | Select-Object -First 1
+	Assert-True ($setupCustoms.Count -eq 1 -and @(Get-Nodes $pkg 'InstallExecuteSequence').Count -eq 1) 'S-28 RunAgentSetup의 Custom은 하나이고 InstallExecuteSequence 안에 있음'
+	Assert-True ((Get-Attr $custom 'Action') -ceq 'RunAgentSetup' -and (Get-Attr $custom 'After') -ceq 'InstallServices') 'S-28 Custom은 InstallServices 뒤의 RunAgentSetup' "실제 '$(Get-Attr $custom 'Action')' '$(Get-Attr $custom 'After')'"
 	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL"') 'S-28 Custom 조건은 NOT REMOVE~="ALL"' "실제 '$(Get-Attr $custom 'Condition')'"
 	$agentExe = @(Get-Nodes $pkg 'File' | Where-Object { $_.GetAttribute('Id') -ceq 'AgentExe' }) | Select-Object -First 1
 	Assert-True ((Get-Attr $agentExe 'Source') -ceq 'publish\purplex-agent.exe') 'S-28 File AgentExe의 Source는 publish\purplex-agent.exe' "실제 '$(Get-Attr $agentExe 'Source')'"
@@ -709,19 +715,18 @@ try
 	$failures = @(if ($failureNode) { @($failureNode.SelectNodes("*[local-name()='Failure']")) } else { @() })
 	Assert-True ($failures.Count -eq 3 -and @($failures | Where-Object { (Get-Attr $_ 'Action') -cne 'restartService' -or (Get-Attr $_ 'Delay') -cne '5000' }).Count -eq 0) 'S-30 Failure는 셋이고 모두 restartService, 5000'
 
-	# Scenario: INS-002/S-31 서비스는 설치 때 기다리지 않고 시작하고, 설치·제거 때 멈추며, 제거 때 지워진다
+	# Scenario: INS-002/S-31 서비스는 설치 때 기다리지 않고 시작하고, 설치·제거 때 멈추기를 기다리며, 제거 때 지워진다
 	$controls = @(Get-Nodes $pkg 'ServiceControl')
-	$control = $controls | Select-Object -First 1
-	Assert-True ($controls.Count -eq 1 -and (Test-InAgentExeComponent $control)) 'S-31 ServiceControl은 하나이고 AgentExe와 같은 Component 안에 있음'
-	$controlValues = [ordered]@{ Id = 'AgentServiceControl'; Name = 'PurplexAgent'; Start = 'install'; Stop = 'both'; Remove = 'uninstall'; Wait = 'no' }
-	foreach ($attribute in $controlValues.Keys) { Assert-True ((Get-Attr $control $attribute) -ceq $controlValues[$attribute]) "S-31 ServiceControl/@$attribute" "실제 '$(Get-Attr $control $attribute)'" }
+	Assert-True ($controls.Count -eq 2 -and @($controls | Where-Object { Test-InAgentExeComponent $_ }).Count -eq 2) 'S-31 ServiceControl은 2개이고 둘 다 AgentExe와 같은 Component 안에 있음' "개수 $($controls.Count)"
+	$startControl = @(Get-ById 'ServiceControl' 'Id' 'AgentServiceStart') | Select-Object -First 1
+	$startValues = [ordered]@{ Name = 'PurplexAgent'; Start = 'install'; Wait = 'no'; Stop = '<속성 없음>'; Remove = '<속성 없음>' }
+	foreach ($attribute in $startValues.Keys) { Assert-True ((Get-Attr $startControl $attribute) -ceq $startValues[$attribute]) "S-31 AgentServiceStart/@$attribute" "실제 '$(Get-Attr $startControl $attribute)'" }
+	$stopControl = @(Get-ById 'ServiceControl' 'Id' 'AgentServiceStop') | Select-Object -First 1
+	$stopValues = [ordered]@{ Name = 'PurplexAgent'; Stop = 'both'; Remove = 'uninstall'; Wait = 'yes'; Start = '<속성 없음>' }
+	foreach ($attribute in $stopValues.Keys) { Assert-True ((Get-Attr $stopControl $attribute) -ceq $stopValues[$attribute]) "S-31 AgentServiceStop/@$attribute" "실제 '$(Get-Attr $stopControl $attribute)'" }
 
-	# Scenario: INS-002/S-32 프로필은 서비스 환경 값으로만 넘어간다
-	$registryValues = @(Get-Nodes $pkg 'RegistryValue')
-	$registryValue = $registryValues | Select-Object -First 1
-	Assert-True ($registryValues.Count -eq 1 -and (Test-InAgentExeComponent $registryValue)) 'S-32 RegistryValue는 하나이고 AgentExe와 같은 Component 안에 있음'
-	$registryExpected = [ordered]@{ Root = 'HKLM'; Key = 'SYSTEM\CurrentControlSet\Services\PurplexAgent'; Name = 'Environment'; Type = 'multiString'; Value = 'PURPLEX_PROFILE=[AGENT_PROFILE]' }
-	foreach ($attribute in $registryExpected.Keys) { Assert-True ((Get-Attr $registryValue $attribute) -ceq $registryExpected[$attribute]) "S-32 RegistryValue/@$attribute" "실제 '$(Get-Attr $registryValue $attribute)'" }
+	# Scenario: INS-002/S-32 패키지는 서비스 환경 값과 환경 변수를 만들지 않는다
+	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'RegistryValue').Count -eq 0) 'S-32 RegistryValue 요소가 없음(서비스 환경 값은 setup이 씀, INS-003 BR-45)'
 	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Environment').Count -eq 0) 'S-32 Environment 요소가 없음(시스템 환경 변수를 만들지 않음)'
 
 	# Scenario: INS-002/S-33 제거하면 설정 덮어쓰기 파일을 지운다
@@ -753,10 +758,10 @@ try
 	Assert-True ($groupFiles.Count -eq 19 -and @($groupFiles | Where-Object { ($_.GetAttribute('Source') -replace '/', '\') -cnotmatch '^publish\\samples\\[^\\]+$' }).Count -eq 0) 'S-34 각 File Source는 publish\samples\<이름>' "개수 $($groupFiles.Count)"
 
 	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 확장·재부팅 요소가 없으며 예시 원본이 저장소에 있다
-	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절) 밖의 요소·속성이 없음'
-	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 11 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4 -and @(Get-Nodes $pkg 'Component').Count -eq 30 -and @(Get-Nodes $pkg 'CustomAction').Count -eq 1) 'S-35 Property 11, StandardDirectory 2, Directory 4, Component 30, CustomAction 1'
-	$stillForbidden = @('ScheduleReboot', 'ForceReboot', 'Binary', 'UI', 'UIRef' | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 })
-	Assert-SameLines @() $stillForbidden 'S-35 ScheduleReboot·ForceReboot·Binary·UI·UIRef 요소가 없음'
+	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절, INS-003 4.4절의 변경 반영) 밖의 요소·속성이 없음'
+	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 12 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4 -and @(Get-Nodes $pkg 'Component').Count -eq 30 -and @(Get-Nodes $pkg 'CustomAction').Count -eq 4) 'S-35 Property 12, StandardDirectory 2, Directory 4, Component 30, CustomAction 4'
+	$stillForbidden = @('Binary', 'RegistryKey', 'RegistryValue', 'RegistrySearch', 'UI', 'UIRef', 'ScheduleReboot', 'ForceReboot' | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 })
+	Assert-SameLines @() $stillForbidden 'S-35 Binary·RegistryKey·RegistryValue·RegistrySearch·UI·UIRef·ScheduleReboot·ForceReboot 요소가 없음'
 	$foreign = @(if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') })
 	Assert-True ($null -ne $pkg -and $foreign.Count -eq 0) 'S-35 WiX 밖 이름공간 선언이 없음'
 	$appendixDir = Join-Path $repoRoot 'contracts\rules\appendix-b'
@@ -770,6 +775,69 @@ try
 	Assert-True ($collect.Codes.Count -gt 0 -and $collect.Codes[-1] -eq 1) 'S-36 단계 종료 코드는 1' "코드 $($collect.Codes -join ',')"
 	$missingLines = @($collect.Lines | Where-Object { $_.StartsWith('설치 파일을 찾을 수 없습니다: ') -and $_.EndsWith('b2-4.json') })
 	Assert-True ($missingLines.Count -ge 1) 'S-36 "설치 파일을 찾을 수 없습니다: "로 시작하고 b2-4.json으로 끝나는 줄이 있음' "출력: $($collect.Lines -join ' | ')"
+
+	# ======================================================================
+	# INS-003: 제거 Custom Action, 업그레이드 구분, 서비스 제어 둘 (패키지 정의 읽기)
+	# ======================================================================
+	$removalActions = @('MarkAgentRemoval', 'UnmarkAgentRemoval', 'RunAgentCleanup')
+	$removalCondition = 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
+
+	# Scenario: INS-003/S-35 속성은 12개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
+	Assert-SameLines (($installNames + 'KEEP_DATA', 'REBOOT', 'MSIRESTARTMANAGERCONTROL') | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 12개'
+	foreach ($name in 'AGENT_PROFILE', 'KEEP_DATA')
+	{
+		$node = @(Get-ById 'Property' 'Id' $name) | Select-Object -First 1
+		Assert-True ((Get-Attr $node 'Value') -ceq '<속성 없음>' -and (Get-Attr $node 'Secure') -ceq 'yes') "INS-003 S-35 $name 은 Value가 없고 Secure=yes" "Value '$(Get-Attr $node 'Value')', Secure '$(Get-Attr $node 'Secure')'"
+	}
+	$offsetProperty = @(Get-ById 'Property' 'Id' 'RUN_OFFSET_EXTRACTION') | Select-Object -First 1
+	$tokenProperty = @(Get-ById 'Property' 'Id' 'PORTAL_TOKEN') | Select-Object -First 1
+	Assert-True ((Get-Attr $offsetProperty 'Value') -ceq '0') 'INS-003 S-35 RUN_OFFSET_EXTRACTION은 Value=0'
+	Assert-True ((Get-Attr $tokenProperty 'Hidden') -ceq 'yes') 'INS-003 S-35 PORTAL_TOKEN은 Hidden=yes'
+
+	# Scenario: INS-003/S-36 제거 Custom Action 셋은 SYSTEM으로 돌고 결과를 무시한다
+	Assert-True (@(Get-Nodes $pkg 'CustomAction').Count -eq 4) 'INS-003 S-36 CustomAction은 4개' "개수 $(@(Get-Nodes $pkg 'CustomAction').Count)"
+	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "INS-003 S-36 RunAgentSetup/@$attribute 는 INS-002 값 그대로" "실제 '$(Get-Attr $action $attribute)'" }
+	Assert-True ((Get-Attr $action 'ExeCommand') -ceq $expectedCommand) 'INS-003 S-36 RunAgentSetup의 ExeCommand는 INS-002 값 그대로'
+	$removalExpected = [ordered]@{
+		MarkAgentRemoval   = @{ Execute = 'deferred'; ExeCommand = 'uninstall prepare' }
+		UnmarkAgentRemoval = @{ Execute = 'rollback'; ExeCommand = 'uninstall cancel' }
+		RunAgentCleanup    = @{ Execute = 'deferred'; ExeCommand = 'uninstall cleanup "KEEP_DATA=[KEEP_DATA]"' }
+	}
+	foreach ($name in $removalExpected.Keys)
+	{
+		$node = @(Get-ById 'CustomAction' 'Id' $name) | Select-Object -First 1
+		$wanted = [ordered]@{ FileRef = 'AgentExe'; Execute = $removalExpected[$name].Execute; Impersonate = 'no'; Return = 'ignore'; ExeCommand = $removalExpected[$name].ExeCommand; HideTarget = '<속성 없음>' }
+		foreach ($attribute in $wanted.Keys) { Assert-True ((Get-Attr $node $attribute) -ceq $wanted[$attribute]) "INS-003 S-36 $name/@$attribute" "실제 '$(Get-Attr $node $attribute)'" }
+	}
+
+	# Scenario: INS-003/S-37 제거 Custom Action은 업그레이드가 아닌 제거에서만 정해진 자리에 돈다
+	$removalBefore = [ordered]@{ UnmarkAgentRemoval = 'MarkAgentRemoval'; MarkAgentRemoval = 'StopServices'; RunAgentCleanup = 'RemoveFiles' }
+	foreach ($name in $removalActions)
+	{
+		$nodes = @(Get-ById 'Custom' 'Action' $name)
+		$node = $nodes | Select-Object -First 1
+		Assert-True ($nodes.Count -eq 1 -and $node.ParentNode.LocalName -ceq 'InstallExecuteSequence') "INS-003 S-37 $name 의 Custom은 InstallExecuteSequence에 하나" "개수 $($nodes.Count)"
+		Assert-True ((Get-Attr $node 'Before') -ceq $removalBefore[$name]) "INS-003 S-37 $name 은 $($removalBefore[$name]) 앞" "실제 '$(Get-Attr $node 'Before')'"
+		Assert-True ((Get-Attr $node 'Condition') -ceq $removalCondition) "INS-003 S-37 $name 의 조건" "실제 '$(Get-Attr $node 'Condition')'"
+	}
+
+	# Scenario: INS-003/S-38 setup은 서비스 등록 뒤에 돌고 MSI는 서비스 환경 값을 쓰지 않는다
+	Assert-True ((Get-Attr $custom 'After') -ceq 'InstallServices') 'INS-003 S-38 RunAgentSetup은 After=InstallServices' "실제 '$(Get-Attr $custom 'After')'"
+	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL"') 'INS-003 S-38 RunAgentSetup의 조건은 NOT REMOVE~="ALL"' "실제 '$(Get-Attr $custom 'Condition')'"
+	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'RegistryValue').Count -eq 0) 'INS-003 S-38 RegistryValue 요소가 없음'
+
+	# Scenario: INS-003/S-39 서비스 제어는 기다리지 않는 시작과 기다리는 멈춤 둘이다
+	Assert-True ($controls.Count -eq 2) 'INS-003 S-39 ServiceControl은 2개' "개수 $($controls.Count)"
+	foreach ($attribute in $startValues.Keys) { Assert-True ((Get-Attr $startControl $attribute) -ceq $startValues[$attribute]) "INS-003 S-39 AgentServiceStart/@$attribute" "실제 '$(Get-Attr $startControl $attribute)'" }
+	foreach ($attribute in $stopValues.Keys) { Assert-True ((Get-Attr $stopControl $attribute) -ceq $stopValues[$attribute]) "INS-003 S-39 AgentServiceStop/@$attribute" "실제 '$(Get-Attr $stopControl $attribute)'" }
+	Assert-True ((Test-InAgentExeComponent $startControl) -and (Test-InAgentExeComponent $stopControl)) 'INS-003 S-39 둘 다 File AgentExe가 든 Component 안에 있음'
+
+	# Scenario: INS-003/S-40 패키지는 새 허용 목록 그대로이고 화면·확장·새 패키지가 없다
+	Assert-SameLines @() @($outsideAllowed) 'INS-003 S-40 허용 목록 밖의 요소·속성이 없음'
+	$forbiddenNow = @('Binary', 'RegistryKey', 'RegistryValue', 'RegistrySearch', 'UI', 'UIRef', 'ScheduleReboot', 'ForceReboot' | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 })
+	Assert-SameLines @() $forbiddenNow 'INS-003 S-40 금지 요소가 없음'
+	Assert-True ($null -ne $pkg -and $foreign.Count -eq 0) 'INS-003 S-40 루트에 WiX 밖 이름공간이 없음'
+	Assert-True ($null -ne $proj -and @(Get-Nodes $proj 'PackageReference').Count -eq 0) 'INS-003 S-40 wixproj에 PackageReference가 없음'
 }
 finally
 {

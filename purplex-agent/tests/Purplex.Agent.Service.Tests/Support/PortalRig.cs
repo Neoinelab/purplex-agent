@@ -31,6 +31,9 @@ public sealed record PortalRigOptions
     /// <summary>값이 있으면 이벤트 전송 창구를 이것으로 바꾼다.</summary>
     public IEventTransport? Transport { get; init; }
 
+    /// <summary>참이면 "제거 중" 입력에 가짜를 끼우지 않고 실제 조립이 제거 표시 파일을 읽게 한다(INS-003).</summary>
+    public bool RealUninstallState { get; init; }
+
     /// <summary>참이면 규칙 검증·정규화에 Fake를 끼우지 않고 실제 purplex-rules.dll을 쓴다(PORTAL-002 규칙 배포 시험).</summary>
     public bool RealRules { get; init; }
 
@@ -71,7 +74,7 @@ public sealed class PortalRig : IDisposable
             },
             ExtraSink = holder.Sink,
         });
-        _fakes = new PortalFakeSet(_inner.Clock, _inner.Order, options.Token) { Transport = options.Transport };
+        _fakes = new PortalFakeSet(_inner.Clock, _inner.Order, options.Token) { Transport = options.Transport, KeepRealUninstallState = options.RealUninstallState };
         holder.Value = _fakes;
         if (options.StartAt is { } startAt)
         {

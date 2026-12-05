@@ -1,6 +1,6 @@
 namespace Purplex.Agent.Core.Startup;
 
-/// <summary>제거 신호(<c>Global\PurplexLdapUnload</c>)를 만들거나 열어 꺼진 상태로 맞추는 포트(BR-28). 2b의 어떤 코드도 신호를 켜지 않는다.</summary>
+/// <summary>제거 신호(<c>Global\PurplexLdapUnload</c>)를 만들거나 열어 꺼진 상태로 맞추는 포트(BR-28). 서비스는 신호를 켜지 않고 제거 정리 명령만 켠다(INS-003 BR-26).</summary>
 public interface IUnloadSignal
 {
     /// <summary>알려진 실패는 이유 글자로 돌려주고(null이 성공), 예상 못 한 예외는 던져 시작 경로의 바깥 경계까지 올라가게 한다.</summary>

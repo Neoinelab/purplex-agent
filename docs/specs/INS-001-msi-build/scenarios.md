@@ -297,7 +297,7 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     Then 요소 이름과 속성 이름은 spec 4.5절 표 밖의 것이 없다
     And Property, StandardDirectory, Directory는 각각 한 개이고 StandardDirectory의 Id는 "ProgramFiles64Folder"다
     And Feature의 Level은 "1"이고 ComponentGroup의 Directory는 "INSTALLFOLDER"다
-    And 요소별 개수와 값은 INS-002 4.4절 표를 따른다(Property 11개, StandardDirectory 2개, Directory 4개, Component 30개 등)
+    And 요소별 개수와 값은 INS-002 4.4절 표와 INS-003 4.4절의 변경을 따른다(Property 12개, StandardDirectory 2개, Directory 4개, Component 30개 등)
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-37 @unit @powershell

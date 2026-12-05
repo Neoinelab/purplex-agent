@@ -77,7 +77,7 @@ dotnet test purplex-agent/Purplex.Agent.sln
 build-msi.cmd
 ```
 
-MSI는 파일을 복사한 뒤 Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한을 준비), 서비스 `PurplexAgent`를 등록해 시작합니다(INS-002). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있습니다. 제거 정리·설치 화면은 INS-003, 서명은 INS-004에서 더하며, 그 전에는 테스트 VM 전용입니다. 업그레이드·재설치 때는 설치 속성을 다시 줘야 합니다.
+MSI는 파일을 복사하고 서비스 `PurplexAgent`를 등록한 뒤, Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한·서비스 환경 값을 준비) 서비스를 시작합니다(INS-002, INS-003). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있고, 업그레이드·재설치 때 주지 않은 속성은 `setup`이 저장한 이전 입력값을 씁니다. 제거할 때는 `purplex-agent.exe uninstall`이 정리합니다(`docs/operations.md`의 "제거", 설치 화면은 만들지 않음). 서명은 INS-004에서 더하며, 그 전에는 테스트 VM 전용입니다.
 
 ### VS Code
 
@@ -100,11 +100,14 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`) |
 | 주입 가시성 출력 | purplex-agent injection (에이전트 Core가 형식을 씀 → 운영자·모니터링 스크립트, RPC-002 4.2절) |
 | Windows 내장 RPC 필터 | 에이전트 → Windows 필터 엔진(WFP, 우리 공급자 GUID로 만든 필터만). 읽는 쪽은 `filters` 명령·제품 제거(RPC-005 4.2·4.5절). 정규화된 `RpcPlatformFilterSet`은 purplex-rules.dll → 에이전트 Core 계획 만들기 |
-| DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`) |
+| DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`. 서비스는 만들어 꺼 두고, 켜는 쪽은 제품 제거 때의 `purplex-agent uninstall cleanup`뿐, INS-003 BR-22) |
 | 포털 WebSocket | 에이전트 ↔ 포털 (봉투 `{messageType, agentId, agentIp, payload}`와 메시지 14종, 예시 `contracts/portal-ws/`, PORTAL-001·002·003 4.2절) |
 | 포털 REST | 에이전트 → 포털 (`/api/rule/config/export`, `/api/cluster/collectors/running`, 예시 `contracts/portal-rest/`, PORTAL-003 4.3절) |
 | 포털 토큰 파일 | `purplex-agent setup`(MSI 속성 `PORTAL_TOKEN`) → 에이전트 (`<ProgramData>\.portal-token`, DPAPI 컴퓨터 범위, PORTAL-001 4.5절, INS-002 BR-22) |
-| `setup` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent setup` (`<이름>=<값>` 9개, 종료 코드 0~3, INS-002 4.1·4.3절) |
+| `setup` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent setup` (`<이름>=<값>` 9개, 종료 코드 0~3, INS-002 4.1·4.3절. 3은 필수 1~6단계 실패, INS-003 BR-48) |
+| `uninstall` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent uninstall prepare`·`cancel`·`cleanup KEEP_DATA=<값>` (종료 코드 0~2, MSI 속성 `KEEP_DATA`, INS-003 4.1·4.3절) |
+| 제거 표시 파일 | `purplex-agent uninstall prepare` → 에이전트 서비스의 "제거 중" 입력 (`<ProgramData>\uninstall-pending.flag`, INS-003 BR-5~BR-9) |
+| 설치 입력값 레지스트리 | `purplex-agent setup` → `setup`·`uninstall cleanup` (`HKLM\Software\PurpleXAgent\Settings`의 문자열 값 7개, INS-003 BR-38·BR-43. 서비스 키의 `Environment` 값 `PURPLEX_PROFILE`도 `setup`이 씀, BR-45) |
 | 설정 덮어쓰기 파일 | `purplex-agent setup` → 에이전트 (설치 폴더의 `appsettings.override.json`, 최상위 키 `Agent`, INS-002 4.2절) |
 | Collector gRPC | 에이전트 → Collector (`contracts/collector-grpc/purplex_collector_v1.proto`, 패키지 `purplex.collector.v1`, COLL-001 4.2절) |
 | WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 (채널별 WAL 폴더의 세그먼트·레코드·WAL 문서·진행 위치 파일, 예시 `contracts/event-wal/`, PIPE-001 4.2~4.4절) |

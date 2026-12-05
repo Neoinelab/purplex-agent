@@ -12,12 +12,14 @@ public sealed class SetupArgumentTests
     private const string UrlAllowed = "http:// 또는 https://로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL";
     private const string TokenAllowed = "공백·제어 문자가 없는 글자";
 
-    private static SetupPlan Plan(IReadOnlyList<string> arguments) => SetupPlanner.Plan(arguments, SetupSamples.FakePaths);
+    private static readonly Dictionary<string, string> EmptyRegistry = new(StringComparer.Ordinal);
+
+    private static SetupPlan Plan(IReadOnlyList<string> arguments) => SetupPlanner.Plan(arguments, SetupSamples.FakePaths, EmptyRegistry);
 
     // Scenario: INS-002/S-01 올바른 값 9개는 오류 없이 받아들인다
     [Fact]
     [Trait("Scenario", "INS-002/S-01")]
-    public void Plan_NineValidValues_HasNoErrorsAndPlansStepsTwoToSeven()
+    public void Plan_NineValidValues_HasNoErrorsAndPlansStepsTwoToNine()
     {
         // Given
         var arguments = SetupSamples.With(
@@ -29,7 +31,7 @@ public sealed class SetupArgumentTests
         Assert.Empty(plan.ErrorLines);
         Assert.Equal(0, plan.ExitCode);
         Assert.Equal(
-            ["설정 덮어쓰기 파일", "포털 토큰", "빈 규칙 파일", "인증서 폴더", "심볼 캐시 폴더", "함수 주소 계산"],
+            ["설정 덮어쓰기 파일", "포털 토큰", "빈 규칙 파일", "인증서 폴더", "서비스 환경 값", "설치 입력값 저장", "심볼 캐시 폴더", "함수 주소 계산"],
             plan.Steps);
     }
 
@@ -39,7 +41,6 @@ public sealed class SetupArgumentTests
     [InlineData("SERVER_PORTAL_URL", "ftp://portal", UrlAllowed)]
     [InlineData("SERVER_PORTAL_URL", "https://u:p@portal", UrlAllowed)]
     [InlineData("PROTECTION_MODE", "ldpa", "Ldap, Rpc, Both")]
-    [InlineData("AGENT_PROFILE", "", "Local, Dev, Production")]
     [InlineData("AGENT_PROFILE", "Test", "Local, Dev, Production")]
     [InlineData("AGENT_ID", "   ", "auto 또는 비어 있지 않은 이름")]
     [InlineData("USE_TLS", "yes", "1, 0, true, false")]
@@ -56,6 +57,24 @@ public sealed class SetupArgumentTests
         // Then
         Assert.Equal([$"설정 오류: {name} 값 '{value}'이(가) 올바르지 않습니다 (허용: {allowed})"], plan.ErrorLines);
         Assert.Equal(1, plan.ExitCode);
+    }
+
+    // Scenario: INS-003/S-05 빈 AGENT_PROFILE 속성은 더는 거부하지 않는다
+    [Theory]
+    [Trait("Scenario", "INS-003/S-05")]
+    [InlineData("AGENT_PROFILE", "Production")]
+    public void Plan_EmptyProfileWithEmptyRegistry_IsAcceptedAsProduction(string name, string expected)
+    {
+        // Given
+        var arguments = SetupSamples.NoProfile();
+        // When
+        var plan = Plan(arguments);
+        // Then
+        Assert.Empty(plan.ErrorLines);
+        Assert.Equal(0, plan.ExitCode);
+        Assert.Equal(expected, plan.Inputs[name].Value);
+        Assert.Equal(expected, plan.Options!.AgentProfile);
+        Assert.Contains("완료: 이전 입력값 (가져온 값 0개)", plan.PreviousInputLines);
     }
 
     // Scenario: INS-002/S-03 틀린 값이 여럿이면 모두 BR-1 순서로 알리고 쓰기 단계를 계획하지 않는다

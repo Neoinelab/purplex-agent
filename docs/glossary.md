@@ -226,17 +226,24 @@ LDAP, 주입, 큐, 설치처럼 제품 자체의 용어는 PRD 13장에 더 자�
 
 ## 설치
 
-MSI(Windows 설치 파일)가 설치할 때 하는 일에 나오는 말입니다. 동작 규칙은 스펙 INS-002에 있고, 사용법은 `docs/operations.md`의 "설치 때 하는 일"에 있습니다.
+MSI(Windows 설치 파일)가 설치·업그레이드·제거할 때 하는 일에 나오는 말입니다. 동작 규칙은 스펙 INS-002와 INS-003에 있고, 사용법은 `docs/operations.md`의 "설치 때 하는 일"과 "제거"에 있습니다.
 
 | 말 | 뜻 |
 | --- | --- |
 | `setup` 명령 | `purplex-agent.exe`의 하위 명령입니다. MSI가 설치 도중 한 번 실행해, 설치 옵션을 검사하고 설정·토큰·규칙 파일과 폴더 권한을 준비합니다. 설치 프로그램 전용이라 `--help`에 나오지 않습니다. |
 | 설치 속성(MSI 속성) | 설치할 때 `이름=값`으로 넘기는 옵션입니다. 이 제품은 9개를 받습니다(`SERVER_PORTAL_URL`, `PROTECTION_MODE`, `AGENT_PROFILE`, `AGENT_ID`, `USE_TLS`, `GRPC_TLS`, `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`, `PORTAL_TOKEN`). |
 | 설정 덮어쓰기 파일(override 파일) | 설치 폴더의 `appsettings.override.json`입니다. `setup`이 설치 속성을 설정 키로 옮겨 쓰며, 에이전트가 설정을 겹쳐 읽을 때 기본 설정 파일 위에 얹습니다. |
-| Custom Action | MSI가 설치 도중 실행하는 추가 작업입니다. 이 제품은 설치된 `purplex-agent.exe setup`을 실행하는 것 하나만 씁니다. |
+| Custom Action | MSI가 설치 도중 실행하는 추가 작업입니다. 이 제품은 설치된 `purplex-agent.exe`를 부르는 것만 씁니다. 설치 때의 `setup` 하나와 제거 때의 `uninstall` 셋(`prepare`, `cancel`, `cleanup`)입니다. |
 | 지연 실행(deferred) | Custom Action이 설치 계획을 다 세운 뒤 실제로 파일을 바꾸는 단계에서 도는 방식입니다. 이 제품의 Custom Action은 SYSTEM 계정으로 돕니다. |
 | 롤백 | 설치 중 실패가 나면 MSI가 그때까지 한 파일 복사와 서비스 등록을 되돌리는 일입니다. `setup`이 데이터 폴더에 쓴 것은 MSI가 모르므로 되돌리지 않습니다. |
 | Restart Manager | 바꿀 파일을 쓰고 있는 프로그램을 MSI가 멈췄다가 다시 띄우게 해 주는 Windows 기능입니다. 이 제품은 DC의 다른 프로그램이 멈추지 않도록 끕니다(`MSIRESTARTMANAGERCONTROL=Disable`). |
 | 연결 지점(reparse point) | 폴더처럼 보이지만 실제로는 다른 위치를 가리키는 파일 시스템 항목입니다. 정션과 심볼릭 링크가 여기에 듭니다. `setup`은 연결 지점인 데이터 폴더에는 권한과 파일을 쓰지 않고 실패합니다. |
 | 보호된 DACL | 부모 폴더의 권한을 물려받지 않도록 상속을 끊은 권한 목록입니다. 데이터 폴더와 토큰 파일이 `SYSTEM`·`Administrators`만 쓸 수 있게 하는 데 씁니다. |
 | 설치 기록(`install-setup.log`) | `setup`이 실행할 때마다 `C:\ProgramData\PurpleXAgent\`에 새로 쓰는 기록 파일입니다. MSI는 `setup`의 출력을 버리므로 설치가 실패하면 이 파일을 읽습니다. |
+| 메이저 업그레이드(major upgrade) | 새 MSI가 옛 제품을 먼저 제거한 뒤 새 제품을 설치하는 업그레이드 방식입니다. 이때 하는 옛 제품 제거에서는 제거 정리를 하지 않습니다. |
+| `UPGRADINGPRODUCTCODE` | 새 제품이 업그레이드하느라 옛 제품을 지우는 중일 때만 Windows Installer가 옛 제품 쪽에 채워 주는 속성입니다. 비어 있으면 진짜 제거입니다. |
+| 롤백 Custom Action | MSI 작업이 도중에 실패해 되돌릴 때만 도는 Custom Action입니다. 이 제품은 제거가 되돌려질 때 제거 표시 파일을 지우는 데 씁니다. |
+| 제거 표시 파일 | "지금 제품을 제거하는 중"임을 서비스에 알리려고 MSI가 서비스를 멈추기 직전에 만드는 빈 파일 `uninstall-pending.flag`입니다. |
+| 정리 명령 | `purplex-agent uninstall cleanup`입니다. 제거할 때 서비스가 멈춘 뒤 MSI가 실행해 DLL 빼기, 필터·토큰·데이터 지우기를 합니다. |
+| 제거 기록(`uninstall.log`) | 정리 명령이 데이터 폴더에 새로 쓰는 기록 파일입니다. 제거 뒤에도 남아 무엇이 실패했는지 볼 수 있습니다. |
+| 설치 입력값 | 설치 속성 중 비밀이 아니고 다음 설치에도 쓸 7개 값입니다. `setup`이 레지스트리 `HKLM\Software\PurpleXAgent\Settings`에 저장합니다. |

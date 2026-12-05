@@ -34,6 +34,10 @@ internal static partial class ProbeNativeMethods
     [LibraryImport("kernel32.dll", SetLastError = true)]
     internal static unsafe partial uint K32GetModuleBaseNameW(SafeProcessHandle process, nint module, char* name, uint size);
 
+    // metrics:allow-params K32GetModuleFileNameExW의 OS 시그니처가 인자 4개다
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static unsafe partial uint K32GetModuleFileNameExW(SafeProcessHandle process, nint module, char* path, uint size);
+
     // metrics:allow-params NtQueryInformationProcess의 OS 시그니처가 인자 5개다
     [LibraryImport("ntdll.dll")]
     internal static partial int NtQueryInformationProcess(SafeProcessHandle process, int informationClass, out byte information, uint length, out uint returned);

@@ -30,14 +30,14 @@
 
 | 항목 | 들어갈 곳 |
 | --- | --- |
-| 제거 때의 정리: 제거 표시 파일, LDAP DLL 빼기 신호 켜기, `filters remove`, `unregister`, 데이터 폴더·토큰 삭제 정책(FR-INSTALL-08, FR-LDAP-17의 켜는 쪽, PORTAL-001 BR-58의 "제거 중" 입력) | INS-003 |
-| 설치 화면, 이전 입력값 저장(`HKLM\Software\PurpleXAgent\Settings`)과 미리 채우기(FR-INSTALL-03의 화면 부분, FR-INSTALL-07) | INS-003 |
+| 제거 때의 정리: 제거 표시 파일, LDAP DLL 빼기 신호 켜기, `filters remove`, `unregister`, 데이터 폴더·토큰 삭제 정책(FR-INSTALL-08, FR-LDAP-17의 켜는 쪽, PORTAL-001 BR-58의 "제거 중" 입력) | [INS-003](../INS-003-uninstall-upgrade/spec.md) |
+| 설치 화면, 이전 입력값 저장(`HKLM\Software\PurpleXAgent\Settings`)과 미리 채우기(FR-INSTALL-03의 화면 부분, FR-INSTALL-07) | [INS-003](../INS-003-uninstall-upgrade/spec.md): 이전 입력값은 `setup`이 저장하고 씀(INS-003 BR-38~BR-44), 설치 화면은 만들지 않음(INS-003 Q12) |
 | 코드 서명·MSI 서명(FR-INSTALL-11), 네이티브 DLL 버전 리소스와 릴리스마다 버전 올리기 확인(FR-INSTALL-09), 재부팅 5회 수용 시험 정리(FR-INSTALL-12) | INS-004 |
 | 인증서 파일(샘플 포함)을 MSI에 넣는 일 | 넣지 않음(Q3) |
 | `NtdsaiOffsets` 설정 키 | 만들지 않음(Q11). 계산 결과는 설치 기록에만 남김 |
 | `rpc-platform-filters.json` 빈 파일 만들기 | 만들지 않음. PRD FR-INSTALL-04가 두 파일만 적고, 파일이 없을 때의 동작은 RPC-005가 정함 |
 
-이 조각을 마친 MSI도 **테스트 VM 전용**입니다. 제거할 때 LDAP DLL이 LSASS에 남고 데이터 폴더가 남기 때문입니다(INS-003에서 고침).
+이 조각을 마친 MSI도 **테스트 VM 전용**입니다. 제거할 때 LDAP DLL이 LSASS에 남고 데이터 폴더가 남기 때문입니다. 이 제거 정리는 [INS-003](../INS-003-uninstall-upgrade/spec.md)이 더합니다. INS-003을 마친 MSI도 서명이 없으므로 테스트 VM 전용입니다(서명은 INS-004).
 
 ### 1.3 Phase 8 나눔 (권장안)
 
@@ -52,7 +52,7 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 ## 2. 용어
 
 - **MSI 속성**: MSI에 넘기는 이름=값 쌍입니다. 예: `msiexec /i PurplexAgent-2.0.0.msi /qn PROTECTION_MODE=Ldap`. 대문자 이름은 명령줄에서 바꿀 수 있는 공개 속성입니다.
-- **Custom Action**: MSI가 설치 도중 실행하는 추가 작업입니다. 이 스펙은 설치된 `purplex-agent.exe`를 실행하는 Custom Action 하나만 씁니다.
+- **Custom Action**: MSI가 설치 도중 실행하는 추가 작업입니다. 이 스펙은 설치된 `purplex-agent.exe`를 실행하는 Custom Action 하나만 씁니다. 제거용 Custom Action 셋은 INS-003이 더합니다.
 - **지연 실행(deferred)**: Custom Action이 설치 계획을 다 세운 뒤 실제로 파일을 바꾸는 단계에서 도는 방식입니다. `Impersonate="no"`이면 설치하는 사용자가 아니라 SYSTEM 계정으로 돕니다.
 - **롤백**: 설치 중 실패가 나면 MSI가 그때까지 한 파일 복사·서비스 등록을 되돌리는 일입니다. `setup`이 데이터 폴더에 쓴 파일은 MSI가 모르므로 되돌리지 않습니다.
 - **Restart Manager**: 바꿀 파일을 쓰고 있는 프로그램을 MSI가 멈췄다가 다시 띄우게 해 주는 Windows 기능입니다.
@@ -68,11 +68,11 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 
 이 절은 MSI가 받는 설치 옵션과 그 기본값을 정합니다.
 
-- BR-1: MSI는 공개 속성 9개를 받습니다. `SERVER_PORTAL_URL`, `PROTECTION_MODE`, `AGENT_PROFILE`, `AGENT_ID`, `USE_TLS`, `GRPC_TLS`, `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`, `PORTAL_TOKEN`입니다. `REBOOT`는 INS-001 BR-22 그대로입니다.
+- BR-1: MSI는 공개 속성 9개를 받습니다. `SERVER_PORTAL_URL`, `PROTECTION_MODE`, `AGENT_PROFILE`, `AGENT_ID`, `USE_TLS`, `GRPC_TLS`, `TLS_CERT_DIR`, `RUN_OFFSET_EXTRACTION`, `PORTAL_TOKEN`입니다. `REBOOT`는 INS-001 BR-22 그대로입니다. 제거 때 쓰는 속성 `KEEP_DATA`는 INS-003 BR-17이 정하며 `setup`에는 넘기지 않습니다.
 - BR-2: 9개 속성은 모두 `Secure="yes"`입니다. 그래야 UAC가 켜진 서버나 관리 배포에서도 명령줄 값이 지연 실행 단계까지 전달됩니다.
-- BR-3: 기본값이 있는 속성은 `AGENT_PROFILE`(`Production`)과 `RUN_OFFSET_EXTRACTION`(`0`) 둘뿐입니다. 나머지 7개는 `Property` 표에 값을 두지 않으며, 비어 있으면 "주지 않음"으로 봅니다(BR-14 표).
+- BR-3: `Property` 표에 기본값이 있는 속성은 `RUN_OFFSET_EXTRACTION`(`0`) 하나뿐입니다. 나머지 8개는 `Property` 표에 값을 두지 않으며, 비어 있으면 BR-14 표대로 처리합니다. 그중 저장하는 설치 입력값은 먼저 이전 입력값을 씁니다(INS-003 BR-38·BR-39). `AGENT_PROFILE`의 기본값 `Production`은 `Property` 표가 아니라 `setup`의 합치기가 채웁니다(INS-003 BR-39).
 - BR-4: `PORTAL_TOKEN`은 `Hidden="yes"`입니다. MSI의 자세한 기록(`/l*v`)에 값 대신 별표가 남습니다.
-- BR-5: 설치 화면은 이번에 만들지 않습니다. 화면 없이(`/qn`) 또는 기본 진행 표시만으로 설치하며, 두 경우가 같은 속성을 씁니다(화면은 INS-003).
+- BR-5: 설치 화면은 만들지 않습니다. 화면 없이(`/qn`) 또는 기본 진행 표시만으로 설치하며, 두 경우가 같은 속성을 씁니다(INS-003 BR-49·BR-50, Q12).
 
 ### 3.2 `setup` 명령과 MSI의 호출
 
@@ -89,8 +89,8 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
   - 설치된 `purplex-agent.exe`(`File` Id `AgentExe`)를 실행합니다.
   - 지연 실행이고 SYSTEM으로 돌며(`Impersonate="no"`), 종료 코드가 0이 아니면 설치가 실패합니다(`Return="check"`).
   - `HideTarget="yes"`로 명령줄이 MSI 기록에 남지 않습니다.
-  - 순서는 `InstallFiles` 바로 뒤이고, 조건은 `NOT REMOVE~="ALL"`입니다. 그래서 새 설치·재설치·업그레이드 때 돌고 제거 때는 돌지 않습니다.
-- BR-10: `InstallFiles` 뒤 순서이므로 `setup`은 서비스 등록(`InstallServices`)과 시작(`StartServices`)보다 먼저 끝납니다. 서비스가 처음 시작할 때 설정·토큰·규칙 파일이 이미 있습니다.
+  - 순서는 `InstallServices` 바로 뒤(`StartServices` 전)이고(INS-003 BR-46), 조건은 `NOT REMOVE~="ALL"`입니다. 그래서 새 설치·재설치·업그레이드 때 돌고 제거 때는 돌지 않습니다.
+- BR-10: `setup`은 서비스 등록(`InstallServices`) 바로 뒤에 돌고 서비스 시작(`StartServices`)보다 먼저 끝납니다(INS-003 BR-46). 서비스가 처음 시작할 때 설정·토큰·규칙 파일과 서비스 환경 값이 이미 있습니다.
 - BR-11: `setup`이 0이 아닌 코드로 끝나면 MSI는 오류 1603으로 끝나고 파일 복사와 서비스 등록을 롤백합니다. `setup`이 그때까지 데이터 폴더에 만든 것(BR-41의 기록 파일 포함)은 남습니다.
 - BR-12: MSI는 각 값을 큰따옴표로 감싸 넘깁니다(4.3절). 그래서 값에 큰따옴표(`"`)가 있거나 값이 역슬래시(`\`)로 끝나면 Windows의 인수 나누기 규칙 때문에 인수 경계가 어긋납니다. 이때 `setup`은 BR-7의 사용 오류로 끝나고 설치가 실패합니다.
   - 예 1(끝 역슬래시): `TLS_CERT_DIR=D:\certs\`는 끝의 `\"`가 따옴표 글자로 읽혀 뒤 인수와 붙습니다. `... "TLS_CERT_DIR=D:\certs\" "RUN_OFFSET_EXTRACTION=0" "PORTAL_TOKEN=s3cret"`처럼 이어지면 일곱 번째 인수가 `TLS_CERT_DIR=D:\certs" RUN_OFFSET_EXTRACTION=0 PORTAL_TOKEN=s3cret` 하나로 합쳐지고, 값에 `"`가 있으므로 `사용 오류: 7번째 인수의 형식이 올바르지 않습니다`로 끝납니다. 합쳐진 인수 안에 토큰이 있어도 오류 줄에는 값이 나오지 않습니다.
@@ -101,21 +101,21 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 
 이 절은 `setup`이 무엇을 받고 무엇을 거부하는지 정합니다. 에이전트가 같은 값을 설정으로 읽을 때와 같은 기준을 씁니다. 설치는 통과했는데 서비스가 설정 오류로 시작하지 못하는 일을 막기 위해서입니다.
 
-- BR-13: `setup`은 9개 값을 모두 검증한 뒤에야 BR-42 표의 2단계 이후(설정 덮어쓰기 파일부터)를 시작합니다. 하나라도 틀리면 설정 덮어쓰기 파일, 토큰 파일, 규칙 파일, 인증서 폴더, 심볼 캐시 폴더를 건드리지 않고 종료 코드 1로 끝납니다.
-- BR-14: 각 값의 뜻과 허용 범위는 아래 표와 같습니다. "비어 있음"은 값이 빈 글자라는 뜻입니다. 대소문자 무시는 `OrdinalIgnoreCase` 비교입니다.
+- BR-13: `setup`은 9개 값을 모두 검증한 뒤에야 BR-42 표의 2단계 이후(설정 덮어쓰기 파일부터)를 시작합니다. 하나라도 틀리면 설정 덮어쓰기 파일, 토큰 파일, 규칙 파일, 인증서 폴더, 심볼 캐시 폴더를 건드리지 않고 서비스 환경 값과 설치 입력값 레지스트리도 쓰지 않은 채 종료 코드 1로 끝납니다. 검증하는 값은 속성과 이전 입력값, 기본값을 합친 값입니다(INS-003 BR-39).
+- BR-14: 각 값의 뜻과 허용 범위는 아래 표와 같습니다. "비어 있음"은 값이 빈 글자라는 뜻입니다. "비어 있으면" 칸은 속성이 비어 있고 쓸 이전 입력값도 없을 때의 처리입니다(INS-003 BR-39). 대소문자 무시는 `OrdinalIgnoreCase` 비교입니다.
 
   | 이름 | 비어 있으면 | 받는 값 | 허용 문구 |
   | --- | --- | --- | --- |
   | `SERVER_PORTAL_URL` | 주지 않음 | 에이전트 `ServerPortalUrl` 검증을 통과하는 값(PORTAL-001 BR-1) | `http:// 또는 https://로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL` |
   | `PROTECTION_MODE` | 주지 않음 | `Ldap`, `Rpc`, `Both`(대소문자 무시) | `Ldap, Rpc, Both` |
-  | `AGENT_PROFILE` | **거부** | `Local`, `Dev`, `Production`(대소문자 무시) | `Local, Dev, Production` |
+  | `AGENT_PROFILE` | `Production` | `Local`, `Dev`, `Production`(대소문자 무시) | `Local, Dev, Production` |
   | `AGENT_ID` | 주지 않음 | 공백만 있는 값이 아닌 글자(`auto` 포함) | `auto 또는 비어 있지 않은 이름` |
   | `USE_TLS`, `GRPC_TLS` | 주지 않음 | `1`, `0`, `true`, `false`(대소문자 무시) | `1, 0, true, false` |
   | `TLS_CERT_DIR` | `<ProgramData>\certs` | 드라이브부터 쓴 절대 경로(`Path.IsPathFullyQualified`가 참) | `절대 경로` |
   | `RUN_OFFSET_EXTRACTION` | `0`과 같음 | `0`, `1` | `0, 1` |
   | `PORTAL_TOKEN` | 주지 않음 | 앞뒤 공백을 뺀 뒤 비어 있지 않고 공백·제어 문자가 없는 글자(PORTAL-001 BR-8) | `공백·제어 문자가 없는 글자` |
 
-  `AGENT_PROFILE`만 비어 있으면 거부하는 까닭은, 빈 값이 서비스 환경 값으로 들어가면 에이전트가 조용히 `Local` 프로필을 쓰기 때문입니다(BR-53).
+  `AGENT_PROFILE`은 비어 있으면 이전 입력값을 쓰고, 그것도 없으면 `Production`입니다. 늘 값을 채우는 까닭은, 빈 값이 서비스 환경 값으로 들어가면 에이전트가 조용히 `Local` 프로필을 쓰기 때문입니다(BR-53).
 - BR-15: 틀린 값마다 한 줄을 씁니다. 형식은 에이전트의 설정 오류 문구(AGT-001)와 같고, 이름 자리에 MSI 속성 이름을 씁니다.
   - 형식: `설정 오류: <이름> 값 '<값>'이(가) 올바르지 않습니다 (허용: <허용 문구>)`
   - 예: `PROTECTION_MODE=ldpa`이면 `설정 오류: PROTECTION_MODE 값 'ldpa'이(가) 올바르지 않습니다 (허용: Ldap, Rpc, Both)`
@@ -127,8 +127,8 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 이 절은 설치 옵션을 에이전트 설정으로 옮기는 파일을 정합니다.
 
 - BR-17: `setup`은 설치 폴더(`setup`을 실행한 `purplex-agent.exe`가 있는 폴더)에 `appsettings.override.json`을 씁니다. 에이전트가 이 파일을 읽는 폴더와 같습니다. 새 설치·재설치·업그레이드마다 덮어씁니다.
-  - **한계(INS-003이 해결)**: 업그레이드·재설치·복구 때 속성을 다시 주지 않으면, 비어 있는 속성은 "주지 않음"이므로 새 파일에는 그 키가 없습니다. 그러면 설치 때 준 값이 기본값으로 돌아갑니다(예: `ServerPortalUrl`이 없어져 포털 연결이 끊기고, `ProtectionMode`가 `Both`, `AgentId`가 컴퓨터 이름, 프로필이 `Production`이 됩니다). 그래서 이 조각에서는 업그레이드·재설치 때 설치 속성을 다시 줘야 합니다. 이전 입력값을 기억해 미리 채우는 일(`HKLM\Software\PurpleXAgent\Settings`, FR-INSTALL-07)은 INS-003이 맡습니다. 토큰 파일은 이와 달리 `PORTAL_TOKEN`을 주지 않으면 기존 파일이 그대로 남습니다(BR-25).
-- BR-18: 파일은 BOM 없는 UTF-8 JSON 객체 하나이고, 최상위 키는 `Agent` 하나입니다. `Agent` 안의 키는 아래 순서로, "주지 않음"인 속성의 키는 빼고 씁니다.
+  - **이전 입력값(INS-003이 한계를 해결)**: INS-003 전에는 업그레이드·재설치·복구 때 속성을 다시 주지 않으면 설치 때 준 값이 기본값으로 돌아갔습니다. INS-003부터 `setup`은 설치 입력값 7개를 `HKLM\Software\PurpleXAgent\Settings`에 저장하고, 속성이 비어 있으면 저장된 값을 씁니다(INS-003 BR-38~BR-44). 이 파일의 내용은 그렇게 합친 값으로 만듭니다(INS-003 BR-48). 토큰은 저장하지 않으며, `PORTAL_TOKEN`을 주지 않으면 기존 토큰 파일이 그대로 남습니다(BR-25).
+- BR-18: 파일은 BOM 없는 UTF-8 JSON 객체 하나이고, 최상위 키는 `Agent` 하나입니다. `Agent` 안의 키는 아래 순서로, "주지 않음"인 값의 키는 빼고 씁니다. 표의 "출처" 값은 속성과 이전 입력값, 기본값을 합친 값입니다(INS-003 BR-39·BR-48).
 
   | 순서 | 키 | 값 | 출처 |
   | --- | --- | --- | --- |
@@ -195,26 +195,29 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 이 절은 `setup`이 무엇을 남기고 어떤 코드로 끝나는지 정합니다. exe Custom Action의 출력은 MSI 기록에 남지 않으므로, 실패 까닭은 따로 남겨야 합니다.
 
 - BR-41: `setup`은 실행할 때마다 `<ProgramData>\install-setup.log`를 새로 씁니다(BOM 없는 UTF-8, 한 줄에 한 항목). 같은 줄을 표준 출력에도 씁니다. 데이터 폴더 단계가 실패해 기록 파일을 열 수 없으면 표준 출력에만 씁니다.
-- BR-42: `setup`의 단계와 순서는 아래 표와 같습니다. 각 단계는 끝나면 한 줄을 씁니다.
+- BR-42: `setup`의 단계와 순서는 아래 표와 같습니다. 각 단계는 끝나면 한 줄을 씁니다. INS-003 BR-48에 따라 `이전 입력값`, `서비스 환경 값`, `설치 입력값 저장` 행이 더해졌습니다.
 
   | 순서 | 단계 이름 | 성공 줄 | 실패하면 |
   | --- | --- | --- | --- |
   | 1 | `데이터 폴더` | `완료: 데이터 폴더` | `실패: 데이터 폴더 (<이유>)`, 종료 코드 3 |
-  | - | 속성 검증 | (없음) | BR-15 줄들, 종료 코드 1 |
+  | - | `이전 입력값` | INS-003 BR-41의 줄 | `경고: 이전 입력값 (<예외 형식>)`, 계속 |
+  | - | 속성 검증(합친 값) | (없음) | BR-15 줄들, 종료 코드 1 |
   | 2 | `설정 덮어쓰기 파일` | `완료: 설정 덮어쓰기 파일` | `실패: 설정 덮어쓰기 파일 (<이유>)`, 종료 코드 3 |
   | 3 | `포털 토큰` | `완료: 포털 토큰` | `실패: 포털 토큰 (<이유>)`, 종료 코드 3 |
   | 4 | `빈 규칙 파일` | `완료: 빈 규칙 파일 (만든 파일 <n>개)` | `실패: 빈 규칙 파일 (<이유>)`, 종료 코드 3 |
   | 5 | `인증서 폴더` | `완료: 인증서 폴더` | `실패: 인증서 폴더 (<이유>)`, 종료 코드 3 |
-  | 6 | `심볼 캐시 폴더` | `완료: 심볼 캐시 폴더` | `경고: 심볼 캐시 폴더 (<이유>)`, 계속 |
-  | 7 | `함수 주소 계산` | BR-38의 줄 | `경고: 함수 주소 계산 (<원인>)`, 계속 |
+  | 6 | `서비스 환경 값` | `완료: 서비스 환경 값` | `실패: 서비스 환경 값 (<이유>)`, 종료 코드 3 |
+  | 7 | `설치 입력값 저장` | `완료: 설치 입력값 저장` | `경고: 설치 입력값 저장 (<예외 형식>)`, 계속 |
+  | 8 | `심볼 캐시 폴더` | `완료: 심볼 캐시 폴더` | `경고: 심볼 캐시 폴더 (<이유>)`, 계속 |
+  | 9 | `함수 주소 계산` | BR-38의 줄 | `경고: 함수 주소 계산 (<원인>)`, 계속 |
 
   - 데이터 폴더 단계가 속성 검증보다 먼저인 까닭은, 검증 오류를 남길 기록 파일 자리가 필요하기 때문입니다. 데이터 폴더 단계는 설치 옵션을 쓰지 않습니다.
-  - 3단계는 토큰이 없으면 성공 줄 대신 BR-25의 경고 줄을 씁니다. 5단계는 `TLS_CERT_DIR`이 주어지면 아무것도 하지 않고 성공 줄을 씁니다. 7단계는 `RUN_OFFSET_EXTRACTION`이 `1`일 때만 있습니다. `<n>`은 0, 1, 2 중 하나입니다.
+  - 3단계는 토큰이 없으면 성공 줄 대신 BR-25의 경고 줄을 씁니다. 5단계는 `TLS_CERT_DIR`의 합친 값이 있으면 아무것도 하지 않고 성공 줄을 씁니다. 9단계는 `RUN_OFFSET_EXTRACTION`이 `1`일 때만 있습니다. `<n>`은 0, 1, 2 중 하나입니다.
   - 종료 코드 3으로 끝나면 그 뒤 단계는 실행하지 않습니다.
   - `<이유>`는 예외 메시지입니다(토큰 단계는 BR-26). BR-28·BR-29·BR-36의 이유는 그 규칙의 글자입니다.
 - BR-43: 기록의 마지막 줄은 늘 `종료 코드 <n>`입니다.
-- BR-44: `setup`의 종료 코드는 0 성공(경고가 있어도), 1 속성 검증 실패, 2 사용 오류(BR-7), 3 필수 단계 실패입니다. 사용 오류는 기록 파일을 만들지 않습니다.
-- BR-45: `setup`은 재부팅을 요청하지 않고, 서비스를 멈추거나 시작하지 않으며, LSASS·RPC 프로세스, 공유 메모리, 이벤트 파이프, Windows 필터 엔진을 건드리지 않습니다.
+- BR-44: `setup`의 종료 코드는 0 성공(경고가 있어도), 1 속성 검증 실패, 2 사용 오류(BR-7), 3 필수 단계(BR-42 표의 1~6단계) 실패입니다. 사용 오류는 기록 파일을 만들지 않습니다.
+- BR-45: `setup`은 재부팅을 요청하지 않고, 서비스를 멈추거나 시작하지 않으며(서비스 키의 `Environment` 값만 씀, INS-003 BR-45), LSASS·RPC 프로세스, 공유 메모리, 이벤트 파이프, Windows 필터 엔진을 건드리지 않습니다.
 
 ### 3.10 예시 규칙
 
@@ -243,11 +246,11 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
   | 실패 시 | 1·2·3차 모두 5,000ms 뒤 재시작, 실패 횟수 초기화 86,400초 |
 
 - BR-51: MSI는 설치 때 서비스를 시작하되 시작이 끝나기를 기다리지 않습니다(`Wait="no"`). 서비스가 시작하지 못해도 설치는 성공으로 끝나고, 운영자는 `purplex-agent status`와 BR-50의 재시작으로 확인합니다(Q6).
-- BR-52: MSI는 설치·제거 때 서비스를 멈추고(`Stop="both"`), 제거 때 서비스를 지웁니다(`Remove="uninstall"`).
-- BR-53: MSI는 서비스의 환경 값에 `PURPLEX_PROFILE=<AGENT_PROFILE 값>`을 넣습니다. 위치는 `HKLM\SYSTEM\CurrentControlSet\Services\PurplexAgent`의 다중 문자열 값 `Environment`입니다. 시스템 전체 환경 변수는 만들지 않습니다(Q4).
+- BR-52: MSI는 설치·제거 때 서비스를 멈추고(`Stop="both"`), 제거 때 서비스를 지웁니다(`Remove="uninstall"`). 멈춤은 서비스가 멈출 때까지 기다립니다(`Wait="yes"`). 그래서 서비스 제어 요소는 시작용과 멈춤용 둘입니다(INS-003 BR-54).
+- BR-53: 서비스의 환경 값에는 `PURPLEX_PROFILE=<합친 AGENT_PROFILE 값>`이 들어갑니다. 위치는 `HKLM\SYSTEM\CurrentControlSet\Services\PurplexAgent`의 다중 문자열 값 `Environment`입니다. INS-003부터 이 값은 MSI가 아니라 `setup`이 씁니다(INS-003 BR-45~BR-47). 시스템 전체 환경 변수는 만들지 않습니다(Q4).
   - 까닭: 서비스 관리자는 설치 중에 새로 생긴 시스템 환경 변수를 재부팅 전까지 서비스에 넘기지 않습니다. 서비스별 `Environment` 값은 서비스가 시작할 때마다 읽힙니다.
   - 그래서 프로필은 서비스 프로세스에만 보이고, 운영자가 명령창에서 실행한 `purplex-agent` 명령에는 보이지 않습니다. 운영 명령은 설정 파일을 읽지 않으므로(AGT-001 BR-20) 영향이 없습니다.
-- BR-54: BR-50~BR-53과 BR-21은 모두 `purplex-agent.exe` 파일의 구성 요소 안에 둡니다. MSI는 서비스 등록 요소가 서비스 실행 파일과 같은 구성 요소에 있기를 요구합니다.
+- BR-54: BR-50~BR-52와 BR-21은 모두 `purplex-agent.exe` 파일의 구성 요소 안에 둡니다. MSI는 서비스 등록 요소가 서비스 실행 파일과 같은 구성 요소에 있기를 요구합니다.
 
 ### 3.12 재부팅 억제
 
@@ -257,7 +260,7 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 
 ### 3.13 패키지 정의
 
-- BR-57: `install/PurplexAgent.wxs`의 요소와 속성은 4.4절 허용 목록 그대로입니다. 이 목록이 INS-001 4.5절을 대체합니다. INS-001 BR-23("서비스·Custom Action·레지스트리·ProgramData 없음")은 이 스펙의 범위에서 대체됩니다(10장).
+- BR-57: `install/PurplexAgent.wxs`의 요소와 속성은 4.4절 허용 목록 그대로입니다(INS-003 4.4절의 변경을 반영). 이 목록이 INS-001 4.5절을 대체합니다. INS-001 BR-23("서비스·Custom Action·레지스트리·ProgramData 없음")은 이 스펙의 범위에서 대체됩니다(10장).
 - BR-58: WiX 확장 패키지, `PackageReference`, WiX 기본 이름공간(`http://wixtoolset.org/schemas/v4/wxs`) 밖의 이름공간을 쓰지 않습니다. 새 NuGet 패키지도 없습니다. DPAPI 암호화는 이미 쓰는 `crypt32.dll`을 P/Invoke로 부르고(PORTAL-001 Q6과 같은 방식), 폴더 권한은 .NET 8에 들어 있는 기능으로 겁니다.
 
 ## 4. 경계 계약
@@ -270,7 +273,7 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 | 설정 덮어쓰기 파일 `appsettings.override.json` | `setup`(Core가 내용을 만들고 Infrastructure가 씀) | 에이전트 설정 겹쳐 읽기 `purplex-agent/src/Purplex.Agent.Service/Bootstrap/ConfigurationFlattener.cs` → Core 설정 검증 | 쓰는 쪽 신설. BR-18 |
 | 포털 토큰 파일 `<ProgramData>\.portal-token` | `setup`(Infrastructure의 DPAPI 암호화) | `purplex-agent/src/Purplex.Agent.Infrastructure/Portal/DpapiPortalTokenFile.cs` | 쓰는 쪽 신설. 형식은 PORTAL-001 4.5절 그대로. 엔트로피 글자는 양쪽이 같은 상수를 씀 |
 | 빈 규칙 파일 | `setup` | 에이전트 규칙 읽기, `purplex-rules.dll` | 신설. 내용은 `contracts/rules/ldap-empty.json`·`rpc-empty.json`과 같은 바이트 |
-| 서비스 환경 값 `PURPLEX_PROFILE` | `install/PurplexAgent.wxs`(`RegistryValue`) | `purplex-agent/src/Purplex.Agent.Core/Settings/AgentProfileParser.cs` | 전달 방법 변경(PRD 8장은 시스템 환경 변수). BR-53 |
+| 서비스 환경 값 `PURPLEX_PROFILE` | `setup`(Infrastructure가 서비스 키에 씀) | `purplex-agent/src/Purplex.Agent.Core/Settings/AgentProfileParser.cs` | 전달 방법 변경(PRD 8장은 시스템 환경 변수). 쓰는 쪽은 INS-003 BR-45에 따라 `install/PurplexAgent.wxs`에서 `setup`으로 바뀜. BR-53 |
 | 설치 기록 `<ProgramData>\install-setup.log` | `setup` | 운영자 | 신설. BR-41~BR-43 |
 | 예시 규칙 19개 | `install/build.ps1` 5단계(`contracts/rules/appendix-b/`에서 복사) | `install/PurplexAgent.wxs` | 신설. 양쪽 목록이 같아야 함(BR-46, BR-48) |
 
@@ -285,7 +288,7 @@ purplex-agent setup SERVER_PORTAL_URL=<값> PROTECTION_MODE=<값> AGENT_PROFILE=
 | 0 | 성공(경고가 있을 수 있음) |
 | 1 | 속성 검증 실패. 설정·토큰·규칙·인증서·심볼 캐시를 건드리지 않음 |
 | 2 | 사용 오류(BR-7). 아무것도 만들지 않음 |
-| 3 | 필수 단계 실패(BR-42 표의 1~5단계). 그 뒤 단계는 실행하지 않음 |
+| 3 | 필수 단계 실패(BR-42 표의 1~6단계). 그 뒤 단계는 실행하지 않음 |
 
 ### 4.2 설정 덮어쓰기 파일 예
 
@@ -312,8 +315,10 @@ purplex-agent setup SERVER_PORTAL_URL=<값> PROTECTION_MODE=<값> AGENT_PROFILE=
 | --- | --- |
 | `File`(실행 파일) | `Id="AgentExe"`, `Source="publish\purplex-agent.exe"` |
 | `CustomAction` | `Id="RunAgentSetup"`, `FileRef="AgentExe"`, `Execute="deferred"`, `Impersonate="no"`, `Return="check"`, `HideTarget="yes"`, `ExeCommand`는 아래 글자 |
-| `Custom`(`InstallExecuteSequence` 안) | `Action="RunAgentSetup"`, `After="InstallFiles"`, `Condition="NOT REMOVE~=&quot;ALL&quot;"` |
-| `Property` | `Id="AGENT_PROFILE" Value="Production" Secure="yes"`, `Id="RUN_OFFSET_EXTRACTION" Value="0" Secure="yes"`, 나머지 7개는 `Id="<이름>" Secure="yes"`(값 없음), `PORTAL_TOKEN`만 `Hidden="yes"`를 더함, `Id="REBOOT" Value="ReallySuppress"`, `Id="MSIRESTARTMANAGERCONTROL" Value="Disable"` |
+| `Custom`(`InstallExecuteSequence` 안) | `Action="RunAgentSetup"`, `After="InstallServices"`, `Condition="NOT REMOVE~=&quot;ALL&quot;"` |
+| `Property` | `Id="AGENT_PROFILE" Secure="yes"`(값 없음), `Id="RUN_OFFSET_EXTRACTION" Value="0" Secure="yes"`, 나머지 7개는 `Id="<이름>" Secure="yes"`(값 없음), `PORTAL_TOKEN`만 `Hidden="yes"`를 더함, `Id="KEEP_DATA" Secure="yes"`(값 없음, INS-003), `Id="REBOOT" Value="ReallySuppress"`, `Id="MSIRESTARTMANAGERCONTROL" Value="Disable"` |
+
+제거용 Custom Action 셋(`MarkAgentRemoval`, `UnmarkAgentRemoval`, `RunAgentCleanup`)과 그 순서, 둘로 나눈 `ServiceControl`은 INS-003 4.3절이 정합니다.
 
 `ExeCommand`의 글자는 아래 한 줄입니다(이름 순서는 BR-1, 값마다 큰따옴표).
 
@@ -327,11 +332,11 @@ setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]
 
 ### 4.4 패키지 정의 허용 목록 (BR-57)
 
-INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행을 더하거나 바꿉니다. 표에 없는 요소·속성은 쓰지 않습니다.
+INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행을 더하거나 바꿉니다. 표에 없는 요소·속성은 쓰지 않습니다. `Property`, `ServiceControl`, `CustomAction`, `Custom` 행은 INS-003 4.4절의 변경을 반영한 값이고, `RegistryValue` 행은 빠졌습니다.
 
 | 요소 | 속성 | 정해진 값 | 구분 |
 | --- | --- | --- | --- |
-| `Property` | `Id`, `Value`, `Secure`, `Hidden` | 11개: 4.3절의 9개 속성 + `REBOOT` + `MSIRESTARTMANAGERCONTROL` | 바뀜(INS-001은 1개) |
+| `Property` | `Id`, `Value`, `Secure`, `Hidden` | 12개: 4.3절의 9개 속성 + `KEEP_DATA` + `REBOOT` + `MSIRESTARTMANAGERCONTROL`. `AGENT_PROFILE`에 `Value` 없음 | 바뀜(INS-001은 1개) |
 | `StandardDirectory` | `Id` | 2개: `ProgramFiles64Folder`, `CommonAppDataFolder` | 바뀜 |
 | `Directory` | `Id`, `Name` | 4개: `INSTALLFOLDER`/`PurpleXAgent`, `DATAFOLDER`/`PurpleXAgent`, `RULESFOLDER`/`rules`, `SAMPLESFOLDER`/`samples` | 바뀜 |
 | `ComponentGroup` | `Id`, `Directory` | 2개: `AgentFiles`/`INSTALLFOLDER`, `RuleSamples`/`SAMPLESFOLDER` | 바뀜 |
@@ -342,14 +347,13 @@ INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행�
 | `ServiceConfig` | `DelayedAutoStart`, `OnInstall`, `OnReinstall` | `yes`, `yes`, `yes`. `ServiceInstall`의 자식 | 새로 |
 | `ServiceConfigFailureActions` | `OnInstall`, `OnReinstall`, `ResetPeriod` | `yes`, `yes`, `86400`. `ServiceInstall`의 자식 | 새로 |
 | `Failure` | `Action`, `Delay` | 3개 모두 `restartService`, `5000` | 새로 |
-| `ServiceControl` | `Id`, `Name`, `Start`, `Stop`, `Remove`, `Wait` | `AgentServiceControl`, `PurplexAgent`, `install`, `both`, `uninstall`, `no` | 새로 |
-| `RegistryValue` | `Root`, `Key`, `Name`, `Type`, `Value` | `HKLM`, `SYSTEM\CurrentControlSet\Services\PurplexAgent`, `Environment`, `multiString`, `PURPLEX_PROFILE=[AGENT_PROFILE]` | 새로 |
+| `ServiceControl` | `Id`, `Name`, `Start`, `Stop`, `Remove`, `Wait` | 2개(INS-003 4.3절): `AgentServiceStart`, `AgentServiceStop` | 새로 |
 | `RemoveFile` | `Id`, `Name`, `On` | `RemoveOverrideFile`, `appsettings.override.json`, `uninstall` | 새로 |
-| `CustomAction` | 4.3절 | 1개 | 새로 |
+| `CustomAction` | `Id`, `FileRef`, `Execute`, `Impersonate`, `Return`, `HideTarget`, `ExeCommand` | 4개(4.3절과 INS-003 4.3절). `HideTarget`은 `RunAgentSetup`만 | 새로 |
 | `InstallExecuteSequence` | (없음) | 1개 | 새로 |
-| `Custom` | `Action`, `After`, `Condition` | 4.3절 | 새로 |
+| `Custom` | `Action`, `After`, `Before`, `Condition` | 4개(4.3절과 INS-003 4.3절) | 새로 |
 
-`ServiceInstall`, `ServiceControl`, `RegistryValue`, `RemoveFile`은 `File Id="AgentExe"`가 든 `Component` 안에 있습니다(BR-54). 적지 않는 것이 계약인 속성은 INS-001 4.5절 그대로이고, 아래를 더합니다.
+`ServiceInstall`, `ServiceControl`, `RemoveFile`은 `File Id="AgentExe"`가 든 `Component` 안에 있습니다(BR-54). 금지 요소는 `Binary`, `RegistryKey`, `UI`, `UIRef`, `ScheduleReboot`, `ForceReboot`, `RegistryValue`, `RegistrySearch`입니다(INS-003 4.4절). 적지 않는 것이 계약인 속성은 INS-001 4.5절 그대로이고, 아래를 더합니다.
 
 - `ServiceInstall`의 `Arguments`가 없습니다. 인수가 있으면 서비스가 호스트 모드로 돌지 않습니다.
 - `ServiceInstall`의 `Password`가 없습니다.
@@ -381,8 +385,8 @@ WiX 5.0.2가 `ServiceConfig`·`ServiceConfigFailureActions`를 `ServiceInstall`�
 - AC-7: 인증서 폴더는 기본 경로일 때만 만들어지고 인증서 파일은 설치되지 않습니다 → S-08, S-09, S-39
 - AC-8: 함수 주소 계산은 `RUN_OFFSET_EXTRACTION=1`일 때만 돌고, 실패나 120초 초과가 종료 코드를 바꾸지 않습니다 → S-14, S-44
 - AC-9: 단계는 BR-42 순서이고, 필수 단계 실패는 종료 코드 3과 함께 뒤 단계를 멈추며, 기록 파일의 마지막 줄은 `종료 코드 <n>`입니다 → S-11, S-15, S-23
-- AC-10: 패키지가 속성 9개(`Secure`, 기본값 둘, 토큰 숨김)와 Restart Manager 끄기를 정의합니다 → S-27, S-38
-- AC-11: Custom Action이 4.3절 값으로 `InstallFiles` 뒤에, 제거가 아닐 때만 돕니다 → S-28, S-38
+- AC-10: 패키지가 속성 9개(`Secure`, 기본값 하나, 토큰 숨김)와 Restart Manager 끄기를 정의합니다 → S-27, S-38
+- AC-11: Custom Action이 4.3절 값으로 `InstallServices` 뒤에, 제거가 아닐 때만 돕니다 → S-28, S-38
 - AC-12: 서비스가 BR-50 값으로 등록되고 설치 때 시작하며, 프로세스가 죽으면 5초 뒤 다시 시작합니다 → S-29, S-30, S-31, S-38, S-39, S-45
 - AC-13: 서비스 프로세스가 `AGENT_PROFILE`의 프로필로 돕니다 → S-32, S-41
 - AC-14: 예시 규칙 19개가 `samples\`에 설치되고, 빌드 5단계와 패키지의 목록이 같으며, 하나라도 없으면 5단계가 실패합니다 → S-34, S-36, S-38, S-39
@@ -441,7 +445,7 @@ WiX 5.0.2가 `ServiceConfig`·`ServiceConfigFailureActions`를 `ServiceInstall`�
   - 권장 A: `purplex-agent.exe`의 하위 명령 `setup`을 지연 실행 exe Custom Action으로 부릅니다. 새 NuGet·WiX 확장·새 실행 파일이 없고(실행 파일 6개 유지, FR-INSTALL-01), 판단 로직이 에이전트 Core에 있어 xUnit으로 시험합니다. 대가는 출력이 MSI 기록에 남지 않는 것이라 설치 기록 파일을 둡니다(BR-41).
   - B: WiX DTF(관리 코드 Custom Action DLL). NuGet `WixToolset.Dtf.*`와 .NET Framework 대상 프로젝트가 새로 생기고, MSI 기록에 직접 쓸 수 있습니다.
 - **Q2. 포털 토큰은 어디서 오나요? (보안)** PRD FR-INSTALL-04는 "고정 토큰"이라 적고, 하네스 13.4절에는 "포털 토큰 상수 변경"이 결정 지점으로 있습니다. 기존 제품은 설치 프로그램에 토큰을 넣어 둔 것으로 보입니다.
-  - 권장 A: 설치할 때 숨긴 MSI 속성 `PORTAL_TOKEN`으로 받습니다. 저장소·빌드 산출물·MSI 파일에 토큰이 없습니다. 비어 있으면 기존 파일을 그대로 둡니다(BR-25). 업그레이드할 때 토큰을 다시 주지 않아도 토큰 파일은 그대로 남습니다. 다만 다른 속성(`SERVER_PORTAL_URL` 등)은 다시 주지 않으면 기본값으로 돌아가므로, 포털 연결을 유지하려면 속성을 다시 줘야 합니다(BR-17의 한계, INS-003이 해결).
+  - 권장 A: 설치할 때 숨긴 MSI 속성 `PORTAL_TOKEN`으로 받습니다. 저장소·빌드 산출물·MSI 파일에 토큰이 없습니다. 비어 있으면 기존 파일을 그대로 둡니다(BR-25). 업그레이드할 때 토큰을 다시 주지 않아도 토큰 파일은 그대로 남습니다. 다른 속성(`SERVER_PORTAL_URL` 등)은 다시 주지 않으면 기본값으로 돌아가던 한계가 있었으나, INS-003이 해결했습니다. `setup`이 저장한 이전 입력값을 씁니다(BR-17).
   - B: 빌드할 때 토큰을 입력받아 MSI에 넣습니다(기존 제품과 비슷). MSI 파일을 가진 누구나 `Property` 표에서 토큰을 읽을 수 있고, 토큰을 바꾸려면 다시 빌드해야 합니다. 고른다면 INS-004에서 다룹니다.
 - **Q3. FR-INSTALL-07 `[결정 필요]`: 고객이 바꾼 인증서를 보존할까요? (보안)**
   - 권장 A: 인증서를 MSI에 넣지 않고 덮어쓰지 않습니다(BR-34). 샘플 인증서에는 개인 키가 들어 있어 모든 고객이 같은 키를 갖게 되고, 덮어쓰면 업그레이드할 때마다 Collector mTLS가 끊깁니다. FR-INSTALL-01의 "인증서 샘플"도 빠집니다.
@@ -506,3 +510,4 @@ INS-001 문서는 이 스펙 범위가 아닙니다. 승인 뒤 메인 세션이
 | 2026-12-03 | 리뷰 1회차 반영 1: 사용 오류 줄(BR-7)은 인수의 값을 어떤 경우에도 싣지 않고 `사용 오류: <n>번째 인수의 형식이 올바르지 않습니다`만 씀. BR-7·BR-12(끝 역슬래시·따옴표 예)·BR-26 보정, S-06 문구 맞춤 | `artifacts/final/review-report.md` Major 1: 앞 인수가 `\`로 끝나거나 `"`를 담으면 인수가 한 줄로 붙어 토큰이 섞여 나갈 수 있음 |
 | 2026-12-03 | 리뷰 1회차 반영 2: 업그레이드·재설치·복구 때 속성을 다시 주지 않으면 설정이 기본값으로 돌아가는 것을 INS-002의 한계로 인정(BR-17, Q2, S-43 기대 결과). 이전 입력값 보존은 INS-003(FR-INSTALL-07)이 맡음. `ExeCommand` 285자(WIX1076) 확인 결과를 4.3절에 적음 | `artifacts/final/review-report.md` Major 2와 Minor(ExeCommand) |
 | 2026-12-03 | 구현 완료(상태 implemented). 리뷰 반영과 기준 문서(PRD·AGENTS.md·operations·glossary·contracts·build.md) 갱신 | 구현·게이트 PASS, 리뷰 Major 3 |
+| 2026-12-03 | INS-003 승인에 따른 변경(구현은 INS-003에서 함): `AGENT_PROFILE`의 `Property` 기본값을 없애고 빈 값은 이전 입력값, 없으면 `Production`(BR-3·BR-14, 4.3절), `setup`은 `InstallServices` 뒤(BR-9·BR-10, 4.3절, AC-11), 단계 표에 `이전 입력값`·`서비스 환경 값`·`설치 입력값 저장` 추가와 종료 코드 3은 1~6단계(BR-13·BR-18·BR-42·BR-44, 4.1절), 서비스 환경 값은 `setup`이 씀(BR-45·BR-53·BR-54, 4장), 서비스 제어 둘과 허용 목록(BR-52·BR-57, 4.4절, AC-10), 이전 입력값 한계 해결(1.2절, BR-1·BR-5·BR-17, Q2) | INS-003 10절, 8장 "테스트 기대값 변경" |

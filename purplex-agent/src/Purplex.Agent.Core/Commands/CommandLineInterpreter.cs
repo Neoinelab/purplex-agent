@@ -11,6 +11,7 @@ public static class CommandLineInterpreter
     private const string StatusCommand = "status";
     private const string OffsetsCommand = "offsets";
     private const string SetupCommand = "setup";
+    private const string UninstallCommand = "uninstall";
 
     public static ExecutionPlan Interpret(IReadOnlyList<string> arguments)
     {
@@ -54,6 +55,11 @@ public static class CommandLineInterpreter
         if (first == SetupCommand)
         {
             return ExecutionPlan.Setup(arguments.Skip(1).ToList());
+        }
+
+        if (first == UninstallCommand)
+        {
+            return ExecutionPlan.Uninstall(arguments.Skip(1).ToList());
         }
 
         // 설정 인수·명령 혼합이나 '=' 없는 옵션은 잘못된 사용이고, 옵션이 아닌 첫 단어만 모르는 명령이다.

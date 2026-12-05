@@ -18,7 +18,7 @@ namespace Purplex.Agent.Service.Bootstrap;
 /// <summary>일반 호스트를 조립한다. 설정과 로거가 정해진 뒤에만 만들 수 있어 실행 시점에 부른다.</summary>
 public sealed class AgentHostFactory
 {
-    private const string WindowsServiceName = "PurplexAgent";
+    internal const string WindowsServiceName = "PurplexAgent";
 
     private readonly ExecutionEnvironment _environment;
     private readonly HostStartSignal _signal;
@@ -79,6 +79,8 @@ public sealed class AgentHostFactory
 
         if (_environment.IsService)
         {
+            // 지난 제거가 남긴 표시 파일은 멈춤 단계가 읽기 전에 시작 때 지운다(INS-003 BR-9).
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<LeftoverMarkerStart>());
             // 토큰은 보호 시작 경로를 띄우기 전에 읽는다(PORTAL-001 BR-62).
             builder.Services.AddHostedService(provider => provider.GetRequiredService<PortalHandlerStart>());
             builder.Services.AddHostedService(provider => provider.GetRequiredService<PortalPreparation>());

@@ -42,6 +42,12 @@ public static class SetupSamples
         return arguments;
     }
 
+    /// <summary>INS-003의 토큰 T다.</summary>
+    public const string UpgradeToken = "tok-INS003-xyz";
+
+    /// <summary>INS-003 시나리오의 "기본 속성 묶음"이다. 기본 묶음과 같되 <c>AGENT_PROFILE</c>이 비어 있다. 바꿀 인수를 줄 수 있다.</summary>
+    public static List<string> NoProfile(params string[] replacements) => With(["AGENT_PROFILE=", .. replacements]);
+
     public static string DataPath(string relative) => Path.Combine(FakePaths.ProgramDataDirectory, relative);
 
     public static string InstallPath(string relative) => Path.Combine(FakePaths.InstallDirectory, relative);

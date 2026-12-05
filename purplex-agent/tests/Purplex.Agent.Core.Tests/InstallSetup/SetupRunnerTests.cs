@@ -20,11 +20,13 @@ public sealed class SetupRunnerTests
     private readonly FakeSetupSecurity _security = new();
     private readonly FakeMachineProtector _protector = new();
     private readonly FakeSetupOffsets _offsets = new();
+    private readonly FakeInstallSettings _settings = new();
+    private readonly FakeServiceEnvironment _environment = new();
     private readonly ManualTimeProvider _clock = new();
 
     private SetupRunner NewRunner() => new(
         SetupSamples.FakePaths,
-        new SetupPorts { Files = _files, Security = _security, Protector = _protector, Offsets = _offsets },
+        new SetupPorts { Files = _files, Security = _security, Protector = _protector, Offsets = _offsets, Settings = _settings, ServiceEnvironment = _environment },
         _clock);
 
     private Task<SetupOutcome> Run(IReadOnlyList<string> arguments) => NewRunner().RunAsync(arguments, CancellationToken.None);
@@ -36,10 +38,10 @@ public sealed class SetupRunnerTests
     // Scenario: INS-002/S-11 필수 단계가 실패하면 종료 코드 3이고 뒤 단계를 실행하지 않는다
     [Theory]
     [Trait("Scenario", "INS-002/S-11")]
-    [InlineData("설정 덮어쓰기 파일", "데이터 폴더,설정 덮어쓰기 파일", "디스크 오류")]
-    [InlineData("포털 토큰", "데이터 폴더,설정 덮어쓰기 파일,포털 토큰", "IOException")]
-    [InlineData("빈 규칙 파일", "데이터 폴더,설정 덮어쓰기 파일,포털 토큰,빈 규칙 파일", "디스크 오류")]
-    [InlineData("인증서 폴더", "데이터 폴더,설정 덮어쓰기 파일,포털 토큰,빈 규칙 파일,인증서 폴더", "디스크 오류")]
+    [InlineData("설정 덮어쓰기 파일", "데이터 폴더,이전 입력값,설정 덮어쓰기 파일", "디스크 오류")]
+    [InlineData("포털 토큰", "데이터 폴더,이전 입력값,설정 덮어쓰기 파일,포털 토큰", "IOException")]
+    [InlineData("빈 규칙 파일", "데이터 폴더,이전 입력값,설정 덮어쓰기 파일,포털 토큰,빈 규칙 파일", "디스크 오류")]
+    [InlineData("인증서 폴더", "데이터 폴더,이전 입력값,설정 덮어쓰기 파일,포털 토큰,빈 규칙 파일,인증서 폴더", "디스크 오류")]
     public async Task Run_RequiredStepFails_StopsWithCodeThreeAndSkipsLaterSteps(string step, string ran, string reason)
     {
         // Given
@@ -235,8 +237,8 @@ public sealed class SetupRunnerTests
         // Then
         string[] expected =
         [
-            "완료: 데이터 폴더", "완료: 설정 덮어쓰기 파일", "완료: 포털 토큰", "완료: 빈 규칙 파일 (만든 파일 2개)",
-            "완료: 인증서 폴더", "완료: 심볼 캐시 폴더", "종료 코드 0",
+            "완료: 데이터 폴더", "완료: 이전 입력값 (가져온 값 0개)", "완료: 설정 덮어쓰기 파일", "완료: 포털 토큰", "완료: 빈 규칙 파일 (만든 파일 2개)",
+            "완료: 인증서 폴더", "완료: 서비스 환경 값", "완료: 설치 입력값 저장", "완료: 심볼 캐시 폴더", "종료 코드 0",
         ];
         Assert.Equal(expected, outcome.Lines);
         Assert.Equal(expected, _files.TextOf(Log).TrimEnd('\r', '\n').Split(["\r\n", "\n"], StringSplitOptions.None));

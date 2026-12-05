@@ -13,7 +13,7 @@ namespace Purplex.Agent.Service.Tests.Features;
 
 /// <summary>
 /// Feature: 설치 프로그램은 setup 한 번으로 서비스가 처음 시작할 준비를 마친다(INS-002 4장).
-/// 대체: DPAPI, 권한 걸기, 함수 주소 계산(가짜). 파일은 임시 폴더의 실제 파일이고 purplex-rules.dll도 실제다.
+/// 대체: DPAPI, 권한 걸기, 함수 주소 계산, 설치 입력값 레지스트리, 서비스 환경 값(가짜). 파일은 임시 폴더의 실제 파일이고 purplex-rules.dll도 실제다.
 /// </summary>
 public sealed class InstallSetupFeature : IDisposable
 {
@@ -152,6 +152,7 @@ public sealed class InstallSetupFeature : IDisposable
         Assert.Equal(
             [
                 "완료: 데이터 폴더",
+                "완료: 이전 입력값 (가져온 값 0개)",
                 "설정 오류: PROTECTION_MODE 값 'ldpa'이(가) 올바르지 않습니다 (허용: Ldap, Rpc, Both)",
                 "종료 코드 1",
             ],
@@ -250,6 +251,29 @@ public sealed class InstallSetupFeature : IDisposable
         Assert.Equal(2, exitCode);
         Assert.Equal("알 수 없는 명령입니다: Setup", _rig.Harness.Captured.ErrorLines[0]);
         Assert.False(File.Exists(_rig.OverridePath));
+    }
+
+    // Scenario: INS-003/S-30 업그레이드처럼 속성 없이 setup을 돌려도 이전 설정이 이어진다
+    [Fact]
+    [Trait("Scenario", "INS-003/S-30")]
+    public async Task Setup_UpgradeWithoutProperties_KeepsPreviousSettings()
+    {
+        // Given
+        DeployedSettings.CopyAllTo(_rig.Install);
+        _rig.Settings.Values["SERVER_PORTAL_URL"] = "https://p1.example";
+        _rig.Settings.Values["PROTECTION_MODE"] = "Ldap";
+        _rig.Settings.Values["AGENT_PROFILE"] = "Dev";
+        // When
+        var exitCode = await _rig.RunSetupAsync(SetupSamples.NoProfile("PROTECTION_MODE=Both"));
+        // Then
+        var settings = SettingsLoader.Load(_rig.Environment, []).Settings!;
+        Assert.Equal("https://p1.example", settings.ServerPortalUrl);
+        Assert.Equal(ProtectionMode.Both, settings.ProtectionMode);
+        Assert.Equal(["PURPLEX_PROFILE=Dev"], Assert.Single(_rig.ServiceEnvironment.Writes));
+        Assert.Equal(
+            ["AGENT_PROFILE=Dev", "PROTECTION_MODE=Both", "SERVER_PORTAL_URL=https://p1.example"],
+            _rig.Settings.Values.Select(pair => $"{pair.Key}={pair.Value}").Order(StringComparer.Ordinal));
+        Assert.Equal(0, exitCode);
     }
 
     // Scenario: INS-002/S-23 설정 덮어쓰기 파일을 쓰지 못하면 종료 코드 3이고 뒤 단계를 하지 않는다

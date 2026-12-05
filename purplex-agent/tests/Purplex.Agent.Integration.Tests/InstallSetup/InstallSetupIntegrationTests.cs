@@ -112,7 +112,15 @@ public sealed class InstallSetupIntegrationTests
             SymbolCacheDirectory = junction,
         };
         var security = new WindowsSetupSecurity();
-        var ports = new SetupPorts { Files = new SetupFileSystem(security), Security = security, Protector = new FakeMachineProtector(), Offsets = new FakeSetupOffsets() };
+        var ports = new SetupPorts
+        {
+            Files = new SetupFileSystem(security),
+            Security = security,
+            Protector = new FakeMachineProtector(),
+            Offsets = new FakeSetupOffsets(),
+            Settings = new FakeInstallSettings(),
+            ServiceEnvironment = new FakeServiceEnvironment(),
+        };
 
         var outcome = await new SetupRunner(paths, ports, TimeProvider.System).RunAsync(SetupSamples.Defaults(), CancellationToken.None);
 

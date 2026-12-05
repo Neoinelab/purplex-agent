@@ -14,4 +14,5 @@ public enum ExecutionKind
     Status,
     Offsets,
     Setup,
+    Uninstall,
 }

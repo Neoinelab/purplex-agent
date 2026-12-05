@@ -19,6 +19,7 @@ public static class AdapterWiring
         PlatformFilterWiring.AddEngine(services);
         AddOffsetsPorts(services);
         SetupWiring.AddSetup(services);
+        UninstallWiring.AddUninstallCommand(services);
         services.AddSingleton<IRuleDocumentValidator>(provider =>
             new NativeRuleDocumentValidator(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
     }

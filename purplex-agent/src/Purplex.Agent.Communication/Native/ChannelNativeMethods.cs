@@ -34,6 +34,9 @@ internal static partial class ChannelNativeMethods
     [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     internal static partial nint CreateEventW(ref SecurityAttributes attributes, [MarshalAs(UnmanagedType.Bool)] bool manualReset, [MarshalAs(UnmanagedType.Bool)] bool initialState, string name);
 
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint OpenEventW(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, string name);
+
     // metrics:allow-params MapViewOfFile의 OS 시그니처가 인자 5개다
     [LibraryImport("kernel32.dll", SetLastError = true)]
     internal static partial nint MapViewOfFile(nint mapping, uint access, uint offsetHigh, uint offsetLow, nuint bytes);

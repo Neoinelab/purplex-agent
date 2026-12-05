@@ -12,6 +12,9 @@ namespace Purplex.Agent.Service.Bootstrap;
 /// <summary>운영 어댑터는 안전 잠금이 허락한 호스트에만 등록한다.</summary>
 internal static class WindowsProtectionWiring
 {
+    /// <summary>서비스는 이 신호를 꺼 둔 채 만들고, 켜는 것은 제거 정리 명령뿐이다(INS-003 BR-26).</summary>
+    public const string UnloadSignalName = @"Global\PurplexLdapUnload";
+
     public static void AddAdapters(IServiceCollection services)
     {
         services.AddSingleton<INtdsaiFile, SystemDirectoryImage>();
@@ -23,8 +26,7 @@ internal static class WindowsProtectionWiring
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IAgentLog>()));
         AddCommonAdapters(services);
-        services.AddSingleton<IUnloadSignal>(_ => new ManualUnloadSignal(
-            @"Global\PurplexLdapUnload", ChannelProfiles.LdapProduction.Access));
+        services.AddSingleton<IUnloadSignal>(_ => new ManualUnloadSignal(UnloadSignalName, ChannelProfiles.LdapProduction.Access));
         LdapProtectionWiring.AddHookOffsets(services);
         LdapProtectionWiring.AddLdapProtection(services);
     }

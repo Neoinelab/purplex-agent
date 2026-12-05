@@ -17,6 +17,22 @@ internal sealed class SetupValueChecker
 
     public IReadOnlyList<string> Errors => _errors;
 
+    /// <summary>기억해 둔 설치 입력값 하나가 속성과 같은 허용 범위인지 본다(INS-003 BR-42). 오류 줄은 만들지 않는다.</summary>
+    public static bool IsAllowed(string name, string value)
+    {
+        var checker = new SetupValueChecker(new Dictionary<string, string>(StringComparer.Ordinal) { [name] = value });
+        _ = name switch
+        {
+            SetupPropertyNames.ServerPortalUrl => checker.Url(),
+            SetupPropertyNames.ProtectionMode => checker.Mode(),
+            SetupPropertyNames.AgentProfile => checker.Profile(),
+            SetupPropertyNames.AgentId => checker.AgentId(),
+            SetupPropertyNames.TlsCertDir => checker.CertificateDirectory(),
+            _ => checker.Switch(name)?.ToString(),
+        };
+        return checker.Errors.Count == 0;
+    }
+
     public string? Url()
     {
         var value = _values[SetupPropertyNames.ServerPortalUrl];

@@ -26,6 +26,7 @@
     "activeDirectory.missingDn": "",
     "eventLog.source": "",
     "health.metricsPort": "19101",
-    "install.aclTests": "false"
+    "install.aclTests": "false",
+    "install.registryTests": "false"
   }
 }

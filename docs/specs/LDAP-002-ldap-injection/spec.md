@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | Detours 후킹, hook 본문, DLL의 수신·전송 스레드, `DllMain` | 2c(`LDAP-003`) | `host/` 코드는 실제 서버에서만 시험합니다 |
 | DLL의 25초 대기, `purplex-rules.dll` 지연 로드 | 2c | 사용자 결정 3, 4 |
-| 제거 신호를 켜는 일, 표시 파일로 제거를 알리는 일 | Phase 8 | 사용자 결정 8은 2c였지만 LDAP-003은 받는 쪽만 만들고 제거 Custom Action을 Phase 8로 두었습니다(PRD D-41). 2b는 신호를 만들어 꺼 두기까지만 합니다(BR-28) |
+| 제거 신호를 켜는 일, 표시 파일로 제거를 알리는 일 | Phase 8([INS-003](../INS-003-uninstall-upgrade/spec.md)) | 사용자 결정 8은 2c였지만 LDAP-003은 받는 쪽만 만들고 제거 Custom Action을 Phase 8로 두었습니다(PRD D-41). 2b는 신호를 만들어 꺼 두기까지만 합니다(BR-28). 켜는 쪽은 INS-003의 `uninstall cleanup`입니다 |
 | 실제 LSASS 주입과 실제 함수 위치의 끝에서 끝 확인, 테스트 DC 시험 | 2c | 개발 PC에는 `ntdsai.dll`이 없고 주입도 금지입니다. `@manual` 시나리오만 이 스펙에 적습니다 |
 | `symsrv.dll`을 MSI에 넣는 일 | 2c | 사용자 결정 11. 재배포 조건은 사람이 확인합니다 |
 | 심볼 캐시 폴더의 권한 | Phase 8 | Q3. 2b의 MSI는 시험 VM 전용입니다 |
@@ -206,7 +206,7 @@ DLL은 주입되자마자 첫 문서를 읽고 파이프에 붙습니다. 그래
 - BR-28: 에이전트는 제거 신호를 수동 리셋 이벤트로 만듭니다. 권한은 LDAP-001 BR-15와 같고, 먼저 있던 객체는 LDAP-001 BR-16대로 확인합니다. 만든 뒤 반드시 끕니다. 커널 이벤트는 이전 실행의 신호가 남아 있을 수 있고, 켜져 있으면 갓 주입된 DLL이 곧바로 빠져나가기 때문입니다(FR-LDAP-05).
   - 재연결 경로에서도 끕니다.
   - 에이전트는 서비스가 끝날 때까지 핸들을 쥐고 있습니다.
-  - 2b의 어떤 코드도 신호를 켜지 않습니다. 켜는 일은 Phase 8의 제거 Custom Action이고, 제품을 제거할 때만 합니다(FR-LDAP-17, PRD D-41).
+  - 2b의 어떤 코드도 신호를 켜지 않습니다. 켜는 일은 Phase 8의 제거 Custom Action이 부르는 `purplex-agent uninstall cleanup`([INS-003](../INS-003-uninstall-upgrade/spec.md) BR-22)이고, 제품을 제거할 때만 합니다(FR-LDAP-17, PRD D-41).
 - BR-29: 첫 문서는 시작 때 규칙 고르기가 돌려준 문서입니다. 문서가 없으면(LDAP-001 BR-58의 함수 위치 행, BR-22) 2단계를 "실패"로 칩니다. 공유 메모리에는 쓰지 않습니다(LDAP-001 BR-24). 쓰기 자체의 결과는 LDAP-001 BR-6, BR-17대로입니다.
 - BR-30: 먼저 있던 파이프가 있으면 DLL의 이벤트가 그쪽으로 갈 수 있습니다. 그래서 에이전트는 파이프의 첫 만들기가 성공했을 때만 주입합니다(Q14). 첫 만들기가 실패하면 서버는 10초 재시도를 계속하지만(LDAP-001 BR-47), 이번 시작에서 주입은 하지 않습니다.
 
@@ -414,7 +414,7 @@ C#↔C++ 계약 중 형식이 바뀌는 것은 없습니다. 그래서 `contract
 
 | 계약 | 쓰는 쪽 | 읽는 쪽 | 변경 |
 | --- | --- | --- | --- |
-| 제거 신호 `Global\PurplexLdapUnload` | `purplex-agent/src/Purplex.Agent.Communication/`(만들고 끔), Phase 8의 켜는 코드 | 2c의 `purplex-ldap/host/` | 신설. 수동 리셋, 처음 꺼짐, 권한은 LDAP-001 BR-15 |
+| 제거 신호 `Global\PurplexLdapUnload` | `purplex-agent/src/Purplex.Agent.Communication/`(만들고 끔), INS-003 `uninstall cleanup`(켬) | 2c의 `purplex-ldap/host/` | 신설. 수동 리셋, 처음 꺼짐, 권한은 LDAP-001 BR-15 |
 | 후킹 설정 문서 `offsets`의 값 | `purplex-agent/src/Purplex.Agent.Core/`의 함수 위치 계산 ← `purplex-agent/src/Purplex.Agent.Injection/` | `purplex-rules/core`의 해석, 2c의 `purplex-ldap/host/` | 형식 변경 없음. 값의 출처가 Fake에서 실제로 바뀜 |
 | `LdapHookConfig`, 머리말, 이벤트 줄, 적용 보고, 파이프, `purplex-rules.dll` C ABI | LDAP-001 4절 | LDAP-001 4절 | 변경 없음 |
 | 주입 경로 글자 | `purplex-agent/src/Purplex.Agent.Injection/` | LSASS 안의 `LoadLibraryW` | 신설. UTF-16LE, 끝에 NUL |
@@ -579,7 +579,7 @@ LDAP-001과 AGT-001의 규칙 중 이 스펙이 바꾸는 것입니다.
 | LDAP-001 BR-97 | 수를 세는 전송 창구를 만듦 | BR-66 |
 | AGT-001 BR-37 | 서비스 모드 호스트는 주입·공유 메모리·파이프를 함. 그 밖의 실행은 그대로 | BR-1, BR-71 |
 
-LDAP-001 범위 밖 표는 "제거 신호"를 2c로 적었지만, 이 스펙은 FR-LDAP-05의 준비 단계로 만들고 끄는 일까지 합니다. 켜는 일과 표시 파일은 Phase 8입니다(PRD D-41).
+LDAP-001 범위 밖 표는 "제거 신호"를 2c로 적었지만, 이 스펙은 FR-LDAP-05의 준비 단계로 만들고 끄는 일까지 합니다. 켜는 일과 표시 파일은 Phase 8(INS-003)입니다(PRD D-41).
 
 같은 변경에서 고칠 문서와 하네스 파일입니다. 이 스펙이 승인된 뒤 메인 세션이 맡깁니다.
 
@@ -664,3 +664,4 @@ LDAP-001 범위 밖 표는 "제거 신호"를 2c로 적었지만, 이 스펙은 
 
 | 2026-11-16 | 공용 표시는 활성 위험 구간마다 유지하며 늦은 첫 참여 때 다시 만듦을 명확히 함. RPC 기존 DLL 재연결 증거와 신규 주입 시작 보고를 구분함 | 2026-11-13 승인된 RPC 주입 권장안의 안전 요구를 구현 경계에 맞춰 구체화함. 새 허용·차단 방향 변경 없음 |
 | 2026-12-02 | S-04가 대상 프로세스 이름 글자를 허용하는 파일에 `Core/Health/HealthServiceChecks.cs`를 더함(허용 파일 둘). 나머지 파일의 금지와 S-04의 뜻은 그대로 | HEALTH-001 BR-8: 상태 판정이 LSASS 프로세스 존재를 찾으려면 그 이름이 Core 판정에 있어야 함 |
+| 2026-12-05 | INS-003 승인 반영: 범위 밖 행, BR-28, 4장 신호 행에 신호를 켜는 쪽이 INS-003의 `uninstall cleanup`임을 적음. 신호의 이름·종류·권한과 이 스펙의 시나리오 기대값은 그대로 | INS-003 10절 |

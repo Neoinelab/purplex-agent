@@ -16,7 +16,7 @@ public sealed class SetupContentTests
 
     private static (SetupPlan Plan, JsonElement Agent) PlanAndRender(IReadOnlyList<string> arguments)
     {
-        var plan = SetupPlanner.Plan(arguments, SetupSamples.FakePaths);
+        var plan = SetupPlanner.Plan(arguments, SetupSamples.FakePaths, new Dictionary<string, string>());
         var bytes = SetupOverrideFile.Render(plan.Options!);
         Assert.NotEqual(0xEF, bytes[0]);
         var document = JsonDocument.Parse(bytes);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- INS-001·INS-002: 파일 복사, 설치 속성, setup Custom Action, 서비스 등록, 예시 규칙. 설치 화면과 제거 정리는 INS-003에서 더한다. -->
+<!-- INS-001·INS-002·INS-003: 파일 복사, 설치 속성, setup·제거 정리 Custom Action, 서비스 등록, 예시 규칙. 설치 화면은 만들지 않는다(INS-003 BR-49). -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!-- UpgradeCode는 배포 뒤에는 바꾸지 않는다. ProductCode는 적지 않아 빌드마다 새로 생긴다. -->
   <Package Name="Purplex Agent" Manufacturer="Purplex" Version="$(var.ProductVersion)"
@@ -17,13 +17,15 @@
     <!-- 설치 옵션 9개. Secure라서 UAC가 켜진 서버에서도 명령줄 값이 지연 실행 단계까지 간다(BR-2). 토큰은 MSI 기록에 별표로 남는다(BR-4). -->
     <Property Id="SERVER_PORTAL_URL" Secure="yes" />
     <Property Id="PROTECTION_MODE" Secure="yes" />
-    <Property Id="AGENT_PROFILE" Value="Production" Secure="yes" />
+    <Property Id="AGENT_PROFILE" Secure="yes" />
     <Property Id="AGENT_ID" Secure="yes" />
     <Property Id="USE_TLS" Secure="yes" />
     <Property Id="GRPC_TLS" Secure="yes" />
     <Property Id="TLS_CERT_DIR" Secure="yes" />
     <Property Id="RUN_OFFSET_EXTRACTION" Value="0" Secure="yes" />
     <Property Id="PORTAL_TOKEN" Secure="yes" Hidden="yes" />
+    <!-- 제거 때 데이터를 남길지(INS-003 BR-17). 설치 입력값의 기본값은 setup이 정하므로 AGENT_PROFILE에는 값을 두지 않는다(BR-39). -->
+    <Property Id="KEEP_DATA" Secure="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="PurpleXAgent" />
@@ -50,11 +52,10 @@
             <Failure Action="restartService" Delay="5000" />
           </ServiceConfigFailureActions>
         </ServiceInstall>
-        <!-- 시작을 기다리지 않아 서비스가 못 떠도 설치는 성공한다(BR-51). -->
-        <ServiceControl Id="AgentServiceControl" Name="PurplexAgent" Start="install" Stop="both" Remove="uninstall" Wait="no" />
-        <!-- 시스템 환경 변수는 재부팅 전까지 서비스에 안 넘어가므로 서비스별 Environment 값으로 프로필을 준다(BR-53). -->
-        <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\PurplexAgent" Name="Environment"
-                       Type="multiString" Value="PURPLEX_PROFILE=[AGENT_PROFILE]" />
+        <!-- 시작은 기다리지 않아 서비스가 못 떠도 설치는 성공한다(INS-002 BR-51). 서비스별 Environment 값은 setup이 쓴다(INS-003 BR-45). -->
+        <ServiceControl Id="AgentServiceStart" Name="PurplexAgent" Start="install" Wait="no" />
+        <!-- 멈춤은 기다린다. 업그레이드에서 멈추는 중인 서비스를 다시 만들거나 제거 정리가 도는 서비스와 겹치지 않게 한다(INS-003 BR-54). -->
+        <ServiceControl Id="AgentServiceStop" Name="PurplexAgent" Stop="both" Remove="uninstall" Wait="yes" />
         <!-- setup이 쓴 파일은 MSI가 복사한 것이 아니라서 제거 때 따로 지운다(BR-21). -->
         <RemoveFile Id="RemoveOverrideFile" Name="appsettings.override.json" On="uninstall" />
       </Component>
@@ -93,11 +94,22 @@
       <Component><File Source="publish\samples\b3.json" /></Component>
     </ComponentGroup>
 
-    <!-- 파일 복사 직후 setup을 한 번 돌린다. 서비스 등록·시작보다 먼저 끝난다(BR-10). 명령줄은 MSI 기록에 남지 않는다. -->
+    <!-- 서비스 등록 뒤, 시작 전에 setup을 한 번 돌린다. 서비스 키에 환경 값을 써야 하기 때문이다(INS-003 BR-46). 명령줄은 MSI 기록에 남지 않는다. -->
     <CustomAction Id="RunAgentSetup" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
                   ExeCommand="setup &quot;SERVER_PORTAL_URL=[SERVER_PORTAL_URL]&quot; &quot;PROTECTION_MODE=[PROTECTION_MODE]&quot; &quot;AGENT_PROFILE=[AGENT_PROFILE]&quot; &quot;AGENT_ID=[AGENT_ID]&quot; &quot;USE_TLS=[USE_TLS]&quot; &quot;GRPC_TLS=[GRPC_TLS]&quot; &quot;TLS_CERT_DIR=[TLS_CERT_DIR]&quot; &quot;RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]&quot; &quot;PORTAL_TOKEN=[PORTAL_TOKEN]&quot;" />
+    <!-- 제거 정리(INS-003 4.3절). 결과를 무시해 정리 실패가 제거를 막지 않는다(BR-3). UnmarkAgentRemoval은 제거가 되돌려질 때만 돈다. -->
+    <CustomAction Id="MarkAgentRemoval" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="uninstall prepare" />
+    <CustomAction Id="UnmarkAgentRemoval" FileRef="AgentExe" Execute="rollback" Impersonate="no" Return="ignore"
+                  ExeCommand="uninstall cancel" />
+    <CustomAction Id="RunAgentCleanup" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="uninstall cleanup &quot;KEEP_DATA=[KEEP_DATA]&quot;" />
+    <!-- 업그레이드가 옛 제품을 지울 때는 정리하지 않아 LDAP 보호와 데이터가 이어진다(INS-003 BR-29). -->
     <InstallExecuteSequence>
-      <Custom Action="RunAgentSetup" After="InstallFiles" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="RunAgentSetup" After="InstallServices" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="UnmarkAgentRemoval" Before="MarkAgentRemoval" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="MarkAgentRemoval" Before="StopServices" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RunAgentCleanup" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
     <Feature Id="Main" Level="1">

@@ -22,6 +22,7 @@ public static class PortalWiring
         var settings = loaded.Settings!;
         AddSharedBasics(services, settings, environment);
         AddAdapters(services, settings, environment);
+        UninstallWiring.AddMarkerState(services);
         AddValues(services, settings);
         services.AddSingleton<PortalLogger>();
         services.AddSingleton<PortalCredential>();
@@ -53,7 +54,6 @@ public static class PortalWiring
         services.AddSingleton<IResourceMeter>(new ProcessResourceMeter(environment.ProgramDataDirectory));
         services.AddSingleton<IAgentIpSource, RouteLocalIpSource>();
         services.AddSingleton<IPortalRandom, SystemPortalRandom>();
-        services.AddSingleton<IUninstallState, NoUninstallState>();
         services.AddSingleton(new PortalCaCertificateFile(settings.TlsCaCertPath));
     }
 

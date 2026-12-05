@@ -15,7 +15,7 @@ public interface IAgentIpSource
     string Local(string portalHost);
 }
 
-/// <summary>이번 멈춤이 제품 제거 때문인지(BR-58). 제거 표시를 알아내는 쪽은 Phase 8이 정한다.</summary>
+/// <summary>이번 멈춤이 제품 제거 때문인지(BR-58). 제거 표시 파일로 판단한다(INS-003 BR-7).</summary>
 public interface IUninstallState
 {
     bool IsUninstalling { get; }

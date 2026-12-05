@@ -45,6 +45,9 @@ public sealed class PortalFakeSet
 
     public FixedUninstallState Uninstall { get; } = new();
 
+    /// <summary>참이면 "제거 중" 입력을 가짜로 바꾸지 않고 실제 조립의 것을 쓴다(INS-003 제거 표시 파일 시험).</summary>
+    public bool KeepRealUninstallState { get; set; }
+
     public FakeResourceMeter Meter { get; } = new();
 
     public void Register(IServiceCollection services)
@@ -55,7 +58,11 @@ public sealed class PortalFakeSet
         services.AddSingleton<IPortalTokenFile>(Token);
         services.AddSingleton<IPortalRandom>(Random);
         services.AddSingleton<IAgentIpSource>(Ip);
-        services.AddSingleton<IUninstallState>(Uninstall);
+        if (!KeepRealUninstallState)
+        {
+            services.AddSingleton<IUninstallState>(Uninstall);
+        }
+
         services.AddSingleton<IResourceMeter>(Meter);
         services.AddSingleton<IAgentLog>(Log);
         if (Transport is not null)

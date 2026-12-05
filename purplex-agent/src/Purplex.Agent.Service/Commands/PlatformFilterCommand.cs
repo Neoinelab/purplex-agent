@@ -42,21 +42,14 @@ public sealed class PlatformFilterCommand
             return Fail(result.Failure!.Value);
         }
 
-        var removal = result.Value!;
-        _console.Output.WriteLine(
-            $"filters-removed: decision={removal.Counts.Decision} audit={removal.Counts.Audit} "
-            + $"sublayer={PlatformFilterListing.YesNo(removal.SublayerRemoved)} provider={PlatformFilterListing.YesNo(removal.ProviderRemoved)}");
+        _console.Output.WriteLine(PlatformFilterRemovalText.Removed(result.Value!));
         return ExitCodes.Success;
     }
 
-    /// <summary>접근 거부는 권한 안내로, 그 밖은 단계와 오류 코드로 표준 오류에 쓴다. 표준 출력에는 아무것도 쓰지 않는다(BR-46).</summary>
+    /// <summary>실패는 표준 오류에만 쓰고 표준 출력에는 아무것도 쓰지 않는다(BR-46).</summary>
     private int Fail(EngineFailure failure)
     {
-        var code = PlatformFilterStepNames.Code(failure.ErrorCode);
-        _console.Error.WriteLine(
-            failure.ErrorCode is 0x00000005 or 0x80070005
-                ? $"Windows 필터 엔진을 쓸 권한이 없습니다. 관리자 권한으로 실행하세요 (오류 {code})"
-                : $"Windows 필터 엔진 오류: {PlatformFilterStepNames.Of(failure.Step)} (오류 {code})");
+        _console.Error.WriteLine(PlatformFilterRemovalText.Failed(failure));
         return ExitCodes.PlatformFilterError;
     }
 }

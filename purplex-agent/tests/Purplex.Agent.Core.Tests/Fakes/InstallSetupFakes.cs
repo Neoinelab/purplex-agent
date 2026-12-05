@@ -175,6 +175,69 @@ public sealed class FakeMachineProtector : IMachineDataProtector
     }
 }
 
+/// <summary>
+/// 가짜 설치 입력값 레지스트리(INS-003 <c>IInstallSettingsStore</c>). 이름=값 표 하나이고, 읽기·쓰기 실패를 정할 수 있다.
+/// </summary>
+public sealed class FakeInstallSettings : IInstallSettingsStore
+{
+    public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
+
+    public bool KeyExists { get; private set; } = true;
+
+    public Exception? ReadFailure { get; set; }
+
+    public Exception? WriteFailure { get; set; }
+
+    public IReadOnlyDictionary<string, string> Read() =>
+        ReadFailure is null ? new Dictionary<string, string>(Values, StringComparer.Ordinal) : throw ReadFailure;
+
+    public void Write(string name, string value)
+    {
+        ThrowIfWriteFails();
+        KeyExists = true;
+        Values[name] = value;
+    }
+
+    public void Delete(string name)
+    {
+        ThrowIfWriteFails();
+        Values.Remove(name);
+    }
+
+    public void DeleteKey()
+    {
+        ThrowIfWriteFails();
+        KeyExists = false;
+        Values.Clear();
+    }
+
+    private void ThrowIfWriteFails()
+    {
+        if (WriteFailure is not null)
+        {
+            throw WriteFailure;
+        }
+    }
+}
+
+/// <summary>가짜 서비스 환경 값 쓰기(INS-003 <c>IServiceEnvironment</c>). 받은 다중 문자열을 기록한다.</summary>
+public sealed class FakeServiceEnvironment : IServiceEnvironment
+{
+    public List<IReadOnlyList<string>> Writes { get; } = [];
+
+    public Exception? Failure { get; set; }
+
+    public void Replace(IReadOnlyList<string> entries)
+    {
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        Writes.Add(entries.ToList());
+    }
+}
+
 /// <summary>가짜 함수 주소 계산 포트. 정해진 결과를 돌려주거나 끝나지 않는다.</summary>
 public sealed class FakeSetupOffsets : ISetupOffsets
 {
