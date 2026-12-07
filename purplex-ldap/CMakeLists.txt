@@ -14,5 +14,6 @@ add_library(purplex-ldap SHARED host/ldap_module.cpp host/module_session.cpp hos
 target_link_libraries(purplex-ldap PRIVATE purplex-ldap-core purplex-hostkit purplex-hostkit-host ws2_32 advapi32 delayimp)
 target_link_options(purplex-ldap PRIVATE /DELAYLOAD:purplex-rules.dll /DELAY:UNLOAD)
 target_compile_options(purplex-ldap PRIVATE /WX)
+purplex_add_version_resource(purplex-ldap "Purplex LDAP protection")
 
 add_subdirectory(tests)

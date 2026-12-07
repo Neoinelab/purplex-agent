@@ -281,6 +281,7 @@ Skill은 특정 작업의 절차를 적어 둔 안내서입니다. 모두 9개�
 
 - 왜 필요한가: 네이티브 테스트 exe는 `core/`만 컴파일하고 `host/`는 컴파일하지 않습니다. 그래서 `core/` 헤더를 바꿔 `host/`의 코드가 깨져도 테스트는 통과합니다. 실제로 RPC-001 작업에서 `core/` 헤더를 바꾼 뒤 `host/`의 함수 호출이 모호해져(오류 C2668) DLL만 빌드에 실패했고, 게이트는 PASS를 냈습니다.
 - 언제 빌드하는가: `host/`가 바뀌면 그 모듈의 DLL을 빌드합니다. DLL이 링크하는 `core/`가 바뀌어도 빌드합니다. `purplex-ldap/core`는 `purplex-ldap`, `purplex-rpc/core`는 `purplex-rpc`, 두 DLL이 함께 쓰는 `purplex-hostkit/core`·`purplex-hostkit/host`·`purplex-rules/core`는 두 DLL을 모두 빌드합니다. `purplex-hostkit/host`는 hook DLL만 링크하므로 네이티브 테스트는 고르지 않습니다. 모듈의 `CMakeLists.txt`·`*.cmake`와 최상위 `CMakeLists.txt`·`CMakePresets.json`도 같습니다. `tests/`만 바뀌면 DLL은 빌드하지 않습니다.
+- 저장소 최상위 `version.props`(제품 버전)가 바뀌어도 두 DLL을 빌드합니다. CMake가 이 파일을 읽어 네이티브 DLL의 버전 리소스(파일 속성의 버전 정보)를 만들기 때문입니다. 값이 틀리면 CMake 구성부터 실패합니다. `tools/tests/Test-InstallBuild.ps1`과 clean-room 검사도 함께 돕니다(INS-004).
 - `-All`은 두 DLL을 늘 빌드합니다.
 - 계약 예시 폴더 `contracts/collector-grpc/`가 바뀌면 `Purplex.Agent.Integration.Tests`도 컴파일합니다. 루프백 모의 Collector 시험(integration 등급)이 이 폴더의 규격 파일(proto)로 만든 코드를 쓰기 때문입니다(COLL-001 BR-80). 실행은 하지 않습니다.
 - `-Only build`는 빌드 대상만, `-Only tests`는 테스트만 돌립니다. 결함 주입이 게이트 하나만 따로 확인할 때 씁니다.

@@ -60,5 +60,6 @@ target_link_libraries(purplex-rules PRIVATE purplex-rules-core)
 # 내보내는 쪽만 dllexport, 링크하는 쪽은 dllimport 가 됩니다.
 target_compile_definitions(purplex-rules PRIVATE PURPLEX_RULES_BUILDING)
 target_compile_options(purplex-rules PRIVATE /WX)
+purplex_add_version_resource(purplex-rules "Purplex rule engine")
 
 add_subdirectory(tests)

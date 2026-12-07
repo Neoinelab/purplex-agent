@@ -1,10 +1,10 @@
-﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36, INS-003 S-35~S-40). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
+﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36, INS-003 S-35~S-40, INS-004 S-01~S-26·S-37·S-38). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
 # INS-001 사례는 실제 WiX·dotnet·빌드·msiexec를 실행하지 않는다. 7단계는 점(.)으로 불러온 함수를 같은 이름으로 다시 정의해 대체하고,
 # build-msi.cmd 사례만 임시 폴더의 가짜 저장소(또는 -DryRun)로 자식 프로세스를 돌린다. 없는 파일 때문에 중간에 죽지 않고 실패만 센다.
 # build.ps1 이 지켜야 할 모양(스펙 BR-39~BR-44):
 #   - 점(.)으로 불러오면 함수만 정의하고 아무것도 실행하지 않는다(다른 tools 스크립트와 같은 가드).
 #   - Invoke-BuildSteps -Steps <단계 배열> : 종료 코드(int)를 돌려준다. 단계 = @{ Name; Action; Skip }.
-#       Action 은 종료 코드를 돌려주는 스크립트 블록, Skip 이 참이면 Action 을 부르지 않고 건너뜀 경고를 쓴다.
+#       Action 은 종료 코드를 돌려주는 스크립트 블록, Skip 이 참이면 Action 을 부르지 않고 SkipReason 을 넣은 건너뜀 경고를 쓴다(INS-004 BR-25).
 #   - Test-StaticCrtImports -FileName <이름> -Imports <가져오는 DLL 이름 배열> : Passed(bool), Message(string)를 가진 개체.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -58,9 +58,9 @@ $expectedStepLines = @(
 	'[3/8] purplex-rpc 빌드',
 	'[4/8] 에이전트 게시',
 	'[5/8] 설치 파일 모으기',
-	'[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)',
+	'[6/8] 코드 서명: 건너뜀 (서명 인수 없음)',
 	'[7/8] MSI 생성',
-	'[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)'
+	'[8/8] MSI 서명: 건너뜀 (서명 인수 없음)'
 )
 $powershellHost = (Get-Process -Id $PID).Path
 $snapshotBefore = Get-PublishSnapshot
@@ -75,12 +75,12 @@ Assert-True ((Get-PublishSnapshot) -ceq $snapshotBefore) 'S-33 DryRun 은 instal
 $ran = New-Object System.Collections.ArrayList
 $skipSteps = @(
 	@{ Name = 'a 빌드'; Skip = $false; Action = { [void]$ran.Add('a'); 0 }.GetNewClosure() },
-	@{ Name = 'b 서명'; Skip = $true; Action = { [void]$ran.Add('b'); 0 }.GetNewClosure() }
+	@{ Name = 'b 서명'; Skip = $true; SkipReason = '시험 사유'; Action = { [void]$ran.Add('b'); 0 }.GetNewClosure() }
 )
 $result = Invoke-Runner $skipSteps
 Assert-True ($result.ExitCode -eq 0) 'S-33 건너뛴 단계가 있어도 종료 코드 0' "실제 $($result.ExitCode)"
 Assert-True (($ran -join ',') -ceq 'a') 'S-33 Skip 단계의 Action 은 부르지 않음' "실행됨: $($ran -join ',')"
-Assert-True (@($result.Lines | Where-Object { $_ -match '\[2/2\] b 서명: 건너뜀 \(Phase 8에서 구현\)$' }).Count -eq 1) 'S-33 건너뜀 경고 줄' ($result.Lines -join ' | ')
+Assert-True (@($result.Lines | Where-Object { $_ -match '\[2/2\] b 서명: 건너뜀 \(시험 사유\)$' }).Count -eq 1) 'S-33 건너뜀 경고 줄' ($result.Lines -join ' | ')
 
 # ---- S-34 ----
 # Scenario: AGT-001/S-34 한 단계가 실패하면 뒤 단계를 실행하지 않는다
@@ -130,6 +130,7 @@ $wixprojPath = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
 $wxsPath = Join-Path $repoRoot 'install\PurplexAgent.wxs'
 $versionPropsPath = Join-Path $repoRoot 'version.props'
 $agentPropsPath = Join-Path $repoRoot 'purplex-agent\Directory.Build.props'
+$originalPassword = [Environment]::GetEnvironmentVariable('PURPLEX_SIGN_PFX_PASSWORD')
 
 # 실행기를 cmd.exe로 직접 불러 인수 문자열을 있는 그대로 넘기고 (종료 코드, 출력 줄)을 돌려준다.
 function Invoke-Launcher
@@ -438,12 +439,12 @@ try
 		[IO.File]::WriteAllText($file, "<Project><PropertyGroup><PurplexVersion>$Value</PurplexVersion></PropertyGroup></Project>")
 		$file
 	}
-	foreach ($good in '2.0.0', '10.3.25')
+	foreach ($good in '2.0.0', '10.3.25', '255.255.65535')
 	{
 		$read = Read-VersionCase (Write-VersionFile $good)
 		Assert-True ($read.Value -ceq $good) "S-41 $good 은 그대로 읽음" "실제 '$($read.Value)' 오류 '$($read.Message)'"
 	}
-	foreach ($bad in '2.0', '2.0.0.1', 'v2.0.0', '', "2.0.0`n")
+	foreach ($bad in '2.0', '2.0.0.1', 'v2.0.0', '', "2.0.0`n", '256.0.0', '1.256.0', '1.0.65536')
 	{
 		$read = Read-VersionCase (Write-VersionFile $bad)
 		Assert-True ($null -eq $read.Value -and $read.Message.StartsWith("버전 값이 올바르지 않습니다: $bad")) "S-41 '$bad' 는 멈춤" "실제 '$($read.Value)' 오류 '$($read.Message)'"
@@ -603,6 +604,21 @@ try
 	# 부록 B 원본에는 넣으면 안 되는 시험 파일(b1-10, b4-*, canonical·hash 같은 곁파일)도 섞어 둔다.
 	function Get-PeImportNames { param([string]$Path) ,@() }
 	function Get-DebuggerBinary { param([string]$Name, [string]$Directory) Join-Path $script:FakePaths.NativeBin $Name }
+	# 가짜 DLL에는 버전 리소스가 없으므로 버전 읽기 함수도 대체한다(INS-004 10장). WrongBinary 이름의 파일만 버전이 없는 것처럼 답한다.
+	$script:VersionReads = New-Object System.Collections.ArrayList
+	$script:WrongBinary = ''
+	function Get-BinaryVersion
+	{
+		param([string]$Path)
+		[void]$script:VersionReads.Add($Path)
+		if ((Split-Path -Leaf $Path) -ceq $script:WrongBinary) { return @{ Numbers = [int[]]@(0, 0, 0, 0); ProductVersion = '' } }
+		@{ Numbers = [int[]]@(9, 8, 7, 0); ProductVersion = '9.8.7' }
+	}
+	function Write-RootVersion
+	{
+		param([string]$Root)
+		[IO.File]::WriteAllText((Join-Path $Root 'version.props'), '<Project><PropertyGroup><PurplexVersion>9.8.7</PurplexVersion></PropertyGroup></Project>')
+	}
 	function New-CollectLayout
 	{
 		param([string]$CaseName, [string]$MissingSample = '')
@@ -615,6 +631,9 @@ try
 		foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir, $layout.RuleSamples) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
 		'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll', 'symsrv.dll', 'dbghelp.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
 		[IO.File]::WriteAllText($layout.Notices, 'license')
+		Write-RootVersion $root
+		$script:VersionReads = New-Object System.Collections.ArrayList
+		$script:WrongBinary = ''
 		[IO.File]::WriteAllText((Join-Path $layout.AgentStage 'purplex-agent.exe'), 'x')
 		'appsettings.json', 'appsettings.Local.json', 'appsettings.Dev.json', 'appsettings.Production.json' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.SettingsDir $_), '{}') }
 		$appendix = @($sampleNames) + @('b1-10.json', 'b4-1.json', 'b4-2.json', 'b1-1.canonical.json', 'b1-1.hash', 'b2-4.summary.txt')
@@ -838,9 +857,800 @@ try
 	Assert-SameLines @() $forbiddenNow 'INS-003 S-40 금지 요소가 없음'
 	Assert-True ($null -ne $pkg -and $foreign.Count -eq 0) 'INS-003 S-40 루트에 WiX 밖 이름공간이 없음'
 	Assert-True ($null -ne $proj -and @(Get-Nodes $proj 'PackageReference').Count -eq 0) 'INS-003 S-40 wixproj에 PackageReference가 없음'
+
+	# ======================================================================
+	# INS-004: 코드 서명, signtool 찾기, 비밀번호, 출시 버전 확인, 버전 검사, 버전 리소스 정의
+	# 진짜 signtool·인증서·git·빌드를 쓰지 않는다. 함수를 같은 이름으로 다시 정의하거나 임시 폴더의 가짜 파일, -DryRun만 쓴다.
+	# ======================================================================
+	$thumbLower = '0123456789abcdef0123456789abcdef01234567'
+	$thumbUpper = '0123456789ABCDEF0123456789ABCDEF01234567'
+	$stampUrl = 'http://timestamp.example.com'
+	$fakeSecret = 'pw-INS004-secret'
+	$passwordName = 'PURPLEX_SIGN_PFX_PASSWORD'
+	$untrustedWarning = '서명하지 않은 MSI입니다. 테스트 VM에서만 쓰세요'
+	$signTargets = @('purplex-agent.exe', 'purplex-ldap.dll', 'purplex-rpc.dll', 'purplex-rules.dll')
+
+	$signRoot = Join-Path $tmpRoot 'ins004'
+	New-Item -ItemType Directory -Path $signRoot | Out-Null
+	$tempPfx = Join-Path $signRoot 'sign.pfx'
+	[IO.File]::WriteAllText($tempPfx, '')
+	# 존재만 확인하는 가짜 signtool 파일이다. 이 파일을 쓰는 사례는 Invoke-Tool을 대체하거나 -DryRun이라 실행하지 않는다.
+	$stubTool = Join-Path $signRoot 'stub\signtool.cmd'
+	New-Item -ItemType Directory -Path (Split-Path -Parent $stubTool) | Out-Null
+	[IO.File]::WriteAllText($stubTool, "@exit /b 9`r`n")
+
+	function Set-SignPassword { param([string]$Value) [Environment]::SetEnvironmentVariable($passwordName, $Value) }
+
+	# 함수가 아직 없거나 예외가 나도 나머지 사례가 돌도록 실패 하나로 센다. 환경 변수는 사례마다 원래대로 돌린다.
+	function Invoke-Case
+	{
+		param([string]$CaseTitle, [scriptblock]$CaseBody)
+		try { . $CaseBody }
+		catch { Assert-True $false "$CaseTitle 실행 중 예외" "$($_.Exception.Message)" }
+		finally { [Environment]::SetEnvironmentVariable($passwordName, $originalPassword) }
+	}
+
+	function Resolve-Case
+	{
+		param([hashtable]$Given)
+		$all = @{ SignThumbprint = ''; SignPfx = ''; TimestampUrl = ''; SignToolPath = '' }
+		foreach ($key in $Given.Keys) { $all[$key] = $Given[$key] }
+		Resolve-SigningConfig @all
+	}
+
+	# git 실행 함수 대체: 따로 정하지 않으면 태그 없음, HEAD는 커밋 B. 호출 수를 센다.
+	function Reset-Git
+	{
+		param([object[]]$Tags = @(), [string]$Failure = '')
+		$script:GitState = @{ Head = 'B'; Tags = @($Tags) }
+		$script:GitFailure = $Failure
+		$script:GitCalls = 0
+	}
+	function Get-GitReleaseState
+	{
+		param([string]$RepoRoot)
+		$script:GitCalls++
+		if ($script:GitFailure) { throw $script:GitFailure }
+		$script:GitState
+	}
+	function New-Tag { param([string]$Name, [string]$Commit) @{ Name = $Name; Commit = $Commit } }
+
+	# 가짜 경로: RepoRoot, Publish, Msi를 임시 폴더로 바꾼다. Publish의 파일 내용은 아무 글자다.
+	function New-SigningLayout
+	{
+		param([string]$Without = '')
+		$root = Join-Path $signRoot ('case-' + [guid]::NewGuid().ToString('N'))
+		$publish = Join-Path $root 'install\publish'
+		New-Item -ItemType Directory -Path $publish -Force | Out-Null
+		foreach ($name in $signTargets + @('symsrv.dll', 'dbghelp.dll', 'appsettings.json'))
+		{
+			if ($name -cne $Without) { [IO.File]::WriteAllText((Join-Path $publish $name), 'x') }
+		}
+		Write-RootVersion $root
+		$script:FakePaths = @{
+			RepoRoot = $root; Publish = $publish; Msi = (Join-Path $root 'install\bin\Release\PurplexAgent-9.8.7.msi')
+			WixProject = (Join-Path $root 'install\PurplexAgent.wixproj')
+		}
+		$script:ToolCalls = New-Object System.Collections.ArrayList
+		$script:SignExit = { 0 }
+		$script:FakePaths
+	}
+
+	# Invoke-Tool 대체: 호출을 순서대로 기록한다. dotnet(7단계 WiX)은 MSI를 쓰고, 나머지(signtool)는 사례가 정한 코드를 돌려준다.
+	function Invoke-Tool
+	{
+		param([string]$FilePath, [string[]]$Arguments)
+		$call = @{ FilePath = $FilePath; Arguments = @($Arguments) }
+		[void]$script:ToolCalls.Add($call)
+		if ($FilePath -ceq 'dotnet')
+		{
+			New-Item -ItemType Directory -Force (Split-Path -Parent $script:FakePaths.Msi) | Out-Null
+			[IO.File]::WriteAllText($script:FakePaths.Msi, 'NEW')
+			return 0
+		}
+		[int](& $script:SignExit $call)
+	}
+	function Get-SignCalls { @($script:ToolCalls | Where-Object { $_.FilePath -cne 'dotnet' }) }
+	function Format-Call { param($Call) "$($Call.Arguments[0])|$($Call.Arguments[-1])" }
+
+	function New-ThumbSigning
+	{
+		param([string]$ToolPath)
+		@{ Mode = 'Thumbprint'; Thumbprint = $thumbUpper; PfxPath = ''; TimestampUrl = $stampUrl; SignToolPath = $ToolPath; Password = '' }
+	}
+
+	# 함수 하나를 부르고 (종료 코드, 출력 줄)을 돌려준다. 정수는 종료 코드, 나머지는 출력 줄이다.
+	function Invoke-Captured
+	{
+		param([scriptblock]$Body)
+		$captured = @(& $Body 6>&1 3>&1 2>&1)
+		$ints = @($captured | Where-Object { $_ -is [int] })
+		@{
+			ExitCode = if ($ints.Count -gt 0) { $ints[-1] } else { $null }
+			Lines    = @($captured | Where-Object { $_ -isnot [int] } | ForEach-Object { "$_" })
+		}
+	}
+	# 진입 함수(Invoke-Build)를 명령줄과 같은 인수로 같은 프로세스에서 부른다.
+	function Invoke-Entry { param([hashtable]$Arguments = @{}) Invoke-Captured { Invoke-Build @Arguments } }
+	function Get-ThumbArguments { @{ SignThumbprint = $thumbLower; TimestampUrl = $stampUrl; SignToolPath = $stubTool } }
+
+	function Get-FolderSnapshot
+	{
+		param([string]$Folder)
+		(Get-ChildItem -LiteralPath $Folder -Recurse -Force | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+	}
+
+	# ---- INS-004 1. 서명 인수 판정 ----
+	$bothError = '서명 인수 오류: -SignThumbprint와 -SignPfx는 함께 쓸 수 없습니다'
+	$noCertError = '서명 인수 오류: 인증서가 없습니다 (-SignThumbprint 또는 -SignPfx)'
+	$noUrlError = '서명 인수 오류: 타임스탬프 주소가 없습니다 (-TimestampUrl)'
+	# Scenario: INS-004/S-01 인수 조합으로 서명 설정이 정해진다
+	$combos = @(
+		@{ Label = '인수 없음'; Given = @{}; Expected = @{ Mode = 'None'; Error = '' } },
+		@{ Label = '지문과 주소'; Given = @{ SignThumbprint = $thumbLower; TimestampUrl = $stampUrl }; Expected = @{ Mode = 'Thumbprint'; Thumbprint = $thumbUpper; TimestampUrl = $stampUrl; Error = '' } },
+		@{ Label = '지문과 signtool 경로'; Given = @{ SignThumbprint = $thumbLower; TimestampUrl = $stampUrl; SignToolPath = $stubTool }; Expected = @{ Mode = 'Thumbprint'; SignToolPath = $stubTool; Error = '' } },
+		@{ Label = 'PFX와 주소'; Given = @{ SignPfx = $tempPfx; TimestampUrl = $stampUrl }; Expected = @{ Mode = 'Pfx'; PfxPath = $tempPfx; TimestampUrl = $stampUrl; Error = '' } },
+		@{ Label = '지문과 PFX'; Given = @{ SignThumbprint = $thumbLower; SignPfx = $tempPfx; TimestampUrl = $stampUrl }; Expected = @{ Error = $bothError } },
+		@{ Label = '주소만'; Given = @{ TimestampUrl = $stampUrl }; Expected = @{ Error = $noCertError } },
+		@{ Label = 'signtool 경로만'; Given = @{ SignToolPath = $stubTool }; Expected = @{ Error = $noCertError } },
+		@{ Label = '지문만'; Given = @{ SignThumbprint = $thumbLower }; Expected = @{ Error = $noUrlError } },
+		@{ Label = 'PFX만'; Given = @{ SignPfx = $tempPfx }; Expected = @{ Error = $noUrlError } }
+	)
+	foreach ($row in $combos)
+	{
+		Invoke-Case "INS-004 S-01 [$($row.Label)]" {
+			$config = Resolve-Case $row.Given
+			foreach ($key in $row.Expected.Keys)
+			{
+				Assert-True ([string]$config.$key -ceq [string]$row.Expected[$key]) "INS-004 S-01 [$($row.Label)] $key" "기대 '$($row.Expected[$key])' 실제 '$($config.$key)'"
+			}
+		}
+	}
+
+	# Scenario: INS-004/S-02 인증서 지문은 16진수 40자만 받는다
+	$thumbRows = @(
+		@{ Label = '소문자 40자'; Thumb = $thumbLower; Length = 0 },
+		@{ Label = '대문자 40자'; Thumb = $thumbUpper; Length = 0 },
+		@{ Label = '39자'; Thumb = $thumbLower.Substring(0, 39); Length = 39 },
+		@{ Label = '41자'; Thumb = "${thumbLower}8"; Length = 41 },
+		@{ Label = 'U+200E 붙음'; Thumb = ([string][char]0x200E) + $thumbLower; Length = 41 },
+		@{ Label = '공백으로 나눔'; Thumb = '01 23 45 67 89 ab cd ef 01 23 45 67 89 ab cd ef 01 23 45 67'; Length = 59 },
+		@{ Label = '16진수가 아닌 글자'; Thumb = 'G' + $thumbLower.Substring(1); Length = 40 }
+	)
+	foreach ($row in $thumbRows)
+	{
+		Invoke-Case "INS-004 S-02 [$($row.Label)]" {
+			$config = Resolve-Case @{ SignThumbprint = $row.Thumb; TimestampUrl = $stampUrl }
+			if ($row.Length -eq 0)
+			{
+				Assert-True ([string]$config.Error -ceq '' -and $config.Mode -ceq 'Thumbprint' -and $config.Thumbprint -ceq $thumbUpper) "INS-004 S-02 [$($row.Label)] 대문자 지문으로 서명" "Mode '$($config.Mode)' 지문 '$($config.Thumbprint)' 오류 '$($config.Error)'"
+			}
+			else
+			{
+				$expected = "서명 인수 오류: 인증서 지문은 16진수 40자여야 합니다 (받은 글자 수 $($row.Length))"
+				Assert-True ([string]$config.Error -ceq $expected) "INS-004 S-02 [$($row.Label)] 오류 문구" "실제 '$($config.Error)'"
+				$leaked = ([string]$config.Error).IndexOf('456789', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or ([string]$config.Error).Contains('45 67')
+				Assert-True ([string]$config.Error -ne '' -and -not $leaked) "INS-004 S-02 [$($row.Label)] 오류 문구에 지문 글자가 없음" "실제 '$($config.Error)'"
+			}
+		}
+	}
+
+	# Scenario: INS-004/S-03 타임스탬프 주소는 http 또는 https 절대 주소만 받는다
+	$urlRows = @(
+		@{ Url = 'http://timestamp.example.com'; Good = $true },
+		@{ Url = 'https://timestamp.example.com/rfc3161'; Good = $true },
+		@{ Url = 'ftp://timestamp.example.com'; Good = $false },
+		@{ Url = 'timestamp.example.com'; Good = $false },
+		@{ Url = 'https://'; Good = $false }
+	)
+	foreach ($row in $urlRows)
+	{
+		Invoke-Case "INS-004 S-03 [$($row.Url)]" {
+			$config = Resolve-Case @{ SignThumbprint = $thumbLower; TimestampUrl = $row.Url }
+			if ($row.Good) { Assert-True ([string]$config.Error -ceq '' -and $config.Mode -ceq 'Thumbprint' -and $config.TimestampUrl -ceq $row.Url) "INS-004 S-03 [$($row.Url)] 받음" "주소 '$($config.TimestampUrl)' 오류 '$($config.Error)'" }
+			else { Assert-True ([string]$config.Error -ceq "서명 인수 오류: 타임스탬프 주소는 http:// 또는 https://로 시작하는 절대 주소여야 합니다: $($row.Url)") "INS-004 S-03 [$($row.Url)] 거부" "실제 '$($config.Error)'" }
+		}
+	}
+
+	# Scenario: INS-004/S-04 PFX 파일이 없으면 오류이고 상대 경로는 전체 경로로 바뀐다
+	foreach ($pfxName in 'missing.pfx', 'sign.pfx')
+	{
+		Invoke-Case "INS-004 S-04 [$pfxName]" {
+			Push-Location $signRoot
+			try { $config = Resolve-Case @{ SignPfx = $pfxName; TimestampUrl = $stampUrl } }
+			finally { Pop-Location }
+			$full = Join-Path $signRoot $pfxName
+			if ($pfxName -ceq 'missing.pfx') { Assert-True ([string]$config.Error -ceq "서명 인수 오류: PFX 파일이 없습니다: $full") 'INS-004 S-04 없는 PFX는 전체 경로와 함께 오류' "실제 '$($config.Error)'" }
+			else { Assert-True ([string]$config.Error -ceq '' -and $config.Mode -ceq 'Pfx' -and $config.PfxPath -ceq $full) 'INS-004 S-04 상대 경로는 현재 폴더 기준 전체 경로' "Mode '$($config.Mode)' 경로 '$($config.PfxPath)' 오류 '$($config.Error)'" }
+		}
+	}
+
+	# Scenario: INS-004/S-05 서명 인수 오류면 어떤 단계도 시작하지 않고 종료 코드 2로 끝난다
+	# 판정이 빠진 구현이 진짜 저장소를 빌드하지 않도록, build.ps1을 임시 폴더의 가짜 저장소에 복사해 실행한다.
+	Invoke-Case 'INS-004 S-05' {
+		$fakeRoot = Join-Path $signRoot 's05'
+		New-Item -ItemType Directory -Path (Join-Path $fakeRoot 'install\publish') -Force | Out-Null
+		Copy-Item -LiteralPath $buildScript -Destination (Join-Path $fakeRoot 'install\build.ps1')
+		Write-RootVersion $fakeRoot
+		[IO.File]::WriteAllText((Join-Path $fakeRoot 'install\publish\purplex-agent.exe'), 'x')
+		$before = Get-FolderSnapshot (Join-Path $fakeRoot 'install\publish')
+		$previous = $ErrorActionPreference
+		$ErrorActionPreference = 'Continue'
+		try
+		{
+			$output = @(& $powershellHost -NoProfile -ExecutionPolicy Bypass -File (Join-Path $fakeRoot 'install\build.ps1') -SignThumbprint $thumbLower -SignPfx $tempPfx -TimestampUrl $stampUrl 2>&1 | ForEach-Object { "$_" })
+			$exit = $LASTEXITCODE
+		}
+		finally { $ErrorActionPreference = $previous }
+		Assert-True ($exit -eq 2) 'INS-004 S-05 종료 코드 2' "실제 ${exit}: $($output -join ' | ')"
+		Assert-True (@($output | Where-Object { $_.Trim() -ceq $bothError }).Count -eq 1) 'INS-004 S-05 오류 줄이 하나' ($output -join ' | ')
+		Assert-True (-not (($output -join "`n").Contains('[1/8]'))) 'INS-004 S-05 [1/8]이 없음' ($output -join ' | ')
+		Assert-True ((Test-Path -LiteralPath (Join-Path $fakeRoot 'install\publish')) -and (Get-FolderSnapshot (Join-Path $fakeRoot 'install\publish')) -ceq $before) 'INS-004 S-05 install\publish가 그대로'
+	}
+
+	# Scenario: INS-004/S-37 signtool에 넘길 수 없는 PFX 비밀번호는 빌드 전에 거부한다
+	# 탭 행과 지문 행은 시나리오 표에 없지만 BR-47의 조건(공백이나 탭, PFX로 서명할 때만)을 지키려고 더했다.
+	$unpassableError = '서명 인수 오류: PURPLEX_SIGN_PFX_PASSWORD의 값은 signtool에 넘길 수 없습니다 (큰따옴표가 있거나, 공백이 있으면서 \로 끝남)'
+	$passRows = @(
+		@{ Label = '큰따옴표'; Password = 'q"uote'; Mode = 'Pfx'; Rejected = $true },
+		@{ Label = '공백 있고 \로 끝남'; Password = 'pass word\'; Mode = 'Pfx'; Rejected = $true },
+		@{ Label = '탭 있고 \로 끝남'; Password = "pass`tword\"; Mode = 'Pfx'; Rejected = $true },
+		@{ Label = '공백만 있음'; Password = 'pass word'; Mode = 'Pfx'; Rejected = $false },
+		@{ Label = '\로 끝나기만 함'; Password = 'password\'; Mode = 'Pfx'; Rejected = $false },
+		@{ Label = '지문 서명은 비밀번호를 보지 않음'; Password = 'q"uote'; Mode = 'Thumbprint'; Rejected = $false }
+	)
+	foreach ($row in $passRows)
+	{
+		Invoke-Case "INS-004 S-37 [$($row.Label)]" {
+			$null = New-SigningLayout
+			Reset-Git
+			$arguments = @{ SignThumbprint = ''; SignPfx = ''; TimestampUrl = $stampUrl; SignToolPath = $stubTool }
+			if ($row.Mode -ceq 'Pfx') { $arguments.SignPfx = $tempPfx } else { $arguments.SignThumbprint = $thumbLower }
+			Set-SignPassword $row.Password
+			$prepared = Initialize-Signing @arguments
+			$tag = "INS-004 S-37 [$($row.Label)]"
+			$expectedCode = if ($row.Rejected) { 2 } else { 0 }
+			$expectedError = if ($row.Rejected) { $unpassableError } else { '' }
+			Assert-True ($prepared.ExitCode -eq $expectedCode) "$tag 준비 종료 코드 $expectedCode" "실제 $($prepared.ExitCode) 오류 '$($prepared.Error)'"
+			Assert-True ([string]$prepared.Error -ceq $expectedError) "$tag 오류 문구" "실제 '$($prepared.Error)'"
+			Assert-True (-not ([string]$prepared.Error).Contains($row.Password)) "$tag 오류 문구에 비밀번호 글자가 없음"
+			Assert-True ($null -eq [Environment]::GetEnvironmentVariable($passwordName)) "$tag 환경 변수를 지움"
+			if (-not $row.Rejected)
+			{
+				$held = if ($row.Mode -ceq 'Pfx') { $row.Password } else { '' }
+				Assert-True ([string]$prepared.Signing.Password -ceq $held) "$tag 들고 있는 비밀번호는 받은 값 그대로" "길이 $(([string]$prepared.Signing.Password).Length)"
+				return
+			}
+			# BR-47: 진입 함수는 그 한 줄만 쓰고 종료 코드 2로 끝나며 어떤 단계도 시작하지 않는다.
+			Set-SignPassword $row.Password
+			$run = Invoke-Entry @{ SignPfx = $tempPfx; TimestampUrl = $stampUrl; SignToolPath = $stubTool }
+			Assert-True ($run.ExitCode -eq 2) "$tag 빌드 종료 코드 2" "실제 $($run.ExitCode)"
+			Assert-SameLines @($unpassableError) $run.Lines "$tag 출력은 오류 한 줄뿐"
+			Assert-True ($script:ToolCalls.Count -eq 0) "$tag 어떤 도구도 실행하지 않음" "호출 $($script:ToolCalls.Count)번"
+		}
+	}
+
+	# ---- INS-004 2. signtool 찾기 ----
+	$notFoundBoth = 'signtool을 찾을 수 없습니다 (PATH와 Windows Kits 모두 실패)'
+	# Scenario: INS-004/S-06 signtool은 지정 경로, PATH, 가장 높은 Windows Kits 순서로 찾는다
+	$findRows = @(
+		@{ Label = '지정 파일 있음'; Given = 'present'; OnPath = $true; Kits = @('10.0.26100.0\x64'); Expected = 'given' },
+		@{ Label = '지정 파일 없음'; Given = 'absent'; OnPath = $true; Kits = @('10.0.26100.0\x64'); Expected = 'givenError' },
+		@{ Label = 'PATH'; Given = ''; OnPath = $true; Kits = @('10.0.26100.0\x64'); Expected = 'path' },
+		@{ Label = '높은 버전'; Given = ''; OnPath = $false; Kits = @('10.0.9600.0\x64', '10.0.26100.0\x64'); Expected = 'kit:10.0.26100.0\x64' },
+		@{ Label = '높은 버전에 x64 없음'; Given = ''; OnPath = $false; Kits = @('10.0.9600.0\x64', '10.0.26100.0\x86'); Expected = 'kit:10.0.9600.0\x64' },
+		@{ Label = '쓸 수 있는 폴더 없음'; Given = ''; OnPath = $false; Kits = @('10.0.26100.0\x86', 'tools\x64'); Expected = 'noneError' },
+		@{ Label = '폴더 없음'; Given = ''; OnPath = $false; Kits = @(); Expected = 'noneError' }
+	)
+	foreach ($row in $findRows)
+	{
+		Invoke-Case "INS-004 S-06 [$($row.Label)]" {
+			$case = Join-Path $signRoot ('find-' + [guid]::NewGuid().ToString('N'))
+			$kitsBin = Join-Path $case 'bin'
+			New-Item -ItemType Directory -Path $case | Out-Null
+			foreach ($relative in $row.Kits)
+			{
+				New-Item -ItemType Directory -Path (Join-Path $kitsBin $relative) -Force | Out-Null
+				[IO.File]::WriteAllText((Join-Path $kitsBin "$relative\signtool.exe"), 'x')
+			}
+			$pathTool = ''
+			if ($row.OnPath) { $pathTool = Join-Path $case 'onpath-signtool.exe'; [IO.File]::WriteAllText($pathTool, 'x') }
+			$givenTool = ''
+			if ($row.Given) { $givenTool = Join-Path $case "$($row.Given)-signtool.exe" }
+			if ($row.Given -ceq 'present') { [IO.File]::WriteAllText($givenTool, 'x') }
+			$found = Find-SignTool -SignToolPath $givenTool -PathSignTool $pathTool -KitsBinDir $kitsBin
+			$expectedPath = ''
+			$expectedError = ''
+			switch -Wildcard ($row.Expected)
+			{
+				'given' { $expectedPath = $givenTool }
+				'givenError' { $expectedError = "signtool을 찾을 수 없습니다: $givenTool" }
+				'path' { $expectedPath = $pathTool }
+				'kit:*' { $expectedPath = Join-Path $kitsBin "$($row.Expected.Substring(4))\signtool.exe" }
+				'noneError' { $expectedError = $notFoundBoth }
+			}
+			Assert-True ([string]$found.Path -ceq $expectedPath) "INS-004 S-06 [$($row.Label)] 경로" "기대 '$expectedPath' 실제 '$($found.Path)'"
+			Assert-True ([string]$found.Error -ceq $expectedError) "INS-004 S-06 [$($row.Label)] 오류" "기대 '$expectedError' 실제 '$($found.Error)'"
+		}
+	}
+
+	# Scenario: INS-004/S-06 signtool은 지정 경로, PATH, 가장 높은 Windows Kits 순서로 찾는다
+	Invoke-Case 'INS-004 S-06 [진입 함수]' {
+		$null = New-SigningLayout
+		Reset-Git
+		$missingTool = Join-Path $signRoot 'nowhere\signtool.exe'
+		$run = Invoke-Entry @{ SignThumbprint = $thumbLower; TimestampUrl = $stampUrl; SignToolPath = $missingTool }
+		Assert-True ($run.ExitCode -eq 1) 'INS-004 S-06 signtool이 없으면 종료 코드 1' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+		Assert-True ($run.Lines -ccontains "signtool을 찾을 수 없습니다: $missingTool") 'INS-004 S-06 찾을 수 없다는 줄' ($run.Lines -join ' | ')
+		Assert-True (-not (Has-Line $run '[1/8]') -and $script:ToolCalls.Count -eq 0) 'INS-004 S-06 단계를 시작하지 않음' ($run.Lines -join ' | ')
+	}
+
+	# ---- INS-004 3. signtool 명령 ----
+	# Scenario: INS-004/S-07 지문으로 서명하는 명령과 확인 명령
+	Invoke-Case 'INS-004 S-07' {
+		$sign = @(Get-SignArguments -Signing (New-ThumbSigning 'C:\sdk\signtool.exe') -Target 'C:\x\purplex-ldap.dll')
+		Assert-SameLines @('sign', '/fd', 'SHA256', '/tr', $stampUrl, '/td', 'SHA256', '/sha1', $thumbUpper, 'C:\x\purplex-ldap.dll') $sign 'INS-004 S-07 서명 명령 배열'
+		$verify = @(Get-VerifyArguments -Target 'C:\x\purplex-ldap.dll')
+		Assert-SameLines @('verify', '/pa', 'C:\x\purplex-ldap.dll') $verify 'INS-004 S-07 확인 명령 배열'
+		Assert-True ($sign.Count -gt 0 -and $sign -cnotcontains '/f' -and $sign -cnotcontains '/p') 'INS-004 S-07 지문 서명에는 /f, /p가 없음' ($sign -join ' ')
+	}
+
+	# Scenario: INS-004/S-08 PFX로 서명하는 명령은 비밀번호가 있을 때만 /p를 넣는다
+	foreach ($password in $fakeSecret, '')
+	{
+		Invoke-Case "INS-004 S-08 [비밀번호 길이 $($password.Length)]" {
+			$signing = @{ Mode = 'Pfx'; Thumbprint = ''; PfxPath = 'C:\k\sign.pfx'; TimestampUrl = $stampUrl; SignToolPath = 'C:\sdk\signtool.exe'; Password = $password }
+			$expected = @('sign', '/fd', 'SHA256', '/tr', $stampUrl, '/td', 'SHA256', '/f', 'C:\k\sign.pfx')
+			if ($password) { $expected += '/p', $password }
+			$expected += 'C:\x\purplex-rpc.dll'
+			Assert-SameLines $expected @(Get-SignArguments -Signing $signing -Target 'C:\x\purplex-rpc.dll') "INS-004 S-08 서명 명령 배열(비밀번호 길이 $($password.Length))"
+		}
+	}
+
+	# ---- INS-004 4. 비밀번호 지키기 ----
+	# Scenario: INS-004/S-09 출력 줄의 비밀번호 글자는 모두 ***로 바뀐다
+	$maskRows = @(
+		@{ Secret = $fakeSecret; Line = "/p $fakeSecret x $fakeSecret"; Masked = '/p *** x ***' },
+		@{ Secret = $fakeSecret; Line = 'Successfully signed: C:\x\purplex-rpc.dll'; Masked = 'Successfully signed: C:\x\purplex-rpc.dll' },
+		@{ Secret = ''; Line = "/p $fakeSecret"; Masked = "/p $fakeSecret" },
+		@{ Secret = 'a.b'; Line = 'a.b axb'; Masked = '*** axb' }
+	)
+	foreach ($row in $maskRows)
+	{
+		Invoke-Case "INS-004 S-09 [$($row.Line)]" {
+			$masked = Hide-BuildSecret -Line $row.Line -Secret $row.Secret
+			Assert-True ($masked -ceq $row.Masked) "INS-004 S-09 [$($row.Line)] 가린 결과" "비밀번호 길이 $($row.Secret.Length), 실제 '$masked'"
+		}
+	}
+
+	# Scenario: INS-004/S-10 비밀번호는 인수로 받지 않고 빌드 전에 프로세스 환경에서 지운다
+	$prepareRows = @(
+		@{ Label = 'PFX로 서명'; Given = @{ SignPfx = $tempPfx; TimestampUrl = $stampUrl; SignToolPath = $stubTool }; Mode = 'Pfx'; Held = $fakeSecret },
+		@{ Label = '지문으로 서명'; Given = @{ SignThumbprint = $thumbLower; TimestampUrl = $stampUrl; SignToolPath = $stubTool }; Mode = 'Thumbprint'; Held = '' },
+		@{ Label = '서명 안 함'; Given = @{}; Mode = 'None'; Held = '' }
+	)
+	foreach ($row in $prepareRows)
+	{
+		Invoke-Case "INS-004 S-10 [$($row.Label)]" {
+			$ast = [Management.Automation.Language.Parser]::ParseFile($buildScript, [ref]$null, [ref]$null)
+			$parameterNames = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+			Assert-SameLines (@('DryRun', 'SignThumbprint', 'SignPfx', 'TimestampUrl', 'SignToolPath') | Sort-Object) ($parameterNames | Sort-Object) "INS-004 S-10 [$($row.Label)] build.ps1 매개변수는 다섯뿐"
+			Assert-True (@($parameterNames | Where-Object { $_ -match 'Password' }).Count -eq 0) "INS-004 S-10 [$($row.Label)] Password가 든 매개변수가 없음"
+			$null = New-SigningLayout
+			Reset-Git
+			Set-SignPassword $fakeSecret
+			$arguments = @{ SignThumbprint = ''; SignPfx = ''; TimestampUrl = ''; SignToolPath = '' }
+			foreach ($key in $row.Given.Keys) { $arguments[$key] = $row.Given[$key] }
+			$prepared = Initialize-Signing @arguments
+			Assert-True ($prepared.ExitCode -eq 0 -and $prepared.Signing.Mode -ceq $row.Mode) "INS-004 S-10 [$($row.Label)] 준비 성공" "코드 $($prepared.ExitCode) 방식 '$($prepared.Signing.Mode)' 오류 '$($prepared.Error)'"
+			Assert-True ($null -eq [Environment]::GetEnvironmentVariable($passwordName)) "INS-004 S-10 [$($row.Label)] 환경 변수를 지움"
+			Assert-True ($null -ne $prepared.Signing -and [string]$prepared.Signing.Password -ceq $row.Held) "INS-004 S-10 [$($row.Label)] 들고 있는 비밀번호" "길이 $(([string]$prepared.Signing.Password).Length)"
+		}
+	}
+
+	# Scenario: INS-004/S-11 signtool 출력에 비밀번호가 나와도 화면에는 ***로 보인다
+	# 진짜 Invoke-Tool의 화면 출력까지 모으려고 자식 PowerShell에서 build.ps1을 불러온다. 가짜 signtool은 표준 출력과 오류 출력 두 경우를 본다.
+	foreach ($stream in 'stdout', 'stderr')
+	{
+		Invoke-Case "INS-004 S-11 [$stream]" {
+			$layout = New-SigningLayout
+			$tool = Join-Path $layout.RepoRoot 'signtool.cmd'
+			$toolLog = Join-Path $layout.RepoRoot 'signtool.log'
+			$echoLine = if ($stream -eq 'stderr') { '1>&2 echo %*' } else { 'echo %*' }
+			# shift는 %0도 밀기 때문에 기록 파일 경로는 먼저 변수에 담는다.
+			$toolLines = @('@echo off', 'set "LOG=%~dp0signtool.log"', $echoLine, '>>"%LOG%" echo --call--', ':next', 'if "%~1"=="" goto done', '>>"%LOG%" echo(%~1', 'shift', 'goto next', ':done', 'exit /b 0', '')
+			[IO.File]::WriteAllText($tool, ($toolLines -join "`r`n"), [Text.Encoding]::ASCII)
+			$childScript = Join-Path $layout.RepoRoot 'child.ps1'
+			$childLines = @(
+				'param($Build, $Root, $Pfx, $Url, $Tool)',
+				'. $Build',
+				'$script:Root = $Root',
+				'function Get-BuildPaths { @{ RepoRoot = $script:Root; Publish = (Join-Path $script:Root ''install\publish''); Msi = (Join-Path $script:Root ''install\bin\Release\PurplexAgent-9.8.7.msi'') } }',
+				'function Get-GitReleaseState { param([string]$RepoRoot) @{ Head = ''B''; Tags = @() } }',
+				'$prepared = Initialize-Signing -SignThumbprint '''' -SignPfx $Pfx -TimestampUrl $Url -SignToolPath $Tool',
+				'if ($prepared.ExitCode -ne 0) { Write-Host $prepared.Error; exit 90 }',
+				'$result = @(Invoke-CodeSigning -Signing $prepared.Signing 3>&1 | ForEach-Object { if ($_ -is [int]) { $_ } else { Write-Host "$_" } })',
+				'if ($result.Count -eq 0) { exit 91 }',
+				'exit [int]$result[-1]'
+			)
+			[IO.File]::WriteAllText($childScript, ($childLines -join "`r`n"), (New-Object Text.UTF8Encoding $true))
+			Set-SignPassword $fakeSecret
+			$previous = $ErrorActionPreference
+			$ErrorActionPreference = 'Continue'
+			try
+			{
+				$output = @(& $powershellHost -NoProfile -ExecutionPolicy Bypass -File $childScript $buildScript $layout.RepoRoot $tempPfx $stampUrl $tool 2>&1 | ForEach-Object { "$_" })
+				$exit = $LASTEXITCODE
+			}
+			finally { $ErrorActionPreference = $previous }
+			# 콘솔 폭에서 줄이 접혀도 글자를 찾도록 줄을 이어 붙인다.
+			$all = $output -join ''
+			$shown = $all.Replace($fakeSecret, '<비밀번호>')
+			Assert-True ($exit -eq 0) "INS-004 S-11 [$stream] 6단계 종료 코드 0" "실제 ${exit}: $shown"
+			Assert-True ($exit -eq 0 -and -not $all.Contains($fakeSecret)) "INS-004 S-11 [$stream] 출력에 비밀번호가 없음" $shown
+			$maskedCount = [regex]::Matches($all, [regex]::Escape('/p ***')).Count
+			Assert-True ($maskedCount -eq 4) "INS-004 S-11 [$stream] /p ***가 4번" "실제 ${maskedCount}번: $shown"
+			$logged = if (Test-Path -LiteralPath $toolLog) { [IO.File]::ReadAllLines($toolLog) -join "`n" } else { '' }
+			$calls = @($logged -split '--call--' | Where-Object { $_.Trim() -ne '' } | ForEach-Object { , @($_.Trim() -split "`n") })
+			$withPassword = @($calls | Where-Object { $at = [array]::IndexOf([string[]]$_, '/p'); $_[0] -ceq 'sign' -and $at -ge 0 -and $_[$at + 1] -ceq $fakeSecret })
+			Assert-True ($withPassword.Count -eq 4) "INS-004 S-11 [$stream] signtool은 진짜 비밀번호를 받은 sign 호출 4번" "실제 $($withPassword.Count)번, 전체 호출 $($calls.Count)번"
+		}
+	}
+
+	# PFX로 서명하는 빌드를 진입 함수로 돌리고, 가려진 줄이 있고 비밀번호는 어디에도 없는지 본다.
+	# 줄 전체를 비교하는 이유: 의도한 자리가 아닌 다른 실패로 ***가 보여 통과하는 일을 막는다.
+	function Assert-MaskedBuild
+	{
+		param([string]$Tag, [string[]]$MaskedLines)
+		Set-SignPassword $fakeSecret
+		$run = Invoke-Entry @{ SignPfx = $tempPfx; TimestampUrl = $stampUrl; SignToolPath = $stubTool }
+		$all = $run.Lines -join "`n"
+		$shown = $all.Replace($fakeSecret, '<비밀번호>')
+		Assert-True ($run.ExitCode -eq 1) "$Tag 종료 코드 1" "실제 $($run.ExitCode): $shown"
+		Assert-True ($run.Lines.Count -gt 0 -and -not $all.Contains($fakeSecret)) "$Tag 출력에 비밀번호가 없음" $shown
+		foreach ($line in $MaskedLines) { Assert-True ($run.Lines -ccontains $line) "$Tag 가려진 줄 '$line'" $shown }
+	}
+	$thrown = "시험 예외 $fakeSecret 끝"
+	$maskedThrown = '시험 예외 *** 끝'
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	# 아래 함수 대체는 Invoke-Case의 범위에만 남으므로 다음 사례에 영향을 주지 않는다.
+	Invoke-Case 'INS-004 S-38 [빌드 단계]' {
+		$null = New-SigningLayout
+		Reset-Git
+		function Invoke-NativeTargetBuild { param([string]$Target) throw $thrown }
+		Assert-MaskedBuild 'INS-004 S-38 [빌드 단계]' @("오류: $maskedThrown", '단계 실패: purplex-rules 빌드 (종료 코드 1)')
+	}
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	Invoke-Case 'INS-004 S-38 [MSI 서명 단계]' {
+		$null = New-SigningLayout
+		Reset-Git
+		$script:SignExit = { param($call) if ($call.Arguments[-1] -ceq $script:FakePaths.Msi) { throw $thrown }; 0 }
+		Assert-MaskedBuild 'INS-004 S-38 [MSI 서명 단계]' @("오류: $maskedThrown", '단계 실패: MSI 서명 (종료 코드 1)')
+	}
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	# 여기부터는 시나리오 표에 없지만 spec 4.2절(예외 문구와 단계 실패 문구를 가림)의 나머지 출력 자리를 지키려고 더했다.
+	# 단계 실패 줄에 비밀번호가 들어가는 길은 단계 이름뿐이라 가짜 단계를 쓴다. 단계 시작 줄은 가리기 대상이 아니므로 실패 줄만 본다.
+	Invoke-Case 'INS-004 S-38 [단계 실패 줄]' {
+		$null = New-SigningLayout
+		Reset-Git
+		function Get-BuildSteps { param($Signing) @{ Name = "시험 $fakeSecret 단계"; Skip = $false; Action = { 1 } } }
+		Set-SignPassword $fakeSecret
+		$run = Invoke-Entry @{ SignPfx = $tempPfx; TimestampUrl = $stampUrl; SignToolPath = $stubTool }
+		$failureLines = @($run.Lines | Where-Object { $_.StartsWith('단계 실패: ') })
+		Assert-True ($run.ExitCode -eq 1) 'INS-004 S-38 [단계 실패 줄] 종료 코드 1' "실제 $($run.ExitCode)"
+		Assert-SameLines @('단계 실패: 시험 *** 단계 (종료 코드 1)') $failureLines 'INS-004 S-38 [단계 실패 줄] 비밀번호를 가린 줄'
+	}
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	Invoke-Case 'INS-004 S-38 [단계 밖 예외]' {
+		$null = New-SigningLayout
+		Reset-Git
+		function Get-BuildSteps { param($Signing) throw $thrown }
+		Assert-MaskedBuild 'INS-004 S-38 [단계 밖 예외]' @("오류: $maskedThrown")
+	}
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	Invoke-Case 'INS-004 S-38 [빌드 전 확인 실패]' {
+		$null = New-SigningLayout
+		Reset-Git -Failure $thrown
+		Assert-MaskedBuild 'INS-004 S-38 [빌드 전 확인 실패]' @("출시 버전 확인 실패: git 태그를 읽을 수 없습니다 ($maskedThrown)")
+	}
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	Invoke-Case 'INS-004 S-38 [이전 MSI 지우기 실패]' {
+		$layout = New-SigningLayout
+		Reset-Git
+		New-Item -ItemType Directory -Force (Split-Path -Parent $layout.Msi) | Out-Null
+		[IO.File]::WriteAllText($layout.Msi, 'OLD')
+		function Remove-Item { param([string]$LiteralPath, [switch]$Force, [switch]$Recurse) throw $thrown }
+		Assert-MaskedBuild 'INS-004 S-38 [이전 MSI 지우기 실패]' @("이전 MSI를 지울 수 없습니다: $($layout.Msi) ($maskedThrown)")
+	}
+
+	# Scenario: INS-004/S-38 예외와 단계 실패 문구의 비밀번호도 ***로 보인다
+	Invoke-Case 'INS-004 S-38 [서명 못 한 MSI 지우기 실패]' {
+		$layout = New-SigningLayout
+		Reset-Git
+		$script:SignExit = { param($call) if ($call.Arguments[-1] -ceq $script:FakePaths.Msi) { 3 } else { 0 } }
+		function Remove-Item { param([string]$LiteralPath, [switch]$Force, [switch]$Recurse) throw $thrown }
+		Assert-MaskedBuild 'INS-004 S-38 [서명 못 한 MSI 지우기 실패]' @("서명하지 못한 MSI를 지울 수 없습니다: $($layout.Msi) ($maskedThrown)")
+	}
+
+	# ---- INS-004 5. 6단계 코드 서명 ----
+	$signTool = 'C:\sdk\signtool.exe'
+
+	# Scenario: INS-004/S-12 지문으로 서명하면 파일 4개를 서명하고 바로 확인한다
+	Invoke-Case 'INS-004 S-12' {
+		$layout = New-SigningLayout
+		$run = Invoke-Captured { Invoke-CodeSigning -Signing (New-ThumbSigning $signTool) }
+		Assert-True ($run.ExitCode -eq 0) 'INS-004 S-12 단계 종료 코드 0' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+		$calls = @(Get-SignCalls)
+		Assert-True ($calls.Count -eq 8 -and @($calls | Where-Object { $_.FilePath -cne $signTool }).Count -eq 0) 'INS-004 S-12 signtool 호출 8번' "호출 $($calls.Count)번"
+		$expected = foreach ($name in $signTargets)
+		{
+			$target = Join-Path $layout.Publish $name
+			"sign /fd SHA256 /tr $stampUrl /td SHA256 /sha1 $thumbUpper $target"
+			"verify /pa $target"
+		}
+		Assert-SameLines @($expected) @($calls | ForEach-Object { $_.Arguments -join ' ' }) 'INS-004 S-12 서명하고 바로 확인하는 순서와 인수'
+		Assert-True ($calls.Count -gt 0 -and @($calls | ForEach-Object { $_.Arguments } | Where-Object { $_ -match 'symsrv\.dll|dbghelp\.dll|appsettings\.json' }).Count -eq 0) 'INS-004 S-12 다른 파일에는 signtool을 부르지 않음'
+	}
+
+	# Scenario: INS-004/S-13 두 번째 파일 서명이 실패하면 남은 파일과 MSI 단계를 하지 않는다
+	Invoke-Case 'INS-004 S-13' {
+		$layout = New-SigningLayout
+		Reset-Git
+		$script:SignExit = { param($call) if ($call.Arguments[0] -ceq 'sign' -and $call.Arguments[-1].EndsWith('purplex-ldap.dll')) { 1 } else { 0 } }
+		$run = Invoke-Entry (Get-ThumbArguments)
+		Assert-True ($run.ExitCode -eq 1) 'INS-004 S-13 종료 코드 1' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+		Assert-True ($run.Lines -ccontains '코드 서명 실패: purplex-ldap.dll (종료 코드 1)') 'INS-004 S-13 서명 실패 줄' ($run.Lines -join ' | ')
+		Assert-True ($run.Lines -ccontains '단계 실패: 코드 서명 (종료 코드 1)') 'INS-004 S-13 단계 실패 줄' ($run.Lines -join ' | ')
+		$agent = Join-Path $layout.Publish 'purplex-agent.exe'
+		Assert-SameLines @("sign|$agent", "verify|$agent", "sign|$(Join-Path $layout.Publish 'purplex-ldap.dll')") @(Get-SignCalls | ForEach-Object { Format-Call $_ }) 'INS-004 S-13 signtool 호출 3번'
+		Assert-True (@($script:ToolCalls | Where-Object { $_.FilePath -ceq 'dotnet' }).Count -eq 0) 'INS-004 S-13 MSI 생성을 부르지 않음'
+		Assert-True ($run.Lines.Count -gt 0 -and -not (Has-Line $run '[7/8]') -and -not (Has-Line $run '[8/8]') -and -not (Has-Line $run '빌드 완료')) 'INS-004 S-13 7·8단계와 빌드 완료 줄이 없음' ($run.Lines -join ' | ')
+	}
+
+	# Scenario: INS-004/S-14 서명은 됐는데 확인이 실패하면 단계가 실패한다
+	Invoke-Case 'INS-004 S-14' {
+		$null = New-SigningLayout
+		$script:SignExit = { param($call) if ($call.Arguments[0] -ceq 'verify' -and $call.Arguments[-1].EndsWith('purplex-agent.exe')) { 5 } else { 0 } }
+		$run = Invoke-Captured { Invoke-CodeSigning -Signing (New-ThumbSigning $signTool) }
+		Assert-True ($run.ExitCode -eq 1) 'INS-004 S-14 단계 종료 코드 1' "실제 $($run.ExitCode)"
+		Assert-True ($run.Lines -ccontains '서명 확인 실패: purplex-agent.exe (종료 코드 5)') 'INS-004 S-14 확인 실패 줄' ($run.Lines -join ' | ')
+		Assert-True (@(Get-SignCalls).Count -eq 2) 'INS-004 S-14 signtool 호출 2번' "실제 $(@(Get-SignCalls).Count)번"
+	}
+
+	# Scenario: INS-004/S-15 서명할 파일이 하나라도 없으면 signtool을 부르지 않는다
+	Invoke-Case 'INS-004 S-15' {
+		$layout = New-SigningLayout -Without 'purplex-rpc.dll'
+		$run = Invoke-Captured { Invoke-CodeSigning -Signing (New-ThumbSigning $signTool) }
+		Assert-True ($run.ExitCode -eq 1) 'INS-004 S-15 단계 종료 코드 1' "실제 $($run.ExitCode)"
+		Assert-True ($run.Lines -ccontains "서명할 파일을 찾을 수 없습니다: $(Join-Path $layout.Publish 'purplex-rpc.dll')") 'INS-004 S-15 찾을 수 없다는 줄' ($run.Lines -join ' | ')
+		Assert-True ($script:ToolCalls.Count -eq 0) 'INS-004 S-15 signtool 호출 0번' "실제 $($script:ToolCalls.Count)번"
+	}
+
+	# ---- INS-004 6. 8단계 MSI 서명과 끝 줄 ----
+	# Scenario: INS-004/S-16 서명하는 빌드가 성공하면 MSI도 서명·확인하고 건너뛴 단계가 없다
+	Invoke-Case 'INS-004 S-16' {
+		$layout = New-SigningLayout
+		Reset-Git
+		$run = Invoke-Entry (Get-ThumbArguments)
+		Assert-True ($run.ExitCode -eq 0) 'INS-004 S-16 종료 코드 0' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+		$calls = @(Get-SignCalls)
+		Assert-True ($calls.Count -eq 10) 'INS-004 S-16 signtool 호출 10번' "실제 $($calls.Count)번"
+		Assert-SameLines @("sign|$($layout.Msi)", "verify|$($layout.Msi)") @($calls | Select-Object -Last 2 | ForEach-Object { Format-Call $_ }) 'INS-004 S-16 마지막 두 호출은 MSI 서명과 확인'
+		Assert-True ($run.Lines.Count -gt 0 -and @($run.Lines | Where-Object { $_.Contains('건너뜀') -or $_.Contains($untrustedWarning) }).Count -eq 0) 'INS-004 S-16 건너뜀과 미서명 경고가 없음' ($run.Lines -join ' | ')
+		$lastLine = if ($run.Lines.Count -gt 0) { $run.Lines[-1] } else { '<출력 없음>' }
+		Assert-True ($lastLine -ceq '빌드 완료: install/bin/Release/PurplexAgent-9.8.7.msi (건너뛴 단계 0개)') 'INS-004 S-16 마지막 줄' "실제 '$lastLine'"
+	}
+
+	# Scenario: INS-004/S-17 MSI 서명이나 확인이 실패하면 MSI를 지우고 실패한다
+	foreach ($variant in @(@{ Call = 'sign'; Prefix = 'MSI 서명 실패' }, @{ Call = 'verify'; Prefix = 'MSI 서명 확인 실패' }))
+	{
+		Invoke-Case "INS-004 S-17 [$($variant.Call)]" {
+			$layout = New-SigningLayout
+			Reset-Git
+			$script:SignExit = { param($call) if ($call.Arguments[0] -ceq $variant.Call -and $call.Arguments[-1] -ceq $script:FakePaths.Msi) { 3 } else { 0 } }
+			$run = Invoke-Entry (Get-ThumbArguments)
+			$tag = "INS-004 S-17 [$($variant.Call)]"
+			Assert-True ($run.ExitCode -eq 1) "$tag 종료 코드 1" "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+			$expected = @("$($variant.Prefix): PurplexAgent-9.8.7.msi (종료 코드 3)", "서명하지 못한 MSI를 지웠습니다: $($layout.Msi)", '단계 실패: MSI 서명 (종료 코드 1)')
+			$positions = @($expected | ForEach-Object { [array]::IndexOf([string[]]$run.Lines, $_) })
+			Assert-True ($positions[0] -ge 0 -and $positions[1] -gt $positions[0] -and $positions[2] -gt $positions[1]) "$tag 세 줄이 순서대로 있음" "위치 $($positions -join ','): $($run.Lines -join ' | ')"
+			Assert-True (@($script:ToolCalls | Where-Object { $_.FilePath -ceq 'dotnet' }).Count -eq 1 -and -not (Test-Path -LiteralPath $layout.Msi)) "$tag 만든 MSI가 남지 않음"
+			Assert-True ($run.Lines.Count -gt 0 -and -not (Has-Line $run '빌드 완료')) "$tag 빌드 완료 줄이 없음"
+		}
+	}
+
+	# Scenario: INS-004/S-17 MSI 서명이나 확인이 실패하면 MSI를 지우고 실패한다
+	# 지우지 못하는 경우(BR-24): 서명 호출 동안 MSI를 삭제 공유 없이 열어 둔다.
+	Invoke-Case 'INS-004 S-17 [지울 수 없음]' {
+		$layout = New-SigningLayout
+		Reset-Git
+		$script:MsiHandle = $null
+		$script:SignExit = {
+			param($call)
+			if ($call.Arguments[-1] -cne $script:FakePaths.Msi) { return 0 }
+			$script:MsiHandle = [IO.File]::Open($script:FakePaths.Msi, 'Open', 'Read', 'None')
+			3
+		}
+		try { $run = Invoke-Entry (Get-ThumbArguments) }
+		finally { if ($script:MsiHandle) { $script:MsiHandle.Dispose() } }
+		Assert-True ($run.ExitCode -eq 1) 'INS-004 S-17 지울 수 없어도 종료 코드 1' "실제 $($run.ExitCode)"
+		Assert-True (Has-Line $run "서명하지 못한 MSI를 지울 수 없습니다: $($layout.Msi) (") 'INS-004 S-17 지울 수 없다는 줄' ($run.Lines -join ' | ')
+		Assert-True ($run.Lines.Count -gt 0 -and -not (Has-Line $run '서명하지 못한 MSI를 지웠습니다')) 'INS-004 S-17 지웠다는 줄은 없음' ($run.Lines -join ' | ')
+	}
+
+	# Scenario: INS-004/S-18 서명 인수가 없으면 두 서명 단계를 건너뛰고 경고를 남긴다
+	Invoke-Case 'INS-004 S-18' {
+		$null = New-SigningLayout
+		Reset-Git
+		$run = Invoke-Entry
+		Assert-True ($run.ExitCode -eq 0) 'INS-004 S-18 종료 코드 0' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+		Assert-True ($run.Lines -ccontains '[6/8] 코드 서명: 건너뜀 (서명 인수 없음)') 'INS-004 S-18 6단계 건너뜀 줄' ($run.Lines -join ' | ')
+		Assert-True ($run.Lines -ccontains '[8/8] MSI 서명: 건너뜀 (서명 인수 없음)') 'INS-004 S-18 8단계 건너뜀 줄' ($run.Lines -join ' | ')
+		Assert-True (@(Get-SignCalls).Count -eq 0 -and $script:GitCalls -eq 0) 'INS-004 S-18 signtool과 git을 부르지 않음' "signtool $(@(Get-SignCalls).Count), git $($script:GitCalls)"
+		$tail = @($run.Lines | Select-Object -Last 2)
+		Assert-SameLines @($untrustedWarning, '빌드 완료: install/bin/Release/PurplexAgent-9.8.7.msi (건너뛴 단계 2개)') $tail 'INS-004 S-18 끝 두 줄'
+		Assert-True (@($run.Lines | Where-Object { $_ -ceq $untrustedWarning }).Count -eq 1) 'INS-004 S-18 미서명 경고는 한 번'
+	}
+
+	# Scenario: INS-004/S-19 서명 인수를 준 DryRun은 검사만 하고 서명하지 않으며 비밀번호를 쓰지 않는다
+	Invoke-Case 'INS-004 S-19' {
+		$layout = New-SigningLayout
+		Reset-Git
+		Set-SignPassword $fakeSecret
+		$before = Get-FolderSnapshot $layout.Publish
+		$run = Invoke-Entry @{ DryRun = $true; SignPfx = $tempPfx; TimestampUrl = $stampUrl; SignToolPath = $stubTool }
+		Assert-True ($run.ExitCode -eq 0) 'INS-004 S-19 종료 코드 0' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+		Assert-SameLines @('[1/8] purplex-rules 빌드', '[2/8] purplex-ldap 빌드', '[3/8] purplex-rpc 빌드', '[4/8] 에이전트 게시', '[5/8] 설치 파일 모으기', '[6/8] 코드 서명', '[7/8] MSI 생성', '[8/8] MSI 서명') $run.Lines 'INS-004 S-19 출력은 단계 줄 8개뿐(끝 줄과 경고 없음)'
+		Assert-True ($run.Lines.Count -gt 0 -and -not (($run.Lines -join "`n").Contains($fakeSecret))) 'INS-004 S-19 출력에 비밀번호가 없음'
+		Assert-True ($script:GitCalls -eq 1) 'INS-004 S-19 git 호출 1번' "실제 $($script:GitCalls)번"
+		Assert-True ($script:ToolCalls.Count -eq 0) 'INS-004 S-19 signtool을 실행하지 않음' "호출 $($script:ToolCalls.Count)번"
+		Assert-True ((Get-FolderSnapshot $layout.Publish) -ceq $before) 'INS-004 S-19 install\publish가 그대로'
+	}
+
+	# Scenario: INS-004/S-20 서명 인수 없는 DryRun은 두 서명 단계를 새 사유로 건너뛴다고 알린다
+	# 자식 프로세스의 결과는 위 AGT-001 S-33이 모은 것($childOutput, $stepLines)을 쓴다.
+	Assert-True ($childExitCode -eq 0) 'INS-004 S-20 종료 코드 0' "실제 $childExitCode"
+	Assert-True ($stepLines.Count -eq 8 -and $stepLines[5] -ceq '[6/8] 코드 서명: 건너뜀 (서명 인수 없음)') 'INS-004 S-20 6번째 단계 줄' ($stepLines -join ' | ')
+	Assert-True ($stepLines.Count -eq 8 -and $stepLines[7] -ceq '[8/8] MSI 서명: 건너뜀 (서명 인수 없음)') 'INS-004 S-20 8번째 단계 줄' ($stepLines -join ' | ')
+	$childText = $childOutput -join "`n"
+	Assert-True ($childText.Contains('[1/8]') -and -not $childText.Contains('Phase 8에서 구현') -and -not $childText.Contains('빌드 완료')) 'INS-004 S-20 옛 사유와 빌드 완료 줄이 없음' $childText
+
+	# ---- INS-004 7. 출시 버전 확인 ----
+	$sameVersion = { param($v) "출시 버전 확인 실패: ${v}는 이미 다른 커밋에서 v${v}로 출시했습니다. version.props를 올리세요" }
+	# Scenario: INS-004/S-21 태그 목록과 HEAD로 출시 버전을 판정한다
+	$releaseRows = @(
+		@{ Version = '2.0.0'; Tags = @(); Message = '' },
+		@{ Version = '2.0.1'; Tags = @('v2.0.0=A'); Message = '' },
+		@{ Version = '2.0.0'; Tags = @('v2.0.0=B'); Message = '' },
+		@{ Version = '2.0.0'; Tags = @('v2.0.0=A'); Message = (& $sameVersion '2.0.0') },
+		@{ Version = '2.0.9'; Tags = @('v2.0.10=A'); Message = '출시 버전 확인 실패: 2.0.9가 이미 출시한 v2.0.10보다 낮습니다' },
+		@{ Version = '2.0.0'; Tags = @('v1.9.0=A', 'v2.1.0=A', 'v2.0.5=A'); Message = '출시 버전 확인 실패: 2.0.0가 이미 출시한 v2.1.0보다 낮습니다' },
+		@{ Version = '2.0.0'; Tags = @('v2.0.0=A', 'v3.0.0=A'); Message = (& $sameVersion '2.0.0') },
+		@{ Version = '2.0.0'; Tags = @('v2.0=A', 'release-1=A', 'v2.0.0-rc1=A', 'v9=A'); Message = '' }
+	)
+	foreach ($row in $releaseRows)
+	{
+		$label = "$($row.Version) [$($row.Tags -join ', ')]"
+		Invoke-Case "INS-004 S-21 $label" {
+			$tags = @($row.Tags | ForEach-Object { $parts = $_ -split '='; New-Tag $parts[0] $parts[1] })
+			$verdict = Test-ReleaseVersion -Version $row.Version -Head 'B' -Tags $tags
+			Assert-True ($verdict.Passed -eq ($row.Message -ceq '')) "INS-004 S-21 $label 판정" "Passed=$($verdict.Passed)"
+			Assert-True ([string]$verdict.Message -ceq $row.Message) "INS-004 S-21 $label 문구" "실제 '$($verdict.Message)'"
+		}
+	}
+
+	# Scenario: INS-004/S-22 git은 서명하는 빌드에서만 부르고 읽지 못하면 멈춘다
+	$gitRows = @(
+		@{ Label = '서명 안 함'; Signed = $false; Tags = @(); Failure = '부르면 안 됨'; Code = 0; Calls = 0; Line = '빌드 완료'; Step1 = $true },
+		@{ Label = '태그 없음'; Signed = $true; Tags = @(); Failure = ''; Code = 0; Calls = 1; Line = '빌드 완료'; Step1 = $true },
+		@{ Label = '읽기 실패'; Signed = $true; Tags = @(); Failure = 'not a git repository'; Code = 1; Calls = 1; Line = '출시 버전 확인 실패: git 태그를 읽을 수 없습니다 (not a git repository)'; Step1 = $false },
+		@{ Label = '이미 출시'; Signed = $true; Tags = @(New-Tag 'v9.8.7' 'A'); Failure = ''; Code = 1; Calls = 1; Line = (& $sameVersion '9.8.7'); Step1 = $false }
+	)
+	foreach ($row in $gitRows)
+	{
+		Invoke-Case "INS-004 S-22 [$($row.Label)]" {
+			$null = New-SigningLayout
+			Reset-Git -Tags $row.Tags -Failure $row.Failure
+			$arguments = @{}
+			if ($row.Signed) { $arguments = Get-ThumbArguments }
+			$run = Invoke-Entry $arguments
+			$tag = "INS-004 S-22 [$($row.Label)]"
+			Assert-True ($run.ExitCode -eq $row.Code) "$tag 종료 코드 $($row.Code)" "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+			Assert-True ($script:GitCalls -eq $row.Calls) "$tag git 호출 $($row.Calls)번" "실제 $($script:GitCalls)번"
+			Assert-True (Has-Line $run $row.Line) "$tag 출력 줄" ($run.Lines -join ' | ')
+			Assert-True ((Has-Line $run '[1/8]') -eq $row.Step1) "$tag [1/8] 줄 여부" ($run.Lines -join ' | ')
+			if (-not $row.Step1) { Assert-True ($script:ToolCalls.Count -eq 0) "$tag 어떤 도구도 실행하지 않음" "호출 $($script:ToolCalls.Count)번" }
+		}
+	}
+
+	# ---- INS-004 8. 버전 값과 버전 검사 ----
+	# Scenario: INS-004/S-23 버전 값은 Windows Installer 범위 안이어야 한다
+	foreach ($row in @(@{ Value = '255.255.65535'; Good = $true }, @{ Value = '0.0.0'; Good = $true }, @{ Value = '256.0.0'; Good = $false }, @{ Value = '1.256.0'; Good = $false }, @{ Value = '1.0.65536'; Good = $false }))
+	{
+		$read = Read-VersionCase (Write-VersionFile $row.Value)
+		if ($row.Good) { Assert-True ($read.Value -ceq $row.Value) "INS-004 S-23 $($row.Value) 받음" "실제 '$($read.Value)' 오류 '$($read.Message)'" }
+		else { Assert-True ($null -eq $read.Value -and $read.Message.StartsWith("버전 값이 올바르지 않습니다: $($row.Value)")) "INS-004 S-23 $($row.Value) 거부" "실제 '$($read.Value)' 오류 '$($read.Message)'" }
+	}
+
+	# Scenario: INS-004/S-24 파일 하나의 버전이 기대 버전과 맞는지 판정한다
+	$judgeRows = @(
+		@{ Numbers = '2.0.0.0'; Product = '2.0.0'; Good = $true },
+		@{ Numbers = '2.0.0.0'; Product = '2.0.0.0'; Good = $true },
+		@{ Numbers = '2.0.0.0'; Product = '2.0.0+abf8cd0'; Good = $true },
+		@{ Numbers = '0.0.0.0'; Product = ''; Good = $false },
+		@{ Numbers = '2.0.1.0'; Product = '2.0.1'; Good = $false },
+		@{ Numbers = '2.0.0.1'; Product = '2.0.0'; Good = $false },
+		@{ Numbers = '2.0.0.0'; Product = '2.0.00'; Good = $false },
+		@{ Numbers = '2.0.0.0'; Product = '2.0.0-beta'; Good = $false }
+	)
+	foreach ($row in $judgeRows)
+	{
+		$label = "$($row.Numbers)/$($row.Product)"
+		Invoke-Case "INS-004 S-24 $label" {
+			$binary = @{ Numbers = [int[]]($row.Numbers -split '\.'); ProductVersion = $row.Product }
+			$verdict = Test-BinaryVersion -FileName 'purplex-rpc.dll' -Binary $binary -Expected '2.0.0'
+			Assert-True ($verdict.Passed -eq $row.Good) "INS-004 S-24 $label 판정" "Passed=$($verdict.Passed)"
+			$message = if ($row.Good) { '' } else { "버전 검사 실패: purplex-rpc.dll의 버전은 ${label}이고 기대 값은 2.0.0.0/2.0.0입니다" }
+			Assert-True ([string]$verdict.Message -ceq $message) "INS-004 S-24 $label 문구" "실제 '$($verdict.Message)'"
+		}
+	}
+
+	# Scenario: INS-004/S-25 5단계는 우리 파일 4개의 버전을 차례로 검사하고 처음 틀린 파일에서 실패한다
+	$collectRows = @(
+		@{ Wrong = ''; Code = 0; Read = $signTargets; Lines = @() },
+		@{ Wrong = 'purplex-ldap.dll'; Code = 1; Read = @('purplex-agent.exe', 'purplex-ldap.dll'); Lines = @('버전 검사 실패: purplex-ldap.dll의 버전은 0.0.0.0/이고 기대 값은 9.8.7.0/9.8.7입니다') },
+		@{ Wrong = 'symsrv.dll'; Code = 0; Read = $signTargets; Lines = @() }
+	)
+	foreach ($row in $collectRows)
+	{
+		$label = if ($row.Wrong) { $row.Wrong } else { '틀린 파일 없음' }
+		Invoke-Case "INS-004 S-25 [$label]" {
+			$layout = New-CollectLayout ('ins004-s25-' + [guid]::NewGuid().ToString('N'))
+			$script:WrongBinary = $row.Wrong
+			$collect = Invoke-RealCollect
+			$script:WrongBinary = ''
+			$tag = "INS-004 S-25 [$label]"
+			Assert-True ($collect.Codes.Count -gt 0 -and $collect.Codes[-1] -eq $row.Code) "$tag 단계 종료 코드 $($row.Code)" "코드 $($collect.Codes -join ','): $($collect.Lines -join ' | ')"
+			Assert-SameLines $row.Read @($script:VersionReads | ForEach-Object { Split-Path -Leaf $_ }) "$tag 읽은 파일 순서"
+			Assert-True ($script:VersionReads.Count -gt 0 -and @($script:VersionReads | Where-Object { (Split-Path -Parent $_) -cne $layout.Publish }).Count -eq 0) "$tag publish 폴더의 파일을 읽음"
+			Assert-SameLines $row.Lines @($collect.Lines | Where-Object { $_.StartsWith('버전 검사 실패') }) "$tag 버전 검사 실패 줄"
+		}
+	}
+
+	# Scenario: INS-004/S-26 네이티브 빌드 정의는 version.props를 읽고 버전 숫자를 적지 않는다
+	$rootCMake = [IO.File]::ReadAllText((Join-Path $repoRoot 'CMakeLists.txt'))
+	Assert-True ($rootCMake.Contains('version.props')) 'INS-004 S-26 최상위 CMakeLists.txt가 version.props를 읽음'
+	Assert-True ($rootCMake.Contains('CMAKE_CONFIGURE_DEPENDS')) 'INS-004 S-26 version.props를 구성 의존 파일로 등록'
+	foreach ($relative in 'CMakeLists.txt', 'purplex-rules\CMakeLists.txt', 'purplex-ldap\CMakeLists.txt', 'purplex-rpc\CMakeLists.txt')
+	{
+		$numbers = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $repoRoot $relative)), '[0-9]+\.[0-9]+\.[0-9]+') | ForEach-Object { $_.Value })
+		Assert-True ($numbers.Count -eq 0) "INS-004 S-26 $relative 에 버전 숫자 모양의 글자가 없음" ($numbers -join ', ')
+	}
+	foreach ($module in @(@{ Name = 'purplex-rules'; Text = 'Purplex rule engine' }, @{ Name = 'purplex-ldap'; Text = 'Purplex LDAP protection' }, @{ Name = 'purplex-rpc'; Text = 'Purplex RPC protection' }))
+	{
+		$text = [IO.File]::ReadAllText((Join-Path $repoRoot "$($module.Name)\CMakeLists.txt"))
+		$calls = @([regex]::Matches($text, '(?m)^[ \t]*purplex_add_version_resource[ \t]*\('))
+		$exact = '(?m)^[ \t]*purplex_add_version_resource[ \t]*\(\s*' + [regex]::Escape($module.Name) + '\s+"' + [regex]::Escape($module.Text) + '"\s*\)'
+		Assert-True ($calls.Count -eq 1 -and $text -cmatch $exact) "INS-004 S-26 $($module.Name) 는 버전 리소스 함수를 자기 DLL과 설명으로 한 번 부름" "호출 $($calls.Count)번"
+	}
+	$resourceFiles = @(foreach ($folder in 'purplex-agent', 'purplex-rules', 'purplex-hostkit', 'purplex-ldap', 'purplex-rpc', 'install')
+	{
+		$base = Join-Path $repoRoot $folder
+		Get-ChildItem -LiteralPath $base -Recurse -File -Filter '*.rc' -ErrorAction SilentlyContinue |
+			Where-Object { $_.Extension -ieq '.rc' -and $_.FullName.Substring($base.Length) -notmatch '\\(build|bin|obj|publish)\\' } |
+			ForEach-Object { $_.FullName }
+	})
+	Assert-True ($resourceFiles.Count -eq 0) 'INS-004 S-26 저장소의 소스 폴더에 .rc 파일이 없음' ($resourceFiles -join ', ')
 }
 finally
 {
+	[Environment]::SetEnvironmentVariable('PURPLEX_SIGN_PFX_PASSWORD', $originalPassword)
 	Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 

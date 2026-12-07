@@ -293,5 +293,14 @@ foreach ($file in 'install/publish/x.wxs', 'install/bin/Release/x.wixproj', 'ins
 $sample = Targets 'contracts/rules/appendix-b/b1-1.json'
 Assert-True (@($sample.ScriptChecks) -contains 'tools/tests/Test-InstallBuild.ps1') 'S-35 예시 규칙 파일은 설치 빌드 테스트에 연결'
 
+# ---- INS-004 version.props 매핑 ----
+# Scenario: INS-004/S-31 version.props 변경은 설치 빌드 시험, clean-room, 두 hook DLL 빌드를 고른다
+$t = Targets 'version.props'
+Assert-True (@($t.ScriptChecks) -contains 'tools/tests/Test-InstallBuild.ps1') 'INS-004 S-31 version.props는 설치 빌드 시험에 연결'
+Assert-True (@($t.CleanroomFiles) -contains 'version.props') 'INS-004 S-31 version.props는 clean-room 대상'
+Assert-Set $t.NativeBuilds @('purplex-ldap', 'purplex-rpc') 'INS-004 S-31 version.props는 두 hook DLL을 빌드'
+Assert-Set $t.NativeTests @() 'INS-004 S-31 version.props는 네이티브 테스트 대상 없음'
+Assert-Set $t.CsTests @() 'INS-004 S-31 version.props는 C# 테스트 대상 없음'
+
 Write-Host "통과 $($script:Passed), 실패 $($script:Failed)"
 exit ([int]($script:Failed -gt 0))

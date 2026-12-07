@@ -71,13 +71,13 @@ dotnet test purplex-agent/Purplex.Agent.sln
 
 저장소 최상위 `build-msi.cmd` 하나가 네이티브 → 에이전트 → MSI 순으로 한 번에 만듭니다(`install/build.ps1`을 부름, `-DryRun`도 넘어감). 산출물은 `install/bin/Release/PurplexAgent-<버전>.msi`.
 
-제품 버전은 저장소 최상위 `version.props`의 `PurplexVersion` 한 곳에서만 바꿉니다. MSI 제품 버전·파일 이름과 `purplex-agent.exe` 버전이 이 값을 따릅니다.
+제품 버전은 저장소 최상위 `version.props`의 `PurplexVersion` 한 곳에서만 바꿉니다. MSI 제품 버전·파일 이름, `purplex-agent.exe` 버전, 네이티브 DLL 3개의 버전 리소스(파일 속성의 버전 정보)가 이 값을 따릅니다.
 
 ```bash
 build-msi.cmd
 ```
 
-MSI는 파일을 복사하고 서비스 `PurplexAgent`를 등록한 뒤, Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한·서비스 환경 값을 준비) 서비스를 시작합니다(INS-002, INS-003). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있고, 업그레이드·재설치 때 주지 않은 속성은 `setup`이 저장한 이전 입력값을 씁니다. 제거할 때는 `purplex-agent.exe uninstall`이 정리합니다(`docs/operations.md`의 "제거", 설치 화면은 만들지 않음). 서명은 INS-004에서 더하며, 그 전에는 테스트 VM 전용입니다.
+MSI는 파일을 복사하고 서비스 `PurplexAgent`를 등록한 뒤, Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한·서비스 환경 값을 준비) 서비스를 시작합니다(INS-002, INS-003). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있고, 업그레이드·재설치 때 주지 않은 속성은 `setup`이 저장한 이전 입력값을 씁니다. 제거할 때는 `purplex-agent.exe uninstall`이 정리합니다(`docs/operations.md`의 "제거", 설치 화면은 만들지 않음). 서명 인수(`-SignThumbprint` 또는 `-SignPfx`, 그리고 `-TimestampUrl`)를 주면 빌드가 우리 파일 4개와 MSI에 코드 서명을 합니다(INS-004, 사용법과 출시 점검 목록은 `docs/dev/build.md`). 인수 없이 만든 MSI는 서명이 없으므로 테스트 VM 전용입니다. 진짜 인증서로 서명하는 일과 서명된 MSI의 테스트 VM 확인은 아직 사람이 해야 합니다.
 
 ### VS Code
 
@@ -211,7 +211,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 | `docs/specs/`, 테스트 파일, `docs/e2e-test-scenario.md` | `tools/check-spec-trace.ps1` |
 | `docs/**/*.md`, `tools/docs/` | `tools/check-doc-wording.ps1` |
 | `tools/*`, `.claude/hooks/guard*` | 그 도구의 `tools/tests/Test-*.ps1` |
-| `install/*.ps1`(빌드 스크립트), `install/**/*.wxs`·`*.wxl`·`*.wxi`·`*.wixproj`(패키지), `build-msi.cmd`(실행기), `version.props`(제품 버전), `contracts/rules/appendix-b/`(설치 예시 규칙 원본) | `tools/tests/Test-InstallBuild.ps1` |
+| `install/*.ps1`(빌드 스크립트), `install/**/*.wxs`·`*.wxl`·`*.wxi`·`*.wixproj`(패키지), `build-msi.cmd`(실행기), `version.props`(제품 버전), `contracts/rules/appendix-b/`(설치 예시 규칙 원본) | `tools/tests/Test-InstallBuild.ps1`. `version.props`는 게이트 `build`가 hook DLL `purplex-ldap`·`purplex-rpc`도 빌드(네이티브 DLL 버전 리소스의 입력, INS-004) |
 
 네이티브 테스트 실행:
 

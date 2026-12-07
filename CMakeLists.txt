@@ -27,6 +27,98 @@ enable_testing()
 # 테스트가 contracts/ fixture 를 찾을 때 쓰는 저장소 루트.
 set(PURPLEX_REPO_ROOT "${CMAKE_SOURCE_DIR}" CACHE INTERNAL "")
 
+# 제품 버전의 원본은 version.props 하나입니다(INS-004 BR-36, BR-37).
+# 결과: PURPLEX_VERSION_TEXT(적힌 글자 그대로), PURPLEX_VERSION_COMMAS(리소스의 네 자리 숫자).
+function(purplex_read_product_version path)
+    set(failure "  version.props의 PurplexVersion을 읽을 수 없습니다: ${path}")
+    if(NOT EXISTS "${path}" OR IS_DIRECTORY "${path}")
+        message(FATAL_ERROR "${failure}")
+    endif()
+    # 이 파일만 바꾼 뒤 빌드만 다시 해도 구성이 다시 돌아야 합니다(BR-38).
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
+    file(READ "${path}" content)
+
+    # 주석 처리한 옛 값은 읽지 않습니다. CMake 정규식에는 짧은 일치가 없어 위치로 잘라 냅니다.
+    string(FIND "${content}" "<!--" opening)
+    while(NOT opening EQUAL -1)
+        string(SUBSTRING "${content}" 0 ${opening} head)
+        string(SUBSTRING "${content}" ${opening} -1 tail)
+        string(FIND "${tail}" "-->" closing)
+        if(closing EQUAL -1)
+            message(FATAL_ERROR "${failure}")
+        endif()
+        math(EXPR closing "${closing} + 3")
+        string(SUBSTRING "${tail}" ${closing} -1 rest)
+        set(content "${head}${rest}")
+        string(FIND "${content}" "<!--" opening)
+    endwhile()
+
+    string(REGEX MATCHALL "<PurplexVersion>[^<]*</PurplexVersion>" elements "${content}")
+    list(LENGTH elements element_count)
+    if(NOT element_count EQUAL 1
+       OR NOT elements MATCHES "^<PurplexVersion>(([0-9]+)\\.([0-9]+)\\.([0-9]+))</PurplexVersion>$")
+        message(FATAL_ERROR "${failure}")
+    endif()
+    set(text "${CMAKE_MATCH_1}")
+    set(parts "${CMAKE_MATCH_2}" "${CMAKE_MATCH_3}" "${CMAKE_MATCH_4}")
+
+    # Windows Installer 가 제품 버전으로 다루는 범위입니다(BR-35).
+    set(commas "")
+    set(limits 255 255 65535)
+    foreach(index RANGE 2)
+        list(GET parts ${index} part)
+        list(GET limits ${index} limit)
+        # 앞의 0 을 남기면 리소스 컴파일러가 다른 진법으로 읽을 수 있어 떼어 냅니다.
+        string(REGEX MATCH "[1-9][0-9]*$|0$" number "${part}")
+        if(number GREATER limit)
+            message(FATAL_ERROR "${failure}")
+        endif()
+        string(APPEND commas "${number},")
+    endforeach()
+
+    set(PURPLEX_VERSION_TEXT "${text}" PARENT_SCOPE)
+    set(PURPLEX_VERSION_COMMAS "${commas}0" PARENT_SCOPE)
+endfunction()
+
+purplex_read_product_version("${CMAKE_SOURCE_DIR}/version.props")
+
+# DLL 대상 하나에 버전 리소스를 붙입니다(BR-36, BR-41). 리소스 스크립트는 빌드 폴더에만 만듭니다(BR-40).
+# 글자는 ASCII 만 씁니다. 리소스 컴파일러가 파일 인코딩에 따라 다르게 읽기 때문입니다(BR-39).
+function(purplex_add_version_resource target description)
+    set(resource_script "${CMAKE_CURRENT_BINARY_DIR}/${target}-version.rc")
+    # 0x40004 는 VOS_NT_WINDOWS32, 0x2 는 VFT_DLL 입니다. SDK 헤더 없이 컴파일되도록 숫자로 씁니다.
+    file(CONFIGURE OUTPUT "${resource_script}" NEWLINE_STYLE CRLF @ONLY CONTENT [==[
+1 VERSIONINFO
+FILEVERSION @PURPLEX_VERSION_COMMAS@
+PRODUCTVERSION @PURPLEX_VERSION_COMMAS@
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x2L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Purplex"
+            VALUE "FileDescription", "@description@"
+            VALUE "FileVersion", "@PURPLEX_VERSION_TEXT@.0"
+            VALUE "InternalName", "@target@"
+            VALUE "OriginalFilename", "@target@.dll"
+            VALUE "ProductName", "Purplex Agent"
+            VALUE "ProductVersion", "@PURPLEX_VERSION_TEXT@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
+]==])
+    target_sources(${target} PRIVATE "${resource_script}")
+endfunction()
+
 foreach(module IN ITEMS purplex-rules purplex-hostkit purplex-ldap purplex-rpc)
     if(EXISTS "${CMAKE_SOURCE_DIR}/${module}/CMakeLists.txt")
         add_subdirectory(${module})

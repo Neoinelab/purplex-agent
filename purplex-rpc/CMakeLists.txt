@@ -15,5 +15,6 @@ add_library(purplex-rpc SHARED host/rpc_module.cpp host/protection_session.cpp h
 target_link_libraries(purplex-rpc PRIVATE purplex-rpc-core purplex-hostkit-host purplex-rules advapi32 delayimp)
 target_link_options(purplex-rpc PRIVATE /DELAYLOAD:purplex-rules.dll /DELAY:UNLOAD)
 target_compile_options(purplex-rpc PRIVATE /WX)
+purplex_add_version_resource(purplex-rpc "Purplex RPC protection")
 
 add_subdirectory(tests)

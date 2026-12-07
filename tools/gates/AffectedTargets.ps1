@@ -135,6 +135,12 @@ function Add-NativeTargets
 		$script:HookDlls | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
 		return
 	}
+	# version.props 는 CMake 가 네이티브 DLL 버전 리소스를 만드는 입력이라, 값이 틀리면 구성부터 실패합니다(INS-004).
+	if ($File -eq 'version.props')
+	{
+		$script:HookDlls | ForEach-Object { [void]$Sets.NativeBuilds.Add($_) }
+		return
+	}
 	if ($File -match '^(purplex-(rules|hostkit|ldap|rpc))/tests/integration/')
 	{
 		[void]$Sets.NativeBuilds.Add("$($Matches[1])-integration-tests")

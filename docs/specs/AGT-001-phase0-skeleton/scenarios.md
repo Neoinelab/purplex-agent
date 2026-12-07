@@ -526,7 +526,7 @@ Feature: 한 스크립트가 정해진 순서로 모든 모듈을 빌드하고 �
     Given install/build.ps1
     When -DryRun으로 실행한다
     Then 종료 코드는 0이다
-    And 출력의 단계 줄은 차례로 "[1/8] purplex-rules 빌드", "[2/8] purplex-ldap 빌드", "[3/8] purplex-rpc 빌드", "[4/8] 에이전트 게시", "[5/8] 설치 파일 모으기", "[6/8] 코드 서명: 건너뜀 (Phase 8에서 구현)", "[7/8] MSI 생성", "[8/8] MSI 서명: 건너뜀 (Phase 8에서 구현)"이다
+    And 출력의 단계 줄은 차례로 "[1/8] purplex-rules 빌드", "[2/8] purplex-ldap 빌드", "[3/8] purplex-rpc 빌드", "[4/8] 에이전트 게시", "[5/8] 설치 파일 모으기", "[6/8] 코드 서명: 건너뜀 (서명 인수 없음)", "[7/8] MSI 생성", "[8/8] MSI 서명: 건너뜀 (서명 인수 없음)"이다
     And install/publish/를 만들거나 바꾸지 않는다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (단계 실행기를 가짜 단계로 호출)
