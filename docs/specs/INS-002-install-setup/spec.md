@@ -31,7 +31,7 @@
 | 항목 | 들어갈 곳 |
 | --- | --- |
 | 제거 때의 정리: 제거 표시 파일, LDAP DLL 빼기 신호 켜기, `filters remove`, `unregister`, 데이터 폴더·토큰 삭제 정책(FR-INSTALL-08, FR-LDAP-17의 켜는 쪽, PORTAL-001 BR-58의 "제거 중" 입력) | [INS-003](../INS-003-uninstall-upgrade/spec.md) |
-| 설치 화면, 이전 입력값 저장(`HKLM\Software\PurpleXAgent\Settings`)과 미리 채우기(FR-INSTALL-03의 화면 부분, FR-INSTALL-07) | [INS-003](../INS-003-uninstall-upgrade/spec.md): 이전 입력값은 `setup`이 저장하고 씀(INS-003 BR-38~BR-44), 설치 화면은 만들지 않음(INS-003 Q12) |
+| 설치 화면, 이전 입력값 저장(`HKLM\Software\PurpleXAgent\Settings`)과 미리 채우기(FR-INSTALL-03의 화면 부분, FR-INSTALL-07) | [INS-003](../INS-003-uninstall-upgrade/spec.md): 이전 입력값은 `setup`이 저장하고 씀(INS-003 BR-38~BR-44), 설치 화면과 화면의 미리 채우기는 [INS-005](../INS-005-install-screens/spec.md)(2026-12-07, INS-003 Q12의 결정을 바꿈) |
 | 코드 서명·MSI 서명(FR-INSTALL-11), 네이티브 DLL 버전 리소스와 릴리스마다 버전 올리기 확인(FR-INSTALL-09), 재부팅 5회 수용 시험 정리(FR-INSTALL-12) | INS-004 |
 | 인증서 파일(샘플 포함)을 MSI에 넣는 일 | 넣지 않음(Q3) |
 | `NtdsaiOffsets` 설정 키 | 만들지 않음(Q11). 계산 결과는 설치 기록에만 남김 |
@@ -72,7 +72,7 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 - BR-2: 9개 속성은 모두 `Secure="yes"`입니다. 그래야 UAC가 켜진 서버나 관리 배포에서도 명령줄 값이 지연 실행 단계까지 전달됩니다.
 - BR-3: `Property` 표에 기본값이 있는 속성은 `RUN_OFFSET_EXTRACTION`(`0`) 하나뿐입니다. 나머지 8개는 `Property` 표에 값을 두지 않으며, 비어 있으면 BR-14 표대로 처리합니다. 그중 저장하는 설치 입력값은 먼저 이전 입력값을 씁니다(INS-003 BR-38·BR-39). `AGENT_PROFILE`의 기본값 `Production`은 `Property` 표가 아니라 `setup`의 합치기가 채웁니다(INS-003 BR-39).
 - BR-4: `PORTAL_TOKEN`은 `Hidden="yes"`입니다. MSI의 자세한 기록(`/l*v`)에 값 대신 별표가 남습니다.
-- BR-5: 설치 화면은 만들지 않습니다. 화면 없이(`/qn`) 또는 기본 진행 표시만으로 설치하며, 두 경우가 같은 속성을 씁니다(INS-003 BR-49·BR-50, Q12).
+- BR-5: 설치 화면은 [INS-005](../INS-005-install-screens/spec.md)가 정합니다. 화면 설치는 사용자가 고른 값을 같은 MSI 속성에 넣고, 화면 없는 설치(`/qn`)와 기본 진행 표시만 있는 설치(`/qb`, `/passive`)는 명령줄 속성을 그대로 씁니다. 어느 쪽이든 `setup`이 받는 속성은 같습니다.
 
 ### 3.2 `setup` 명령과 MSI의 호출
 
@@ -260,8 +260,8 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 
 ### 3.13 패키지 정의
 
-- BR-57: `install/PurplexAgent.wxs`의 요소와 속성은 4.4절 허용 목록 그대로입니다(INS-003 4.4절의 변경을 반영). 이 목록이 INS-001 4.5절을 대체합니다. INS-001 BR-23("서비스·Custom Action·레지스트리·ProgramData 없음")은 이 스펙의 범위에서 대체됩니다(10장).
-- BR-58: WiX 확장 패키지, `PackageReference`, WiX 기본 이름공간(`http://wixtoolset.org/schemas/v4/wxs`) 밖의 이름공간을 쓰지 않습니다. 새 NuGet 패키지도 없습니다. DPAPI 암호화는 이미 쓰는 `crypt32.dll`을 P/Invoke로 부르고(PORTAL-001 Q6과 같은 방식), 폴더 권한은 .NET 8에 들어 있는 기능으로 겁니다.
+- BR-57: `install/PurplexAgent.wxs`와 `install/PurplexAgentScreens.wxs`의 요소와 속성은 4.4절 허용 목록 그대로입니다(INS-003 4.4절과 INS-005 4.4절의 변경을 반영). 이 목록이 INS-001 4.5절을 대체합니다. INS-001 BR-23("서비스·Custom Action·레지스트리·ProgramData 없음")은 이 스펙의 범위에서 대체됩니다(10장).
+- BR-58: 이 스펙의 설치 처리에는 WiX 확장 패키지나 새 NuGet 패키지가 필요 없습니다. 지금 패키지에 있는 확장은 설치 화면용 `WixToolset.UI.wixext` 5.0.2 하나뿐이고, 이름공간은 WiX 기본(`http://wixtoolset.org/schemas/v4/wxs`)과 `ui` 둘뿐입니다(INS-005 4.3·4.4절). DPAPI 암호화는 이미 쓰는 `crypt32.dll`을 P/Invoke로 부르고(PORTAL-001 Q6과 같은 방식), 폴더 권한은 .NET 8에 들어 있는 기능으로 겁니다.
 
 ## 4. 경계 계약
 
@@ -332,12 +332,12 @@ setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]
 
 ### 4.4 패키지 정의 허용 목록 (BR-57)
 
-INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행을 더하거나 바꿉니다. 표에 없는 요소·속성은 쓰지 않습니다. `Property`, `ServiceControl`, `CustomAction`, `Custom` 행은 INS-003 4.4절의 변경을 반영한 값이고, `RegistryValue` 행은 빠졌습니다.
+INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행을 더하거나 바꿉니다. 표에 없는 요소·속성은 쓰지 않습니다. `Property`, `ServiceControl`, `CustomAction`, `Custom` 행은 INS-003 4.4절의 변경을 반영한 값이고, `RegistryValue` 행은 빠졌습니다. `Property`, `StandardDirectory`, `CustomAction` 행은 INS-005 4.4절의 변경도 반영했습니다. 설치 화면 때문에 새로 생긴 요소(`RegistrySearch`, `WixUI`, `UIRef`, `Fragment`, `UI`, `Dialog`, `Control`, `ComboBox`, `ListItem`, `Publish`, `SetProperty`)는 INS-005 4.4절 표를 따릅니다.
 
 | 요소 | 속성 | 정해진 값 | 구분 |
 | --- | --- | --- | --- |
-| `Property` | `Id`, `Value`, `Secure`, `Hidden` | 12개: 4.3절의 9개 속성 + `KEEP_DATA` + `REBOOT` + `MSIRESTARTMANAGERCONTROL`. `AGENT_PROFILE`에 `Value` 없음 | 바뀜(INS-001은 1개) |
-| `StandardDirectory` | `Id` | 2개: `ProgramFiles64Folder`, `CommonAppDataFolder` | 바뀜 |
+| `Property` | `Id`, `Value`, `Secure`, `Hidden` | 18개: 4.3절의 9개 속성 + `KEEP_DATA` + `REBOOT` + `MSIRESTARTMANAGERCONTROL` + 미리 채우기용 `PX_LAST_*` 6개(INS-005 4.1절, 값·`Secure` 없음). `AGENT_PROFILE`에 `Value` 없음 | 바뀜(INS-001은 1개) |
+| `StandardDirectory` | `Id` | 3개: `ProgramFiles64Folder`, `CommonAppDataFolder`, 자식 없는 `System64Folder`(INS-005) | 바뀜 |
 | `Directory` | `Id`, `Name` | 4개: `INSTALLFOLDER`/`PurpleXAgent`, `DATAFOLDER`/`PurpleXAgent`, `RULESFOLDER`/`rules`, `SAMPLESFOLDER`/`samples` | 바뀜 |
 | `ComponentGroup` | `Id`, `Directory` | 2개: `AgentFiles`/`INSTALLFOLDER`, `RuleSamples`/`SAMPLESFOLDER` | 바뀜 |
 | `Component` | (없음) | 30개: 설치 파일 11 + 예시 19 | 바뀜 |
@@ -349,15 +349,15 @@ INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행�
 | `Failure` | `Action`, `Delay` | 3개 모두 `restartService`, `5000` | 새로 |
 | `ServiceControl` | `Id`, `Name`, `Start`, `Stop`, `Remove`, `Wait` | 2개(INS-003 4.3절): `AgentServiceStart`, `AgentServiceStop` | 새로 |
 | `RemoveFile` | `Id`, `Name`, `On` | `RemoveOverrideFile`, `appsettings.override.json`, `uninstall` | 새로 |
-| `CustomAction` | `Id`, `FileRef`, `Execute`, `Impersonate`, `Return`, `HideTarget`, `ExeCommand` | 4개(4.3절과 INS-003 4.3절). `HideTarget`은 `RunAgentSetup`만 | 새로 |
+| `CustomAction` | `Id`, `FileRef`, `Directory`, `Execute`, `Impersonate`, `Return`, `HideTarget`, `ExeCommand` | 5개(4.3절, INS-003 4.3절, INS-005의 `PxStartOldRemoval`). `HideTarget`은 `RunAgentSetup`만, `Directory`는 `PxStartOldRemoval`만 | 새로 |
 | `InstallExecuteSequence` | (없음) | 1개 | 새로 |
 | `Custom` | `Action`, `After`, `Before`, `Condition` | 4개(4.3절과 INS-003 4.3절) | 새로 |
 
-`ServiceInstall`, `ServiceControl`, `RemoveFile`은 `File Id="AgentExe"`가 든 `Component` 안에 있습니다(BR-54). 금지 요소는 `Binary`, `RegistryKey`, `UI`, `UIRef`, `ScheduleReboot`, `ForceReboot`, `RegistryValue`, `RegistrySearch`입니다(INS-003 4.4절). 적지 않는 것이 계약인 속성은 INS-001 4.5절 그대로이고, 아래를 더합니다.
+`ServiceInstall`, `ServiceControl`, `RemoveFile`은 `File Id="AgentExe"`가 든 `Component` 안에 있습니다(BR-54). 금지 요소는 `Binary`, `RegistryKey`, `RegistryValue`, `ScheduleReboot`, `ForceReboot`, `Environment`입니다(INS-005 4.4절. `UI`, `UIRef`, `RegistrySearch`는 금지에서 빠짐). 적지 않는 것이 계약인 속성은 INS-001 4.5절 그대로이고, 아래를 더합니다.
 
 - `ServiceInstall`의 `Arguments`가 없습니다. 인수가 있으면 서비스가 호스트 모드로 돌지 않습니다.
 - `ServiceInstall`의 `Password`가 없습니다.
-- `CustomAction`에 `Impersonate="yes"`나 `Execute="immediate"`가 없습니다.
+- `purplex-agent.exe`를 부르는 `CustomAction` 넷(`RunAgentSetup`과 제거용 셋)에 `Impersonate="yes"`나 `Execute="immediate"`가 없습니다. 화면에서 옛 제품 제거를 띄우는 `PxStartOldRemoval`만 `Execute="immediate"`입니다(INS-005 BR-6).
 
 WiX 5.0.2가 `ServiceConfig`·`ServiceConfigFailureActions`를 `ServiceInstall`의 자식으로 받지 않거나 ICE 오류를 내면, 구현자는 멈추고 이 절을 고칩니다(S-37이 실제 빌드로 확인).
 
@@ -390,7 +390,7 @@ WiX 5.0.2가 `ServiceConfig`·`ServiceConfigFailureActions`를 `ServiceInstall`�
 - AC-12: 서비스가 BR-50 값으로 등록되고 설치 때 시작하며, 프로세스가 죽으면 5초 뒤 다시 시작합니다 → S-29, S-30, S-31, S-38, S-39, S-45
 - AC-13: 서비스 프로세스가 `AGENT_PROFILE`의 프로필로 돕니다 → S-32, S-41
 - AC-14: 예시 규칙 19개가 `samples\`에 설치되고, 빌드 5단계와 패키지의 목록이 같으며, 하나라도 없으면 5단계가 실패합니다 → S-34, S-36, S-38, S-39
-- AC-15: 패키지 정의가 4.4절 허용 목록 그대로이고 WiX 확장·재부팅 요소가 없으며, 실제 WiX 빌드가 ICE 오류 없이 MSI를 만듭니다 → S-35, S-37
+- AC-15: 패키지 정의가 4.4절 허용 목록 그대로이고 재부팅 요소가 없으며(WiX 확장은 INS-005의 UI 확장 하나), 실제 WiX 빌드가 ICE 오류 없이 MSI를 만듭니다 → S-35, S-37
 - AC-16: 제거하면 서비스와 설정 덮어쓰기 파일과 예시 규칙이 사라지고 설치 폴더가 남지 않습니다 → S-33, S-46
 - AC-17: 테스트 VM에서 화면 없는 설치가 0 또는 3010으로 끝나고 재부팅이 없으며, 틀린 속성은 1603과 롤백으로 끝납니다 → S-39, S-40
 - AC-18: LDAP DLL이 LSASS에 있는 채로 업그레이드하면 3010으로 끝나고, 다른 서비스가 멈추지 않으며, 재부팅 뒤 새 DLL이 쓰입니다 → S-42
@@ -419,7 +419,7 @@ WiX 5.0.2가 `ServiceConfig`·`ServiceConfigFailureActions`를 `ServiceInstall`�
 | 경계 계약 변경 | 4장 표: `setup` 명령줄 신설, 설정 덮어쓰기 파일과 토큰 파일의 쓰는 쪽 신설, `PURPLEX_PROFILE` 전달 방법 변경 |
 | PRD `[결정 필요]` | FR-INSTALL-07 인증서 보존: 권장 A(덮어쓰지 않고 샘플도 넣지 않음, Q3) |
 
-새 NuGet·WiX 확장은 없습니다(BR-58). 포털 토큰 상수(엔트로피 글자)는 바꾸지 않습니다.
+이 스펙을 승인할 때 새 NuGet·WiX 확장은 없었습니다(BR-58, 지금의 UI 확장은 INS-005가 더함). 포털 토큰 상수(엔트로피 글자)는 바꾸지 않습니다.
 
 **멈추고 묻는 관문**
 
@@ -505,9 +505,11 @@ INS-001 문서는 이 스펙 범위가 아닙니다. 승인 뒤 메인 세션이
 
 | 날짜 | 변경 | 사유 |
 | --- | --- | --- |
+| 2026-12-07 | INS-005 승인에 따른 변경: 설치 화면을 더함(1.2절 둘째 행, BR-5), 허용 목록과 개수 변경(BR-57·BR-58, 4.4절: 속성 19개, `CustomAction` 5개, `StandardDirectory` 3개, 금지 요소 INS-005 4.4절), AC-15. 시나리오 S-27·S-28·S-35의 기대값 변경 | INS-005 10장, 4.4절 |
 | 2026-12-03 | 초안 작성. Phase 8을 INS-002(설치 때 하는 일)·INS-003(제거·업그레이드·설치 화면)·INS-004(서명·출시)로 나누고 첫 조각을 씀. FR-INSTALL-07 `[결정 필요]`는 권장 A(인증서 보존, 샘플 없음)로 BR-34에 반영 | `artifacts/00-input.md`(Phase 8, PRD 16.4절 단계 크기 조절). 보안 결정 Q2·Q3·Q7·Q8·Q9·Q13은 사람 확인 권장 |
 | 2026-12-03 | 승인(상태 approved). 사용자 위임(2026-11-04)에 따라 메인 세션이 확인 질문 Q1~Q14를 권장안대로 결정함. 보안 방향 결정 Q2(토큰은 숨긴 MSI 속성), Q3(인증서 샘플 없음·덮어쓰지 않음), Q7(데이터 폴더 권한 관리자 전용), Q8(`C:\Symbols` 권한 변경), Q9(LocalSystem), Q13(토큰을 명령줄로 전달)은 사람 확인 권장 | 기획 승인(위임) |
 | 2026-12-03 | 리뷰 1회차 반영 1: 사용 오류 줄(BR-7)은 인수의 값을 어떤 경우에도 싣지 않고 `사용 오류: <n>번째 인수의 형식이 올바르지 않습니다`만 씀. BR-7·BR-12(끝 역슬래시·따옴표 예)·BR-26 보정, S-06 문구 맞춤 | `artifacts/final/review-report.md` Major 1: 앞 인수가 `\`로 끝나거나 `"`를 담으면 인수가 한 줄로 붙어 토큰이 섞여 나갈 수 있음 |
 | 2026-12-03 | 리뷰 1회차 반영 2: 업그레이드·재설치·복구 때 속성을 다시 주지 않으면 설정이 기본값으로 돌아가는 것을 INS-002의 한계로 인정(BR-17, Q2, S-43 기대 결과). 이전 입력값 보존은 INS-003(FR-INSTALL-07)이 맡음. `ExeCommand` 285자(WIX1076) 확인 결과를 4.3절에 적음 | `artifacts/final/review-report.md` Major 2와 Minor(ExeCommand) |
 | 2026-12-03 | 구현 완료(상태 implemented). 리뷰 반영과 기준 문서(PRD·AGENTS.md·operations·glossary·contracts·build.md) 갱신 | 구현·게이트 PASS, 리뷰 Major 3 |
 | 2026-12-03 | INS-003 승인에 따른 변경(구현은 INS-003에서 함): `AGENT_PROFILE`의 `Property` 기본값을 없애고 빈 값은 이전 입력값, 없으면 `Production`(BR-3·BR-14, 4.3절), `setup`은 `InstallServices` 뒤(BR-9·BR-10, 4.3절, AC-11), 단계 표에 `이전 입력값`·`서비스 환경 값`·`설치 입력값 저장` 추가와 종료 코드 3은 1~6단계(BR-13·BR-18·BR-42·BR-44, 4.1절), 서비스 환경 값은 `setup`이 씀(BR-45·BR-53·BR-54, 4장), 서비스 제어 둘과 허용 목록(BR-52·BR-57, 4.4절, AC-10), 이전 입력값 한계 해결(1.2절, BR-1·BR-5·BR-17, Q2) | INS-003 10절, 8장 "테스트 기대값 변경" |
+| 2026-12-07 | INS-005의 설치 폴더 고정 반영(4.4절): `Property` 18개, `ComponentSearch`·`CreateFolder`·`PermissionEx`·`Component`의 `Guid`를 쓰지 않음 | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |

@@ -176,3 +176,26 @@ zeronetworks
 \bPrometheusSources\b
 \bBuildMetrics\b
 \bGetQueueSizeMB\b
+
+# 기존 제품의 설치 화면 이름(대화 상자·화면 묶음·속성·Custom Action·컨트롤, INS-005 Q10)
+\bServerConfigDlg\b
+\bSecurityConfigDlg\b
+\bAgentMaintenanceDlg\b
+\bServerConfigUI\b
+\bServerConfigUIOverrides\b
+\bAgentMaintenanceUI\b
+\bUSE_TLS_SAVED\b
+\bGRPC_TLS_SAVED\b
+\bOFFSET_SAVED\b
+\bREMOVE_RELATED_ONLY\b
+\bMarkUseTlsSaved\b
+\bMarkGrpcTlsSaved\b
+\bMarkOffsetSaved\b
+\bINSTALLFOLDER_CLEANUP\b
+\bDATADIR_CLEANUP\b
+\bPortalUrlEdit\b
+\bAgentProfileCombo\b
+\bTlsCertDirEdit\b
+\bPortalTlsCheck\b
+\bGrpcTlsCheck\b
+\bOffsetCheck\b

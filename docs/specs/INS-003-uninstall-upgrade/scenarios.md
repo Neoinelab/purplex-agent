@@ -480,19 +480,19 @@ Feature: 패키지 정의는 제거 정리를 진짜 제거에서만 부르고 �
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (wxs 읽기)
   @INS-003/S-35 @unit @powershell
-  Scenario: 속성은 12개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
+  Scenario: 속성은 18개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
     Given install/PurplexAgent.wxs
     When Property 요소를 읽는다
-    Then Id 목록은 설치 속성 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL이다
+    Then Id 목록은 설치 속성 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_PORTAL_URL, PX_LAST_PROFILE, PX_LAST_AGENT_ID, PX_LAST_PORTAL_TLS, PX_LAST_GRPC_TLS, PX_LAST_CERT_DIR다(INS-005 4.1절)
     And AGENT_PROFILE과 KEEP_DATA에는 Value가 없고 Secure="yes"다
     And RUN_OFFSET_EXTRACTION은 Value="0", PORTAL_TOKEN은 Hidden="yes" 그대로다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (wxs 읽기)
   @INS-003/S-36 @unit @powershell
   Scenario: 제거 Custom Action 셋은 SYSTEM으로 돌고 결과를 무시한다
-    Given install/PurplexAgent.wxs
+    Given install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs
     When CustomAction 요소를 읽는다
-    Then 4개이고 RunAgentSetup은 INS-002 4.3절 값 그대로다
+    Then 5개이고(PxStartOldRemoval은 INS-005 S-09) RunAgentSetup은 INS-002 4.3절 값 그대로다
     And MarkAgentRemoval은 Execute="deferred", ExeCommand는 글자 uninstall prepare다
     And UnmarkAgentRemoval은 Execute="rollback", ExeCommand는 글자 uninstall cancel이다
     And RunAgentCleanup은 Execute="deferred", ExeCommand를 XML로 읽은 글자는 uninstall cleanup "KEEP_DATA=[KEEP_DATA]"다
@@ -526,12 +526,12 @@ Feature: 패키지 정의는 제거 정리를 진짜 제거에서만 부르고 �
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (wxs·wixproj 읽기)
   @INS-003/S-40 @unit @powershell
-  Scenario: 패키지는 새 허용 목록 그대로이고 화면·확장·새 패키지가 없다
-    Given install/PurplexAgent.wxs와 install/PurplexAgent.wixproj
+  Scenario: 패키지는 새 허용 목록 그대로이고 금지 요소가 없으며 새 패키지는 UI 확장 하나다
+    Given install/PurplexAgent.wxs, install/PurplexAgentScreens.wxs와 install/PurplexAgent.wixproj
     When 모든 요소·속성과 프로젝트 파일을 읽는다
-    Then 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절) 밖의 요소·속성이 없다
-    And Binary, RegistryKey, RegistryValue, RegistrySearch, UI, UIRef, ScheduleReboot, ForceReboot 요소가 없다
-    And 루트에 WiX 밖 이름공간이 없고 wixproj에 PackageReference가 없다
+    Then 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절 + INS-005 4.4절) 밖의 요소·속성이 없다
+    And Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없다
+    And 이름공간은 WiX 기본과 ui(http://wixtoolset.org/schemas/v4/wxs/ui) 둘뿐이고, wixproj의 PackageReference는 WixToolset.UI.wixext 5.0.2 하나다
 ```
 
 ## 8. 실제 MSI 만들기 (개발 PC, 설치 없음)
@@ -652,8 +652,9 @@ Feature: 운영자는 제거 한 번으로 보호와 흔적을 정리하고, 업
     And 제거가 실패로 끝나면 구현자는 멈추고 spec.md 3.13절을 고친다
 
   # 위치: docs/e2e-test-scenario.md (테스트 VM, 바탕 화면)
+  # 기대값 변경 이력(2026-12-07): INS-005가 설치 화면을 더해 이 시나리오는 INS-005 S-13으로 대체됩니다. 시나리오 ID는 지우지 않습니다. 아래는 바뀌기 전의 내용입니다.
   @INS-003/S-51 @manual @powershell
-  Scenario: MSI 파일을 두 번 눌러 설치하면 입력 화면 없이 이전 입력값으로 설치된다
+  Scenario: MSI 파일을 두 번 눌러 설치하면 입력 화면 없이 이전 입력값으로 설치된다 (INS-005 S-13으로 대체)
     Given S-44의 KEEP_DATA=1 제거 뒤로 HKLM\Software\PurpleXAgent\Settings가 남은 VM
     When 탐색기에서 PurplexAgent-<버전>.msi를 두 번 눌러 설치한다
     Then 진행 표시 말고 입력을 받는 화면이 나오지 않는다
@@ -665,3 +666,6 @@ Feature: 운영자는 제거 한 번으로 보호와 흔적을 정리하고, 업
 | 날짜 | 변경 | 사유 |
 | --- | --- | --- |
 | 2026-12-03 | 초안 작성(51개: unit C# 25, feature 6, integration 3, unit PowerShell 6, manual 개발 PC 2, manual VM 9) | spec.md 초안과 같음 |
+| 2026-12-07 | INS-005 승인에 따른 변경(시나리오 ID와 수는 그대로): S-35(속성 19개, 제목), S-36(`CustomAction` 5개), S-40(허용 목록·금지 요소·이름공간·`PackageReference`, 제목), S-51은 INS-005 S-13으로 대체 표시 | INS-005 10장, 4.4절 |
+| 2026-12-07 | INS-005 리뷰 반영(BR-28): `Property` 19→20(`INSTALLFOLDER` 추가), `SetProperty` 10→12 | INS-005 4.1·4.4절 |
+| 2026-12-07 | INS-005의 설치 폴더 고정: `Property` 20→18(S-35, 제목), `SetProperty` 12→10 | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |

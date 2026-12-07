@@ -397,17 +397,17 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   Scenario: 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
     Given install/PurplexAgent.wxs
     When Property 요소를 모두 읽는다
-    Then Property는 12개이고 Id는 BR-1의 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL이다
-    And BR-1의 9개와 KEEP_DATA는 모두 Secure="yes"다
+    Then Property는 18개이고 Id는 BR-1의 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_PORTAL_URL, PX_LAST_PROFILE, PX_LAST_AGENT_ID, PX_LAST_PORTAL_TLS, PX_LAST_GRPC_TLS, PX_LAST_CERT_DIR다
+    And BR-1의 9개와 KEEP_DATA는 모두 Secure="yes"이고 PX_LAST_ 6개에는 Value와 Secure가 없다(INS-005 4.1절)
     And Value가 있는 것은 RUN_OFFSET_EXTRACTION=0, REBOOT=ReallySuppress, MSIRESTARTMANAGERCONTROL=Disable 셋뿐이다
     And Hidden="yes"는 PORTAL_TOKEN 하나뿐이다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-002/S-28 @unit @powershell
   Scenario: setup Custom Action은 정해진 속성과 명령줄로 서비스 등록 뒤에 제거가 아닐 때만 돈다
-    Given install/PurplexAgent.wxs
+    Given install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs
     When CustomAction과 InstallExecuteSequence의 Custom을 읽는다
-    Then CustomAction은 4개이고(제거용 셋은 INS-003 S-36), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
+    Then CustomAction은 5개이고(제거용 셋은 INS-003 S-36, PxStartOldRemoval은 INS-005 S-09), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
     And ExeCommand는 spec 4.3절의 글자와 같다
     And Action=RunAgentSetup인 Custom은 하나이고 After=InstallServices, Condition은 NOT REMOVE~="ALL"이다
     And File Id=AgentExe의 Source는 publish\purplex-agent.exe다
@@ -466,12 +466,12 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기, 저장소의 contracts 읽기)
   @INS-002/S-35 @unit @powershell
-  Scenario: 패키지 정의는 새 허용 목록 그대로이고 확장·재부팅 요소가 없으며 예시 원본이 저장소에 있다
-    Given install/PurplexAgent.wxs와 저장소의 contracts/rules/appendix-b
+  Scenario: 패키지 정의는 새 허용 목록 그대로이고 재부팅 요소가 없으며 예시 원본이 저장소에 있다
+    Given install/PurplexAgent.wxs, install/PurplexAgentScreens.wxs와 저장소의 contracts/rules/appendix-b
     When 모든 요소와 속성을 읽는다
-    Then 요소와 속성은 INS-001 4.5절과 INS-002 4.4절(INS-003 4.4절의 변경을 반영)을 합친 목록 밖의 것이 없다
-    And Property 12개, StandardDirectory 2개, Directory 4개, Component 30개, CustomAction 4개다
-    And Binary, RegistryKey, RegistryValue, RegistrySearch, UI, UIRef, ScheduleReboot, ForceReboot 요소와 WiX 밖 이름공간 선언이 없다
+    Then 요소와 속성은 INS-001 4.5절과 INS-002 4.4절(INS-003 4.4절과 INS-005 4.4절의 변경을 반영)을 합친 목록 밖의 것이 없다
+    And Property 18개, StandardDirectory 3개, Directory 4개, Component 30개, CustomAction 5개다
+    And Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없고, 이름공간 선언은 WiX 기본과 ui(http://wixtoolset.org/schemas/v4/wxs/ui) 둘뿐이다
     And RuleSamples의 19개 이름이 모두 저장소 contracts/rules/appendix-b에 있고, b1-10.json과 b4로 시작하는 이름이 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (5단계 대체)
@@ -622,4 +622,7 @@ Feature: 운영자는 화면 없는 설치 한 번으로 보호를 시작한다
 | 날짜 | 변경 | 사유 |
 | --- | --- | --- |
 | 2026-12-03 | 초안 작성(46개: unit C# 16, feature 7, integration 3, unit PowerShell 10, manual 개발 PC 2, manual VM 8) | spec.md 초안과 같음 |
+| 2026-12-07 | INS-005 승인에 따른 변경(시나리오 ID와 수는 그대로): S-27(속성 19개), S-28(`CustomAction` 5개, 두 정의 파일), S-35(허용 목록·개수·금지 요소·이름공간, 제목) | INS-005 10장, 4.4절 |
 | 2026-12-03 | INS-003 승인에 따른 변경(시나리오 ID와 수는 그대로): 공통 준비에 가짜 레지스트리·서비스 환경 값, S-01(2~9단계), S-02(`AGENT_PROFILE` 빈 값 행 삭제, 빈 값은 INS-003 S-05), S-11·S-15·S-21(`이전 입력값`·`서비스 환경 값`·`설치 입력값 저장` 단계), S-27(속성 12개), S-28(`After=InstallServices`, 제목), S-31(서비스 제어 둘, 제목), S-32(`RegistryValue` 없음, 제목), S-35(허용 목록·개수), S-38(MSI 표 값), S-43(이전 입력값이 이어짐), S-46(토큰·규칙이 지워짐) | INS-003 10절, spec.md BR-42 |
+| 2026-12-07 | INS-005 리뷰 반영(BR-28): `Property` 19→20(`INSTALLFOLDER` 추가), `SetProperty` 10→12 | INS-005 4.1·4.4절 |
+| 2026-12-07 | INS-005의 설치 폴더 고정: `Property` 20→18(`INSTALLFOLDER`·`PX_LAST_FOLDER` 제외, S-27·S-35), `SetProperty` 12→10 | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |

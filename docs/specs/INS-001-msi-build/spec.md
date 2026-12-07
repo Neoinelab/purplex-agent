@@ -83,10 +83,10 @@
 
 이 절은 MSI의 구성을 정의하는 파일과 그 안에 쓸 수 있는 값을 정합니다.
 
-- BR-16: 패키지는 `install/PurplexAgent.wixproj`와 `install/PurplexAgent.wxs` 두 파일로 정의합니다. 산출물은 `install/bin/Release/PurplexAgent-<버전>.msi`입니다.
+- BR-16: 패키지는 `install/PurplexAgent.wixproj`와 `install/PurplexAgent.wxs`, `install/PurplexAgentScreens.wxs`(설치 화면, INS-005 BR-25) 세 파일로 정의합니다. 산출물은 `install/bin/Release/PurplexAgent-<버전>.msi`입니다.
   - 프로젝트는 `Purplex.Agent.sln`과 CMake에 넣지 않으며 7단계만 빌드합니다.
   - `dotnet test`와 게이트 `build`가 WiX 복원(NuGet에서 WiX 패키지를 받아 오는 일)을 요구하지 않게 하기 위해서입니다.
-- BR-17: 프로젝트는 `<Project Sdk="WixToolset.Sdk/5.0.2">`로 SDK를 고정하고 `InstallerPlatform`을 `x64`로 둡니다. WiX 확장 패키지와 `PackageReference`는 쓰지 않습니다.
+- BR-17: 프로젝트는 `<Project Sdk="WixToolset.Sdk/5.0.2">`로 SDK를 고정하고 `InstallerPlatform`을 `x64`로 둡니다. WiX 확장은 설치 화면용 `WixToolset.UI.wixext` 5.0.2 하나만 `PackageReference`로 씁니다(INS-005 BR-24, 4.3절). 다른 확장 패키지는 쓰지 않습니다.
 - BR-18: 패키지 값은 4.3절 표와 같습니다.
 - BR-19: 설치 파일은 4.4절의 11개를 `File` 요소로 하나씩 적습니다. `Files` 요소, `HarvestDirectory`, `Source`의 `*`·`?`로 파일을 모으지 않습니다.
 - BR-20: 4.4절 파일이 `install/publish/`에 하나라도 없으면 WiX 빌드가 0이 아닌 코드로 끝납니다.
@@ -95,16 +95,17 @@
   - 제거 시점은 설치 시작 전입니다. 그래서 `Schedule`을 적지 않습니다.
   - 예: 설치된 `2.0.0`에 `2.0.1`이나 다시 빌드한 `2.0.0`을 설치하면 교체됩니다. 설치된 `2.0.1`에 `2.0.0`을 설치하면 거부됩니다(S-34).
 - BR-22: `Property` 표에 `REBOOT=ReallySuppress`를 둡니다(FR-INSTALL-06).
-- BR-23: 패키지에는 설치 화면이 없습니다. 서비스 설치·제어, Custom Action, 레지스트리 값, ProgramData 폴더는 INS-002(2026-12-03 승인)가 더합니다. 설치 화면은 만들지 않기로 INS-003(Q12, BR-49)에서 정했습니다.
+- BR-23: 이 스펙의 패키지에는 설치 화면이 없었습니다. 서비스 설치·제어, Custom Action, 레지스트리 값, ProgramData 폴더는 INS-002(2026-12-03 승인)가 더합니다. 설치 화면은 처음에는 만들지 않기로 했지만(INS-003 Q12, BR-49), INS-005(2026-12-07 승인)가 이 결정을 바꿔 설치 화면을 더합니다.
 - BR-24: cabinet(설치할 파일을 압축해 담는 `.cab` 파일)을 MSI 안에 넣어, 산출물은 MSI 파일 하나로 설치할 수 있습니다. `install/bin/Release/`에 `*.cab`이 없습니다.
 - BR-25: MSI에 들어가는 문자열(제품 이름, 제조사, BR-21 문구)은 ASCII입니다. 패키지의 언어·코드 페이지에 따라 표시가 달라지지 않게 하기 위해서입니다(확인 질문 Q4). `.wxs` 주석은 한국어로 씁니다. 주석은 MSI에 들어가지 않습니다.
 - BR-26: Windows Installer 검증(ICE, 패키지에 잘못된 곳이 없는지 보는 검사)을 끄지 않습니다. `SuppressValidation`을 두지 않고, `AllowSameVersionUpgrades`가 내는 ICE61 경고는 허용합니다(확인 질문 Q5).
-- BR-26a: `.wxs`의 요소와 속성은 4.5절 허용 목록 그대로입니다. 목록 밖의 요소나 속성은 쓰지 않으며, 값이 정해진 항목은 그 값을 씁니다. 패키지에 새 요소나 속성을 더하려면 이 스펙을 먼저 고칩니다.
-- BR-26b: 프로젝트의 자식 요소는 `Import`와 `PropertyGroup` 하나씩입니다.
+- BR-26a: `.wxs`의 요소와 속성은 4.5절 허용 목록(지금 기준은 INS-005 4.4절까지의 변경을 더한 것) 그대로입니다. 목록 밖의 요소나 속성은 쓰지 않으며, 값이 정해진 항목은 그 값을 씁니다. 패키지에 새 요소나 속성을 더하려면 이 스펙을 먼저 고칩니다.
+- BR-26b: 프로젝트의 자식 요소는 `Import`, `PropertyGroup`, `ItemGroup` 하나씩입니다.
+  - `ItemGroup`에는 `<PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />` 하나만 있습니다(INS-005 4.3절).
   - `Import`는 `..\version.props`입니다.
   - `PropertyGroup`의 자식은 `InstallerPlatform`·`OutputName`·`DefineConstants` 셋뿐입니다.
   - `OutputName`은 `PurplexAgent-$(PurplexVersion)`이고, `DefineConstants`는 `ProductVersion=$(PurplexVersion)`입니다.
-- BR-26c: WiX SDK가 `**/*.wxs`와 `**/*.wxl`을 자동으로 프로젝트에 넣습니다. 그래서 `install/` 아래(`publish`·`bin`·`obj` 제외)의 `.wxs`는 `PurplexAgent.wxs` 하나뿐이고 `.wxl`·`.wxi`는 없습니다.
+- BR-26c: WiX SDK가 `**/*.wxs`와 `**/*.wxl`을 자동으로 프로젝트에 넣습니다. 그래서 `install/` 아래(`publish`·`bin`·`obj` 제외)의 `.wxs`는 `PurplexAgent.wxs`와 `PurplexAgentScreens.wxs` 둘뿐이고 `.wxl`·`.wxi`는 없습니다(INS-005 4.4절).
 
 ### 3.3a 제품 버전
 
@@ -222,7 +223,7 @@ THIRD-PARTY-NOTICES.txt
 
 ### 4.5 패키지 정의 허용 목록 (BR-26a)
 
-INS-002 4.4절이 이 허용 목록을 대체합니다(INS-002 승인 뒤의 기준은 그쪽 표입니다).
+INS-002 4.4절이 이 허용 목록을 대체합니다(INS-002 승인 뒤의 기준은 그쪽 표입니다). 그 위에 INS-003 4.4절과 INS-005 4.4절의 변경을 차례로 더합니다. INS-005부터 허용 목록은 `PurplexAgent.wxs`와 `PurplexAgentScreens.wxs` 두 파일에 모두 적용합니다. 아래 표는 이 스펙을 처음 만들 때의 값입니다.
 
 `.wxs`에는 아래 표의 요소와 속성만 쓸 수 있습니다. "정해진 값" 칸이 비어 있으면 값을 따로 정하지 않은 것입니다.
 
@@ -286,7 +287,7 @@ INS-002 4.4절이 이 허용 목록을 대체합니다(INS-002 승인 뒤의 기
 - AC-10: 성공의 끝 줄은 `빌드 완료: install/bin/Release/PurplexAgent-<버전>.msi (건너뛴 단계 2개)`입니다 → S-16, S-29
 - AC-11: 프로젝트와 패키지 값이 BR-16~BR-18·BR-21·BR-22·BR-24·BR-26, 4.3절과 같습니다 → S-17, S-18, S-19, S-29, S-30
 - AC-12: 설치 파일 11개가 명시 목록이고 5단계가 모으는 목록과 같으며, 하나라도 없으면 빌드가 실패합니다 → S-20, S-21, S-30, S-32
-- AC-13: 패키지에 확장이 없습니다(서비스·Custom Action은 INS-002가 더함) → S-22, S-30
+- AC-13: 패키지의 WiX 확장은 설치 화면용 UI 확장 하나이고 금지 요소가 없습니다(서비스·Custom Action은 INS-002, 설치 화면은 INS-005가 더함) → S-22, S-30
 - AC-14: 금지어가 든 `.wxs`·`.wxl`·`.wxi`·`.wixproj`·`build-msi.cmd`·`version.props`가 게이트 `cleanroom`에 걸리고, 대상 밖 파일은 전과 같습니다 → S-23, S-24, S-25, S-28
 - AC-15: 새 파일 종류가 `Test-InstallBuild.ps1`과 clean-room에 연결되고 산출물은 제외됩니다 → S-26, S-27
 - AC-16: 테스트 VM에 설치하면 파일 11개가 복사되고 서비스·주입·재부팅이 없습니다 → S-33
@@ -415,4 +416,5 @@ BR-41~BR-44, S-34, S-35, AGT-001 4.6절은 바뀌지 않습니다. AGT-001 9장 
 | 2026-12-03 | INS-002 승인에 따라 서비스·Custom Action·예시 규칙 추가를 반영: BR-23, 4.4·4.5절, AC-13, 시나리오 S-20·21·22·30·33·36의 기대값 변경 | INS-002 10장 |
 | 2026-12-03 | INS-003 승인에 따른 변경: BR-23에 설치 화면은 만들지 않기로 정했다는 한 문장을 더함(동작·시나리오 기대값 변경 없음) | INS-003 10절, Q12 |
 | 2026-12-03 | INS-003 승인에 따른 S-36 개수 변경: `Property`가 11개에서 12개(설치 속성 9개, `KEEP_DATA`, `REBOOT`, `MSIRESTARTMANAGERCONTROL`)가 됨(`scenarios.md` S-36) | INS-003 spec.md 4.4절 |
+| 2026-12-07 | INS-005 승인에 따른 변경: 설치 화면과 WiX UI 확장을 더함(BR-16·BR-17·BR-23·BR-26a~c, 4.5절, AC-13). 시나리오 S-17·S-22·S-36·S-37·S-38의 기대값(`PackageReference` 하나, 정의 파일 둘, 금지 요소에서 `UI`·`UIRef` 제외, 개수)과 S-30의 `CustomAction` 표 설명을 바꿈 | INS-005 10장, 4.3·4.4절 |
 | 2026-12-05 | BR-7의 6·8단계를 서명 설정에 따라 서명하거나 `건너뜀 (서명 인수 없음)`으로, BR-14의 N을 서명 안 함 2·서명 0으로, BR-15에 서명 인수 넷을, BR-36에 네이티브 DLL 버전 리소스(INS-004 3.9절)를 반영. BR-34에 값 범위를 더함. S-06의 6·8단계 줄 변경, S-41에 받는 값 `255.255.65535`와 거부 값 `256.0.0`, `1.256.0`, `1.0.65536` 추가 | INS-004 승인, 서명·버전 리소스(INS-004 10장) |

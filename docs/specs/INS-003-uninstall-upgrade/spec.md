@@ -21,7 +21,7 @@
    - 정리의 어느 단계가 실패해도 MSI 제거는 계속됩니다.
 2. **업그레이드(FR-INSTALL-09)**: 업그레이드에서는 위 정리를 하지 않습니다. LDAP DLL은 LSASS에 남아 마지막 규칙으로 계속 보호하고, 데이터·토큰·필터가 그대로이며, 포털에는 `unregister`가 가지 않습니다. 서비스가 다 멈춘 뒤에 옛 제품을 지웁니다.
 3. **이전 입력값(FR-INSTALL-07)**: `setup`이 설치 옵션 7개를 `HKLM\Software\PurpleXAgent\Settings`에 저장하고, 다음 설치·업그레이드·복구에서 속성을 주지 않으면 저장된 값을 씁니다. 토큰은 저장하지 않습니다.
-4. **설치 화면(FR-INSTALL-03의 화면 부분)**: 입력 화면을 만들지 않습니다. 화면 설치(MSI 파일을 두 번 눌러 설치)와 `/qn` 설치가 같은 속성과 같은 이전 입력값을 씁니다(Q12).
+4. **설치 화면(FR-INSTALL-03의 화면 부분)**: 이 스펙은 입력 화면을 만들지 않기로 했습니다(Q12). **INS-005(2026-12-07)로 바뀜**: 이제 MSI에 설치 화면이 있습니다. 화면 설치와 `/qn` 설치가 같은 속성과 같은 이전 입력값을 쓰는 것은 그대로입니다.
 5. **재부팅(FR-LDAP-18)**: 제거·업그레이드는 DC를 재부팅하지 않습니다. 쓰고 있어 지우거나 바꾸지 못한 파일이 있으면 MSI가 3010으로 끝납니다.
 
 ### 1.2 범위 밖
@@ -29,7 +29,7 @@
 | 항목 | 들어갈 곳 |
 | --- | --- |
 | 코드 서명·MSI 서명, 네이티브 DLL 버전 리소스, 릴리스마다 버전 올리기 확인, 재부팅 5회 수용 시험(FR-INSTALL-09의 버전 부분·11·12) | INS-004 |
-| 입력 화면(대화 상자), WiX UI 확장 | 만들지 않음(Q12). 필요해지면 새 스펙 |
+| 입력 화면(대화 상자), WiX UI 확장 | 이 스펙에서는 만들지 않음(Q12). INS-005(2026-12-07)로 바뀜: [INS-005](../INS-005-install-screens/spec.md)가 만듦 |
 | 제거 뒤 RPC 프로세스에 남은 `purplex-rpc.dll`의 마지막 규칙을 지우는 일(빈 규칙 쓰기) | 하지 않음(Q15). 프로세스가 다시 시작하거나 재부팅하면 빠짐(FR-INSTALL-08) |
 | `C:\Symbols` 폴더와 그 권한 되돌리기 | 하지 않음(Q18). 다른 도구와 함께 쓰는 심볼 캐시이기 때문 |
 | 이벤트 로그 원본을 설치 때 등록하는 일 | 지금처럼 에이전트가 시작할 때 등록(PIPE-001 BR-60). 이 스펙은 제거 때 지우는 일만 함(Q17) |
@@ -286,8 +286,10 @@
 
 ### 3.11 설치 화면
 
-- BR-49: 패키지에 입력 화면(대화 상자)을 넣지 않고, `UI`·`UIRef` 요소와 WiX UI 확장(`WixToolset.UI.wixext`)을 쓰지 않습니다(Q12). 새 NuGet 패키지와 WiX 확장이 없습니다.
-- BR-50: MSI 파일을 두 번 눌러 설치하면 Windows Installer의 기본 진행 표시만 나오고 입력을 받지 않습니다. 이때도 `setup`은 `/qn`과 똑같이 속성(없음) → 이전 입력값 → 기본값 순서로 값을 정합니다. 그래서 FR-INSTALL-03의 "화면 설치와 `/qn`이 같은 옵션을 씀"과 FR-INSTALL-07의 "이전 입력값을 미리 채움"을 화면 없이 지킵니다.
+**INS-005(2026-12-07)로 바뀜**: 아래 두 규칙은 INS-005가 대신합니다.
+
+- BR-49: (바뀌기 전: 패키지에 입력 화면과 WiX UI 확장을 넣지 않음, Q12) 패키지는 설치 화면과 WiX UI 확장 `WixToolset.UI.wixext` 5.0.2를 씁니다(INS-005 BR-1~BR-26).
+- BR-50: (바뀌기 전: MSI 파일을 두 번 눌러 설치하면 기본 진행 표시만 나오고 입력을 받지 않음) 두 번 눌러 설치하면 INS-005의 설치 화면이 나오고, 지난번 입력값을 화면에 미리 채웁니다. `/qn`·`/qb`·`/passive` 설치는 화면 없이 진행하며, `setup`은 속성 → 이전 입력값 → 기본값 순서로 값을 정합니다. 그래서 FR-INSTALL-03의 "화면 설치와 `/qn`이 같은 옵션을 씀"은 그대로 지킵니다.
 
 ### 3.12 재부팅과 종료 코드 3010
 
@@ -320,7 +322,7 @@
 | 제거 표시 파일 `<ProgramData>\uninstall-pending.flag` | `uninstall prepare`(Infrastructure 파일 쓰기) | 서비스의 "제거 중" 입력 `purplex-agent/src/Purplex.Agent.Infrastructure/Portal/`(지금 `NoUninstallState.cs` 자리) → `purplex-agent/src/Purplex.Agent.Service/Portal/PortalOutgoing.cs`, 서비스 시작(BR-9), `uninstall cancel`·`cleanup` | 신설. BR-5~BR-9 |
 | DLL 빼기 신호 `Global\PurplexLdapUnload` 켜기 | `uninstall cleanup`(Communication의 신호 열기·켜기) | `purplex-ldap/host/`(LDAP-003 BR-19, 바뀌지 않음) | 켜는 쪽 신설. 형식 그대로 |
 | Windows 필터 "모두 지우기" | `uninstall cleanup`(Infrastructure `PlatformFilters`, RPC-005 BR-20 재사용) | Windows 필터 엔진 | 부르는 곳 추가. 출력 줄은 RPC-005 4.5절 |
-| 설치 입력값 레지스트리 `HKLM\Software\PurpleXAgent\Settings`(문자열 값 7개) | `setup`(BR-43) | `setup`(BR-39), `uninstall cleanup`(`TLS_CERT_DIR` 읽기 BR-33, 지우기 BR-36) | 신설 |
+| 설치 입력값 레지스트리 `HKLM\Software\PurpleXAgent\Settings`(문자열 값 7개) | `setup`(BR-43) | `setup`(BR-39), `uninstall cleanup`(`TLS_CERT_DIR` 읽기 BR-33, 지우기 BR-36), MSI 설치 화면의 미리 채우기(INS-005 BR-12, 2026-12-07 추가) | 신설 |
 | 서비스 환경 값 `PURPLEX_PROFILE` | `setup`(BR-45, 이전에는 `install/PurplexAgent.wxs`의 `RegistryValue`) | `purplex-agent/src/Purplex.Agent.Core/Settings/AgentProfileParser.cs` | 쓰는 쪽 변경 |
 | `setup` 종료 코드 3의 범위 | `setup` | MSI(`Return="check"`) | 1~5단계 → 1~6단계 |
 | 제거 기록 `<ProgramData>\uninstall.log` | `uninstall cleanup` | 운영자 | 신설. BR-21 |
@@ -392,6 +394,8 @@ uninstall cleanup "KEEP_DATA=[KEEP_DATA]"
 
 INS-002 4.4절의 행은 그대로 두고 아래를 바꿉니다. 표에 없는 요소·속성은 지금처럼 쓰지 않습니다.
 
+**INS-005(2026-12-07)로 바뀜**: 지금 기준은 [INS-005](../INS-005-install-screens/spec.md) 4.3·4.4절입니다. `Property`는 18개, `CustomAction`은 5개, `StandardDirectory`는 3개이고, 금지 요소는 `Binary`, `RegistryKey`, `RegistryValue`, `ScheduleReboot`, `ForceReboot`, `Environment`입니다(`UI`, `UIRef`, `RegistrySearch`는 금지에서 빠짐). `install/PurplexAgent.wixproj`에는 `PackageReference` `WixToolset.UI.wixext` 5.0.2 하나가 있습니다. 아래 표와 목록은 이 스펙을 구현할 때의 값입니다.
+
 | 요소 | 속성 | 정해진 값 | 구분 |
 | --- | --- | --- | --- |
 | `Property` | `Id`, `Value`, `Secure`, `Hidden` | 12개: 설치 속성 9개 + `KEEP_DATA` + `REBOOT` + `MSIRESTARTMANAGERCONTROL`. `AGENT_PROFILE`에 `Value` 없음 | 바뀜(11개) |
@@ -430,7 +434,7 @@ INS-002 4.4절의 행은 그대로 두고 아래를 바꿉니다. 표에 없는 
 - AC-9: 토큰은 늘 지우고, 데이터는 `KEEP_DATA`대로 정리하되 인증서 폴더(파일이 있을 때)와 제거 기록을 남기며, 연결 지점은 따라가지 않고, 레지스트리와 원본을 BR-36·BR-37대로 지운다 → S-11, S-17, S-18, S-19, S-20, S-21, S-22, S-23, S-33, S-43, S-44
 - AC-10: 업그레이드·복구에서는 제거 정리가 하나도 돌지 않고, LDAP DLL이 LSASS에 남으며, 이전 설정이 속성 없이 이어진다 → S-37, S-45, S-46
 - AC-11: 우리 제거 Custom Action은 결과를 무시해 정리 실패가 제거를 막지 않는다 → S-36, S-42, S-49
-- AC-12: 패키지에 입력 화면·UI 확장·새 패키지가 없고, 두 번 눌러 설치해도 이전 입력값을 쓴다 → S-35, S-40, S-41, S-51
+- AC-12: 패키지는 허용 목록 그대로이고 금지 요소가 없으며, 두 번 눌러 설치해도 이전 입력값을 쓴다 → S-35, S-40, S-41, S-51. INS-005(2026-12-07)로 바뀜: 설치 화면과 UI 확장이 생겼고, S-51은 INS-005 S-13으로 대체
 - AC-13: 서비스 제어는 시작(기다리지 않음)과 멈춤(기다림)으로 나뉘고, 업그레이드가 서비스 삭제 대기 오류 없이 끝난다 → S-39, S-42, S-45, S-50
 - AC-14: 제거·업그레이드는 재부팅하지 않고, 쓰고 있는 파일이 있을 때만 3010으로 끝난다 → S-43, S-45, S-48
 
@@ -462,7 +466,7 @@ INS-002 4.4절의 행은 그대로 두고 아래를 바꿉니다. 표에 없는 
 | 경계 계약 변경 | 4장 표: `uninstall` 명령줄·`KEEP_DATA`·표시 파일·레지스트리 신설, `PURPLEX_PROFILE` 쓰는 쪽 변경, 빼기 신호 켜는 쪽 신설, `setup` 종료 코드 3 범위 |
 | fail 방향·hook 경로 | 제거 때 보호가 풀리는 순서와 RPC DLL의 남은 규칙(5장, Q15). hook 코드는 바뀌지 않음 |
 | PRD `[결정 필요]`·바뀌는 PRD 문장 | FR-INSTALL-07(화면 없이 이전 입력값), FR-INSTALL-08(정책 `KEEP_DATA`), 5.11절 "제품 제거" 행의 순서, 8장 레지스트리 행 |
-| 새 NuGet·WiX 확장 | **없음**(BR-49, Q12). 화면을 만드는 안(B)을 고르면 `WixToolset.UI.wixext`가 결정 지점이 됨 |
+| 새 NuGet·WiX 확장 | 이 스펙에서는 **없음**(BR-49, Q12). INS-005(2026-12-07)로 바뀜: 설치 화면을 만들기로 해 `WixToolset.UI.wixext` 5.0.2를 더함(INS-005 8장의 결정 지점) |
 
 **멈추고 묻는 관문**
 
@@ -520,7 +524,7 @@ INS-002 4.4절의 행은 그대로 두고 아래를 바꿉니다. 표에 없는 
 - **Q11. 서비스 환경 값을 누가 쓸까요?**
   - 권장 A: `setup`이 합친 프로필로 쓰고, `setup`을 `InstallServices` 뒤로 옮깁니다(BR-45~BR-47).
   - B: MSI가 계속 쓰고, `AGENT_PROFILE`만 MSI `RegistrySearch`로 미리 채웁니다(Q10의 B 일부).
-- **Q12. 설치 화면을 만들까요? (새 WiX 확장 결정 지점)**
+- **Q12. 설치 화면을 만들까요? (새 WiX 확장 결정 지점)** — INS-005(2026-12-07)로 바뀜: 사용자 지시로 설치 화면을 만듭니다. 아래는 그때의 선택지와 결정입니다.
   - 권장 A: 만들지 않습니다(BR-49·BR-50). 새 NuGet(`WixToolset.UI.wixext`)과 허용 목록의 큰 변경(`UI`·`UIRef`·`Dialog`·`Control` 등 금지 해제), 화면 문구 번역, 토큰 입력란의 숨김 처리가 필요 없습니다. DC 설치는 대개 명령줄·배포 도구로 하고, 두 번 눌러 설치해도 이전 입력값과 기본값으로 설치됩니다.
   - B: `WixToolset.UI.wixext` 5.0.2로 최소 입력 화면 하나(속성 8개 + 토큰)를 둡니다. 화면 미리 채우기에 Q10의 B가 필요하고, `Test-InstallBuild.ps1`의 금지 요소·허용 목록 시험이 크게 바뀌며, 공급망·MSI 크기 결정 지점이 생깁니다.
 - **Q13. 이전 값을 지우는 방법을 둘까요?**
@@ -586,4 +590,6 @@ INS-002 4.4절의 행은 그대로 두고 아래를 바꿉니다. 표에 없는 
 | 2026-12-05 | 리뷰 1회차, BR-35: 설치 입력값(레지스트리) 읽기에 실패하면 데이터 정리는 아무것도 지우지 않고 경고한다는 규칙을 분명히 적음 | 리뷰 Major 2 |
 | 2026-12-05 | 리뷰 1회차, BR-35: "데이터 폴더가 비면 지운다"는 문장이 남아 있지 않고 "데이터 폴더 자체는 지우지 않음"(구현과 같음)임을 확인함. 본문은 더 바꾸지 않음 | 리뷰 Minor(BR-35와 BR-21의 어긋남) |
 | 2026-12-05 | 리뷰 1회차, BR-39: INS-002 MSI에서의 첫 업그레이드는 레지스트리가 비어 있어, 속성을 다시 주지 않으면 값이 "주지 않음"이 되고 프로필이 `Production`으로 돌아간다는 한계를 적음. `docs/operations.md`도 맞춤 | 리뷰 Minor(첫 업그레이드의 한계) |
+| 2026-12-07 | INS-005 승인에 따른 변경: "설치 화면은 만들지 않음" 결정을 바꿈(1.1절 4번, 1.2절 화면 행, BR-49·BR-50, Q12, 8장 NuGet 행, AC-12), 4.4절 허용 목록의 기준을 INS-005 4.4절로 넘김. 시나리오 S-35·S-36·S-40의 기대값 변경, S-51은 INS-005 S-13으로 대체 | INS-005 10장, 사용자 지시(설치 화면을 만듦) |
 | 2026-12-05 | 리뷰 1회차, BR-24 아래: 정리 명령은 `<설치 폴더>\purplex-ldap.dll`만 찾으므로 설정 `LdapHookDllPath`를 바꾼 DC에서는 LSASS에 DLL이 남아도 "DLL 없음(완료)"로 적을 수 있다는 한계를 적고 후속 작업으로 남김. 코드는 바꾸지 않음. `docs/operations.md`도 맞춤 | 리뷰 Minor(DLL 경로) |
+| 2026-12-07 | INS-005의 설치 폴더 고정 반영(4.4절 안내문의 `Property` 18개) | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |

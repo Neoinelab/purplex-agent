@@ -33,7 +33,7 @@
   - `Get-BuildPaths`가 임시 폴더의 `Msi`·`WixProject`를 돌려주게 합니다.
   - `Invoke-Tool`을 호출을 기록하는 가짜 WiX 빌드로 대체합니다.
   - 1~5단계 함수(`Invoke-NativeTargetBuild`, `Invoke-AgentPublish`, `Invoke-PublishCollect`)는 0을 돌려주게 합니다(spec 4.1절).
-- **패키지 정의 읽기**(S-17~S-22, S-36, S-37): `install/PurplexAgent.wixproj`와 `install/PurplexAgent.wxs`를 XML로 읽고, 요소는 이름공간을 뺀 이름으로 찾습니다. WiX를 실행하지 않습니다.
+- **패키지 정의 읽기**(S-17~S-22, S-36, S-37): `install/PurplexAgent.wixproj`와 `install/PurplexAgent.wxs`, `install/PurplexAgentScreens.wxs`(INS-005)를 XML로 읽고, 요소는 이름공간을 뺀 이름으로 찾습니다. WiX를 실행하지 않습니다.
 - **표 확인**(S-30): spec 2장의 읽기 전용 COM 열기를 씁니다. 표가 있는지는 `` SELECT `Name` FROM `_Tables` ``로 봅니다. 없는 표를 바로 조회하면 오류가 나기 때문입니다.
 
 ## 1. 실행기 build-msi.cmd
@@ -233,7 +233,8 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     When XML로 읽는다
     Then Project의 Sdk는 "WixToolset.Sdk/5.0.2"다
     And InstallerPlatform 값은 "x64"다
-    And PackageReference, HarvestDirectory, SuppressValidation 요소가 없다
+    And PackageReference는 하나이고 Include="WixToolset.UI.wixext", Version="5.0.2"다(INS-005 4.3절)
+    And HarvestDirectory, SuppressValidation 요소가 없다
     And Get-BuildPaths의 Msi는 저장소 기준 "install\bin\Release\PurplexAgent-<버전>.msi"로 끝나고 WixProject는 "install\PurplexAgent.wixproj"로 끝난다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
@@ -283,21 +284,21 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-22 @unit @powershell
-  Scenario: 패키지에 설치 화면·확장이 없다 (INS-002 승인으로 서비스·Custom Action 금지를 뺌)
-    Given install/PurplexAgent.wxs
+  Scenario: 패키지에 금지 요소와 UI 밖의 확장 이름공간이 없다 (INS-005 승인으로 설치 화면 금지를 뺌)
+    Given install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs
     When XML로 읽는다
-    Then Binary, RegistryKey, UI, UIRef, ScheduleReboot, ForceReboot 요소가 없다
-    And 루트 요소에 "http://wixtoolset.org/schemas/v4/wxs" 밖의 이름공간 선언이 없다
+    Then Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없다
+    And 이름공간 선언은 "http://wixtoolset.org/schemas/v4/wxs"와 ui="http://wixtoolset.org/schemas/v4/wxs/ui"뿐이다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-36 @unit @powershell
   Scenario: 패키지 정의의 요소와 속성은 허용 목록 그대로다
-    Given install/PurplexAgent.wxs
+    Given install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs
     When 모든 요소와 그 속성을 읽는다
-    Then 요소 이름과 속성 이름은 spec 4.5절 표 밖의 것이 없다
-    And Property, StandardDirectory, Directory는 각각 한 개이고 StandardDirectory의 Id는 "ProgramFiles64Folder"다
-    And Feature의 Level은 "1"이고 ComponentGroup의 Directory는 "INSTALLFOLDER"다
-    And 요소별 개수와 값은 INS-002 4.4절 표와 INS-003 4.4절의 변경을 따른다(Property 12개, StandardDirectory 2개, Directory 4개, Component 30개 등)
+    Then 요소 이름과 속성 이름은 허용 목록(spec 4.5절 + INS-002 4.4절 + INS-003 4.4절 + INS-005 4.4절) 밖의 것이 없다
+    And StandardDirectory의 Id는 "ProgramFiles64Folder", "CommonAppDataFolder", 자식 없는 "System64Folder"다
+    And Feature의 Level은 "1"이고 ComponentGroup "AgentFiles"의 Directory는 "INSTALLFOLDER"다
+    And 요소별 개수와 값은 INS-002 4.4절 표와 INS-003 4.4절, INS-005 4.4절의 변경을 따른다(Property 18개, CustomAction 5개, SetProperty 10개, Dialog 4개, StandardDirectory 3개, Directory 4개, Component 30개 등)
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-37 @unit @powershell
@@ -305,15 +306,16 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     Given install/PurplexAgent.wixproj
     When XML로 읽는다
     Then PropertyGroup은 하나이고 자식 요소는 InstallerPlatform, OutputName, DefineConstants 셋뿐이다
-    And Project의 자식 요소는 Import와 PropertyGroup 하나씩이고 Import의 Project는 "..\version.props"다
+    And Project의 자식 요소는 Import, PropertyGroup, ItemGroup 하나씩이고 Import의 Project는 "..\version.props"다
+    And ItemGroup의 자식은 PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" 하나다(INS-005 4.3절)
     And OutputName은 "PurplexAgent-$(PurplexVersion)"이고 DefineConstants는 "ProductVersion=$(PurplexVersion)"이다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (폴더 목록 읽기)
   @INS-001/S-38 @unit @powershell
-  Scenario: WiX가 자동으로 넣는 정의 파일은 PurplexAgent.wxs 하나뿐이다
+  Scenario: WiX가 자동으로 넣는 정의 파일은 PurplexAgent.wxs와 PurplexAgentScreens.wxs 둘뿐이다
     Given install 폴더
     When publish, bin, obj를 뺀 아래 모든 .wxs, .wxl, .wxi를 찾는다
-    Then 결과는 install/PurplexAgent.wxs 하나다
+    Then 결과는 install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs 둘이다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (파일 내용 읽기)
   @INS-001/S-40 @unit @powershell
@@ -465,7 +467,7 @@ Feature: 빌드 담당자는 설치하지 않고 실제 MSI의 내용을 확인�
       | Media 표                         | 1행이고 Cabinet이 "#"으로 시작한다                                                                         |
       | 요약 정보 7번(Template)          | x64;1033이다                                                                                               |
       | ServiceInstall·ServiceControl 표 | INS-002 S-38이 정한다(서비스를 등록하므로 1행) |
-      | CustomAction 표 | INS-002 S-38이 정한다(1행) |
+      | CustomAction 표 | INS-002 S-38, INS-003 S-42, INS-005 S-11이 정한다 |
 
   # 위치: docs/e2e-test-scenario.md (개발 PC 또는 quality-gate, 시스템 전역 변경 없음)
   @INS-001/S-31 @manual @powershell
@@ -544,3 +546,5 @@ Feature: 시험 담당자는 파일만 복사하는 MSI를 테스트 VM에서 �
     And 설치된 프로그램 목록에 "Purplex Agent" 항목이 없다
     And VM이 재부팅되지 않는다
 ```
+| 2026-12-07 | INS-005 리뷰 반영(BR-28): `Property` 19→20(`INSTALLFOLDER` 추가), `SetProperty` 10→12 | INS-005 4.1·4.4절 |
+| 2026-12-07 | INS-005의 설치 폴더 고정: `Property` 20→18, `SetProperty` 12→10(S-36) | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |

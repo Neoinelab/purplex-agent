@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INS-005: 설치 화면. 화면은 setup에 넘길 MSI 속성만 채우며 설치 내용과 실행 순서는 PurplexAgent.wxs가 갖는다. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <!-- 미리 채우기(BR-13). 화면 순서에서만 돌아 무인 설치의 속성은 명령줄 그대로다. 명령줄 값이 지난번 값보다 먼저다. -->
+    <!-- UI 요소 안에는 둘 수 없어 Fragment 바로 아래에 둔다. -->
+    <SetProperty Id="SERVER_PORTAL_URL" Action="PxFillPortalUrl" Value="[PX_LAST_PORTAL_URL]" Sequence="ui" After="AppSearch"
+                 Condition="NOT SERVER_PORTAL_URL AND PX_LAST_PORTAL_URL" />
+    <SetProperty Id="AGENT_PROFILE" Action="PxFillProfile" Value="[PX_LAST_PROFILE]" Sequence="ui" After="PxFillPortalUrl"
+                 Condition="NOT AGENT_PROFILE AND PX_LAST_PROFILE" />
+    <SetProperty Id="AGENT_PROFILE" Action="PxDefaultProfile" Value="Production" Sequence="ui" After="PxFillProfile"
+                 Condition="NOT AGENT_PROFILE" />
+    <SetProperty Id="AGENT_ID" Action="PxFillAgentId" Value="[PX_LAST_AGENT_ID]" Sequence="ui" After="PxDefaultProfile"
+                 Condition="NOT AGENT_ID AND PX_LAST_AGENT_ID" />
+    <SetProperty Id="AGENT_ID" Action="PxDefaultAgentId" Value="auto" Sequence="ui" After="PxFillAgentId"
+                 Condition="NOT AGENT_ID" />
+    <SetProperty Id="TLS_CERT_DIR" Action="PxFillCertDir" Value="[PX_LAST_CERT_DIR]" Sequence="ui" After="PxDefaultAgentId"
+                 Condition="NOT TLS_CERT_DIR AND PX_LAST_CERT_DIR" />
+    <!-- 체크 상자는 속성이 비어 있지 않으면 켜진 것으로 보이므로 0을 담는 MSI 속성 대신 화면 도움 속성에 잇는다(BR-17). -->
+    <SetProperty Id="PxScreenPortalTls" Action="PxShowPortalTls" Value="1" Sequence="ui" After="PxFillCertDir"
+                 Condition="USE_TLS = &quot;1&quot; OR USE_TLS ~= &quot;true&quot; OR (NOT USE_TLS AND PX_LAST_PORTAL_TLS &lt;&gt; &quot;0&quot;)" />
+    <SetProperty Id="PxScreenGrpcTls" Action="PxShowGrpcTls" Value="1" Sequence="ui" After="PxShowPortalTls"
+                 Condition="GRPC_TLS = &quot;1&quot; OR GRPC_TLS ~= &quot;true&quot; OR (NOT GRPC_TLS AND PX_LAST_GRPC_TLS = &quot;1&quot;)" />
+    <SetProperty Id="PxScreenOffsets" Action="PxShowOffsets" Value="1" Sequence="ui" After="PxShowGrpcTls"
+                 Condition="RUN_OFFSET_EXTRACTION = &quot;1&quot;" />
+
+    <!-- 다른 판의 제거(BR-6). 업그레이드 제거는 제거 정리를 건너뛰므로 옛 제품의 진짜 제거를 따로 띄우고 기다리지 않는다. -->
+    <!-- 처음 설치 상황이라 설치 폴더가 없을 수 있어 작업 폴더는 시스템 폴더다. -->
+    <CustomAction Id="PxStartOldRemoval" Directory="System64Folder" ExeCommand="msiexec.exe /x [WIX_UPGRADE_DETECTED]"
+                  Execute="immediate" Return="asyncNoWait" />
+
+    <UI Id="PurplexScreenFlow">
+      <!-- WixUI_InstallDir의 이동을 바꾼다. 참인 NewDialog 중 Order가 가장 큰 것이 이기므로 기본 이동보다 큰 값을 쓴다. -->
+      <!-- 라이선스 화면과 설치 폴더 선택 화면은 건너뛴다(BR-1, BR-22). -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="PurplexConnectionDlg" Order="2"
+               Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="PurplexExistingDlg" Order="3"
+               Condition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="PurplexExistingDlg" Order="2"
+               Condition="Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="PurplexTransportDlg" Order="3"
+               Condition="NOT Installed" />
+
+      <Dialog Id="PurplexConnectionDlg" Width="370" Height="270" Title="[ProductName] Setup - Portal Connection">
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Portal Connection" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="330" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Enter how the agent connects to the management portal." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+
+        <Control Id="UrlLabel" Type="Text" X="20" Y="50" Width="330" Height="11" Text="Management portal URL:" />
+        <Control Id="UrlInput" Type="Edit" X="20" Y="62" Width="330" Height="18" Property="SERVER_PORTAL_URL" />
+        <Control Id="UrlHint" Type="Text" X="20" Y="82" Width="330" Height="20"
+                 Text="Leave blank to use the agent default. The agent gets the Collector list from the portal at startup." />
+
+        <Control Id="TokenLabel" Type="Text" X="20" Y="106" Width="330" Height="11" Text="Portal token:" />
+        <Control Id="TokenInput" Type="Edit" X="20" Y="118" Width="330" Height="18" Property="PORTAL_TOKEN" Password="yes" />
+        <Control Id="TokenHint" Type="Text" X="20" Y="138" Width="330" Height="11" Text="Leave blank to keep the current token." />
+
+        <Control Id="ProfileLabel" Type="Text" X="20" Y="159" Width="72" Height="11" Text="Agent profile:" />
+        <Control Id="ProfileList" Type="ComboBox" X="96" Y="156" Width="140" Height="18" Property="AGENT_PROFILE" ComboList="yes">
+          <ComboBox Property="AGENT_PROFILE">
+            <ListItem Text="Local" Value="Local" />
+            <ListItem Text="Dev" Value="Dev" />
+            <ListItem Text="Production" Value="Production" />
+          </ComboBox>
+        </Control>
+        <Control Id="ProfileHint" Type="Text" X="96" Y="176" Width="254" Height="11" Text="Choose Local, Dev, or Production." />
+
+        <Control Id="IdentityCaption" Type="Text" X="20" Y="197" Width="72" Height="11" Text="Agent ID:" />
+        <Control Id="IdentityInput" Type="Edit" X="96" Y="194" Width="140" Height="18" Property="AGENT_ID" />
+        <Control Id="IdentityNote" Type="Text" X="96" Y="215" Width="254" Height="11" Text="auto = computer name" />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="WelcomeDlg" Order="1" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+          <Publish Event="NewDialog" Value="PurplexExistingDlg" Order="2" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+          <!-- 입력 확인(BR-20). 조건식 문자열에는 큰따옴표를 쓸 수 없어 도움 속성에 담아 비교한다. -->
+          <!-- 앞 항목이 문구를 넣으면 뒤 항목은 건너뛰어 맨 위의 잘못 하나만 알린다. 문구에는 입력값을 싣지 않는다. -->
+          <Publish Property="PxNoticeText" Value="{}" Order="1" />
+          <Publish Property="PxQuote" Value="&quot;" Order="2" />
+          <Publish Property="PxNoticeText" Value="The management portal URL must start with http:// or https://." Order="3"
+                   Condition="SERVER_PORTAL_URL AND NOT (SERVER_PORTAL_URL ~&lt;&lt; &quot;http://&quot; OR SERVER_PORTAL_URL ~&lt;&lt; &quot;https://&quot;)" />
+          <Publish Property="PxNoticeText" Value="The management portal URL must not contain a double quotation mark (&quot;) or end with a backslash (\)." Order="4"
+                   Condition="NOT PxNoticeText AND (SERVER_PORTAL_URL &gt;&lt; PxQuote OR SERVER_PORTAL_URL &gt;&gt; &quot;\&quot;)" />
+          <Publish Property="PxNoticeText" Value="The portal token must not contain a double quotation mark (&quot;) or end with a backslash (\)." Order="5"
+                   Condition="NOT PxNoticeText AND (PORTAL_TOKEN &gt;&lt; PxQuote OR PORTAL_TOKEN &gt;&gt; &quot;\&quot;)" />
+          <Publish Property="PxNoticeText" Value="The agent ID must not contain a double quotation mark (&quot;) or end with a backslash (\)." Order="6"
+                   Condition="NOT PxNoticeText AND (AGENT_ID &gt;&lt; PxQuote OR AGENT_ID &gt;&gt; &quot;\&quot;)" />
+          <Publish Event="SpawnDialog" Value="PurplexInputNoticeDlg" Order="7" Condition="PxNoticeText" />
+          <Publish Event="NewDialog" Value="PurplexTransportDlg" Order="8" Condition="NOT PxNoticeText" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" Order="1" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="PurplexTransportDlg" Width="370" Height="270" Title="[ProductName] Setup - TLS and Advanced Options">
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}TLS and Advanced Options" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="330" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Choose transport security and domain controller options." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+
+        <Control Id="PortalCertToggle" Type="CheckBox" X="20" Y="56" Width="330" Height="17" Property="PxScreenPortalTls"
+                 CheckBoxValue="1" Text="Validate the portal TLS certificate" />
+        <Control Id="CollectorTlsToggle" Type="CheckBox" X="20" Y="76" Width="330" Height="17" Property="PxScreenGrpcTls"
+                 CheckBoxValue="1" Text="Use TLS (mTLS) for Collector gRPC" />
+
+        <Control Id="CertFolderLabel" Type="Text" X="20" Y="102" Width="330" Height="11" Text="TLS certificate folder:" />
+        <Control Id="CertFolderInput" Type="Edit" X="20" Y="115" Width="330" Height="18" Property="TLS_CERT_DIR" />
+        <Control Id="CertFolderHint" Type="Text" X="20" Y="137" Width="330" Height="30"
+                 Text="Leave blank to keep the saved folder, or C:\ProgramData\PurpleXAgent\certs if none is saved. Expected files: client.crt, client.key, collector-ca.crt." />
+
+        <Control Id="OffsetsToggle" Type="CheckBox" X="20" Y="176" Width="330" Height="17" Property="PxScreenOffsets"
+                 CheckBoxValue="1" Text="Check ntdsai.dll function locations during setup (up to 120 seconds)" />
+        <Control Id="CommandLineNote" Type="Text" X="20" Y="206" Width="330" Height="22"
+                 Text="Command-line installation still works. These values are passed to purplex-agent.exe setup." />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="PurplexConnectionDlg" Order="1" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+          <!-- 끈 체크가 빈 속성이 되면 setup이 지난번 값을 쓰므로 늘 1 또는 0을 넘긴다(BR-18). -->
+          <Publish Property="USE_TLS" Value="1" Order="1" Condition="PxScreenPortalTls" />
+          <Publish Property="USE_TLS" Value="0" Order="2" Condition="NOT PxScreenPortalTls" />
+          <Publish Property="GRPC_TLS" Value="1" Order="3" Condition="PxScreenGrpcTls" />
+          <Publish Property="GRPC_TLS" Value="0" Order="4" Condition="NOT PxScreenGrpcTls" />
+          <Publish Property="RUN_OFFSET_EXTRACTION" Value="1" Order="5" Condition="PxScreenOffsets" />
+          <Publish Property="RUN_OFFSET_EXTRACTION" Value="0" Order="6" Condition="NOT PxScreenOffsets" />
+          <Publish Property="PxNoticeText" Value="{}" Order="7" />
+          <Publish Property="PxQuote" Value="&quot;" Order="8" />
+          <Publish Property="PxNoticeText" Value="The TLS certificate folder must not contain a double quotation mark (&quot;) or end with a backslash (\)." Order="9"
+                   Condition="TLS_CERT_DIR &gt;&lt; PxQuote OR TLS_CERT_DIR &gt;&gt; &quot;\&quot;" />
+          <Publish Event="SpawnDialog" Value="PurplexInputNoticeDlg" Order="10" Condition="PxNoticeText" />
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="11" Condition="NOT Installed AND NOT PxNoticeText" />
+          <!-- 같은 MSI의 다시 설치는 확인 화면 없이 바로 시작한다(BR-4). -->
+          <Publish Event="ReinstallMode" Value="ecmus" Order="12" Condition="Installed AND NOT PxNoticeText" />
+          <Publish Event="Reinstall" Value="ALL" Order="13" Condition="Installed AND NOT PxNoticeText" />
+          <Publish Event="EndDialog" Value="Return" Order="14" Condition="Installed AND NOT PxNoticeText" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" Order="1" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="PurplexExistingDlg" Width="370" Height="270" Title="[ProductName] Setup - Existing Installation">
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}[ProductName] is already installed" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="330" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Reinstall the agent with new settings, or remove it completely." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+
+        <!-- 단추를 위아래로 두고 설명을 오른쪽에 둔다. -->
+        <Control Id="Reinstall" Type="PushButton" X="20" Y="64" Width="88" Height="22" Default="yes" Text="&amp;Reinstall">
+          <Publish Event="NewDialog" Value="PurplexConnectionDlg" Order="1" />
+        </Control>
+        <Control Id="ReinstallNote" Type="Text" X="120" Y="64" Width="236" Height="34"
+                 Text="Reinstalls all agent files. You can review and change the settings and the portal token." />
+
+        <!-- 제품 코드가 둘 이상이면 msiexec 한 번으로 지울 수 없어 누르지 못하게 한다(BR-6). -->
+        <Control Id="Uninstall" Type="PushButton" X="20" Y="116" Width="88" Height="22" Text="&amp;Uninstall"
+                 DisableCondition="WIX_UPGRADE_DETECTED &gt;&lt; &quot;;&quot;">
+          <Publish Event="Remove" Value="ALL" Order="1" Condition="Installed" />
+          <Publish Event="EndDialog" Value="Return" Order="2" Condition="Installed" />
+          <Publish Event="DoAction" Value="PxStartOldRemoval" Order="3" Condition="NOT Installed" />
+          <Publish Event="EndDialog" Value="Exit" Order="4" Condition="NOT Installed" />
+        </Control>
+        <Control Id="UninstallNote" Type="Text" X="120" Y="116" Width="236" Height="34" HideCondition="NOT Installed"
+                 Text="Stops the service and removes the agent. Data is removed unless KEEP_DATA=1 is given on the command line." />
+        <Control Id="OldRemovalNote" Type="Text" X="120" Y="116" Width="236" Height="34" HideCondition="Installed"
+                 Text="Opens the removal of the installed version in a new window and closes this setup." />
+
+        <Control Id="RestartNote" Type="Text" X="20" Y="176" Width="336" Height="26"
+                 Text="Windows is never restarted automatically. Files in use by LSASS are replaced at the next restart." />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" Order="1" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="PurplexInputNoticeDlg" Width="260" Height="90" Title="[ProductName] Setup">
+        <Control Id="OK" Type="PushButton" X="102" Y="66" Width="56" Height="17" Default="yes" Cancel="yes" Text="OK">
+          <Publish Event="EndDialog" Value="Return" Order="1" />
+        </Control>
+        <Control Id="Message" Type="Text" X="15" Y="14" Width="230" Height="44" NoPrefix="yes" Text="[PxNoticeText]" />
+      </Dialog>
+    </UI>
+  </Fragment>
+</Wix>

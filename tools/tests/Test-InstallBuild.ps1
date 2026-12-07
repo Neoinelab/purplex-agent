@@ -1,4 +1,4 @@
-﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36, INS-003 S-35~S-40, INS-004 S-01~S-26·S-37·S-38). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
+﻿# install\build.ps1 테스트 (AGT-001 S-33~S-35, INS-001 S-01~S-22·S-36~S-41, INS-002 S-27~S-36, INS-003 S-35~S-40, INS-004 S-01~S-26·S-37·S-38, INS-005 S-01~S-09·S-21). 실행: powershell -NoProfile -ExecutionPolicy Bypass -File tools\tests\Test-InstallBuild.ps1
 # INS-001 사례는 실제 WiX·dotnet·빌드·msiexec를 실행하지 않는다. 7단계는 점(.)으로 불러온 함수를 같은 이름으로 다시 정의해 대체하고,
 # build-msi.cmd 사례만 임시 폴더의 가짜 저장소(또는 -DryRun)로 자식 프로세스를 돌린다. 없는 파일 때문에 중간에 죽지 않고 실패만 센다.
 # build.ps1 이 지켜야 할 모양(스펙 BR-39~BR-44):
@@ -128,6 +128,9 @@ New-Item -ItemType Directory -Path $tmpRoot | Out-Null
 $launcherSource = Join-Path $repoRoot 'build-msi.cmd'
 $wixprojPath = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
 $wxsPath = Join-Path $repoRoot 'install\PurplexAgent.wxs'
+$screensPath = Join-Path $repoRoot 'install\PurplexAgentScreens.wxs'
+$wixNamespace = 'http://wixtoolset.org/schemas/v4/wxs'
+$wixUiNamespace = 'http://wixtoolset.org/schemas/v4/wxs/ui'
 $versionPropsPath = Join-Path $repoRoot 'version.props'
 $agentPropsPath = Join-Path $repoRoot 'purplex-agent\Directory.Build.props'
 $originalPassword = [Environment]::GetEnvironmentVariable('PURPLEX_SIGN_PFX_PASSWORD')
@@ -205,6 +208,30 @@ function Get-Nodes
 	param([Xml.XmlDocument]$Doc, [string]$Name)
 	if ($null -eq $Doc) { return @() }
 	@($Doc.SelectNodes("//*[local-name()='$Name']"))
+}
+
+# 패키지 파일과 화면 파일을 합쳐서 이름으로 요소를 찾는다(INS-005: 허용 목록과 개수는 두 파일을 합쳐 본다).
+function Get-DefNodes
+{
+	param([string]$Name)
+	@(Get-Nodes $pkg $Name) + @(Get-Nodes $screens $Name)
+}
+
+# WiX 기본 이름공간과 ui 이름공간(INS-005 4.4절) 밖의 선언을 모든 요소에서 찾는다. 읽지 못한 파일은 선언 하나로 센다.
+function Get-ForeignNamespaces
+{
+	param([Xml.XmlDocument]$Doc)
+	if ($null -eq $Doc) { return @('<읽기 실패>') }
+	foreach ($element in @($Doc.SelectNodes('//*')))
+	{
+		foreach ($attribute in $element.Attributes)
+		{
+			if ($attribute.Name -cne 'xmlns' -and -not $attribute.Name.StartsWith('xmlns:')) { continue }
+			$isDefault = $attribute.Name -ceq 'xmlns' -and $attribute.Value -ceq $wixNamespace
+			$isUi = $attribute.Name -ceq 'xmlns:ui' -and $attribute.Value -ceq $wixUiNamespace
+			if (-not $isDefault -and -not $isUi) { "$($attribute.Name)=$($attribute.Value)" }
+		}
+	}
 }
 
 try
@@ -286,6 +313,7 @@ try
 	# ---- 3. 패키지 정의 (파일 읽기) ----
 	$proj = Read-PackageXml $wixprojPath
 	$pkg = Read-PackageXml $wxsPath
+	$screens = Read-PackageXml $screensPath
 	$paths = Get-BuildPaths
 	$versionDoc = Read-PackageXml $versionPropsPath
 	$sourceVersion = @(Get-Nodes $versionDoc 'PurplexVersion' | ForEach-Object { $_.InnerText }) -join ','
@@ -293,7 +321,10 @@ try
 	# Scenario: INS-001/S-17 WiX 프로젝트는 SDK 판과 플랫폼을 고정한다
 	Assert-True ($null -ne $proj -and $proj.DocumentElement.GetAttribute('Sdk') -ceq 'WixToolset.Sdk/5.0.2') 'S-17 Sdk는 WixToolset.Sdk/5.0.2'
 	Assert-True (@(Get-Nodes $proj 'InstallerPlatform' | Where-Object { $_.InnerText.Trim() -ceq 'x64' }).Count -eq 1) 'S-17 InstallerPlatform은 x64'
-	Assert-True (($null -ne $proj) -and (@('PackageReference', 'HarvestDirectory', 'SuppressValidation' | ForEach-Object { Get-Nodes $proj $_ }).Count -eq 0)) 'S-17 PackageReference·HarvestDirectory·SuppressValidation이 없음'
+	# 기대값 변경(INS-005 승인): PackageReference는 없음이 아니라 WiX UI 확장 5.0.2 하나다.
+	Assert-True (($null -ne $proj) -and (@('HarvestDirectory', 'SuppressValidation' | ForEach-Object { Get-Nodes $proj $_ }).Count -eq 0)) 'S-17 HarvestDirectory·SuppressValidation이 없음'
+	$packageReferences = @(Get-Nodes $proj 'PackageReference' | ForEach-Object { "$($_.GetAttribute('Include'))/$($_.GetAttribute('Version'))" })
+	Assert-SameLines @('WixToolset.UI.wixext/5.0.2') $packageReferences 'S-17 PackageReference는 WixToolset.UI.wixext 5.0.2 하나'
 	Assert-True (($paths.Msi -is [string]) -and $paths.Msi -ceq (Join-Path $paths.RepoRoot "install\bin\Release\PurplexAgent-$sourceVersion.msi")) 'S-17 Get-BuildPaths.Msi 경로는 version.props의 값을 쓴다' "실제 '$($paths.Msi)'"
 	Assert-True (($paths.WixProject -is [string]) -and $paths.WixProject.EndsWith('install\PurplexAgent.wixproj') -and $paths.WixProject.StartsWith($paths.RepoRoot)) 'S-17 Get-BuildPaths.WixProject 경로' "실제 '$($paths.WixProject)'"
 
@@ -333,14 +364,15 @@ try
 	Assert-True ($sources.Count -gt 0 -and @($sources | Where-Object { $_ -match '[*?]' }).Count -eq 0) 'S-20 Source에 * ? 가 없음'
 	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Files').Count -eq 0) 'S-20 Files 요소가 없음'
 
-	# Scenario: INS-001/S-22 패키지에 설치 화면·확장이 없다 (INS-002 승인으로 서비스·Custom Action 금지를 뺌)
-	$forbidden = 'Binary', 'RegistryKey', 'UI', 'UIRef', 'ScheduleReboot', 'ForceReboot'
-	Assert-True ($null -ne $pkg) 'S-22 install/PurplexAgent.wxs를 XML로 읽을 수 있음'
-	Assert-SameLines @() @($forbidden | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 }) 'S-22 금지된 요소가 없음'
-	$foreignNamespaces = @(if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') })
-	Assert-True ($null -ne $pkg -and $foreignNamespaces.Count -eq 0) 'S-22 루트에 WiX 밖 이름공간 선언이 없음'
+	# Scenario: INS-001/S-22 패키지에 금지 요소와 UI 밖의 확장 이름공간이 없다 (INS-005 승인으로 설치 화면 금지를 뺌)
+	# 기대값 변경(INS-005 승인): UI·UIRef는 금지에서 빠지고, 두 정의 파일 모두를 보며, ui 이름공간 하나를 허용한다.
+	$forbidden = 'Binary', 'RegistryKey', 'RegistryValue', 'ScheduleReboot', 'ForceReboot', 'Environment'
+	Assert-True ($null -ne $pkg -and $null -ne $screens) 'S-22 두 정의 파일을 XML로 읽을 수 있음'
+	Assert-SameLines @() @($forbidden | Where-Object { @(Get-DefNodes $_).Count -gt 0 }) 'S-22 금지된 요소가 없음'
+	$foreignNamespaces = @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens))
+	Assert-SameLines @() $foreignNamespaces 'S-22 WiX 기본과 ui 밖의 이름공간 선언이 없음'
 
-	# 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
+	# 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절 + INS-005 4.4절): 요소 이름 -> 쓸 수 있는 속성 이름 집합. 목록에 없는 요소나 속성이 들어오면 실패한다.
 	$allowedAttributes = [ordered]@{
 		Wix               = @()
 		Package           = @('Name', 'Manufacturer', 'Version', 'UpgradeCode', 'Scope', 'Language', 'Codepage')
@@ -360,14 +392,25 @@ try
 		Failure           = @('Action', 'Delay')
 		ServiceControl    = @('Id', 'Name', 'Start', 'Stop', 'Remove', 'Wait')
 		RemoveFile        = @('Id', 'Name', 'On')
-		CustomAction      = @('Id', 'FileRef', 'Execute', 'Impersonate', 'Return', 'HideTarget', 'ExeCommand')
+		CustomAction      = @('Id', 'FileRef', 'Execute', 'Impersonate', 'Return', 'HideTarget', 'ExeCommand', 'Directory')
 		InstallExecuteSequence = @()
 		Custom            = @('Action', 'After', 'Before', 'Condition')
+		RegistrySearch    = @('Root', 'Key', 'Name', 'Type', 'Bitness')
+		WixUI             = @('Id', 'InstallDirectory')
+		UIRef             = @('Id')
+		Fragment          = @()
+		UI                = @('Id')
+		Dialog            = @('Id', 'Width', 'Height', 'Title')
+		Control           = @('Id', 'Type', 'X', 'Y', 'Width', 'Height', 'Text', 'Property', 'Password', 'CheckBoxValue', 'ComboList', 'Default', 'Cancel', 'Transparent', 'NoPrefix', 'DisableCondition', 'ShowCondition', 'HideCondition')
+		ComboBox          = @('Property')
+		ListItem          = @('Text', 'Value')
+		Publish           = @('Dialog', 'Control', 'Event', 'Value', 'Property', 'Order', 'Condition')
+		SetProperty       = @('Id', 'Action', 'Value', 'Sequence', 'After', 'Before', 'Condition')
 	}
 
 	# Scenario: INS-001/S-36 패키지 정의의 요소와 속성은 허용 목록 그대로다
-	$allElements = @(if ($pkg) { @($pkg.SelectNodes('//*')) } else { @() })
-	Assert-True ($allElements.Count -gt 0) 'S-36 install/PurplexAgent.wxs를 XML로 읽을 수 있음'
+	$allElements = @(@($pkg, $screens) | Where-Object { $null -ne $_ } | ForEach-Object { @($_.SelectNodes('//*')) })
+	Assert-True ($null -ne $pkg -and $null -ne $screens) 'S-36 두 정의 파일을 XML로 읽을 수 있음'
 	$outsideAllowed = New-Object System.Collections.ArrayList
 	foreach ($element in $allElements)
 	{
@@ -380,19 +423,22 @@ try
 		}
 	}
 	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
-	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 12 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4) 'S-36 Property 12개, StandardDirectory 2개, Directory 4개(INS-002 4.4절, INS-003 4.4절)'
+	# 기대값 변경(INS-005 승인): Property 12개 -> 18개, StandardDirectory 2개 -> 3개.
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 18 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4) 'S-36 Property 18개, StandardDirectory 3개, Directory 4개(INS-005 4.4절)'
+	Assert-SameLines @('CommonAppDataFolder', 'ProgramFiles64Folder', 'System64Folder') @(Get-DefNodes 'StandardDirectory' | ForEach-Object { $_.GetAttribute('Id') } | Sort-Object) 'S-36 StandardDirectory Id 셋'
 	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
 	$features = @(Get-Nodes $pkg 'Feature')
 	Assert-True ($features.Count -ge 1 -and @($features | Where-Object { $_.GetAttribute('Level') -cne '1' }).Count -eq 0) 'S-36 Feature의 Level은 1'
 	$groups = @(Get-Nodes $pkg 'ComponentGroup')
 	$groupDirectories = @($groups | ForEach-Object { "$($_.GetAttribute('Id'))/$($_.GetAttribute('Directory'))" } | Sort-Object)
 	Assert-SameLines @('AgentFiles/INSTALLFOLDER', 'RuleSamples/SAMPLESFOLDER') $groupDirectories 'S-36 ComponentGroup는 AgentFiles/INSTALLFOLDER와 RuleSamples/SAMPLESFOLDER'
-	$components = @(Get-Nodes $pkg 'Component')
+	$components = @(Get-DefNodes 'Component')
 	Assert-True ($components.Count -eq 30 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 30개이고 속성이 없음' "개수 $($components.Count)"
 
 	# Scenario: INS-001/S-37 WiX 프로젝트의 속성은 정해진 셋뿐이다
 	$projChildren = @(if ($proj) { @($proj.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName }) } else { @('<읽기 실패>') })
-	Assert-SameLines @('Import', 'PropertyGroup') $projChildren 'S-37 Project의 자식은 Import와 PropertyGroup 하나씩'
+	# 기대값 변경(INS-005 승인): UI 확장을 담는 ItemGroup 하나가 더해진다.
+	Assert-SameLines @('Import', 'PropertyGroup', 'ItemGroup') $projChildren 'S-37 Project의 자식은 Import, PropertyGroup, ItemGroup 하나씩'
 	$projImport = @(Get-Nodes $proj 'Import') | Select-Object -First 1
 	Assert-True ($projImport -and $projImport.GetAttribute('Project') -ceq '..\version.props') 'S-37 Import는 ..\version.props'
 	$propertyGroups = @(Get-Nodes $proj 'PropertyGroup')
@@ -402,7 +448,7 @@ try
 	Assert-True (@(Get-Nodes $proj 'OutputName' | Where-Object { $_.InnerText -ceq 'PurplexAgent-$(PurplexVersion)' }).Count -eq 1) 'S-37 OutputName은 PurplexAgent-$(PurplexVersion)'
 	Assert-True (@(Get-Nodes $proj 'DefineConstants' | Where-Object { $_.InnerText -ceq 'ProductVersion=$(PurplexVersion)' }).Count -eq 1) 'S-37 DefineConstants는 ProductVersion=$(PurplexVersion)'
 
-	# Scenario: INS-001/S-38 WiX가 자동으로 넣는 정의 파일은 PurplexAgent.wxs 하나뿐이다
+	# Scenario: INS-001/S-38 WiX가 자동으로 넣는 정의 파일은 PurplexAgent.wxs와 PurplexAgentScreens.wxs 둘뿐이다
 	$installDirPath = Join-Path $repoRoot 'install'
 	$definitionFiles = @(Get-ChildItem -LiteralPath $installDirPath -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
 		$relative = $_.FullName.Substring($installDirPath.Length).TrimStart('\')
@@ -410,7 +456,8 @@ try
 		$underOutput = @($segments | Select-Object -SkipLast 1 | Where-Object { $_ -in 'publish', 'bin', 'obj' }).Count -gt 0
 		if (-not $underOutput -and $_.Extension -in '.wxs', '.wxl', '.wxi') { $relative }
 	})
-	Assert-SameLines @('PurplexAgent.wxs') $definitionFiles 'S-38 install 아래 정의 파일(.wxs .wxl .wxi)은 PurplexAgent.wxs 하나'
+	# 기대값 변경(INS-005 승인): 화면 정의 파일 PurplexAgentScreens.wxs가 더해진다.
+	Assert-SameLines @('PurplexAgent.wxs', 'PurplexAgentScreens.wxs') @($definitionFiles | Sort-Object) 'S-38 install 아래 정의 파일(.wxs .wxl .wxi)은 둘'
 
 	# Scenario: INS-001/S-40 제품 버전의 원본은 version.props 하나다
 	$versionGroups = @(Get-Nodes $versionDoc 'PropertyGroup')
@@ -683,10 +730,13 @@ try
 	}
 
 	# Scenario: INS-002/S-27 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
-	$properties = @(Get-Nodes $pkg 'Property')
+	# 기대값 변경(INS-005 승인): 지난번 값을 읽는 PX_LAST_* 6개가 더해져 18개다.
+	$lastValueNames = @('PX_LAST_PORTAL_URL', 'PX_LAST_PROFILE', 'PX_LAST_AGENT_ID', 'PX_LAST_PORTAL_TLS', 'PX_LAST_GRPC_TLS', 'PX_LAST_CERT_DIR')
+	$allPropertyNames = @($installNames + 'KEEP_DATA', 'REBOOT', 'MSIRESTARTMANAGERCONTROL' + $lastValueNames)
+	$properties = @(Get-DefNodes 'Property')
 	$propertyIds = @($properties | ForEach-Object { $_.GetAttribute('Id') })
-	Assert-True ($properties.Count -eq 12) 'S-27 Property는 12개' "개수 $($properties.Count)"
-	Assert-SameLines (($installNames + 'KEEP_DATA', 'REBOOT', 'MSIRESTARTMANAGERCONTROL') | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL'
+	Assert-True ($properties.Count -eq 18) 'S-27 Property는 18개' "개수 $($properties.Count)"
+	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_* 6개'
 	$secureNames = $installNames + 'KEEP_DATA'
 	$notSecure = @($secureNames | Where-Object { $name = $_; @($properties | Where-Object { $_.GetAttribute('Id') -ceq $name -and $_.GetAttribute('Secure') -ceq 'yes' }).Count -ne 1 })
 	Assert-True ($notSecure.Count -eq 0) 'S-27 속성 9개와 KEEP_DATA는 모두 Secure="yes"' "아닌 것: $($notSecure -join ',')"
@@ -701,10 +751,10 @@ try
 		param([string]$Element, [string]$Attribute, [string]$Value)
 		@(Get-Nodes $pkg $Element | Where-Object { $_.GetAttribute($Attribute) -ceq $Value })
 	}
-	$actions = @(Get-Nodes $pkg 'CustomAction')
 	$setupActions = @(Get-ById 'CustomAction' 'Id' 'RunAgentSetup')
 	$action = $setupActions | Select-Object -First 1
-	Assert-True ($actions.Count -eq 4 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 4개이고 RunAgentSetup은 하나' "개수 $($actions.Count)"
+	# 기대값 변경(INS-005 승인): 화면 파일의 PxStartOldRemoval이 더해져 5개다.
+	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 5 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 5개이고 RunAgentSetup은 하나' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
 	$actionValues = [ordered]@{ Id = 'RunAgentSetup'; FileRef = 'AgentExe'; Execute = 'deferred'; Impersonate = 'no'; Return = 'check'; HideTarget = 'yes' }
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "S-28 CustomAction/@$attribute" "실제 '$(Get-Attr $action $attribute)'" }
 	$expectedCommand = 'setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]" "AGENT_PROFILE=[AGENT_PROFILE]" "AGENT_ID=[AGENT_ID]" "USE_TLS=[USE_TLS]" "GRPC_TLS=[GRPC_TLS]" "TLS_CERT_DIR=[TLS_CERT_DIR]" "RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]" "PORTAL_TOKEN=[PORTAL_TOKEN]"'
@@ -776,13 +826,14 @@ try
 	Assert-SameLines @('Directory:SAMPLESFOLDER:samples', 'Directory:RULESFOLDER:rules', 'Directory:DATAFOLDER:PurpleXAgent', 'StandardDirectory:CommonAppDataFolder:') $chain 'S-34 samples → rules → PurpleXAgent → CommonAppDataFolder 순서'
 	Assert-True ($groupFiles.Count -eq 19 -and @($groupFiles | Where-Object { ($_.GetAttribute('Source') -replace '/', '\') -cnotmatch '^publish\\samples\\[^\\]+$' }).Count -eq 0) 'S-34 각 File Source는 publish\samples\<이름>' "개수 $($groupFiles.Count)"
 
-	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 확장·재부팅 요소가 없으며 예시 원본이 저장소에 있다
-	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절, INS-003 4.4절의 변경 반영) 밖의 요소·속성이 없음'
-	Assert-True (@(Get-Nodes $pkg 'Property').Count -eq 12 -and @(Get-Nodes $pkg 'StandardDirectory').Count -eq 2 -and @(Get-Nodes $pkg 'Directory').Count -eq 4 -and @(Get-Nodes $pkg 'Component').Count -eq 30 -and @(Get-Nodes $pkg 'CustomAction').Count -eq 4) 'S-35 Property 12, StandardDirectory 2, Directory 4, Component 30, CustomAction 4'
-	$stillForbidden = @('Binary', 'RegistryKey', 'RegistryValue', 'RegistrySearch', 'UI', 'UIRef', 'ScheduleReboot', 'ForceReboot' | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 })
-	Assert-SameLines @() $stillForbidden 'S-35 Binary·RegistryKey·RegistryValue·RegistrySearch·UI·UIRef·ScheduleReboot·ForceReboot 요소가 없음'
-	$foreign = @(if ($pkg) { @($pkg.DocumentElement.Attributes | Where-Object { ($_.Name -ceq 'xmlns' -or $_.Name.StartsWith('xmlns:')) -and $_.Value -cne 'http://wixtoolset.org/schemas/v4/wxs' }) } else { @('<없음>') })
-	Assert-True ($null -ne $pkg -and $foreign.Count -eq 0) 'S-35 WiX 밖 이름공간 선언이 없음'
+	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 재부팅 요소가 없으며 예시 원본이 저장소에 있다
+	# 기대값 변경(INS-005 승인): 개수와 금지 요소는 INS-005 4.4절을 따르고 두 정의 파일을 합쳐 본다.
+	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절, INS-003·INS-005 4.4절의 변경 반영) 밖의 요소·속성이 없음'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 18 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4 -and @(Get-DefNodes 'Component').Count -eq 30 -and @(Get-DefNodes 'CustomAction').Count -eq 5) 'S-35 Property 18, StandardDirectory 3, Directory 4, Component 30, CustomAction 5'
+	$stillForbidden = @($forbidden | Where-Object { @(Get-DefNodes $_).Count -gt 0 })
+	Assert-SameLines @() $stillForbidden 'S-35 Binary·RegistryKey·RegistryValue·ScheduleReboot·ForceReboot·Environment 요소가 없음'
+	$foreign = @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens))
+	Assert-SameLines @() $foreign 'S-35 WiX 기본과 ui 밖의 이름공간 선언이 없음'
 	$appendixDir = Join-Path $repoRoot 'contracts\rules\appendix-b'
 	$missingInRepo = @($packageSamples | Where-Object { -not (Test-Path -LiteralPath (Join-Path $appendixDir $_) -PathType Leaf) })
 	Assert-True ($packageSamples.Count -eq 19 -and $missingInRepo.Count -eq 0) 'S-35 RuleSamples의 19개 이름이 저장소 contracts/rules/appendix-b에 있음' "없는 것: $($missingInRepo -join ',')"
@@ -801,8 +852,9 @@ try
 	$removalActions = @('MarkAgentRemoval', 'UnmarkAgentRemoval', 'RunAgentCleanup')
 	$removalCondition = 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
 
-	# Scenario: INS-003/S-35 속성은 12개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
-	Assert-SameLines (($installNames + 'KEEP_DATA', 'REBOOT', 'MSIRESTARTMANAGERCONTROL') | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 12개'
+	# Scenario: INS-003/S-35 속성은 18개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
+	# 기대값 변경(INS-005 승인): Property Id 12개 -> 18개.
+	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 18개'
 	foreach ($name in 'AGENT_PROFILE', 'KEEP_DATA')
 	{
 		$node = @(Get-ById 'Property' 'Id' $name) | Select-Object -First 1
@@ -814,7 +866,8 @@ try
 	Assert-True ((Get-Attr $tokenProperty 'Hidden') -ceq 'yes') 'INS-003 S-35 PORTAL_TOKEN은 Hidden=yes'
 
 	# Scenario: INS-003/S-36 제거 Custom Action 셋은 SYSTEM으로 돌고 결과를 무시한다
-	Assert-True (@(Get-Nodes $pkg 'CustomAction').Count -eq 4) 'INS-003 S-36 CustomAction은 4개' "개수 $(@(Get-Nodes $pkg 'CustomAction').Count)"
+	# 기대값 변경(INS-005 승인): CustomAction 4개 -> 5개.
+	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 5) 'INS-003 S-36 CustomAction은 5개' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "INS-003 S-36 RunAgentSetup/@$attribute 는 INS-002 값 그대로" "실제 '$(Get-Attr $action $attribute)'" }
 	Assert-True ((Get-Attr $action 'ExeCommand') -ceq $expectedCommand) 'INS-003 S-36 RunAgentSetup의 ExeCommand는 INS-002 값 그대로'
 	$removalExpected = [ordered]@{
@@ -851,12 +904,13 @@ try
 	foreach ($attribute in $stopValues.Keys) { Assert-True ((Get-Attr $stopControl $attribute) -ceq $stopValues[$attribute]) "INS-003 S-39 AgentServiceStop/@$attribute" "실제 '$(Get-Attr $stopControl $attribute)'" }
 	Assert-True ((Test-InAgentExeComponent $startControl) -and (Test-InAgentExeComponent $stopControl)) 'INS-003 S-39 둘 다 File AgentExe가 든 Component 안에 있음'
 
-	# Scenario: INS-003/S-40 패키지는 새 허용 목록 그대로이고 화면·확장·새 패키지가 없다
+	# Scenario: INS-003/S-40 패키지는 새 허용 목록 그대로이고 금지 요소가 없으며 새 패키지는 UI 확장 하나다
 	Assert-SameLines @() @($outsideAllowed) 'INS-003 S-40 허용 목록 밖의 요소·속성이 없음'
-	$forbiddenNow = @('Binary', 'RegistryKey', 'RegistryValue', 'RegistrySearch', 'UI', 'UIRef', 'ScheduleReboot', 'ForceReboot' | Where-Object { @(Get-Nodes $pkg $_).Count -gt 0 })
+	# 기대값 변경(INS-005 승인): 화면과 UI 확장 하나는 허용된다. 금지 요소와 이름공간은 INS-005 4.4절이다.
+	$forbiddenNow = @($forbidden | Where-Object { @(Get-DefNodes $_).Count -gt 0 })
 	Assert-SameLines @() $forbiddenNow 'INS-003 S-40 금지 요소가 없음'
-	Assert-True ($null -ne $pkg -and $foreign.Count -eq 0) 'INS-003 S-40 루트에 WiX 밖 이름공간이 없음'
-	Assert-True ($null -ne $proj -and @(Get-Nodes $proj 'PackageReference').Count -eq 0) 'INS-003 S-40 wixproj에 PackageReference가 없음'
+	Assert-SameLines @() $foreign 'INS-003 S-40 WiX 기본과 ui 밖의 이름공간이 없음'
+	Assert-SameLines @('WixToolset.UI.wixext/5.0.2') $packageReferences 'INS-003 S-40 wixproj의 PackageReference는 UI 확장 하나'
 
 	# ======================================================================
 	# INS-004: 코드 서명, signtool 찾기, 비밀번호, 출시 버전 확인, 버전 검사, 버전 리소스 정의
@@ -1647,6 +1701,665 @@ try
 			ForEach-Object { $_.FullName }
 	})
 	Assert-True ($resourceFiles.Count -eq 0) 'INS-004 S-26 저장소의 소스 폴더에 .rc 파일이 없음' ($resourceFiles -join ', ')
+
+	# ======================================================================
+	# INS-005: 설치 화면 (wixproj와 두 wxs 읽기. WiX를 실행하지 않고 MSI를 만들지 않는다)
+	# 화면 동작은 조건식과 Publish를 아래의 작은 평가기로 차례대로 따라가 "어느 화면으로 가고 속성이 무엇이 되는가"를 본다.
+	# ======================================================================
+
+	# Windows Installer 조건식 중 이 스펙이 쓰는 부분(NOT AND OR 괄호, = <> >< << >>, ~ 대소문자 무시)만 평가한다. 모르는 글자는 예외다.
+	function Get-ConditionTokens
+	{
+		param([string]$Condition)
+		$pattern = [regex]'\G\s*(?:(?<str>"[^"]*")|(?<op>~?(?:><|<<|>>|<>|<=|>=|=|<|>))|(?<par>[()])|(?<num>-?\d+)|(?<name>[A-Za-z_][A-Za-z0-9_.]*))'
+		$text = $Condition.Trim()
+		$at = 0
+		while ($at -lt $text.Length)
+		{
+			$match = $pattern.Match($text, $at)
+			if (-not $match.Success) { throw "조건식을 읽을 수 없음: $Condition" }
+			foreach ($kind in 'str', 'op', 'par', 'num', 'name')
+			{
+				if ($match.Groups[$kind].Success) { @{ Kind = $kind; Text = $match.Groups[$kind].Value }; break }
+			}
+			$at = $match.Index + $match.Length
+		}
+	}
+
+	function Test-NextWord
+	{
+		param([hashtable]$State, [string]$Word)
+		$State.At -lt $State.Tokens.Count -and $State.Tokens[$State.At].Text -ieq $Word
+	}
+
+	function Read-Operand
+	{
+		param([hashtable]$State)
+		if ($State.At -ge $State.Tokens.Count) { throw '조건식이 중간에 끝남' }
+		$token = $State.Tokens[$State.At]
+		$State.At++
+		if ($token.Kind -eq 'str') { return @{ Value = $token.Text.Substring(1, $token.Text.Length - 2); Number = $false } }
+		if ($token.Kind -eq 'num') { return @{ Value = $token.Text; Number = $true } }
+		if ($token.Kind -ne 'name') { throw "조건식에서 값이 올 자리: $($token.Text)" }
+		@{ Value = [string]$State.Props[$token.Text]; Number = $false }
+	}
+
+	function Read-Term
+	{
+		param([hashtable]$State)
+		if (Test-NextWord $State '(')
+		{
+			$State.At++
+			$inner = Read-Or $State
+			if (-not (Test-NextWord $State ')')) { throw '조건식의 괄호가 닫히지 않음' }
+			$State.At++
+			return $inner
+		}
+		$left = Read-Operand $State
+		if ($State.At -ge $State.Tokens.Count -or $State.Tokens[$State.At].Kind -ne 'op') { return ($left.Value -ne '') }
+		$operator = $State.Tokens[$State.At].Text
+		$State.At++
+		$right = Read-Operand $State
+		$comparison = if ($operator.StartsWith('~')) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+		$operator = $operator.TrimStart('~')
+		if ($left.Number -or $right.Number)
+		{
+			$a = 0; $b = 0
+			if (-not ([int]::TryParse($left.Value, [ref]$a) -and [int]::TryParse($right.Value, [ref]$b))) { return ($operator -eq '<>') }
+			if ($operator -eq '=') { return ($a -eq $b) }
+			if ($operator -eq '<>') { return ($a -ne $b) }
+			throw "시험 평가기가 모르는 숫자 비교: $operator"
+		}
+		switch ($operator)
+		{
+			'=' { return [string]::Equals($left.Value, $right.Value, $comparison) }
+			'<>' { return -not [string]::Equals($left.Value, $right.Value, $comparison) }
+			'><' { return $left.Value.IndexOf($right.Value, $comparison) -ge 0 }
+			'<<' { return $left.Value.StartsWith($right.Value, $comparison) }
+			'>>' { return $left.Value.EndsWith($right.Value, $comparison) }
+			default { throw "시험 평가기가 모르는 비교: $operator" }
+		}
+	}
+
+	function Read-Not
+	{
+		param([hashtable]$State)
+		if (Test-NextWord $State 'NOT') { $State.At++; return -not (Read-Not $State) }
+		Read-Term $State
+	}
+
+	function Read-And
+	{
+		param([hashtable]$State)
+		$value = Read-Not $State
+		while (Test-NextWord $State 'AND') { $State.At++; $next = Read-Not $State; $value = $value -and $next }
+		$value
+	}
+
+	function Read-Or
+	{
+		param([hashtable]$State)
+		$value = Read-And $State
+		while (Test-NextWord $State 'OR') { $State.At++; $next = Read-And $State; $value = $value -or $next }
+		$value
+	}
+
+	function Test-MsiCondition
+	{
+		param([string]$Condition, $Props)
+		if ([string]::IsNullOrWhiteSpace($Condition)) { return $true }
+		$state = @{ Tokens = @(Get-ConditionTokens $Condition); At = 0; Props = $Props }
+		$value = Read-Or $state
+		if ($state.At -ne $state.Tokens.Count) { throw "조건식 끝에 남는 글자: $Condition" }
+		[bool]$value
+	}
+
+	# 속성 이름은 Windows Installer처럼 대소문자를 구분한다.
+	function New-Session
+	{
+		param([hashtable]$Given = @{})
+		$session = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+		# RUN_OFFSET_EXTRACTION은 패키지의 기본값이 늘 들어 있다.
+		$session['RUN_OFFSET_EXTRACTION'] = '0'
+		foreach ($key in $Given.Keys) { $session[$key] = [string]$Given[$key] }
+		, $session
+	}
+
+	function Expand-MsiText
+	{
+		param([string]$Text, $Props)
+		if ($Text -ceq '{}') { return '' }
+		[regex]::Replace($Text, '\[(?:\\(?<escaped>.)|(?<name>[A-Za-z_][A-Za-z0-9_.]*))\]', [Text.RegularExpressions.MatchEvaluator] {
+				param($m)
+				if ($m.Groups['escaped'].Success) { $m.Groups['escaped'].Value } else { [string]$Props[$m.Groups['name'].Value] }
+			})
+	}
+
+	# WiX UI 확장 5.0.2의 WixUI_InstallDir이 이미 가진 화면 이동이다(패키지 안의 ControlEvent 표에서 읽음).
+	# 우리 Publish는 Order가 이보다 커야 실제 설치에서 이긴다. 같은 Order면 기본 이동이 이긴 것으로 센다.
+	$builtInMoves = @(
+		@{ Dialog = 'WelcomeDlg'; Control = 'Next'; Value = 'LicenseAgreementDlg'; Condition = 'NOT Installed'; Order = 1 },
+		@{ Dialog = 'InstallDirDlg'; Control = 'Back'; Value = 'LicenseAgreementDlg'; Condition = ''; Order = 1 },
+		@{ Dialog = 'InstallDirDlg'; Control = 'Next'; Value = 'VerifyReadyDlg'; Condition = 'WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1"'; Order = 4 },
+		@{ Dialog = 'VerifyReadyDlg'; Control = 'Back'; Value = 'InstallDirDlg'; Condition = 'NOT Installed'; Order = 1 },
+		@{ Dialog = 'VerifyReadyDlg'; Control = 'Back'; Value = 'MaintenanceTypeDlg'; Condition = 'Installed AND NOT PATCH'; Order = 2 },
+		@{ Dialog = 'MaintenanceWelcomeDlg'; Control = 'Next'; Value = 'MaintenanceTypeDlg'; Condition = ''; Order = 1 }
+	)
+
+	# Publish 하나를 (화면, 단추)와 함께 읽는다. Control 안에 적은 형태와 UI 아래에 Dialog·Control을 적은 형태 모두 받는다.
+	function Get-Publishes
+	{
+		$index = 0
+		foreach ($node in @(Get-Nodes $screens 'Publish'))
+		{
+			$dialog = $node.GetAttribute('Dialog')
+			$control = $node.GetAttribute('Control')
+			$parent = $node.ParentNode
+			if (-not $control -and $parent.LocalName -ceq 'Control')
+			{
+				$control = $parent.GetAttribute('Id')
+				$dialog = $parent.ParentNode.GetAttribute('Id')
+			}
+			$order = 0
+			$hasOrder = [int]::TryParse($node.GetAttribute('Order'), [ref]$order)
+			@{
+				Dialog = $dialog; Control = $control; Event = $node.GetAttribute('Event'); Value = $node.GetAttribute('Value')
+				Property = $node.GetAttribute('Property'); Condition = $node.GetAttribute('Condition'); Order = $order; HasOrder = $hasOrder; Index = $index
+			}
+			$index++
+		}
+	}
+
+	function Get-ControlPublishes
+	{
+		param([string]$Dialog, [string]$Control)
+		@(Get-Publishes | Where-Object { $_.Dialog -ceq $Dialog -and $_.Control -ceq $Control })
+	}
+
+	# 단추를 한 번 누른다. Order 순서로 조건을 그때그때 평가해 속성을 바꾸고 일어난 일을 모은다.
+	# Target은 마지막으로 참이 된 NewDialog(없으면 빈 글자 = 같은 화면), Events는 나머지 이벤트다.
+	function Invoke-Press
+	{
+		param([string]$Dialog, [string]$Control, $Props)
+		$rows = @(Get-ControlPublishes $Dialog $Control | ForEach-Object { $_.Rank = $_.Order * 10000 + $_.Index; $_ })
+		$rows += @($builtInMoves | Where-Object { $_.Dialog -ceq $Dialog -and $_.Control -ceq $Control } | ForEach-Object {
+				@{ Event = 'NewDialog'; Value = $_.Value; Property = ''; Condition = $_.Condition; Rank = $_.Order * 10000 + 5000 }
+			})
+		$target = ''
+		$events = New-Object System.Collections.ArrayList
+		$notices = New-Object System.Collections.ArrayList
+		foreach ($row in @($rows | Sort-Object { $_.Rank }))
+		{
+			if (-not (Test-MsiCondition $row.Condition $Props)) { continue }
+			if ($row.Property) { $Props[$row.Property] = Expand-MsiText $row.Value $Props }
+			elseif ($row.Event -ceq 'NewDialog') { $target = $row.Value }
+			elseif ($row.Event -ceq 'SpawnDialog') { [void]$notices.Add("$($row.Value)|$([string]$Props['PxNoticeText'])") }
+			else { [void]$events.Add("$($row.Event)=$($row.Value)") }
+		}
+		@{ Target = $target; Events = @($events); Spawns = @($notices) }
+	}
+
+	function Get-Dialog
+	{
+		param([string]$Id)
+		@(Get-Nodes $screens 'Dialog' | Where-Object { $_.GetAttribute('Id') -ceq $Id }) | Select-Object -First 1
+	}
+
+	function Get-DialogControls
+	{
+		param([string]$Id)
+		$dialog = Get-Dialog $Id
+		if ($null -eq $dialog) { return @() }
+		@($dialog.SelectNodes("*[local-name()='Control']"))
+	}
+
+	function Get-ElementChildren
+	{
+		param($Node)
+		if ($null -eq $Node) { return @() }
+		@($Node.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element })
+	}
+
+	function Format-Attributes
+	{
+		param($Node)
+		if ($null -eq $Node) { return '<요소 없음>' }
+		(@($Node.Attributes | Where-Object { -not $_.Name.StartsWith('xmlns') } | ForEach-Object { "$($_.Name)=$($_.Value)" } | Sort-Object)) -join '; '
+	}
+
+	$firstInstall = @{}
+	$otherVersion = @{ WIX_UPGRADE_DETECTED = '{11111111-1111-1111-1111-111111111111}' }
+	$sameProduct = @{ Installed = '00:00:00' }
+
+	# Scenario: INS-005/S-01 WiX 프로젝트는 UI 확장 하나만 더한다
+	Invoke-Case 'INS-005 S-01' {
+		$children = @(if ($proj) { Get-ElementChildren $proj.DocumentElement })
+		Assert-SameLines @('Import', 'PropertyGroup', 'ItemGroup') @($children | ForEach-Object { $_.LocalName }) 'INS-005 S-01 Project의 자식은 Import, PropertyGroup, ItemGroup 하나씩'
+		$references = @(Get-Nodes $proj 'PackageReference')
+		Assert-True ($references.Count -eq 1 -and (Format-Attributes $references[0]) -ceq 'Include=WixToolset.UI.wixext; Version=5.0.2') 'INS-005 S-01 PackageReference는 WixToolset.UI.wixext 5.0.2 하나' "개수 $($references.Count)"
+		$itemGroup = @(Get-Nodes $proj 'ItemGroup') | Select-Object -First 1
+		Assert-SameLines @('PackageReference') @(Get-ElementChildren $itemGroup | ForEach-Object { $_.LocalName }) 'INS-005 S-01 ItemGroup에는 PackageReference만 있음'
+		Assert-True ($proj -and $proj.DocumentElement.GetAttribute('Sdk') -ceq 'WixToolset.Sdk/5.0.2') 'INS-005 S-01 Sdk는 WixToolset.Sdk/5.0.2'
+		$group = @(Get-Nodes $proj 'PropertyGroup') | Select-Object -First 1
+		Assert-SameLines @('DefineConstants', 'InstallerPlatform', 'OutputName') @(Get-ElementChildren $group | ForEach-Object { $_.LocalName } | Sort-Object) 'INS-005 S-01 PropertyGroup의 자식은 셋 그대로'
+	}
+
+	# Scenario: INS-005/S-02 정의 파일은 둘이고 이름공간과 WixUI 흐름이 정해져 있다
+	Invoke-Case 'INS-005 S-02' {
+		Assert-SameLines @('PurplexAgent.wxs', 'PurplexAgentScreens.wxs') @($definitionFiles | Sort-Object) 'INS-005 S-02 정의 파일은 둘'
+		Assert-SameLines @() @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens)) 'INS-005 S-02 이름공간은 WiX 기본과 ui뿐'
+		Assert-True ($pkg -and $pkg.DocumentElement.GetAttribute('xmlns') -ceq $wixNamespace -and $pkg.DocumentElement.GetAttribute('xmlns:ui') -ceq $wixUiNamespace) 'INS-005 S-02 패키지 파일의 루트는 두 이름공간을 선언'
+		Assert-True ($screens -and $screens.DocumentElement.GetAttribute('xmlns') -ceq $wixNamespace) 'INS-005 S-02 화면 파일의 기본 이름공간은 WiX'
+		$wixUi = @(Get-DefNodes 'WixUI')
+		Assert-True ($wixUi.Count -eq 1 -and $wixUi[0].NamespaceURI -ceq $wixUiNamespace -and (Format-Attributes $wixUi[0]) -ceq 'Id=WixUI_InstallDir; InstallDirectory=INSTALLFOLDER') 'INS-005 S-02 ui:WixUI 하나(WixUI_InstallDir, INSTALLFOLDER)' "개수 $($wixUi.Count)"
+		$uiRefs = @(Get-DefNodes 'UIRef')
+		Assert-True ($uiRefs.Count -eq 1 -and @(Get-Nodes $pkg 'UIRef').Count -eq 1 -and (Format-Attributes $uiRefs[0]) -ceq 'Id=PurplexScreenFlow') 'INS-005 S-02 패키지 파일의 UIRef 하나는 PurplexScreenFlow' "개수 $($uiRefs.Count)"
+		$flows = @(Get-Nodes $screens 'UI' | Where-Object { $_.NamespaceURI -ceq $wixNamespace })
+		Assert-True ($flows.Count -eq 1 -and $flows[0].GetAttribute('Id') -ceq 'PurplexScreenFlow' -and $flows[0].ParentNode.LocalName -ceq 'Fragment') 'INS-005 S-02 화면 파일의 Fragment 안에 UI PurplexScreenFlow 하나' "개수 $($flows.Count)"
+	}
+
+	# Scenario: INS-005/S-03 두 정의 파일은 새 허용 목록 그대로이고 무인 설치에 쓰이는 부분은 바뀌지 않는다
+	Invoke-Case 'INS-005 S-03' {
+		Assert-True ($null -ne $pkg -and $null -ne $screens) 'INS-005 S-03 두 정의 파일을 XML로 읽을 수 있음'
+		Assert-SameLines @() @($outsideAllowed) 'INS-005 S-03 허용 목록 밖의 요소·속성이 없음'
+		Assert-SameLines @() @('Binary', 'RegistryKey', 'RegistryValue', 'ScheduleReboot', 'ForceReboot', 'Environment' | Where-Object { @(Get-DefNodes $_).Count -gt 0 }) 'INS-005 S-03 금지 요소가 없음'
+		$counts = [ordered]@{
+			Property = 18; CustomAction = 5; SetProperty = 10; Dialog = 4; StandardDirectory = 3; Component = 30
+			RegistrySearch = 6; ComponentSearch = 0; CreateFolder = 0; PermissionEx = 0; WixUI = 1; UIRef = 1; Fragment = 1; UI = 1; ComboBox = 1; ListItem = 3
+		}
+		foreach ($name in $counts.Keys)
+		{
+			$found = @(Get-DefNodes $name).Count
+			Assert-True ($found -eq $counts[$name]) "INS-005 S-03 $name $($counts[$name])개" "실제 $found"
+		}
+		Assert-True (@(Get-DefNodes 'Component' | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'INS-005 S-03 Component에는 속성이 없음'
+		$setup = @(Get-ById 'CustomAction' 'Id' 'RunAgentSetup') | Select-Object -First 1
+		Assert-True ((Get-Attr $setup 'ExeCommand') -ceq $expectedCommand) 'INS-005 S-03 RunAgentSetup의 ExeCommand는 그대로'
+		foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $setup $attribute) -ceq $actionValues[$attribute]) "INS-005 S-03 RunAgentSetup/@$attribute 는 그대로" "실제 '$(Get-Attr $setup $attribute)'" }
+		$setupStep = @(Get-ById 'Custom' 'Action' 'RunAgentSetup') | Select-Object -First 1
+		Assert-True ((Format-Attributes $setupStep) -ceq 'Action=RunAgentSetup; After=InstallServices; Condition=NOT REMOVE~="ALL"') 'INS-005 S-03 RunAgentSetup의 순서와 조건은 그대로' (Format-Attributes $setupStep)
+		foreach ($name in $removalActions)
+		{
+			$node = @(Get-ById 'CustomAction' 'Id' $name) | Select-Object -First 1
+			Assert-True ((Get-Attr $node 'ExeCommand') -ceq $removalExpected[$name].ExeCommand -and (Get-Attr $node 'Execute') -ceq $removalExpected[$name].Execute -and (Get-Attr $node 'Return') -ceq 'ignore' -and (Get-Attr $node 'Impersonate') -ceq 'no' -and (Get-Attr $node 'FileRef') -ceq 'AgentExe') "INS-005 S-03 $name 의 값은 그대로" (Format-Attributes $node)
+			$step = @(Get-ById 'Custom' 'Action' $name) | Select-Object -First 1
+			Assert-True ((Get-Attr $step 'Before') -ceq $removalBefore[$name] -and (Get-Attr $step 'Condition') -ceq $removalCondition) "INS-005 S-03 $name 의 순서와 조건은 그대로" (Format-Attributes $step)
+		}
+		$profileProperty = @(Get-ById 'Property' 'Id' 'AGENT_PROFILE') | Select-Object -First 1
+		Assert-True ((Format-Attributes $profileProperty) -ceq 'Id=AGENT_PROFILE; Secure=yes') 'INS-005 S-03 AGENT_PROFILE에는 Value가 없음' (Format-Attributes $profileProperty)
+		$offsets = @(Get-ById 'Property' 'Id' 'RUN_OFFSET_EXTRACTION') | Select-Object -First 1
+		Assert-True ((Get-Attr $offsets 'Value') -ceq '0') 'INS-005 S-03 RUN_OFFSET_EXTRACTION은 Value=0'
+		Assert-SameLines @('PORTAL_TOKEN=yes') @(Get-DefNodes 'Property' | Where-Object { $_.HasAttribute('Hidden') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Hidden'))" }) 'INS-005 S-03 Hidden은 PORTAL_TOKEN 하나뿐'
+	}
+
+	# Scenario: INS-005/S-04 지난번 값은 별도 속성으로만 읽는다
+	$searchRows = [ordered]@{
+		PX_LAST_PORTAL_URL = 'SERVER_PORTAL_URL'; PX_LAST_PROFILE = 'AGENT_PROFILE'; PX_LAST_AGENT_ID = 'AGENT_ID'
+		PX_LAST_PORTAL_TLS = 'USE_TLS'; PX_LAST_GRPC_TLS = 'GRPC_TLS'; PX_LAST_CERT_DIR = 'TLS_CERT_DIR'
+	}
+	foreach ($propertyName in @($searchRows.Keys))
+	{
+		Invoke-Case "INS-005 S-04 [$propertyName]" {
+			$nodes = @(Get-Nodes $pkg 'Property' | Where-Object { $_.GetAttribute('Id') -ceq $propertyName })
+			$node = $nodes | Select-Object -First 1
+			Assert-True ($nodes.Count -eq 1 -and (Format-Attributes $node) -ceq "Id=$propertyName") "INS-005 S-04 [$propertyName] Property는 하나이고 Value·Secure가 없음" (Format-Attributes $node)
+			$children = @(Get-ElementChildren $node)
+			$child = $children | Select-Object -First 1
+			$expected = "Bitness=always64; Key=Software\PurpleXAgent\Settings; Name=$($searchRows[$propertyName]); Root=HKLM; Type=raw"
+			Assert-True ($children.Count -eq 1 -and $child.LocalName -ceq 'RegistrySearch' -and (Format-Attributes $child) -ceq $expected) "INS-005 S-04 [$propertyName] RegistrySearch 하나" (Format-Attributes $child)
+		}
+	}
+
+	# Scenario: INS-005/S-05 미리 채우기 동작 9개는 화면 순서에만 정해진 차례로 있다
+	$fillRows = @(
+		'PxFillPortalUrl|SERVER_PORTAL_URL|[PX_LAST_PORTAL_URL]', 'PxFillProfile|AGENT_PROFILE|[PX_LAST_PROFILE]', 'PxDefaultProfile|AGENT_PROFILE|Production',
+		'PxFillAgentId|AGENT_ID|[PX_LAST_AGENT_ID]', 'PxDefaultAgentId|AGENT_ID|auto', 'PxFillCertDir|TLS_CERT_DIR|[PX_LAST_CERT_DIR]',
+		'PxShowPortalTls|PxScreenPortalTls|1', 'PxShowGrpcTls|PxScreenGrpcTls|1', 'PxShowOffsets|PxScreenOffsets|1'
+	)
+	Invoke-Case 'INS-005 S-05' {
+		$fills = @(Get-Nodes $screens 'SetProperty')
+		Assert-SameLines $fillRows @($fills | ForEach-Object { "$($_.GetAttribute('Action'))|$($_.GetAttribute('Id'))|$($_.GetAttribute('Value'))" }) 'INS-005 S-05 Action, Id, Value가 BR-13 표의 순서'
+		$expectedAfter = @('AppSearch') + @($fillRows | Select-Object -First 8 | ForEach-Object { ($_ -split '\|')[0] })
+		Assert-SameLines $expectedAfter @($fills | ForEach-Object { $_.GetAttribute('After') }) 'INS-005 S-05 첫째는 AppSearch 뒤, 나머지는 바로 앞 Action 뒤'
+		Assert-True ($fills.Count -eq 9 -and @($fills | Where-Object { $_.GetAttribute('Sequence') -cne 'ui' }).Count -eq 0) 'INS-005 S-05 모두 Sequence=ui'
+		$needs = @{ PxFillPortalUrl = 'PX_LAST_PORTAL_URL'; PxFillProfile = 'PX_LAST_PROFILE'; PxFillAgentId = 'PX_LAST_AGENT_ID'; PxFillCertDir = 'PX_LAST_CERT_DIR' }
+		foreach ($actionName in $needs.Keys)
+		{
+			$node = @($fills | Where-Object { $_.GetAttribute('Action') -ceq $actionName }) | Select-Object -First 1
+			$condition = Get-Attr $node 'Condition'
+			$target = if ($node) { $node.GetAttribute('Id') } else { '<없음>' }
+			Assert-True ($condition -cmatch "\bNOT\s+$target\b" -and $condition -cmatch "\b$($needs[$actionName])\b") "INS-005 S-05 $actionName 조건에 NOT $target 과 $($needs[$actionName])" "실제 '$condition'"
+		}
+		Assert-True ($fills.Count -eq 9 -and @($fills | Where-Object { $_.GetAttribute('Id') -cin 'PORTAL_TOKEN', 'PROTECTION_MODE', 'RUN_OFFSET_EXTRACTION' }).Count -eq 0) 'INS-005 S-05 토큰·보호 모드·함수 위치 확인에는 값을 넣지 않음'
+	}
+
+	# Scenario: INS-005/S-05 미리 채우기 동작 9개는 화면 순서에만 정해진 차례로 있다
+	# 조건이 BR-13의 말과 같은지 본다. 문서 순서대로 조건을 평가해 속성을 넣은 뒤 결과를 비교한다.
+	$priorityRows = @(
+		@{ Given = @{}; Expect = @{ AGENT_PROFILE = 'Production'; AGENT_ID = 'auto'; PxScreenPortalTls = '1'; PxScreenGrpcTls = ''; PxScreenOffsets = ''; SERVER_PORTAL_URL = ''; TLS_CERT_DIR = '' } },
+		@{ Given = @{ PX_LAST_PROFILE = 'Dev'; PX_LAST_PORTAL_URL = 'https://p1.example' }; Expect = @{ AGENT_PROFILE = 'Dev'; SERVER_PORTAL_URL = 'https://p1.example' } },
+		@{ Given = @{ PX_LAST_PROFILE = 'Dev'; AGENT_PROFILE = 'Local' }; Expect = @{ AGENT_PROFILE = 'Local' } },
+		@{ Given = @{ PX_LAST_PORTAL_URL = 'https://old.example'; SERVER_PORTAL_URL = 'https://cli.example' }; Expect = @{ SERVER_PORTAL_URL = 'https://cli.example' } },
+		@{ Given = @{ PX_LAST_AGENT_ID = 'dc7' }; Expect = @{ AGENT_ID = 'dc7' } },
+		@{ Given = @{ PX_LAST_AGENT_ID = 'dc7'; AGENT_ID = 'dc8' }; Expect = @{ AGENT_ID = 'dc8' } },
+		@{ Given = @{ PX_LAST_CERT_DIR = 'D:\certs' }; Expect = @{ TLS_CERT_DIR = 'D:\certs' } },
+		@{ Given = @{ PX_LAST_CERT_DIR = 'D:\certs'; TLS_CERT_DIR = 'E:\pki' }; Expect = @{ TLS_CERT_DIR = 'E:\pki' } },
+		@{ Given = @{ PX_LAST_PORTAL_TLS = '0' }; Expect = @{ PxScreenPortalTls = '' } },
+		@{ Given = @{ PX_LAST_PORTAL_TLS = '1' }; Expect = @{ PxScreenPortalTls = '1' } },
+		@{ Given = @{ PX_LAST_PORTAL_TLS = '0'; USE_TLS = 'TRUE' }; Expect = @{ PxScreenPortalTls = '1' } },
+		@{ Given = @{ PX_LAST_PORTAL_TLS = '0'; USE_TLS = '1' }; Expect = @{ PxScreenPortalTls = '1' } },
+		@{ Given = @{ PX_LAST_PORTAL_TLS = '1'; USE_TLS = '0' }; Expect = @{ PxScreenPortalTls = '' } },
+		@{ Given = @{ USE_TLS = 'yes' }; Expect = @{ PxScreenPortalTls = '' } },
+		@{ Given = @{ PX_LAST_GRPC_TLS = '1' }; Expect = @{ PxScreenGrpcTls = '1' } },
+		@{ Given = @{ PX_LAST_GRPC_TLS = '0' }; Expect = @{ PxScreenGrpcTls = '' } },
+		@{ Given = @{ PX_LAST_GRPC_TLS = '1'; GRPC_TLS = '0' }; Expect = @{ PxScreenGrpcTls = '' } },
+		@{ Given = @{ GRPC_TLS = 'True' }; Expect = @{ PxScreenGrpcTls = '1' } },
+		@{ Given = @{ GRPC_TLS = '1' }; Expect = @{ PxScreenGrpcTls = '1' } },
+		@{ Given = @{ RUN_OFFSET_EXTRACTION = '1' }; Expect = @{ PxScreenOffsets = '1' } }
+	)
+	foreach ($row in $priorityRows)
+	{
+		$label = (@($row.Given.Keys | Sort-Object | ForEach-Object { "$_=$($row.Given[$_])" })) -join ', '
+		Invoke-Case "INS-005 S-05 [$label]" {
+			$session = New-Session $row.Given
+			$fills = @(Get-Nodes $screens 'SetProperty')
+			Assert-True ($fills.Count -eq 9) "INS-005 S-05 [$label] 미리 채우기 동작 9개" "개수 $($fills.Count)"
+			if ($fills.Count -eq 0) { return }
+			foreach ($fill in $fills)
+			{
+				if (Test-MsiCondition $fill.GetAttribute('Condition') $session) { $session[$fill.GetAttribute('Id')] = Expand-MsiText $fill.GetAttribute('Value') $session }
+			}
+			foreach ($name in $row.Expect.Keys)
+			{
+				Assert-True ([string]$session[$name] -ceq $row.Expect[$name]) "INS-005 S-05 [$label] $name" "기대 '$($row.Expect[$name])' 실제 '$($session[$name])'"
+			}
+		}
+	}
+
+	# Scenario: INS-005/S-06 입력 화면의 컨트롤은 정해진 속성과 글자를 갖는다
+	$screenRows = @(
+		@{
+			Dialog = 'PurplexConnectionDlg'; Window = '[ProductName] Setup - Portal Connection'; Title = 'Portal Connection'
+			Controls = @('Edit|SERVER_PORTAL_URL', 'Edit|PORTAL_TOKEN|Password=yes', 'ComboBox|AGENT_PROFILE|ComboList=yes', 'Edit|AGENT_ID')
+			Texts = @(
+				'Portal Connection', 'Enter how the agent connects to the management portal.',
+				'Management portal URL:', 'Leave blank to use the agent default. The agent gets the Collector list from the portal at startup.',
+				'Portal token:', 'Leave blank to keep the current token.',
+				'Agent profile:', 'Choose Local, Dev, or Production.',
+				'Agent ID:', 'auto = computer name',
+				'&Back', '&Next', 'Cancel')
+		},
+		@{
+			Dialog = 'PurplexTransportDlg'; Window = '[ProductName] Setup - TLS and Advanced Options'; Title = 'TLS and Advanced Options'
+			Controls = @('CheckBox|PxScreenPortalTls|CheckBoxValue=1', 'CheckBox|PxScreenGrpcTls|CheckBoxValue=1', 'Edit|TLS_CERT_DIR', 'CheckBox|PxScreenOffsets|CheckBoxValue=1')
+			Texts = @(
+				'TLS and Advanced Options', 'Choose transport security and domain controller options.',
+				'Validate the portal TLS certificate', 'Use TLS (mTLS) for Collector gRPC',
+				'TLS certificate folder:', 'Leave blank to keep the saved folder, or C:\ProgramData\PurpleXAgent\certs if none is saved. Expected files: client.crt, client.key, collector-ca.crt.',
+				'Check ntdsai.dll function locations during setup (up to 120 seconds)',
+				'Command-line installation still works. These values are passed to purplex-agent.exe setup.',
+				'&Back', '&Next', 'Cancel')
+		}
+	)
+	foreach ($row in $screenRows)
+	{
+		Invoke-Case "INS-005 S-06 [$($row.Dialog)]" {
+			$tag = "INS-005 S-06 [$($row.Dialog)]"
+			$dialog = Get-Dialog $row.Dialog
+			$controls = @(Get-DialogControls $row.Dialog)
+			$bound = @($controls | Where-Object { $_.HasAttribute('Property') } | Sort-Object { [int]$_.GetAttribute('Y') })
+			$described = @($bound | ForEach-Object {
+					$control = $_
+					$parts = @($control.GetAttribute('Type'), $control.GetAttribute('Property'))
+					foreach ($extra in 'Password', 'ComboList', 'CheckBoxValue') { if ($control.HasAttribute($extra)) { $parts += "$extra=$($control.GetAttribute($extra))" } }
+					$parts -join '|'
+				})
+			Assert-SameLines $row.Controls $described "$tag 위에서부터의 입력 컨트롤"
+			Assert-True ((Get-Attr $dialog 'Title') -ceq $row.Window) "$tag 창 제목" "실제 '$(Get-Attr $dialog 'Title')'"
+			$shownControls = @($controls | Where-Object { $_.HasAttribute('Text') -and $_.GetAttribute('Type') -cnotin 'Bitmap', 'Icon', 'Line' })
+			$texts = @($shownControls | ForEach-Object { $_.GetAttribute('Text') -replace '^\{\\[^}]*\}', '' })
+			Assert-SameLines @($row.Texts | Sort-Object) @($texts | Sort-Object) "$tag 화면 글자는 BR-19 표 그대로"
+			Assert-True (@($shownControls | Where-Object { $_.GetAttribute('Text') -ceq "{\WixUI_Font_Title}$($row.Title)" }).Count -eq 1) "$tag 제목은 WixUI 제목 글꼴"
+			$allText = (@($row.Window) + @(if ($dialog) { $dialog.GetAttribute('Title') }) + @($controls | ForEach-Object { $_.GetAttribute('Text') })) -join ''
+			Assert-True ($controls.Count -gt 0 -and @($allText.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }).Count -eq 0) "$tag 0x7F보다 큰 글자가 없음"
+			Assert-True ($controls.Count -gt 0 -and @($controls | Where-Object { $_.GetAttribute('Property') -cin 'PROTECTION_MODE', 'KEEP_DATA' }).Count -eq 0) "$tag PROTECTION_MODE·KEEP_DATA 컨트롤이 없음"
+			if ($row.Dialog -ceq 'PurplexConnectionDlg')
+			{
+				$combo = @(Get-Nodes $screens 'ComboBox' | Where-Object { $_.GetAttribute('Property') -ceq 'AGENT_PROFILE' }) | Select-Object -First 1
+				$items = @(Get-ElementChildren $combo)
+				Assert-SameLines @('Local', 'Dev', 'Production') @($items | ForEach-Object { $_.GetAttribute('Value') }) "$tag 프로필 항목과 순서"
+				Assert-True ($items.Count -eq 3 -and @($items | Where-Object { $_.HasAttribute('Text') -and $_.GetAttribute('Text') -cne $_.GetAttribute('Value') }).Count -eq 0) "$tag 항목에 보이는 글자는 값과 같음"
+			}
+		}
+	}
+
+	# Scenario: INS-005/S-07 TLS·고급 화면의 Next는 체크 값 셋을 늘 1 또는 0으로 넘긴 뒤 화면을 옮긴다
+	$checkPairs = [ordered]@{ USE_TLS = 'PxScreenPortalTls'; GRPC_TLS = 'PxScreenGrpcTls'; RUN_OFFSET_EXTRACTION = 'PxScreenOffsets' }
+	Invoke-Case 'INS-005 S-07' {
+		$publishes = @(Get-ControlPublishes 'PurplexTransportDlg' 'Next')
+		Assert-True ($publishes.Count -gt 0 -and @($publishes | Where-Object { -not $_.HasOrder }).Count -eq 0) 'INS-005 S-07 Next의 모든 Publish에 Order가 있음' "개수 $($publishes.Count)"
+		$setters = @()
+		foreach ($name in $checkPairs.Keys)
+		{
+			$helper = $checkPairs[$name]
+			$own = @($publishes | Where-Object { $_.Property -ceq $name })
+			$setters += $own
+			Assert-SameLines @("0|NOT $helper", "1|$helper") @($own | ForEach-Object { "$($_.Value)|$($_.Condition)" } | Sort-Object) "INS-005 S-07 $name 의 Publish 둘"
+		}
+		$moves = @($publishes | Where-Object { $_.Event -cin 'NewDialog', 'ReinstallMode', 'Reinstall', 'EndDialog' })
+		$lastSetter = (@($setters | ForEach-Object { $_.Order }) | Measure-Object -Maximum).Maximum
+		$firstMove = (@($moves | ForEach-Object { $_.Order }) | Measure-Object -Minimum).Minimum
+		Assert-True ($setters.Count -eq 6 -and $moves.Count -ge 4 -and $lastSetter -lt $firstMove) 'INS-005 S-07 여섯 Publish가 화면 이동보다 먼저' "마지막 값 Order $lastSetter, 첫 이동 Order $firstMove"
+	}
+
+	# Scenario: INS-005/S-07 TLS·고급 화면의 Next는 체크 값 셋을 늘 1 또는 0으로 넘긴 뒤 화면을 옮긴다
+	$transportRows = @(
+		@{ Label = '처음 설치'; State = $firstInstall; Target = 'VerifyReadyDlg'; Events = @() },
+		@{ Label = '다른 판'; State = $otherVersion; Target = 'VerifyReadyDlg'; Events = @() },
+		@{ Label = '같은 MSI'; State = $sameProduct; Target = ''; Events = @('ReinstallMode=ecmus', 'Reinstall=ALL', 'EndDialog=Return') }
+	)
+	foreach ($row in $transportRows)
+	{
+		foreach ($checked in $true, $false)
+		{
+			Invoke-Case "INS-005 S-07 [$($row.Label), 체크 $checked]" {
+				$tag = "INS-005 S-07 [$($row.Label), 체크 $checked]"
+				$session = New-Session $row.State
+				# 명령줄이나 지난번 값이 반대로 들어 있어도 체크 상자가 이긴다.
+				foreach ($name in $checkPairs.Keys) { $session[$name] = if ($checked) { '0' } else { 'TRUE' } }
+				if ($checked) { foreach ($helper in $checkPairs.Values) { $session[$helper] = '1' } }
+				$press = Invoke-Press 'PurplexTransportDlg' 'Next' $session
+				$expected = if ($checked) { '1' } else { '0' }
+				foreach ($name in $checkPairs.Keys) { Assert-True ([string]$session[$name] -ceq $expected) "$tag $name=$expected" "실제 '$($session[$name])'" }
+				Assert-True ($press.Target -ceq $row.Target) "$tag 다음 화면 '$($row.Target)'" "실제 '$($press.Target)'"
+				Assert-SameLines $row.Events $press.Events "$tag 이벤트와 순서"
+				Assert-True ($press.Spawns.Count -eq 0) "$tag 알림이 없음" ($press.Spawns -join ' / ')
+			}
+		}
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	$urlNotice = 'The management portal URL must start with http:// or https://.'
+	$urlQuoteNotice = 'The management portal URL must not contain a double quotation mark (") or end with a backslash (\).'
+	$tokenNotice = 'The portal token must not contain a double quotation mark (") or end with a backslash (\).'
+	$idNotice = 'The agent ID must not contain a double quotation mark (") or end with a backslash (\).'
+	$folderNotice = 'The TLS certificate folder must not contain a double quotation mark (") or end with a backslash (\).'
+	$moveRows = @(
+		@{ From = 'WelcomeDlg'; Control = 'Next'; State = $firstInstall; Target = 'PurplexConnectionDlg' },
+		@{ From = 'WelcomeDlg'; Control = 'Next'; State = $otherVersion; Target = 'PurplexExistingDlg' },
+		@{ From = 'MaintenanceWelcomeDlg'; Control = 'Next'; State = $sameProduct; Target = 'PurplexExistingDlg' },
+		@{ From = 'PurplexConnectionDlg'; Control = 'Back'; State = $firstInstall; Target = 'WelcomeDlg' },
+		@{ From = 'PurplexConnectionDlg'; Control = 'Back'; State = $otherVersion; Target = 'PurplexExistingDlg' },
+		@{ From = 'PurplexConnectionDlg'; Control = 'Back'; State = $sameProduct; Target = 'PurplexExistingDlg' },
+		@{ From = 'PurplexTransportDlg'; Control = 'Back'; State = $firstInstall; Target = 'PurplexConnectionDlg' },
+		@{ From = 'PurplexTransportDlg'; Control = 'Back'; State = $sameProduct; Target = 'PurplexConnectionDlg' },
+		@{ From = 'VerifyReadyDlg'; Control = 'Back'; State = $firstInstall; Target = 'PurplexTransportDlg' },
+		@{ From = 'VerifyReadyDlg'; Control = 'Back'; State = $otherVersion; Target = 'PurplexTransportDlg' },
+		@{ From = 'PurplexExistingDlg'; Control = 'Reinstall'; State = $sameProduct; Target = 'PurplexConnectionDlg' },
+		@{ From = 'PurplexExistingDlg'; Control = 'Reinstall'; State = $otherVersion; Target = 'PurplexConnectionDlg' }
+	)
+	foreach ($row in $moveRows)
+	{
+		$label = "$($row.From).$($row.Control) {$((@($row.State.Keys | ForEach-Object { "$_=$($row.State[$_])" })) -join ', ')}"
+		Invoke-Case "INS-005 S-08 [$label]" {
+			Assert-True (@(Get-ControlPublishes $row.From $row.Control).Count -gt 0 -or $row.Target -ceq '') "INS-005 S-08 [$label] 우리 Publish가 있음"
+			$press = Invoke-Press $row.From $row.Control (New-Session $row.State)
+			Assert-True ($null -ne $screens -and $press.Target -ceq $row.Target) "INS-005 S-08 [$label] 가는 화면 '$($row.Target)'" "실제 '$($press.Target)'"
+		}
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	Invoke-Case 'INS-005 S-08 [라이선스 화면과 Order]' {
+		$publishes = @(Get-Publishes)
+		Assert-True ($publishes.Count -gt 0 -and @($publishes | Where-Object { $_.Value -ceq 'LicenseAgreementDlg' }).Count -eq 0) 'INS-005 S-08 LicenseAgreementDlg로 가는 Publish가 없음'
+		$unordered = @($publishes | Where-Object { -not $_.HasOrder } | ForEach-Object { "$($_.Dialog).$($_.Control)" })
+		Assert-True ($publishes.Count -gt 0 -and $unordered.Count -eq 0) 'INS-005 S-08 모든 Publish에 Order가 있음' ($unordered -join ', ')
+		foreach ($dialogId in 'PurplexConnectionDlg', 'PurplexTransportDlg', 'PurplexExistingDlg')
+		{
+			$cancel = @(Get-DialogControls $dialogId | Where-Object { $_.GetAttribute('Cancel') -ceq 'yes' }) | Select-Object -First 1
+			$press = Invoke-Press $dialogId 'Cancel' (New-Session)
+			Assert-True ((Get-Attr $cancel 'Id') -ceq 'Cancel' -and $press.Target -ceq '' -and ($press.Spawns.Count -eq 1) -and $press.Spawns[0].StartsWith('CancelDlg|')) "INS-005 S-08 $dialogId 의 Cancel은 CancelDlg를 띄움" ($press.Spawns -join ' / ')
+		}
+		$noticeControls = @(Get-DialogControls 'PurplexInputNoticeDlg')
+		Assert-True ((Get-Attr (Get-Dialog 'PurplexInputNoticeDlg') 'Title') -ceq '[ProductName] Setup') 'INS-005 S-08 입력 알림 창 제목'
+		Assert-True (@($noticeControls | Where-Object { $_.GetAttribute('Text') -ceq '[PxNoticeText]' }).Count -eq 1) 'INS-005 S-08 입력 알림 창은 PxNoticeText를 보여 줌'
+		Assert-True (@($noticeControls | Where-Object { $_.GetAttribute('Id') -ceq 'OK' -and $_.GetAttribute('Text') -ceq 'OK' }).Count -eq 1) 'INS-005 S-08 입력 알림 창의 OK 단추'
+		Assert-SameLines @('EndDialog=Return') (Invoke-Press 'PurplexInputNoticeDlg' 'OK' (New-Session)).Events 'INS-005 S-08 OK는 알림 창만 닫음'
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	$inputRows = @(
+		@{ Url = ''; Token = ''; Id = 'auto'; Notice = '' },
+		@{ Url = 'http://portal.example'; Token = 'abc'; Id = 'dc01'; Notice = '' },
+		@{ Url = 'HTTPS://portal.example'; Token = 'a\b'; Id = 'a\b'; Notice = '' },
+		@{ Url = 'portal.example'; Token = ''; Id = 'auto'; Notice = $urlNotice },
+		@{ Url = 'ftp://portal.example'; Token = ''; Id = 'auto'; Notice = $urlNotice },
+		@{ Url = ''; Token = 'ab"c'; Id = 'auto'; Notice = $tokenNotice },
+		@{ Url = ''; Token = 'abc\'; Id = 'auto'; Notice = $tokenNotice },
+		@{ Url = ''; Token = ''; Id = 'd"c'; Notice = $idNotice },
+		@{ Url = ''; Token = ''; Id = 'dc01\'; Notice = $idNotice },
+		@{ Url = 'portal.example'; Token = 'ab"c'; Id = 'dc01\'; Notice = $urlNotice },
+		@{ Url = 'https://portal.example'; Token = 'abc\'; Id = 'dc01\'; Notice = $tokenNotice },
+		@{ Url = 'https://portal.example/'; Token = ''; Id = 'auto'; Notice = '' },
+		@{ Url = 'https://a"b'; Token = ''; Id = 'auto'; Notice = $urlQuoteNotice },
+		@{ Url = 'https://portal.example\'; Token = ''; Id = 'auto'; Notice = $urlQuoteNotice },
+		@{ Url = 'https://a"b'; Token = 'ab"c'; Id = 'dc01\'; Notice = $urlQuoteNotice },
+		@{ Url = 'portal"example\'; Token = ''; Id = 'auto'; Notice = $urlNotice }
+	)
+	foreach ($row in $inputRows)
+	{
+		$label = "url=$($row.Url) token=$($row.Token) id=$($row.Id)"
+		Invoke-Case "INS-005 S-08 [$label]" {
+			$tag = "INS-005 S-08 [$label]"
+			$press = Invoke-Press 'PurplexConnectionDlg' 'Next' (New-Session @{ SERVER_PORTAL_URL = $row.Url; PORTAL_TOKEN = $row.Token; AGENT_ID = $row.Id })
+			$spawns = @(if ($row.Notice) { "PurplexInputNoticeDlg|$($row.Notice)" })
+			$target = if ($row.Notice) { '' } else { 'PurplexTransportDlg' }
+			Assert-SameLines $spawns $press.Spawns "$tag 알림"
+			Assert-True ($null -ne $screens -and $press.Target -ceq $target) "$tag 가는 화면 '$target'" "실제 '$($press.Target)'"
+		}
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	# 알림을 본 뒤 값을 고치고 다시 누르면 지나가야 한다. 앞에서 넣은 알림 문구가 남아 막으면 안 된다.
+	Invoke-Case 'INS-005 S-08 [고친 뒤 다시 Next]' {
+		$session = New-Session @{ SERVER_PORTAL_URL = 'portal.example'; AGENT_ID = 'auto' }
+		$null = Invoke-Press 'PurplexConnectionDlg' 'Next' $session
+		$session['SERVER_PORTAL_URL'] = 'https://portal.example'
+		$press = Invoke-Press 'PurplexConnectionDlg' 'Next' $session
+		Assert-True ($press.Target -ceq 'PurplexTransportDlg' -and $press.Spawns.Count -eq 0) 'INS-005 S-08 고친 뒤에는 알림 없이 다음 화면' "화면 '$($press.Target)', 알림 $($press.Spawns -join ' / ')"
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	foreach ($row in @(@{ Dir = 'D:\certs'; Blocked = $false }, @{ Dir = ''; Blocked = $false }, @{ Dir = 'D:\certs\'; Blocked = $true }, @{ Dir = 'D:\ce"rts'; Blocked = $true }))
+	{
+		foreach ($state in $firstInstall, $sameProduct)
+		{
+			$mode = if ($state.ContainsKey('Installed')) { '같은 MSI' } else { '처음 설치' }
+			Invoke-Case "INS-005 S-08 [인증서 폴더 $($row.Dir), $mode]" {
+				$tag = "INS-005 S-08 [인증서 폴더 '$($row.Dir)', $mode]"
+				$session = New-Session $state
+				$session['TLS_CERT_DIR'] = $row.Dir
+				$press = Invoke-Press 'PurplexTransportDlg' 'Next' $session
+				$moved = $press.Target -ne '' -or $press.Events.Count -gt 0
+				$spawns = @(if ($row.Blocked) { "PurplexInputNoticeDlg|$folderNotice" })
+				Assert-SameLines $spawns $press.Spawns "$tag 알림"
+				Assert-True ($null -ne $screens -and $moved -eq (-not $row.Blocked)) "$tag 다음으로 가는지" "화면 '$($press.Target)', 이벤트 $($press.Events -join ', ')"
+			}
+		}
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	Invoke-Case 'INS-005 S-08 [PurplexExistingDlg.Uninstall]' {
+		$same = Invoke-Press 'PurplexExistingDlg' 'Uninstall' (New-Session $sameProduct)
+		Assert-SameLines @('Remove=ALL', 'EndDialog=Return') $same.Events 'INS-005 S-08 같은 MSI의 Uninstall'
+		Assert-True ($same.Target -ceq '' -and $same.Spawns.Count -eq 0) 'INS-005 S-08 같은 MSI의 Uninstall은 다른 화면을 열지 않음'
+		$other = Invoke-Press 'PurplexExistingDlg' 'Uninstall' (New-Session $otherVersion)
+		Assert-SameLines @('DoAction=PxStartOldRemoval', 'EndDialog=Exit') $other.Events 'INS-005 S-08 다른 판의 Uninstall'
+		Assert-True ($other.Target -ceq '' -and $other.Spawns.Count -eq 0) 'INS-005 S-08 다른 판의 Uninstall은 다른 화면을 열지 않음'
+		$button = @(Get-DialogControls 'PurplexExistingDlg' | Where-Object { $_.GetAttribute('Id') -ceq 'Uninstall' }) | Select-Object -First 1
+		$disable = Get-Attr $button 'DisableCondition'
+		Assert-True ($disable.Contains('WIX_UPGRADE_DETECTED') -and $disable.Contains('";"')) 'INS-005 S-08 DisableCondition에 WIX_UPGRADE_DETECTED와 ";"' "실제 '$disable'"
+		if ($button -and $button.HasAttribute('DisableCondition'))
+		{
+			$two = @{ WIX_UPGRADE_DETECTED = "$($otherVersion.WIX_UPGRADE_DETECTED);{22222222-2222-2222-2222-222222222222}" }
+			Assert-True (Test-MsiCondition $disable (New-Session $two)) 'INS-005 S-08 제품 코드가 둘이면 눌리지 않음'
+			Assert-True (-not (Test-MsiCondition $disable (New-Session $otherVersion))) 'INS-005 S-08 제품 코드가 하나면 눌림'
+			Assert-True (-not (Test-MsiCondition $disable (New-Session $sameProduct))) 'INS-005 S-08 같은 MSI에서는 눌림'
+		}
+	}
+
+	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
+	# 기존 설치 화면의 글자(BR-19)와, 상황에 따라 바뀌는 Uninstall 설명(BR-6). 숨김은 HideCondition으로만 할 수 있다.
+	$sameDescription = 'Stops the service and removes the agent. Data is removed unless KEEP_DATA=1 is given on the command line.'
+	$otherDescription = 'Opens the removal of the installed version in a new window and closes this setup.'
+	foreach ($row in @(@{ Label = '같은 MSI'; State = $sameProduct; Shown = $sameDescription; Hidden = $otherDescription }, @{ Label = '다른 판'; State = $otherVersion; Shown = $otherDescription; Hidden = $sameDescription }))
+	{
+		Invoke-Case "INS-005 S-08 [기존 설치 화면 글자, $($row.Label)]" {
+			$tag = "INS-005 S-08 [기존 설치 화면, $($row.Label)]"
+			Assert-True ((Get-Attr (Get-Dialog 'PurplexExistingDlg') 'Title') -ceq '[ProductName] Setup - Existing Installation') "$tag 창 제목"
+			$session = New-Session $row.State
+			$visible = @(Get-DialogControls 'PurplexExistingDlg' | Where-Object { -not $_.HasAttribute('HideCondition') -or -not (Test-MsiCondition $_.GetAttribute('HideCondition') $session) } | ForEach-Object { $_.GetAttribute('Text') -replace '^\{\\[^}]*\}', '' })
+			$required = @('[ProductName] is already installed', 'Reinstall the agent with new settings, or remove it completely.', '&Reinstall',
+				'Reinstalls all agent files. You can review and change the settings and the portal token.', '&Uninstall', $row.Shown,
+				'Windows is never restarted automatically. Files in use by LSASS are replaced at the next restart.', 'Cancel')
+			Assert-SameLines @() @($required | Where-Object { $visible -cnotcontains $_ }) "$tag 보여야 하는 글자가 모두 있음"
+			Assert-True ($visible.Count -gt 0 -and $visible -cnotcontains $row.Hidden) "$tag 다른 상황의 설명은 숨김"
+			$all = (@(Get-DialogControls 'PurplexExistingDlg' | ForEach-Object { $_.GetAttribute('Text') })) -join ''
+			Assert-True ($all.Length -gt 0 -and @($all.ToCharArray() | Where-Object { [int]$_ -gt 0x7F }).Count -eq 0) "$tag 0x7F보다 큰 글자가 없음"
+		}
+	}
+
+	# Scenario: INS-005/S-09 옛 제품 제거 실행은 정해진 값이고 설치 폴더 권한 요소는 없다
+	Invoke-Case 'INS-005 S-09' {
+		$actions = @(Get-DefNodes 'CustomAction' | Where-Object { $_.GetAttribute('Id') -ceq 'PxStartOldRemoval' })
+		$action = $actions | Select-Object -First 1
+		$expected = 'Directory=System64Folder; ExeCommand=msiexec.exe /x [WIX_UPGRADE_DETECTED]; Execute=immediate; Id=PxStartOldRemoval; Return=asyncNoWait'
+		Assert-True ($actions.Count -eq 1 -and (Format-Attributes $action) -ceq $expected) 'INS-005 S-09 PxStartOldRemoval의 속성은 이것뿐' (Format-Attributes $action)
+		Assert-True ($actions.Count -eq 1 -and @(Get-DefNodes 'Custom' | Where-Object { $_.GetAttribute('Action') -ceq 'PxStartOldRemoval' }).Count -eq 0) 'INS-005 S-09 어느 순서에도 PxStartOldRemoval을 부르는 Custom이 없음'
+		$system = @(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'System64Folder' })
+		Assert-True ($system.Count -eq 1 -and @(Get-ElementChildren $system[0]).Count -eq 0) 'INS-005 S-09 자식 없는 System64Folder 하나'
+		Assert-SameLines @() @('CreateFolder', 'PermissionEx', 'ComponentSearch' | Where-Object { @(Get-DefNodes $_).Count -gt 0 }) 'INS-005 S-09 CreateFolder, PermissionEx, ComponentSearch가 없음'
+	}
+
+	# Scenario: INS-005/S-21 설치 폴더는 항상 기본 폴더로 고정된다
+	Invoke-Case 'INS-005 S-21 [고정 동작]' {
+		$fixes = @(Get-DefNodes 'SetProperty' | Where-Object { $_.GetAttribute('Id') -ceq 'INSTALLFOLDER' })
+		$fix = $fixes | Select-Object -First 1
+		$expected = 'Action=PxFixFolder; Before=CostFinalize; Id=INSTALLFOLDER; Sequence=both; Value=[ProgramFiles64Folder]PurpleXAgent\'
+		Assert-True ($fixes.Count -eq 1 -and (Format-Attributes $fix) -ceq $expected) 'INS-005 S-21 INSTALLFOLDER에 넣는 SetProperty는 조건 없는 PxFixFolder 하나' "개수 $($fixes.Count): $(Format-Attributes $fix)"
+		Assert-True ($fixes.Count -eq 1 -and @(Get-Nodes $pkg 'SetProperty' | Where-Object { $_.GetAttribute('Action') -ceq 'PxFixFolder' }).Count -eq 1) 'INS-005 S-21 PxFixFolder는 패키지 파일에 있음'
+		Assert-True (@(Get-DefNodes 'Property' | Where-Object { $_.GetAttribute('Id') -ceq 'INSTALLFOLDER' }).Count -eq 0) 'INS-005 S-21 Id가 INSTALLFOLDER인 Property 요소가 없음'
+	}
+
+	# Scenario: INS-005/S-21 설치 폴더는 항상 기본 폴더로 고정된다
+	Invoke-Case 'INS-005 S-21 [폴더 화면 없음]' {
+		$publishes = @(Get-DefNodes 'Publish')
+		Assert-True ($publishes.Count -gt 0) 'INS-005 S-21 Publish를 읽음'
+		Assert-True (@($publishes | Where-Object { $_.GetAttribute('Dialog') -ceq 'InstallDirDlg' }).Count -eq 0) 'INS-005 S-21 Dialog=InstallDirDlg인 Publish가 없음'
+		$toFolder = @($publishes | Where-Object { $_.GetAttribute('Value') -ceq 'InstallDirDlg' })
+		Assert-True ($toFolder.Count -eq 0) 'INS-005 S-21 InstallDirDlg로 가는 NewDialog가 없음' "개수 $($toFolder.Count)"
+		Assert-True (@($publishes | Where-Object { $_.GetAttribute('Property') -ceq 'INSTALLFOLDER' }).Count -eq 0) 'INS-005 S-21 Property=INSTALLFOLDER인 Publish가 없음'
+	}
 }
 finally
 {

@@ -107,7 +107,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install/build.ps1 -DryRun   
 - 버전 검사는 `purplex-agent.exe`, `purplex-ldap.dll`, `purplex-rpc.dll`, `purplex-rules.dll`의 버전이 `version.props`와 같은지 봅니다. 다르면 `버전 검사 실패: `로 시작하는 줄을 쓰고 5단계가 실패합니다. `symsrv.dll`·`dbghelp.dll`은 보지 않습니다.
 - `install/publish/`는 `purplex-agent.exe`, `appsettings.json`, `appsettings.Local.json`, `appsettings.Dev.json`, `appsettings.Production.json`, `purplex-rules.dll`, `purplex-ldap.dll`, `purplex-rpc.dll`로 이루어집니다. `purplex-rules.dll`은 exe에 묶지 않고 exe 옆에 별도 파일로 둡니다. 두 hook DLL도 같은 파일을 쓰기 때문입니다.
 - 7단계의 `--no-incremental`은 빼면 안 됩니다. WiX SDK는 MSI를 `obj`에 만들어 `bin`으로 복사합니다. 다시 만들지 판단할 때도 `obj`를 기준으로 삼습니다. 그래서 이 옵션을 빼면 오래된 MSI가 복사될 수 있습니다.
-- 7단계는 첫 빌드 때 `WixToolset.Sdk` 5.0.2를 NuGet에서 복원합니다. 패키지 정의는 `install/PurplexAgent.wixproj`·`install/PurplexAgent.wxs`입니다. 이 파일들은 솔루션과 CMake에 넣지 않습니다. `dotnet test`와 게이트가 WiX 복원을 요구하지 않게 하려는 것입니다.
+- 7단계는 첫 빌드 때 `WixToolset.Sdk` 5.0.2를 NuGet에서 복원합니다. 설치 화면에 쓰는 `WixToolset.UI.wixext` 5.0.2도 빌드 PC가 NuGet에서 받습니다(INS-005). 패키지 정의는 `install/PurplexAgent.wixproj`·`install/PurplexAgent.wxs`·`install/PurplexAgentScreens.wxs`(설치 화면)입니다. 이 파일들은 솔루션과 CMake에 넣지 않습니다. `dotnet test`와 게이트가 WiX 복원을 요구하지 않게 하려는 것입니다.
 - MSI는 `install/publish/`의 파일 11개를 `C:\Program Files\PurpleXAgent`에, 예시 규칙 19개를 `C:\ProgramData\PurpleXAgent\rules\samples\`에 복사합니다. Windows SDK의 x64 `symsrv.dll`·`dbghelp.dll`과 Detours 라이선스 고지도 포함합니다. 서비스 등록과 `setup` 실행은 INS-002에서, 제거 정리는 INS-003에서 더했습니다. 서명 없이 만든 MSI는 테스트 VM 전용입니다.
 - 빌드할 때 ICE61 경고가 하나 나오는데 정상입니다. 같은 버전으로 다시 빌드한 MSI가 이전 제품을 대체하도록 정한 결과입니다(INS-001 Q1).
 - 스크립트 테스트는 `tools/tests/Test-InstallBuild.ps1`입니다. 진짜 인증서와 signtool 없이 돕니다.

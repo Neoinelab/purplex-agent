@@ -77,7 +77,7 @@ dotnet test purplex-agent/Purplex.Agent.sln
 build-msi.cmd
 ```
 
-MSI는 파일을 복사하고 서비스 `PurplexAgent`를 등록한 뒤, Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한·서비스 환경 값을 준비) 서비스를 시작합니다(INS-002, INS-003). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있고, 업그레이드·재설치 때 주지 않은 속성은 `setup`이 저장한 이전 입력값을 씁니다. 제거할 때는 `purplex-agent.exe uninstall`이 정리합니다(`docs/operations.md`의 "제거", 설치 화면은 만들지 않음). 서명 인수(`-SignThumbprint` 또는 `-SignPfx`, 그리고 `-TimestampUrl`)를 주면 빌드가 우리 파일 4개와 MSI에 코드 서명을 합니다(INS-004, 사용법과 출시 점검 목록은 `docs/dev/build.md`). 인수 없이 만든 MSI는 서명이 없으므로 테스트 VM 전용입니다. 진짜 인증서로 서명하는 일과 서명된 MSI의 테스트 VM 확인은 아직 사람이 해야 합니다.
+MSI는 파일을 복사하고 서비스 `PurplexAgent`를 등록한 뒤, Custom Action으로 `purplex-agent.exe setup`을 한 번 실행하고(설정 덮어쓰기 파일·포털 토큰 파일·빈 규칙 파일·폴더 권한·서비스 환경 값을 준비) 서비스를 시작합니다(INS-002, INS-003). 설치 속성 9개는 `docs/operations.md`의 "설치 때 하는 일"에 있고, 업그레이드·재설치 때 주지 않은 속성은 `setup`이 저장한 이전 입력값을 씁니다. 제거할 때는 `purplex-agent.exe uninstall`이 정리합니다(`docs/operations.md`의 "제거"). MSI를 두 번 눌러 설치할 때 나오는 화면은 `docs/operations.md`의 "설치 화면"에 있습니다(INS-005). 서명 인수(`-SignThumbprint` 또는 `-SignPfx`, 그리고 `-TimestampUrl`)를 주면 빌드가 우리 파일 4개와 MSI에 코드 서명을 합니다(INS-004, 사용법과 출시 점검 목록은 `docs/dev/build.md`). 인수 없이 만든 MSI는 서명이 없으므로 테스트 VM 전용입니다. 진짜 인증서로 서명하는 일과 서명된 MSI의 테스트 VM 확인은 아직 사람이 해야 합니다.
 
 ### VS Code
 
@@ -107,7 +107,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | `setup` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent setup` (`<이름>=<값>` 9개, 종료 코드 0~3, INS-002 4.1·4.3절. 3은 필수 1~6단계 실패, INS-003 BR-48) |
 | `uninstall` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent uninstall prepare`·`cancel`·`cleanup KEEP_DATA=<값>` (종료 코드 0~2, MSI 속성 `KEEP_DATA`, INS-003 4.1·4.3절) |
 | 제거 표시 파일 | `purplex-agent uninstall prepare` → 에이전트 서비스의 "제거 중" 입력 (`<ProgramData>\uninstall-pending.flag`, INS-003 BR-5~BR-9) |
-| 설치 입력값 레지스트리 | `purplex-agent setup` → `setup`·`uninstall cleanup` (`HKLM\Software\PurpleXAgent\Settings`의 문자열 값 7개, INS-003 BR-38·BR-43. 서비스 키의 `Environment` 값 `PURPLEX_PROFILE`도 `setup`이 씀, BR-45) |
+| 설치 입력값 레지스트리 | `purplex-agent setup` → `setup`·`uninstall cleanup`·MSI 화면 미리 채우기(값 6개, INS-005 BR-12) (`HKLM\Software\PurpleXAgent\Settings`의 문자열 값 7개, INS-003 BR-38·BR-43. 서비스 키의 `Environment` 값 `PURPLEX_PROFILE`도 `setup`이 씀, BR-45) |
 | 설정 덮어쓰기 파일 | `purplex-agent setup` → 에이전트 (설치 폴더의 `appsettings.override.json`, 최상위 키 `Agent`, INS-002 4.2절) |
 | Collector gRPC | 에이전트 → Collector (`contracts/collector-grpc/purplex_collector_v1.proto`, 패키지 `purplex.collector.v1`, COLL-001 4.2절) |
 | WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 (채널별 WAL 폴더의 세그먼트·레코드·WAL 문서·진행 위치 파일, 예시 `contracts/event-wal/`, PIPE-001 4.2~4.4절) |

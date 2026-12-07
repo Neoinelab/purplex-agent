@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- INS-001·INS-002·INS-003: 파일 복사, 설치 속성, setup·제거 정리 Custom Action, 서비스 등록, 예시 규칙. 설치 화면은 만들지 않는다(INS-003 BR-49). -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<!-- INS-001·INS-002·INS-003·INS-005: 파일 복사, 설치 속성, setup·제거 정리 Custom Action, 서비스 등록, 예시 규칙. 설치 화면은 PurplexAgentScreens.wxs에 있다. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <!-- UpgradeCode는 배포 뒤에는 바꾸지 않는다. ProductCode는 적지 않아 빌드마다 새로 생긴다. -->
   <Package Name="Purplex Agent" Manufacturer="Purplex" Version="$(var.ProductVersion)"
            UpgradeCode="176BF79E-2964-4F88-B701-31F5E140411D"
@@ -27,6 +27,36 @@
     <!-- 제거 때 데이터를 남길지(INS-003 BR-17). 설치 입력값의 기본값은 setup이 정하므로 AGENT_PROFILE에는 값을 두지 않는다(BR-39). -->
     <Property Id="KEEP_DATA" Secure="yes" />
 
+    <!-- 설치 화면 미리 채우기(INS-005 BR-12). 레지스트리 찾기는 속성을 덮어쓰므로 명령줄 속성이 아닌 별도 속성으로 읽는다. -->
+    <!-- 값 이름은 setup이 쓰는 설치 입력값과 같아야 한다(INS-003 BR-43). MSI는 읽기만 한다. -->
+    <Property Id="PX_LAST_PORTAL_URL">
+      <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="SERVER_PORTAL_URL" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="PX_LAST_PROFILE">
+      <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="AGENT_PROFILE" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="PX_LAST_AGENT_ID">
+      <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="AGENT_ID" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="PX_LAST_PORTAL_TLS">
+      <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="USE_TLS" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="PX_LAST_GRPC_TLS">
+      <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="GRPC_TLS" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="PX_LAST_CERT_DIR">
+      <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="TLS_CERT_DIR" Type="raw" Bitness="always64" />
+    </Property>
+    <!-- 설치 폴더는 고정이고 명령줄 INSTALLFOLDER도 덮는다(INS-005 BR-22). 일반 사용자가 미리 만들 수 있는 폴더에 설치하면 -->
+    <!-- 권한을 다시 걸어도 소유자와 미리 넣은 파일이 남아 SYSTEM 서비스와 LSASS가 읽는 폴더에 DLL을 심을 수 있기 때문이다. -->
+    <SetProperty Id="INSTALLFOLDER" Action="PxFixFolder" Value="[ProgramFiles64Folder]PurpleXAgent\" Sequence="both" Before="CostFinalize" />
+
+    <!-- WixUI_InstallDir은 설치 폴더 속성 지정을 요구한다. 폴더 선택 화면은 화면 이동이 건너뛴다. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UIRef Id="PurplexScreenFlow" />
+
+    <!-- 화면에서 옛 제품 제거를 띄울 때의 작업 폴더(BR-6). -->
+    <StandardDirectory Id="System64Folder" />
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="PurpleXAgent" />
     </StandardDirectory>

@@ -240,6 +240,10 @@ MSI(Windows 설치 파일)가 설치·업그레이드·제거할 때 하는 일�
 | 연결 지점(reparse point) | 폴더처럼 보이지만 실제로는 다른 위치를 가리키는 파일 시스템 항목입니다. 정션과 심볼릭 링크가 여기에 듭니다. `setup`은 연결 지점인 데이터 폴더에는 권한과 파일을 쓰지 않고 실패합니다. |
 | 보호된 DACL | 부모 폴더의 권한을 물려받지 않도록 상속을 끊은 권한 목록입니다. 데이터 폴더와 토큰 파일이 `SYSTEM`·`Administrators`만 쓸 수 있게 하는 데 씁니다. |
 | 설치 기록(`install-setup.log`) | `setup`이 실행할 때마다 `C:\ProgramData\PurpleXAgent\`에 새로 쓰는 기록 파일입니다. MSI는 `setup`의 출력을 버리므로 설치가 실패하면 이 파일을 읽습니다. |
+| 설치 화면(대화 상자) | MSI가 설치 중에 띄우는 창입니다. 창 하나가 대화 상자 하나이고, 안의 입력란·체크 상자·단추를 컨트롤이라고 합니다. |
+| WixUI | WiX(MSI를 만드는 도구)에 딸린 표준 설치 화면 묶음입니다. NuGet 패키지 `WixToolset.UI.wixext`로 들어옵니다. |
+| 화면 순서와 실행 순서 | MSI는 먼저 화면 순서(`InstallUISequence`)에서 창을 띄우며 값을 모으고, 그다음 실행 순서(`InstallExecuteSequence`)에서 파일을 복사하고 Custom Action을 실행합니다. `/qn`처럼 화면 없는 설치는 창을 띄우지 않습니다. |
+| 다른 판 감지 | 새 MSI가 이미 설치된 낮은(또는 같은) 버전의 제품을 찾아 그 제품 코드를 속성 `WIX_UPGRADE_DETECTED`에 넣는 일입니다. |
 | 메이저 업그레이드(major upgrade) | 새 MSI가 옛 제품을 먼저 제거한 뒤 새 제품을 설치하는 업그레이드 방식입니다. 이때 하는 옛 제품 제거에서는 제거 정리를 하지 않습니다. |
 | `UPGRADINGPRODUCTCODE` | 새 제품이 업그레이드하느라 옛 제품을 지우는 중일 때만 Windows Installer가 옛 제품 쪽에 채워 주는 속성입니다. 비어 있으면 진짜 제거입니다. |
 | 롤백 Custom Action | MSI 작업이 도중에 실패해 되돌릴 때만 도는 Custom Action입니다. 이 제품은 제거가 되돌려질 때 제거 표시 파일을 지우는 데 씁니다. |
