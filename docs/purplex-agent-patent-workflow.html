@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purplex Agent — 전체 동작 흐름 및 구성 요소 설명</title>
+<style>
+  :root{--ink:#17293c;--muted:#536576;--line:#d5dfe7;--blue:#215a87;--teal:#126d69;--paper:#fff;--wash:#f2f6f9}
+  *{box-sizing:border-box}
+  body{margin:0;background:#e7edf2;color:var(--ink);font-family:"Malgun Gothic","맑은 고딕",sans-serif;font-size:9.5pt;line-height:1.55;word-break:keep-all;overflow-wrap:break-word}
+  .page{width:210mm;min-height:297mm;margin:20px auto;background:var(--paper);padding:15mm 17mm 14mm;position:relative;box-shadow:0 6px 24px #23364718}
+  .eyebrow{font-size:8pt;letter-spacing:1.4px;color:var(--blue);font-weight:700;margin-bottom:7px}
+  h1{font-size:25pt;line-height:1.28;letter-spacing:-1.2px;margin:0 0 12px}
+  h2{font-size:17pt;letter-spacing:-.5px;margin:0 0 13px;line-height:1.35}
+  h3{font-size:11pt;margin:16px 0 5px;color:var(--blue)}
+  p{margin:6px 0 9px}.lead{font-size:11pt;line-height:1.7}.meta{font-size:8pt;color:var(--muted);border-top:1px solid var(--line);padding-top:8px;margin-bottom:15px}
+  .callout{background:var(--wash);border-left:3px solid var(--teal);padding:9px 12px;margin:12px 0;font-size:9.4pt}
+  figure{margin:13px 0 9px}figcaption{font-size:8.2pt;color:var(--muted);margin-top:6px;line-height:1.5}
+  svg{display:block;width:100%;height:auto;font-family:"Malgun Gothic","맑은 고딕",sans-serif}
+  table{width:100%;border-collapse:collapse;font-size:8.8pt;line-height:1.5;margin:9px 0 12px}
+  th{text-align:left;background:var(--wash);font-weight:700;border-top:1px solid var(--line)}
+  td,th{padding:6px 9px;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{width:29%;font-weight:700}
+  code{font-family:Consolas,"Malgun Gothic",monospace;font-size:.9em;overflow-wrap:anywhere}strong{font-weight:700}
+  .steps{padding-left:22px;margin:6px 0}.steps li{padding-left:3px;margin:7px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}.grid h3{margin-top:10px}.grid p{font-size:9.4pt}
+  .source{font-size:8pt;line-height:1.5;color:var(--muted);border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
+  .footer{display:flex;justify-content:space-between;color:var(--muted);font-size:8pt;margin-top:16px;border-top:1px solid var(--line);padding-top:7px}
+  a{color:var(--blue)}.printbar{max-width:210mm;margin:18px auto 0;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+  button{border:0;border-radius:5px;background:var(--blue);color:white;padding:9px 16px;cursor:pointer;font:inherit}
+  @page{size:A4;margin:0}
+  @media print{html,body{background:white;margin:0}.printbar{display:none}.page{margin:0;width:210mm;height:297mm;min-height:0;box-shadow:none;break-after:page;padding:15mm 17mm 14mm}.page:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{color:inherit;text-decoration:none}}
+  @media screen and (max-width:820px){.printbar{margin:12px 16px}.page{width:100%;min-height:0;margin:12px 0;padding:24px 20px}.grid{grid-template-columns:1fr}h1{font-size:23pt}}
+</style>
+</head>
+<body>
+<div class="printbar"><span>독립 실행 HTML · A4 세로 3쪽 · 외부 파일 불필요</span><button type="button" onclick="window.print()">인쇄 / PDF 저장</button></div>
+
+<section class="page" aria-labelledby="page1-title">
+  <div class="eyebrow">PURPLEX AGENT / TECHNICAL DESCRIPTION</div>
+  <h1 id="page1-title">프로세스 내부 판정을 이용한<br>LDAP·RPC 보호 시스템</h1>
+  <div class="meta">특허 검토용 기술 설명 자료 &nbsp;|&nbsp; 작성일 2026-12-03 &nbsp;|&nbsp; 근거: 제품 요구사항 정의서(PRD) v0.5</div>
+  <p class="lead">Purplex Agent는 Windows 도메인 컨트롤러에서 계정 정보에 접근하는 요청을 검사한다. 중앙에서 받은 규칙을 각 보호 DLL에 전달하고, DLL이 요청 처리 지점에서 허용 또는 차단을 정한다. 판정 결과는 별도 통로로 수집 서버에 전달한다.</p>
+  <p>도메인 컨트롤러(DC)는 조직의 사용자·그룹 정보를 보관하는 Active Directory(AD) 서버다. LDAP는 이 정보를 읽고 쓰는 통신 방식이며, RPC는 다른 컴퓨터의 기능을 호출하는 방식이다. 본 시스템은 LDAP가 처리되는 LSASS 프로세스와 RPC 서비스 프로세스 안에 동적 연결 라이브러리(DLL)를 넣어 동작한다.</p>
+  <figure aria-labelledby="fig1-caption">
+    <svg viewBox="0 0 690 490" role="img" aria-labelledby="flow-title flow-desc">
+      <title id="flow-title">Purplex Agent 전체 workflow</title>
+      <desc id="flow-desc">포털의 규칙을 에이전트가 검증하여 공유 메모리로 배포한다. LDAP와 RPC DLL은 프로세스 안에서 요청을 판정하고 이벤트 파이프로 결과를 돌려준다. 에이전트는 메모리 큐에서 Collector로 보내며 전송 실패분을 WAL에 보관한다. 운영자 파일의 Windows 내장 RPC 필터는 별도 경로로 적용한다.</desc>
+      <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#215a87"/></marker><marker id="orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#c65d00"/></marker></defs>
+      <rect x="5" y="75" width="680" height="333" rx="10" fill="#f5f8fa" stroke="#cad8e2"/>
+      <text x="20" y="96" font-size="11" fill="#536576">도메인 컨트롤러 · Windows Server</text>
+      <rect x="170" y="3" width="350" height="45" rx="6" fill="#17293c"/>
+      <text x="345" y="22" text-anchor="middle" fill="white" font-size="14" font-weight="700">관리 포털</text>
+      <text x="345" y="39" text-anchor="middle" fill="#dce9f2" font-size="11">규칙 JSON 배포 · 명령 · 상태 확인</text>
+      <path d="M318 49V106" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/><path d="M373 106V49" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <text x="390" y="67" font-size="10" fill="#215a87">WebSocket / REST</text>
+      <rect x="170" y="108" width="350" height="66" rx="6" fill="#e7eff8" stroke="#215a87"/>
+      <text x="345" y="129" text-anchor="middle" font-size="14" font-weight="700" fill="#17293c">① 에이전트 서비스 · purplex-agent.exe</text>
+      <text x="345" y="147" text-anchor="middle" font-size="11">purplex-rules.dll로 검증·정규화 / 원본 파일 보관</text>
+      <text x="345" y="163" text-anchor="middle" font-size="11">함수 주소 확인 · DLL 주입 · 적용 결과 및 상태 관리</text>
+      <path d="M250 175V204" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/><path d="M442 175V204" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <rect x="186" y="206" width="320" height="42" rx="5" fill="white" stroke="#215a87"/>
+      <text x="346" y="223" text-anchor="middle" font-size="12" font-weight="700">② LDAP / RPC 규칙 공유 메모리</text>
+      <text x="346" y="239" text-anchor="middle" font-size="10.5">이중 버퍼 · 일련번호 · 문서 해시 · 변경 알림</text>
+      <path d="M252 249V276" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/><path d="M440 249V276" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <rect x="172" y="278" width="167" height="66" rx="5" fill="#edf7f3" stroke="#126d69"/>
+      <text x="255" y="298" text-anchor="middle" font-size="12" font-weight="700">③ LSASS 내부</text><text x="255" y="316" text-anchor="middle" font-size="12">purplex-ldap.dll</text><text x="255" y="333" text-anchor="middle" font-size="10.5">LDAP 요청 판정·집행</text>
+      <rect x="354" y="278" width="167" height="66" rx="5" fill="#edf7f3" stroke="#126d69"/>
+      <text x="437" y="298" text-anchor="middle" font-size="12" font-weight="700">④ RPC 프로세스 내부</text><text x="437" y="316" text-anchor="middle" font-size="12">purplex-rpc.dll</text><text x="437" y="333" text-anchor="middle" font-size="10.5">RPC 호출 판정·집행</text>
+      <text x="22" y="301" font-size="11" fill="#17293c">클라이언트 요청</text><path d="M112 309H169" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <text x="555" y="300" font-size="11" fill="#17293c">RPC 클라이언트</text><path d="M656 310H525" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <path d="M255 345V366H149V147H167" fill="none" stroke="#c65d00" stroke-width="1.8" marker-end="url(#orange)"/><path d="M438 345V383H130V134H167" fill="none" stroke="#c65d00" stroke-width="1.8" marker-end="url(#orange)"/>
+      <text x="213" y="365" font-size="10" fill="#c65d00">⑤ 이벤트 파이프 2개 → 판정·적용 결과를 에이전트로 회수</text>
+      <path d="M521 126H589V189" fill="none" stroke="#215a87" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+      <rect x="536" y="192" width="132" height="59" rx="5" fill="white" stroke="#a8b8c6"/>
+      <text x="602" y="209" text-anchor="middle" font-size="11" font-weight="700">Windows 내장 RPC 필터</text><text x="602" y="226" text-anchor="middle" font-size="10">운영자 파일 → OS 판정</text><text x="602" y="242" text-anchor="middle" font-size="9.5">감사 결과: Windows 보안 로그</text>
+      <path d="M170 160H73V429H170" fill="none" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <rect x="172" y="412" width="349" height="38" rx="5" fill="#e7eff8" stroke="#215a87"/><text x="346" y="436" text-anchor="middle" font-size="12" font-weight="700">⑥ 메모리 큐 → gRPC 전송 / 실패분 → WAL → 재전송</text>
+      <path d="M522 431H555" stroke="#215a87" stroke-width="1.8" marker-end="url(#arr)"/>
+      <rect x="558" y="411" width="124" height="41" rx="5" fill="#17293c"/><text x="620" y="437" text-anchor="middle" font-size="13" fill="white">Collector 서버들</text>
+      <text x="174" y="477" font-size="10.5" fill="#536576">파란 선: 규칙·전송　주황 선: 결과 보고　점선: 별도 OS 필터 경로</text>
+    </svg>
+    <figcaption id="fig1-caption">그림 1. 중앙 관리, 프로세스 내부 판정, 감사 전송의 전체 연결. ⑥은 에이전트 내부 기능이다. Windows 내장 RPC 필터는 DLL 경로와 별도로 동작한다.</figcaption>
+  </figure>
+  <div class="callout"><strong>설계의 중심:</strong> 요청의 허용·차단은 중앙 서버의 응답을 기다리지 않고 해당 프로세스 안에서 끝낸다. 규칙을 보내는 통로와 결과를 받는 통로를 나누고, 에이전트가 중단되어도 남아 있는 DLL은 마지막 정상 규칙을 사용한다.</div>
+  <div class="footer"><span>전체 구조 · PRD 0장, 4장</span><span>01 / 03</span></div>
+</section>
+
+<section class="page" aria-labelledby="page2-title">
+  <div class="eyebrow">COMPONENTS &amp; POLICY DELIVERY</div>
+  <h2 id="page2-title">구성 요소의 역할과 규칙 적용 과정</h2>
+  <p>에이전트는 관리와 통신을 맡고, 보호 DLL은 요청 처리를 맡는다. 규칙을 읽는 코드를 공통 DLL에 모아 C# 서비스와 C++ 보호 모듈이 같은 문서를 서로 다르게 해석할 위험을 줄인다.</p>
+  <table aria-label="구성 요소별 역할">
+    <thead><tr><th>구성 요소</th><th>역할 및 다른 요소와의 관계</th></tr></thead>
+    <tbody>
+      <tr><td>관리 포털</td><td>JSON 규칙을 배포하고 상태를 확인하는 중앙 시스템이다. WebSocket으로 명령·상태를 주고받고, REST로 규칙과 Collector 목록 등을 제공한다.</td></tr>
+      <tr><td><code>purplex-agent.exe</code></td><td>DC의 LocalSystem Windows 서비스다. 규칙 검증·저장·배포, DLL 주입, Windows 내장 RPC 필터 관리, 이벤트 수집·전송과 상태 보고를 맡는다. 요청별 판정은 보호 DLL에 맡긴다.</td></tr>
+      <tr><td><code>purplex-rules.dll</code></td><td>JSON 읽기·검증·정규화와 네이티브 판정 엔진을 제공한다. 정규화는 같은 내용을 일정한 표기로 맞추는 일이다. 에이전트는 검증·정규화를 호출하며, 보호 DLL은 문서를 다시 확인하고 요청을 판정한다.</td></tr>
+      <tr><td><code>purplex-ldap.dll</code></td><td>LSASS 안에서 LDAP 요청 정보와 요청자의 신원을 모은다. 추가·삭제·수정·이름 변경·비교·검색·확장 작업을 가로채 판정하고, 허용 또는 차단을 집행한 뒤 감사 이벤트를 큐에 넣는다.</td></tr>
+      <tr><td><code>purplex-rpc.dll</code></td><td>대상 RPC 서비스 프로세스마다 동작한다. RPC 인터페이스 식별자, 함수 번호, 발신 IP, 통신 방식, 요청자 보안 식별자(SID) 등을 규칙과 비교하고, 차단된 호출을 접근 거부로 끝낸다.</td></tr>
+      <tr><td><code>dbghelp.dll</code><br><code>symsrv.dll</code></td><td>에이전트가 현재 Windows의 LDAP 내부 함수 위치를 찾도록 돕는 Microsoft 라이브러리다. 공개 함수 목록으로 찾지 못한 위치는 함수 이름·주소 정보인 심볼과 캐시로 보충한다.</td></tr>
+      <tr><td>공유 메모리·변경 알림<br>이벤트 파이프</td><td>에이전트가 LDAP·RPC별 공유 메모리에 규칙을 쓰고 변경을 알린다. DLL은 읽기만 한다. 반대 방향의 판정·적용 결과는 두 Named Pipe로 돌려준다. Named Pipe는 같은 컴퓨터의 프로세스를 연결하는 통로다.</td></tr>
+      <tr><td>메모리 큐·WAL<br>Collector</td><td>큐는 이벤트를 잠시 보관하고 전송을 분리한다. WAL(Write-Ahead Log)은 전송 실패분을 디스크에 보관한다. Collector는 gRPC 연결로 이벤트를 받는 외부 수집 서버이며 여러 대로 나누어 전송할 수 있다.</td></tr>
+    </tbody>
+  </table>
+  <h3>규칙이 실제 판정에 쓰이기까지</h3>
+  <ol class="steps">
+    <li><strong>입력과 검증.</strong> 포털 배포 또는 로컬 규칙 파일 변경을 받는다. 에이전트는 문서 종류·버전·조건을 검사한다. 조건 없는 전체 허용 규칙 등 잘못된 항목이 하나라도 있으면 문서 전체를 거부하고 기존 규칙을 유지한다.</li>
+    <li><strong>원본 보관과 정규화.</strong> 받은 JSON은 원문 그대로 파일에 저장한다. 표기·IP 주소를 맞추고 그룹 이름을 SID로 바꾼다. LDAP는 함수 주소 등을 담은 <code>LdapHookConfig</code>, RPC는 정규화한 <code>RpcRuleSet</code>을 전달한다.</li>
+    <li><strong>안전한 게시와 교체.</strong> 사용하지 않는 메모리 칸에 문서를 다 쓴 뒤 일련번호를 바꾸고 알린다. DLL은 복사 전후 일련번호와 문서 해시를 확인한다. 공통 DLL로 재확인한 문서만 적용하며, 실패하면 마지막 정상 규칙을 유지한다.</li>
+    <li><strong>적용 확인과 실패 처리.</strong> DLL은 일련번호·해시를 담은 <code>config_updated</code> 또는 거부 사유를 담은 <code>config_rejected</code>를 보고한다. 연결된 LDAP DLL이 포털 배포를 거부하거나 보고 시간이 지나면 이전 파일과 공유 메모리로 되돌린다. RPC 거부는 상태로만 알린다. 서비스 계정의 가짜 거부 보고로 전체 규칙이 되돌려지는 일을 막기 위한 차이다.</li>
+  </ol>
+  <div class="source">근거: PRD 0.5절, 4.1절, 5.1~5.3절, 5.3.8절, 5.4~5.6절. 공유 메모리는 SYSTEM만 쓸 수 있고, 누구나 쓸 수 있는 권한 설정(NULL DACL)을 사용하지 않는다.</div>
+  <div class="footer"><span>구성 요소 · 규칙 배포와 적용 확인</span><span>02 / 03</span></div>
+</section>
+
+<section class="page" aria-labelledby="page3-title">
+  <div class="eyebrow">REQUEST LIFECYCLE &amp; TECHNICAL FEATURES</div>
+  <h2 id="page3-title">요청 처리, 장애 대응과 기술적 특징</h2>
+  <figure aria-labelledby="fig2-caption">
+    <svg viewBox="0 0 690 94" role="img" aria-label="정보 수집, 규칙 판정, 허용 또는 차단 집행, 큐 기록, 별도 스레드 전송 순서">
+      <defs><marker id="small" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#215a87"/></marker></defs>
+      <g fill="#edf3f8" stroke="#c7d7e4"><rect x="1" y="7" width="120" height="48" rx="5"/><rect x="143" y="7" width="120" height="48" rx="5"/><rect x="285" y="7" width="120" height="48" rx="5"/><rect x="427" y="7" width="120" height="48" rx="5"/><rect x="569" y="7" width="120" height="48" rx="5"/></g>
+      <g font-size="12" fill="#17293c" text-anchor="middle" font-weight="700"><text x="61" y="36">정보 수집</text><text x="203" y="36">규칙 판정</text><text x="345" y="36">허용 / 차단 집행</text><text x="487" y="36">감사 이벤트 큐</text><text x="629" y="36">에이전트로 전송</text></g>
+      <g stroke="#215a87" stroke-width="1.6" marker-end="url(#small)"><path d="M122 31H140"/><path d="M264 31H282"/><path d="M406 31H424"/><path d="M548 31H566"/></g>
+      <path d="M555 0V65" stroke="#c65d00" stroke-dasharray="4 3"/><text x="211" y="82" text-anchor="middle" font-size="11" fill="#536576">요청 처리 스레드: 판정과 집행 후 즉시 반환</text><text x="606" y="82" text-anchor="middle" font-size="11" fill="#c65d00">별도 전송 스레드</text>
+    </svg>
+    <figcaption id="fig2-caption">그림 2. 요청 처리와 감사 전송의 분리. 기록 여부는 허용·차단 판정과 별도로 정한다.</figcaption>
+  </figure>
+  <h3>1. 요청별 판정과 집행</h3>
+  <p>DLL은 요청자, 발신 주소, 작업 종류와 대상 정보를 수집해 현재 규칙과 비교한다. 한 규칙의 조건 종류는 모두 맞아야 하고, 같은 조건의 여러 값은 하나만 맞으면 된다. 면제 조건을 고려한 뒤 <strong>맞는 허용 규칙이 하나라도 있으면 허용</strong>한다. 허용 규칙 없이 차단 규칙이 맞으면 차단하며, 어느 규칙에도 맞지 않으면 허용하고 기록한다.</p>
+  <p>허용이면 원래 함수를 호출한다. LDAP 검색 차단은 아무것도 맞지 않는 검색 조건으로 바꾸어 결과를 0건으로 만든다. 나머지 LDAP 작업은 권한 부족 오류로, RPC 호출은 접근 거부로 끝낸다. 특정 IP의 검색 차단과 관리 계정 허용이 함께 맞으면 관리 계정의 요청은 허용된다.</p>
+  <p>감사는 <code>audit</code> 설정에 따른다. 허용 규칙이 차단 규칙을 이겼거나 면제 때문에 규칙을 건너뛰면 항상 기록한다. 후킹은 함수 호출을 가로채는 방식이다. 그 실행 경로는 전송·디스크 쓰기를 기다리지 않고 이벤트를 큐에 넣는다.</p>
+  <h3>2. 감사 이벤트 전달과 운영 상태 확인</h3>
+  <p>별도 스레드가 이벤트를 JSON 한 줄씩 파이프로 보낸다. 에이전트는 형식과 규칙 해시 등을 확인하고 큐에서 Collector로 전송한다. 서버 목록은 포털에서 찾고, 실패하면 Collector 직접 조회와 비상 주소를 이용한다. 여러 서버에 돌아가며 보내고 실패하면 다른 서버를 고른다.</p>
+  <p>평소에는 메모리에서 바로 보내고, 다시 보낼 수 있는 전송 실패분만 LDAP·RPC별 WAL에 저장한다. 복구 후 메모리 큐와 WAL을 번갈아 처리하며, WAL의 전송 진행 위치를 저장한다. 이벤트 ID(<code>message_id</code>)는 재전송에도 유지하고 Collector가 중복을 가려낸다고 전제한다. 전송 순서는 보장하지 않는다. 큐 한도·디스크 사용률 상한·저장 실패에 따른 유실은 가능하며, 유실 수와 장애 상태를 보고한다.</p>
+  <p>기본 30초마다 보호·큐·전송 상태를 판정해 포털, 상태 파일과 <code>status</code> 명령에 제공한다. 선택하면 로컬 전용 Prometheus 지표도 연다. LDAP 이벤트에 추가한 AD 정보는 로컬 기록에만 남긴다.</p>
+  <h3>3. 안전한 시작과 독립적인 보호 유지</h3>
+  <p>에이전트는 시작할 때 현재 LDAP 모듈의 함수 위치를 새로 구한다. 필요한 위치를 하나라도 얻지 못하면 DLL 주입을 하지 않고 상태를 알린다. 규칙과 파이프를 먼저 준비하고, LDAP DLL은 첫 규칙을 읽은 뒤 후킹을 시작한다. RPC 주입은 조건에 맞는 64비트 서비스 프로세스가 대상이며 보호 프로세스(PPL)와 32비트 프로세스는 제외한다.</p>
+  <p>판정 전에 내부 예외가 나면 원래 함수를 호출해 서비스가 계속되도록 한다. 판정 후 기록 중에 문제가 나면 이미 내린 판정을 유지한다. LDAP 입력 크기 상한 초과는 차단한다. 에이전트가 중단되어도 DLL은 마지막 규칙을 사용하며, 이벤트 통로가 복구되면 다시 연결한다.</p>
+  <div class="callout"><strong>특허 검토에서 구체화할 구성 관계.</strong> 공통 규칙 해석과 정규화, 이중 버퍼·일련번호·해시를 이용한 배포, 프로세스 내부 판정, 별도 통로의 적용 확인, 비동기 감사 전송을 하나의 처리 과정으로 설명할 수 있다. 이 조합은 해석 차이와 불완전한 문서 읽기를 줄이고, 중앙 통신 장애가 요청 판정을 직접 멈추지 않도록 한다.</div>
+  <div class="source"><strong>문서 범위.</strong> 이 자료는 PRD의 설계 요구사항을 설명하며 구현 완료나 특허 신규성·진보성을 판정하지 않는다. Windows 내장 RPC 필터의 감사는 Windows 보안 로그에 남으며 Collector 수집 여부는 PRD D-44에서 미결이다. TLS 암호화는 설정에 따른다. 정식 출원 자료에는 발명자가 기여한 구체적 구성과 선행기술 대비 차이를 별도로 확정한다.<br>출처: <a href="purplex-agent-prd.md">Purplex Agent PRD v0.5</a> 0.5~0.8절, 5.1~5.7절, 6장, D-36·D-44·D-47·D-48.</div>
+  <div class="footer"><span>요청 처리 · 장애 대응 · 특허 검토 관점</span><span>03 / 03</span></div>
+</section>
+</body>
+</html>
