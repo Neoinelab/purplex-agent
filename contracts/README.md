@@ -77,3 +77,10 @@ HEALTH-001 추가분 (`agent-health/`)
 - `agent-health/`도 쓰는 쪽과 읽는 쪽이 모두 에이전트입니다. 서비스가 쓴 상태 파일을 같은 실행 파일의 `status` 명령이 읽고, 명령 출력과 지표 텍스트는 운영자의 스크립트와 Prometheus가 그대로 읽습니다. 그래서 필드 이름·순서·글자를 한 번 정하면 바꾸지 않습니다(HEALTH-001 8절 2항).
 - 상태 파일에 필드를 더할 때는 같은 형식 버전 안에서 끝에 덧붙입니다. `status` 명령은 모르는 키를 무시합니다. 필드를 바꾸거나 지우면 `formatVersion`을 올립니다(HEALTH-001 BR-36).
 - JSON과 `metrics.txt`는 바이트로, `status-output-fail.txt`와 `offsets-output.txt`는 줄 단위로 비교합니다(HEALTH-001 4.8절).
+
+PORTAL-004 추가분 (`portal-ws/`, `agent-health/`, `ldap-event/`, `rpc-event/`)
+
+- `portal-ws/ldap-config-pull.agent.json`·`rpc-config-pull-noversion.agent.json`에 `"notInjectedReason":[]`를 더했습니다. 필드를 더하는 것이라 포털의 옛 코드에도 안전합니다(PORTAL-004 4.2절).
+- `portal-ws/ldap-config-pull-rejected.agent.json`·`rpc-config-pull-items.agent.json`: 미적용 항목이 있는 조회 응답입니다. `portal-ws/ldap-config-push-noresponse.agent.json`: 응답 없음의 배포 응답(M15)입니다. `portal-ws/heartbeat-warn.agent.json`: 경고 사유만 켜진 heartbeat입니다.
+- `agent-health/agent-status-warn.json`: 상태 `warn`의 상태 파일입니다. `formatVersion`은 1 그대로입니다.
+- `ldap-event/protection-removed-timeout.*`·`rpc-event/protection-removed-timeout.*`: 첫 문서 대기 25초 초과의 해제 보고입니다. `Reason` 글자 두 개를 에이전트가 `time_over`로 나누므로 이 글자가 계약입니다. 네이티브 시험(`purplex-ldap-tests`의 이벤트 줄, `purplex-rpc-tests`의 이벤트 줄과 DLL 시작 판단)과 `Purplex.Agent.Core.Tests`가 함께 읽습니다. LDAP의 사유 글자는 `host/` 코드에만 있어 실제 값은 `@manual`(PORTAL-004/S-42)로 확인합니다.

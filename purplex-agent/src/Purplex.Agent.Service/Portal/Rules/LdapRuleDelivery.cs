@@ -2,7 +2,6 @@ using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Hook;
 using Purplex.Agent.Core.Portal.Rules;
 using Purplex.Agent.Core.Rules;
-using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Service.Runtime;
 
 namespace Purplex.Agent.Service.Portal.Rules;
@@ -12,19 +11,17 @@ public sealed record LdapPublishResult(string? WriteError, RuleResponse? Respons
 
 /// <summary>
 /// LDAP 문서를 출처 "포털 배포"로 내보내고 DLL의 결과를 기다린다(PORTAL-002 BR-12·BR-13). 내보내기 전에 결과 자리를 잡아
-/// 곧바로 온 보고를 놓치지 않는다. 시간 초과는 적용 추적기가 시계로 정하고 여기서는 그 결과를 응답으로 바꾼다.
+/// 곧바로 온 보고를 놓치지 않는다. 다시 쓰기와 응답 없음은 적용 추적기가 시계로 정하고(PORTAL-004 BR-1~BR-3) 여기서는 그 결과를 응답으로 바꾼다.
 /// </summary>
 public sealed class LdapApplyWait
 {
     private readonly IHookDocumentSink _sink;
     private readonly ApplyOutcomeRelay _relay;
-    private readonly AgentSettings _settings;
 
-    public LdapApplyWait(IHookDocumentSink sink, ApplyOutcomeRelay relay, AgentSettings settings)
+    public LdapApplyWait(IHookDocumentSink sink, ApplyOutcomeRelay relay)
     {
         _sink = sink;
         _relay = relay;
-        _settings = settings;
     }
 
     public async Task<LdapPublishResult> PublishAsync(HookDocument document, CancellationToken stop)
@@ -57,7 +54,7 @@ public sealed class LdapApplyWait
         }
     }
 
-    private RuleResponse ToResponse(ApplyRelayEvent found)
+    private static RuleResponse ToResponse(ApplyRelayEvent found)
     {
         if (found.Outcome is not { } outcome)
         {
@@ -68,7 +65,7 @@ public sealed class LdapApplyWait
         {
             ApplyResult.Confirmed => RuleResponses.Applied(RuleDeployKind.Ldap),
             ApplyResult.Rejected => RuleResponses.DllRejected(found.RejectReason, outcome.Notes),
-            ApplyResult.TimedOut => RuleResponses.DllTimedOut(_settings.LdapRuleApplyTimeoutSec, outcome.Notes),
+            ApplyResult.TimedOut => RuleResponses.DllNoResponse(outcome.Writes, (int)outcome.Waited.TotalSeconds, outcome.Notes),
             _ => RuleResponses.DllMismatch(),
         };
     }

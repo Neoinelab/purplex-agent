@@ -38,6 +38,8 @@ internal static class RpcInjectionWiring
                 Clock = provider.GetRequiredService<TimeProvider>(),
                 Log = provider.GetRequiredService<IAgentLog>(),
                 Probe = provider.GetRequiredService<InjectionProbeJob>(),
+                Attempts = provider.GetRequiredService<RpcAttemptLedger>(),
+                Uninjectable = provider.GetRequiredService<UninjectableProcessWarnings>(),
             });
         });
         services.AddSingleton<RpcInjectionHost>();

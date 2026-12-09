@@ -54,6 +54,7 @@ public sealed class ProtectionWaiter : IProtectionEventSink
         catch (TimeoutException)
         {
             _services.SetInjectionReason(InjectionReasons.ReportTimeout);
+            _services.Journal?.ReportTimedOut(InjectionReasons.ReportTimeout);
         }
         catch (OperationCanceledException)
         {
@@ -125,6 +126,7 @@ public sealed class ProtectionWaiter : IProtectionEventSink
         }
 
         _services.Reasons.Clear(StatusReasonSlot.Injection);
+        _services.Journal?.Protected();
         _services.Log.Information("LDAP 보호가 시작되었습니다");
         wait?.TrySetResult();
         ProtectionAdded?.Invoke(this, EventArgs.Empty);
@@ -141,6 +143,7 @@ public sealed class ProtectionWaiter : IProtectionEventSink
         }
 
         _services.SetInjectionReason(InjectionReasons.Released(reason));
+        _services.Journal?.Released(reason);
         wait?.TrySetResult();
         ProtectionRemoved?.Invoke(this, EventArgs.Empty);
     }

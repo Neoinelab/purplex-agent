@@ -105,6 +105,11 @@ PURPLEX_TEST(protection_removed_sample_line_matches_byte_for_byte) {
     check_sample_line("protection-removed");
 }
 
+// Scenario: PORTAL-004/S-40 해제 사유 예시 파일을 네이티브와 에이전트가 함께 읽는다.
+PURPLEX_TEST(protection_removed_timeout_sample_line_matches_byte_for_byte) {
+    check_sample_line("protection-removed-timeout");
+}
+
 // Scenario: RPC-001/S-16 RPC 이벤트 예시 파일을 양쪽이 같게 만들고 읽는다.
 PURPLEX_TEST(config_updated_sample_line_matches_byte_for_byte) {
     check_sample_line("config-updated");

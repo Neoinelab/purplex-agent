@@ -6,6 +6,8 @@ namespace Purplex.Agent.Core.Portal.Rules;
 /// <summary>4.3절 조회 응답 문구(M17~M20, BR-31·BR-32).</summary>
 public static partial class RuleResponses
 {
+    private const int ItemLimit = 100;
+
     private static readonly UTF8Encoding Utf8 = new(false);
     private static ReadOnlySpan<byte> Bom => [0xEF, 0xBB, 0xBF];
 
@@ -29,7 +31,12 @@ public static partial class RuleResponses
         ArgumentNullException.ThrowIfNull(input);
         var time = input.Summary?.UpdatedAt ?? input.FileModified;
         var text = Utf8.GetString(WithoutBom(input.FileBytes.Span));
-        var fields = new RulePullFields(text, input.Summary?.Version, PortalTimestamp.StartedAt(time), input.DllUpdated);
+        // 잘라 낸 항목까지 세어야 하므로 dllUpdated는 자르기 전의 목록으로 정한다.
+        var updated = input.DllUpdated && input.NotInjected.Count == 0;
+        var fields = new RulePullFields(text, input.Summary?.Version, PortalTimestamp.StartedAt(time), updated)
+        {
+            NotInjected = [.. input.NotInjected.OrderBy(item => item.ProcessId).Take(ItemLimit)],
+        };
         return new RuleResponse(true, message, NoErrors) { Pull = fields };
     }
 

@@ -10,6 +10,7 @@ using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.SharedMemory;
+using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Infrastructure.Events;
 using Purplex.Agent.Infrastructure.Rules;
 using Purplex.Agent.Service.Runtime;
@@ -90,6 +91,8 @@ public static class LdapChannelWiring
             ReportTimeout = TimeSpan.FromSeconds(provider.GetRequiredService<AgentSettings>().LdapRuleApplyTimeoutSec),
             Baseline = provider.GetRequiredService<RuleFileBaseline>(),
             Ledger = provider.GetRequiredService<PublishedRuleLedger>(),
+            NotApplied = provider.GetRequiredService<RuleApplyHistoryStore>(),
+            Journal = provider.GetRequiredService<LsassInjectionJournal>(),
         });
         services.AddSingleton<ApplyTracker>();
         services.AddSingleton<IHookDocumentSink>(provider => provider.GetRequiredService<ApplyTracker>());

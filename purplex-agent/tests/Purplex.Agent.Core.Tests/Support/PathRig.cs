@@ -10,6 +10,7 @@ namespace Purplex.Agent.Core.Tests.Support;
 /// <c>CrashMarkerKeeper(ICrashMarkerFile file, PathServices services)</c>, <c>ProtectionWaiter(PathServices services)</c>,
 /// <c>NewPathPorts(IInjectionAttempt Attempt, CrashMarkerKeeper Marker, ProtectionWaiter Waiter)</c>,
 /// <c>NewInjectionPath(NewPathPorts ports, PathServices services)</c>, <c>ReconnectPath(CrashMarkerKeeper marker, ProtectionWaiter waiter, PathServices services)</c>.
+/// PORTAL-004: <c>PathServices.Journal</c>(<c>LsassInjectionJournal?</c>)에 두 경로와 대기 판단이 주입 상황을 적는다.
 /// </summary>
 internal sealed class PathRig
 {
@@ -19,7 +20,8 @@ internal sealed class PathRig
     {
         Marker = marker;
         Attempt = attempt;
-        Services = new PathServices(Clock, Log, Reasons);
+        Journal = new LsassInjectionJournal(Clock);
+        Services = new PathServices(Clock, Log, Reasons) { Journal = Journal };
         Keeper = new CrashMarkerKeeper(marker, Services);
         Waiter = new ProtectionWaiter(Services);
         NewPath = new NewInjectionPath(new NewPathPorts(attempt, Keeper, Waiter), Services);
@@ -31,6 +33,9 @@ internal sealed class PathRig
     public ListAgentLog Log { get; } = new();
 
     public StatusReasons Reasons { get; } = new(new ListAgentLog());
+
+    /// <summary>LSASS 주입 상황 기록(PORTAL-004 BR-27의 1~6줄 재료).</summary>
+    public LsassInjectionJournal Journal { get; }
 
     public FakeCrashMarkerFile Marker { get; }
 

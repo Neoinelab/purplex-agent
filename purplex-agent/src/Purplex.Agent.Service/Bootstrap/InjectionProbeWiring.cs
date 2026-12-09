@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Probing;
+using Purplex.Agent.Core.RpcInjection;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Injection.Processes;
 
@@ -16,10 +17,17 @@ public static class InjectionProbeWiring
     public static void AddInjectionProbe(IServiceCollection services)
     {
         services.TryAddSingleton<IProcessInfoPort, WindowsProcessInfoPort>();
+        // 주입 작업, 조사, 적용 보고 처리, 조회가 같은 기록을 본다(PORTAL-004 BR-42·BR-45).
+        services.TryAddSingleton<RpcAttemptLedger>();
+        services.TryAddSingleton<UninjectableProcessWarnings>();
         services.AddSingleton(provider => new ProbeOutcomeRecorder(
             provider.GetRequiredService<StatusReasons>(),
             provider.GetRequiredService<RpcApplyTracker>(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>())
+        {
+            Attempts = provider.GetRequiredService<RpcAttemptLedger>(),
+            Uninjectable = provider.GetRequiredService<UninjectableProcessWarnings>(),
+        });
         services.AddSingleton(provider => provider.GetRequiredService<ProbeOutcomeRecorder>().Cache);
         services.AddSingleton(provider => new InjectionScanner(
             provider.GetRequiredService<IProcessInfoPort>(),

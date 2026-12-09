@@ -4,6 +4,8 @@ using Purplex.Agent.Communication.Pipes;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.Probing;
+using Purplex.Agent.Core.RpcInjection;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.Startup;
@@ -32,6 +34,20 @@ internal static class RpcProtectionWiring
         AddPorts(services);
         AddPeriodicWork(services);
         AddStartPath(services);
+        AddPullFacts(services);
+    }
+
+    // 조회의 RPC 미적용 항목 재료. 보호 부품이 조립된 호스트에만 둔다.
+    private static void AddPullFacts(IServiceCollection services)
+    {
+        services.AddSingleton<RpcChannelGap>();
+        services.AddSingleton(provider => new RpcInjectionRecords(
+            provider.GetRequiredService<InjectionProbeCache>(),
+            provider.GetRequiredService<RpcAttemptLedger>())
+        {
+            ProbeOff = provider.GetRequiredService<AgentSettings>().RpcInjectionProbeIntervalSec <= 0,
+        });
+        services.AddSingleton<RpcNotInjectedReader>();
     }
 
     private static void AddPorts(IServiceCollection services)

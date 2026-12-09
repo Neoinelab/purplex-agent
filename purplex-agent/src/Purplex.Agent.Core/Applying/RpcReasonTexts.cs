@@ -21,9 +21,12 @@ internal static class RpcReasonTexts
         $"{Prefix}적용 보고 없음 (일련번호 {Number(document.Sequence)}, 프로세스 {ProcessList(processes)})";
 
     /// <summary>`이름(pid)`를 쉼표로 잇고 5개까지만 적는다. 남은 수는 뒤에 붙이고, 이름이 비면 ?를 쓴다(BR-54).</summary>
-    public static string ProcessList(IReadOnlyList<RpcProcess> processes)
+    public static string ProcessList(IReadOnlyList<RpcProcess> processes) => ProcessList(processes, Describe);
+
+    /// <summary>프로세스 하나를 적는 방법만 바꾼 목록.</summary>
+    public static string ProcessList(IReadOnlyList<RpcProcess> processes, Func<RpcProcess, string> describe)
     {
-        var shown = string.Join(", ", processes.Take(ListLimit).Select(Describe));
+        var shown = string.Join(", ", processes.Take(ListLimit).Select(describe));
         return processes.Count > ListLimit ? $"{shown} (+{Number((ulong)(processes.Count - ListLimit))} more)" : shown;
     }
 

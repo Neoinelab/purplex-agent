@@ -7,12 +7,12 @@ namespace Purplex.Agent.Core.Applying;
 internal sealed class RpcApplySets
 {
     private readonly Dictionary<long, RpcProcess> _applied = [];
-    private readonly Dictionary<long, (RpcProcess Process, string Reason)> _rejected = [];
-    private readonly Dictionary<long, RpcProcess> _mismatched = [];
+    private readonly Dictionary<long, RpcProcessReport> _rejected = [];
+    private readonly Dictionary<long, RpcProcessReport> _mismatched = [];
 
     public IReadOnlyList<RpcProcess> Applied => Sorted(_applied.Values);
 
-    public IReadOnlyList<RpcProcess> Mismatched => Sorted(_mismatched.Values);
+    public IReadOnlyList<RpcProcess> Mismatched => Sorted(_mismatched.Values.Select(item => item.Process));
 
     public IReadOnlyList<RpcProcess> Rejected => Sorted(_rejected.Values.Select(item => item.Process));
 
@@ -20,22 +20,30 @@ internal sealed class RpcApplySets
     public string? SmallestPidRejectReason =>
         _rejected.Count == 0 ? null : _rejected[_rejected.Keys.Min()].Reason;
 
+    /// <summary>세 집합의 한 순간. 문서와 적용 보고 없음 결과는 추적기가 더한다.</summary>
+    public RpcApplySnapshot Snapshot() => new()
+    {
+        Applied = Applied,
+        Rejected = [.. _rejected.Values.OrderBy(item => item.Process.ProcessId)],
+        Mismatched = [.. _mismatched.Values.OrderBy(item => item.Process.ProcessId)],
+    };
+
     public void MarkApplied(RpcProcess process)
     {
         Forget(process.ProcessId);
         _applied[process.ProcessId] = process;
     }
 
-    public void MarkRejected(RpcProcess process, string reason)
+    public void MarkRejected(RpcProcessReport report)
     {
-        Forget(process.ProcessId);
-        _rejected[process.ProcessId] = (process, reason);
+        Forget(report.Process.ProcessId);
+        _rejected[report.Process.ProcessId] = report;
     }
 
-    public void MarkMismatched(RpcProcess process)
+    public void MarkMismatched(RpcProcessReport report)
     {
-        Forget(process.ProcessId);
-        _mismatched[process.ProcessId] = process;
+        Forget(report.Process.ProcessId);
+        _mismatched[report.Process.ProcessId] = report;
     }
 
     public void Forget(long processId)
@@ -55,8 +63,8 @@ internal sealed class RpcApplySets
     /// <summary>PID가 같고 이름이 대소문자 무시로 같은 프로세스가 세 집합 중 어디에든 있는지.</summary>
     public bool Contains(RpcProcess process) =>
         Matches(_applied.GetValueOrDefault(process.ProcessId), process)
-        || Matches(_mismatched.GetValueOrDefault(process.ProcessId), process)
-        || Matches(_rejected.TryGetValue(process.ProcessId, out var rejected) ? rejected.Process : null, process);
+        || Matches(_mismatched.GetValueOrDefault(process.ProcessId)?.Process, process)
+        || Matches(_rejected.GetValueOrDefault(process.ProcessId)?.Process, process);
 
     private static bool Matches(RpcProcess? known, RpcProcess process) =>
         known is not null && string.Equals(known.Name, process.Name, StringComparison.OrdinalIgnoreCase);

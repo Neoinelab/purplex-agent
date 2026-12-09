@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Communication.Channels;
 using Purplex.Agent.Communication.Pipes;
 using Purplex.Agent.Communication.SharedMemory;
@@ -6,6 +7,7 @@ using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.RpcInjection;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.SharedMemory;
@@ -59,6 +61,7 @@ public static class RpcChannelWiring
         services.AddKeyedSingleton(Key, (provider, _) => RulesetHashWatch.ForRpc(
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<RpcLogGate>()));
+        services.TryAddSingleton<RpcAttemptLedger>();
         services.AddSingleton(provider => new RpcApplyTracker(new RpcApplyTrackerOptions
         {
             Reasons = provider.GetRequiredService<StatusReasons>(),
@@ -67,6 +70,7 @@ public static class RpcChannelWiring
             HashWatch = provider.GetRequiredKeyedService<RulesetHashWatch>(Key),
             Ledger = provider.GetRequiredService<PublishedRuleLedger>(),
             Clock = provider.GetRequiredService<TimeProvider>(),
+            Attempts = provider.GetRequiredService<RpcAttemptLedger>(),
         }));
         services.AddSingleton<IRpcReportHandler>(provider => provider.GetRequiredService<RpcApplyTracker>());
         services.AddSingleton(provider => new RpcRuleApplier(

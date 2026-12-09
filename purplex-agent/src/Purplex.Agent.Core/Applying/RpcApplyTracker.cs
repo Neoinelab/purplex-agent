@@ -2,6 +2,7 @@ using System.Globalization;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
+using Purplex.Agent.Core.RpcInjection;
 
 namespace Purplex.Agent.Core.Applying;
 
@@ -21,7 +22,10 @@ public sealed class RpcApplyTracker : IRpcReportHandler
     private readonly IAgentLog _sequenceLog;
     private RpcPublishedDocument? _current;
     private string? _writeError;
-    private IReadOnlyList<RpcProcess> _missing = [];
+    private DateTimeOffset _writtenAt;
+
+    // 적용 보고 없음 결과. At은 그 프로세스를 처음 그렇게 본 비교 시각이다.
+    private IReadOnlyList<RpcProcessReport> _missing = [];
 
     public RpcApplyTracker(RpcApplyTrackerOptions options)
     {
@@ -49,12 +53,20 @@ public sealed class RpcApplyTracker : IRpcReportHandler
 
     public IReadOnlyList<RpcProcess> Mismatched => Locked(() => _sets.Mismatched);
 
+    public RpcApplySnapshot Snapshot => Locked(() => _sets.Snapshot() with
+    {
+        Current = _current,
+        WrittenAt = _writtenAt,
+        Unreported = [.. _missing.Where(item => !_sets.Contains(item.Process))],
+    });
+
     /// <summary>쓰기에 성공한 문서를 현재 문서로 삼는다. 세 집합과 지난 사유가 모두 비워진다(BR-48, BR-58).</summary>
     public void DocumentWritten(RpcPublishedDocument document)
     {
         lock (_gate)
         {
             _current = document;
+            _writtenAt = Now();
             _sets.Clear();
             _writeError = null;
             _missing = [];
@@ -96,6 +108,7 @@ public sealed class RpcApplyTracker : IRpcReportHandler
                     OnRejected(entry, process);
                     break;
                 case "protection_removed":
+                    _options.Attempts?.Released(new RpcRelease(process, entry.Reason, Now()));
                     _sets.Forget(process.ProcessId);
                     ApplyReason();
                     break;
@@ -117,8 +130,7 @@ public sealed class RpcApplyTracker : IRpcReportHandler
     {
         lock (_gate)
         {
-            _missing = FindMissingLocked(injected);
-            ApplyReason();
+            ReplaceMissing(injected);
         }
     }
 
@@ -135,10 +147,20 @@ public sealed class RpcApplyTracker : IRpcReportHandler
                 return false;
             }
 
-            _missing = FindMissingLocked(injected);
-            ApplyReason();
+            ReplaceMissing(injected);
             return true;
         }
+    }
+
+    // 시계가 없는 조립에서는 시각을 쓰는 쪽(조회)도 없다.
+    private DateTimeOffset Now() => _options.Clock?.GetUtcNow() ?? default;
+
+    private void ReplaceMissing(IReadOnlyList<RpcProcess> injected)
+    {
+        var now = Now();
+        _missing = [.. FindMissingLocked(injected).Select(process =>
+            _missing.FirstOrDefault(known => known.Process == process) ?? new RpcProcessReport(process, string.Empty, now))];
+        ApplyReason();
     }
 
     private IAgentLog LogFor(RpcLogKind kind) => _options.Gate?.For(kind) ?? _options.Log;
@@ -169,7 +191,7 @@ public sealed class RpcApplyTracker : IRpcReportHandler
         }
         else
         {
-            _sets.MarkMismatched(process);
+            _sets.MarkMismatched(new RpcProcessReport(process, string.Empty, Now()));
             _mismatchLog.Warning($"RPC 적용 보고의 해시가 다릅니다 (일련번호 {Text(current.Sequence)}, 프로세스 {RpcReasonTexts.Describe(process)})");
         }
 
@@ -183,7 +205,7 @@ public sealed class RpcApplyTracker : IRpcReportHandler
             return;
         }
 
-        _sets.MarkRejected(process, entry.Reason);
+        _sets.MarkRejected(new RpcProcessReport(process, entry.Reason, Now()));
         _rejectedLog.Warning(
             $"RPC 규칙 문서를 프로세스가 거부했습니다 (일련번호 {Text(current.Sequence)}, 해시 {current.Hash}, 프로세스 {RpcReasonTexts.Describe(process)}): {RpcReasonTexts.Reason(entry.Reason)}");
         ApplyReason();
@@ -255,7 +277,7 @@ public sealed class RpcApplyTracker : IRpcReportHandler
             return RpcReasonTexts.Mismatch(current, _sets.Mismatched);
         }
 
-        var missing = FindMissingLocked(_missing);
+        var missing = FindMissingLocked([.. _missing.Select(item => item.Process)]);
         return missing.Count > 0 ? RpcReasonTexts.NoReport(current, missing) : null;
     }
 

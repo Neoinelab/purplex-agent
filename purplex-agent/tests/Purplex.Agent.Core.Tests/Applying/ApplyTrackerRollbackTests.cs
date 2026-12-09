@@ -57,30 +57,28 @@ public sealed class ApplyTrackerRollbackTests
             && line.Contains("거부", StringComparison.Ordinal));
     }
 
-    // Scenario: LDAP-001/S-48 시간 안에 보고가 없으면 출처별로 처리한다
+    // Scenario: LDAP-001/S-48 보고가 없으면 같은 문서를 3번 다시 쓴 뒤 출처별로 처리한다
     [Theory]
     [Trait("Scenario", "LDAP-001/S-48")]
-    [InlineData(true, ApplyOrigin.PortalDeploy, 9, false, 0, 0)]
-    [InlineData(true, ApplyOrigin.PortalDeploy, 10, true, 1, 1)]
-    [InlineData(true, ApplyOrigin.OperatorEdit, 10, true, 0, 1)]
-    [InlineData(false, ApplyOrigin.Startup, 10, true, 0, 0)]
-    public void CheckTimeout_ByElapsedTime_HandlesFileAndMemoryBySource(
-        bool lastIsA, ApplyOrigin source, int elapsedSeconds, bool timedOut, int restoreCalls, int rollbackWrites)
+    [InlineData(true, ApplyOrigin.PortalDeploy, 9, "", 0, null)]
+    [InlineData(true, ApplyOrigin.PortalDeploy, 10, "B9", 0, TrackerRig.Waiting)]
+    [InlineData(true, ApplyOrigin.PortalDeploy, 39, "B9 B10 B11", 0, TrackerRig.Waiting)]
+    [InlineData(true, ApplyOrigin.PortalDeploy, 40, "B9 B10 B11 A12", 1, TrackerRig.NoResponse)]
+    [InlineData(true, ApplyOrigin.OperatorEdit, 40, "B9 B10 B11 A12", 0, TrackerRig.NoResponse)]
+    [InlineData(false, ApplyOrigin.Startup, 40, "B9 B10 B11", 0, TrackerRig.NoResponse)]
+    public void CheckTimeout_ByElapsedTime_RewritesThenHandlesFileAndMemoryBySource(
+        bool lastIsA, ApplyOrigin source, int elapsedSeconds, string written, int restoreCalls, string? warning)
     {
         var rig = RigWithPendingB(lastIsA, source);
         var writesBefore = rig.Effects.Writes.Count;
 
-        rig.Clock.Advance(TimeSpan.FromSeconds(elapsedSeconds));
-        var outcome = rig.Tracker.CheckTimeout();
+        var decided = rig.Run(elapsedSeconds);
 
-        Assert.Equal(timedOut ? ApplyResult.TimedOut : ApplyResult.None, outcome.Result);
-        Assert.Equal(timedOut ? TrackerRig.TimeoutText(8) : null, rig.Reason);
+        Assert.Equal(written, rig.Written(writesBefore));
+        Assert.Equal(elapsedSeconds == 40 ? [ApplyResult.TimedOut] : Array.Empty<ApplyResult>(), decided.Select(outcome => outcome.Result));
         Assert.Equal(restoreCalls, rig.Effects.RestoreCalls);
-        Assert.Equal(writesBefore + rollbackWrites, rig.Effects.Writes.Count);
-        if (rollbackWrites == 1)
-        {
-            Assert.Equal((Documents.A, 9UL), rig.Effects.Writes[^1]);
-        }
+        Assert.Equal(warning, rig.Warning);
+        Assert.Null(rig.Reason);
     }
 
     // Scenario: LDAP-001/S-50 포털 배포인데 .bak이 없으면 파일을 두고 그 사실을 알린다
@@ -111,31 +109,34 @@ public sealed class ApplyTrackerRollbackTests
         Assert.Equal(TrackerRig.RejectedText(8, Documents.B, "bad"), rig.Reason);
     }
 
-    // Scenario: LDAP-001/S-53 시간 초과 뒤 늦은 config_updated는 성공이 아니다
-    [Fact]
+    // Scenario: LDAP-001/S-53 응답 없음 뒤 늦은 config_updated는 성공이 아니다
+    [Theory]
     [Trait("Scenario", "LDAP-001/S-53")]
-    public void HandleReport_LateConfirmationAfterTimeout_RewritesRolledBackDocumentOnce()
+    [InlineData(8)]
+    [InlineData(11)]
+    public void HandleReport_LateConfirmationAfterNoResponse_RewritesRolledBackDocumentOnce(int lateSequence)
     {
         var rig = RigWithPendingB(lastIsA: true, ApplyOrigin.OperatorEdit);
-        rig.Clock.Advance(TimeSpan.FromSeconds(10));
-        rig.Tracker.CheckTimeout();
-        var reasonBefore = rig.Reason;
+        rig.Run(40);
+        var writes = rig.Effects.Writes.Count;
 
-        rig.Confirm(Documents.B, 8);
+        rig.Confirm(Documents.B, (ulong)lateSequence);
 
         Assert.Equal(Documents.A, rig.Tracker.LastApplied);
-        Assert.Equal(4, rig.Effects.Writes.Count);
-        Assert.Equal((Documents.A, 10UL), rig.Effects.Writes[^1]);
+        // 성공한 쓰기는 A7, B8, 다시 쓴 B9~B11, 되돌린 A12, 늦은 보고에 다시 쓴 A13의 7건이다.
+        Assert.Equal(7, rig.Effects.Writes.Count);
+        Assert.Equal("A13", rig.Written(writes));
         Assert.Equal(ApplyOrigin.Rollback, rig.Tracker.Pending!.Origin);
-        Assert.Equal(reasonBefore, rig.Reason);
+        Assert.Equal(TrackerRig.NoResponse, rig.Warning);
+        Assert.Null(rig.Reason);
     }
 
     // Scenario: LDAP-001/S-54 되돌린 문서가 적용되지 않아도 더 되돌리지 않는다
     [Theory]
     [Trait("Scenario", "LDAP-001/S-54")]
-    [InlineData("timeout")]
-    [InlineData("rejected")]
-    public void RolledBackDocumentNotApplied_DoesNotRollBackFurther(string trigger)
+    [InlineData("timeout", "A10 A11 A12")]
+    [InlineData("rejected", "")]
+    public void RolledBackDocumentNotApplied_DoesNotRollBackFurther(string trigger, string written)
     {
         var rig = RigWithPendingB(lastIsA: true, ApplyOrigin.OperatorEdit);
         rig.Reject(Documents.B, 8);
@@ -144,38 +145,38 @@ public sealed class ApplyTrackerRollbackTests
 
         if (trigger == "timeout")
         {
-            rig.Clock.Advance(TimeSpan.FromSeconds(10));
-            rig.Tracker.CheckTimeout();
+            rig.Run(40);
         }
         else
         {
             rig.Reject(Documents.A, 9);
         }
 
-        Assert.Equal(writes, rig.Effects.Writes.Count);
+        Assert.Equal(written, rig.Written(writes));
         Assert.Equal(restores, rig.Effects.RestoreCalls);
-        Assert.NotNull(rig.Reason);
+        Assert.Equal(TrackerRig.RejectedText(8, Documents.B, "bad"), rig.Reason);
     }
 
     // Scenario: LDAP-001/S-98 운영자의 새 문서가 대기 중이면 실패한 일련번호의 늦은 보고를 무시한다
-    [Fact]
+    [Theory]
     [Trait("Scenario", "LDAP-001/S-98")]
-    public void HandleReport_LateReportOfFailedSequenceWhileNewDocumentPending_IsIgnored()
+    [InlineData(8)]
+    [InlineData(11)]
+    public void HandleReport_LateReportOfFailedSequenceWhileNewDocumentPending_IsIgnored(int lateSequence)
     {
         var rig = RigWithPendingB(lastIsA: true, ApplyOrigin.OperatorEdit);
-        rig.Clock.Advance(TimeSpan.FromSeconds(10));
-        rig.Tracker.CheckTimeout();
+        rig.Run(40);
         rig.Tracker.Publish(Documents.C, ApplyOrigin.OperatorEdit);
         var writes = rig.Effects.Writes.Count;
-        var reasonBefore = rig.Reason;
+        var warningBefore = rig.Warning;
 
-        rig.Confirm(Documents.B, 8);
+        rig.Confirm(Documents.B, (ulong)lateSequence);
 
         Assert.Equal(writes, rig.Effects.Writes.Count);
         Assert.Equal(Documents.C, rig.Tracker.Pending!.Document);
-        Assert.Equal(10UL, rig.Tracker.Pending.Sequence);
+        Assert.Equal(13UL, rig.Tracker.Pending.Sequence);
         Assert.Equal(Documents.A, rig.Tracker.LastApplied);
-        Assert.Equal(reasonBefore, rig.Reason);
+        Assert.Equal(warningBefore, rig.Warning);
     }
 
     private const string OwnerError = "객체 소유자가 허용되지 않습니다 (Global\\PurplexLdapRules)";

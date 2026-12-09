@@ -4,15 +4,23 @@ using Purplex.Agent.Core.Startup;
 
 namespace Purplex.Agent.Core.RpcInjection;
 
-/// <summary>현재 정보를 다시 확인한 뒤 프로세스 수명마다 한 번만 시도한다.</summary>
+/// <summary>
+/// 현재 정보를 다시 확인한 뒤 시도한다. 첫 시도는 어느 후보든 하고, 다시 시도는 정기 조사의 후보만
+/// 프로세스 수명마다 모두 3번까지 한다(PORTAL-004 BR-45~BR-48).
+/// </summary>
 internal sealed class RpcCandidateExecution
 {
     private readonly RpcInjectionOptions _options;
+    private readonly RpcAttemptJournal _journal;
     private readonly HashSet<ProcessIdentity> _attempted = [];
     private int _attemptedCount;
     private bool _criticalParticipated;
 
-    public RpcCandidateExecution(RpcInjectionOptions options) => _options = options;
+    public RpcCandidateExecution(RpcInjectionOptions options)
+    {
+        _options = options;
+        _journal = new RpcAttemptJournal(options.Attempts ?? new RpcAttemptLedger(), options.Log);
+    }
 
     public int AttemptedCount => Volatile.Read(ref _attemptedCount);
 
@@ -24,15 +32,24 @@ internal sealed class RpcCandidateExecution
         }
     }
 
-    public async Task RunAsync(ProcessEntry entry, CancellationToken cancellationToken)
+    public async Task RunAsync(RpcCandidate candidate, CancellationToken cancellationToken)
     {
+        var entry = candidate.Entry;
         if (!_options.Readiness.IsReady || !_options.Target.IncludesProcess(entry.ProcessId))
         {
             return;
         }
 
         var detail = _options.Processes.ReadDetail(entry.ProcessId, cancellationToken);
-        if (!detail.Exists || detail.ImagePath is null || _options.Target.IsSelfImage(detail.ImagePath))
+        if (!detail.Exists || _options.Target.IsSelfImage(detail.ImagePath))
+        {
+            return;
+        }
+
+        var classification = ProcessClassifier.Classify(detail, _options.Target.OurDllName);
+        var process = new RpcProcess(entry.ImageName, entry.ProcessId);
+        WarnIfUninjectable(process, classification, detail.CreationTime);
+        if (detail.ImagePath is null)
         {
             return;
         }
@@ -43,10 +60,14 @@ internal sealed class RpcCandidateExecution
             _options.CriticalCoordinator?.BindCriticalProcess(entry.ProcessId, criticalCreationTime);
         }
 
-        var classification = ProcessClassifier.Classify(detail, _options.Target.OurDllName);
-        var identity = detail.CreationTime is { } knownTime ? new ProcessIdentity(entry.ProcessId, knownTime) : null;
-        if (identity is not null && _attempted.Contains(identity))
+        var previous = detail.CreationTime is { } knownTime ? _journal.Find(entry.ProcessId, knownTime) : null;
+        if (previous is { Attempts: > 0 } && !(candidate.FromProbe && previous.CanRetry))
         {
+            if (candidate.FromProbe && classification == ProcessClass.Missing && !critical)
+            {
+                _journal.ReportExhausted(process, previous);
+            }
+
             return;
         }
 
@@ -73,6 +94,7 @@ internal sealed class RpcCandidateExecution
             : null;
         if (lease?.BlockedReason is { } blocked)
         {
+            _journal.Skipped(new RpcAttemptEnd(process, creationTime, _options.Clock.GetUtcNow()));
             _options.Log.Warning($"RPC 중요 프로세스 주입을 건너뜁니다: {blocked}");
             return;
         }
@@ -88,14 +110,41 @@ internal sealed class RpcCandidateExecution
             return;
         }
 
+        _journal.Starting(process, previous);
         _attempted.Add(new ProcessIdentity(entry.ProcessId, creationTime));
         Volatile.Write(ref _attemptedCount, _attempted.Count);
-        var result = _options.Attempt.Run(new InjectionRequest(entry.ProcessId, _options.DllPath) { CreationTime = creationTime });
+        Attempt(new RpcAttemptEnd(process, creationTime, default) { Critical = critical }, lease);
+    }
+
+    // 예외는 결과를 알 수 없는 시도로 적고 작업 경계까지 올린다.
+    private void Attempt(RpcAttemptEnd attempt, LsassInjectionLease? lease)
+    {
+        var processId = (int)attempt.Process.ProcessId;
+        AttemptResult result;
+        try
+        {
+            result = _options.Attempt.Run(new InjectionRequest(processId, _options.DllPath) { CreationTime = attempt.CreationTime });
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _journal.Ended(attempt with { EndedAt = _options.Clock.GetUtcNow(), ExceptionType = exception.GetType().Name });
+            throw;
+        }
+
         lease?.Complete(!result.Succeeded && result.IsCertainFailure);
         if (!result.Succeeded)
         {
-            var process = new RpcProcess(entry.ImageName, entry.ProcessId);
-            _options.Log.Warning($"RPC DLL 주입 실패 ({RpcReasonTexts.ProcessList([process])}, 단계 {result.Step}, 오류 {result.ErrorCode})");
+            _options.Log.Warning($"RPC DLL 주입 실패 ({RpcReasonTexts.ProcessList([attempt.Process])}, 단계 {result.Step}, 오류 {result.ErrorCode})");
+        }
+
+        _journal.Ended(attempt with { EndedAt = _options.Clock.GetUtcNow(), Result = result });
+    }
+
+    private void WarnIfUninjectable(RpcProcess process, ProcessClass? classification, long? creationTime)
+    {
+        if (classification is { } kind)
+        {
+            _options.Uninjectable?.Observe(new ClassifiedProcess(kind, process) { CreationTime = creationTime });
         }
     }
 

@@ -2,6 +2,8 @@ using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Health;
 using Purplex.Agent.Core.Logging;
 
+using Purplex.Agent.Core.RpcInjection;
+
 namespace Purplex.Agent.Core.Applying;
 
 public sealed record RpcApplyTrackerOptions
@@ -21,4 +23,7 @@ public sealed record RpcApplyTrackerOptions
 
     /// <summary>장부에 적을 쓴 시각을 재는 시계. <see cref="Ledger"/>와 함께 있어야 장부에 적는다.</summary>
     public TimeProvider? Clock { get; init; }
+
+    /// <summary>protection_removed의 이유를 적어 둘 시도 기록. 없으면 적지 않는다(PORTAL-004 BR-52).</summary>
+    public RpcAttemptLedger? Attempts { get; init; }
 }

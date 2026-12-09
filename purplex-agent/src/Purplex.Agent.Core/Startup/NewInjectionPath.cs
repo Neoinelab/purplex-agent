@@ -29,6 +29,7 @@ public sealed class NewInjectionPath
     {
         // 중지 요청 뒤에는 표시 값을 늘리지도 주입하지도 않는다(BR-59).
         cancellationToken.ThrowIfCancellationRequested();
+        _services.Journal?.Target(request.ProcessId);
         if (SkipBecauseProtected(request))
         {
             _ports.Coordinator?.Skip("ldap");
@@ -41,7 +42,7 @@ public sealed class NewInjectionPath
         var blocked = lease is null ? _ports.Marker.BeginInjection() : lease.BlockedReason;
         if (blocked is not null)
         {
-            _services.SetInjectionReason(blocked);
+            Skip(blocked);
             return false;
         }
 
@@ -50,6 +51,7 @@ public sealed class NewInjectionPath
         for (var number = 1; number <= MaxAttempts; number++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            _services.Journal?.AttemptStarted();
             last = _ports.Attempt.Run(request);
             if (last.Succeeded)
             {
@@ -65,7 +67,9 @@ public sealed class NewInjectionPath
             }
         }
 
-        _services.SetInjectionReason(InjectionReasons.InjectionFailed(last));
+        var cause = InjectionReasons.InjectionFailed(last);
+        _services.SetInjectionReason(cause);
+        _services.Journal?.Fail(cause);
         lease?.Complete(allCertain);
         if (allCertain && lease is null)
         {
@@ -81,7 +85,7 @@ public sealed class NewInjectionPath
         var read = _ports.Attempt.ReadProtection(request);
         if (read.IsProtected is true)
         {
-            _services.SetInjectionReason(InjectionReasons.ProtectedTarget);
+            Skip(InjectionReasons.ProtectedTarget);
             _services.Log.Warning(InjectionReasons.ProtectedWarning);
             return true;
         }
@@ -92,6 +96,12 @@ public sealed class NewInjectionPath
         }
 
         return false;
+    }
+
+    private void Skip(string cause)
+    {
+        _services.SetInjectionReason(cause);
+        _services.Journal?.Skip(cause);
     }
 
     /// <summary>주입하고 성공하면 protection_added를 30초 기다린다. 주입 시도의 성공 여부를 돌려준다.</summary>

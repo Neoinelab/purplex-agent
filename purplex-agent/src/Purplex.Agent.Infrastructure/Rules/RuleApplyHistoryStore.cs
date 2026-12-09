@@ -6,10 +6,10 @@ using Purplex.Agent.Core.Logging;
 namespace Purplex.Agent.Infrastructure.Rules;
 
 /// <summary>
-/// 적용 이력 파일(rule-apply-history.json, 4.6절). 새 항목이 맨 앞이고 100개까지 둔다.
-/// 파일이 깨졌거나 쓰지 못해도 예외를 올리지 않고 경고만 남겨 규칙 적용 흐름을 막지 않는다(BR-77).
+/// 적용 이력 파일(rule-apply-history.json, 4.6절). 새 항목이 맨 앞이고 100개까지 둔다. 최상위 <c>notApplied</c>는 되돌린 뒤의 미적용 기록이다.
+/// 파일이 깨졌거나 쓰지 못해도 예외를 올리지 않고 경고만 남겨 규칙 적용 흐름을 막지 않는다(BR-77, PORTAL-004 BR-33).
 /// </summary>
-public sealed class RuleApplyHistoryStore
+public sealed class RuleApplyHistoryStore : INotAppliedStore
 {
     private const int SchemaVersion = 1;
     private const int MaxEntries = 100;
@@ -28,7 +28,8 @@ public sealed class RuleApplyHistoryStore
     {
         lock (_gate)
         {
-            var entries = LoadEntries();
+            var file = LoadFile();
+            var entries = file.History;
             entries.Insert(0, ToElement(record));
             if (entries.Count > MaxEntries)
             {
@@ -37,7 +38,7 @@ public sealed class RuleApplyHistoryStore
 
             try
             {
-                Save(entries);
+                Write(file);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -51,10 +52,55 @@ public sealed class RuleApplyHistoryStore
     {
         lock (_gate)
         {
-            var newest = LoadEntries().FirstOrDefault();
+            var newest = LoadFile().History.FirstOrDefault();
             return newest.ValueKind == JsonValueKind.Object
                 && newest.TryGetProperty("rulesetHash", out var hash)
                 && hash.ValueEquals(currentRulesetHash);
+        }
+    }
+
+    public NotAppliedRecord? Load()
+    {
+        lock (_gate)
+        {
+            if (LoadFile().NotApplied is not { } saved)
+            {
+                return null;
+            }
+
+            var (record, cause) = NotAppliedJson.Read(saved);
+            if (cause is not null)
+            {
+                _log.Warning($"적용 이력 파일의 미적용 기록을 읽지 못해 무시합니다: {cause}");
+            }
+
+            return record;
+        }
+    }
+
+    public void Save(NotAppliedRecord record) => ReplaceNotApplied(NotAppliedJson.ToElement(record));
+
+    public void Clear() => ReplaceNotApplied(null);
+
+    private void ReplaceNotApplied(JsonElement? notApplied)
+    {
+        lock (_gate)
+        {
+            var file = LoadFile();
+            if (notApplied is null && file.NotApplied is null)
+            {
+                return;
+            }
+
+            try
+            {
+                Write(file with { NotApplied = notApplied });
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // 예외 메시지에는 경로가 들어가므로 형식 이름만 남긴다(4.5절 L4).
+                _log.Warning($"미적용 기록을 적용 이력 파일에 쓰지 못했습니다: {exception.GetType().Name}");
+            }
         }
     }
 
@@ -86,11 +132,11 @@ public sealed class RuleApplyHistoryStore
         return parsed.RootElement.Clone();
     }
 
-    private List<JsonElement> LoadEntries()
+    private HistoryFile LoadFile()
     {
         if (!File.Exists(_path))
         {
-            return [];
+            return new HistoryFile([], null);
         }
 
         try
@@ -102,16 +148,18 @@ public sealed class RuleApplyHistoryStore
                 throw new JsonException("schemaVersion이 다릅니다");
             }
 
-            return root.GetProperty("history").EnumerateArray().Select(entry => entry.Clone()).ToList();
+            var history = root.GetProperty("history").EnumerateArray().Select(entry => entry.Clone()).ToList();
+            var saved = root.TryGetProperty("notApplied", out var found) && found.ValueKind != JsonValueKind.Null;
+            return new HistoryFile(history, saved ? found.Clone() : null);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException)
         {
             _log.Warning($"적용 이력 파일을 읽지 못해 빈 이력으로 시작합니다: {exception.Message}");
-            return [];
+            return new HistoryFile([], null);
         }
     }
 
-    private void Save(List<JsonElement> entries)
+    private void Write(HistoryFile file)
     {
         var temp = string.Create(CultureInfo.InvariantCulture, $"{_path}.{Guid.NewGuid():N}.tmp");
         try
@@ -122,12 +170,18 @@ public sealed class RuleApplyHistoryStore
                 writer.WriteStartObject();
                 writer.WriteNumber("schemaVersion", SchemaVersion);
                 writer.WriteStartArray("history");
-                foreach (var entry in entries)
+                foreach (var entry in file.History)
                 {
                     entry.WriteTo(writer);
                 }
 
                 writer.WriteEndArray();
+                if (file.NotApplied is { } notApplied)
+                {
+                    writer.WritePropertyName("notApplied");
+                    notApplied.WriteTo(writer);
+                }
+
                 writer.WriteEndObject();
             }
 
@@ -141,4 +195,6 @@ public sealed class RuleApplyHistoryStore
             }
         }
     }
+
+    private sealed record HistoryFile(List<JsonElement> History, JsonElement? NotApplied);
 }

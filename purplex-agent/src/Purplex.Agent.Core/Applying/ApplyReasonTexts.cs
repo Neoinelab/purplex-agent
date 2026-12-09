@@ -10,9 +10,6 @@ internal static class ApplyReasonTexts
     public static string Rejected(ulong sequence, string documentHash, string reason) =>
         $"{Prefix}DLL이 거부함 (일련번호 {Number(sequence)}, 해시 {documentHash}): {reason}";
 
-    public static string TimedOut(ulong sequence, TimeSpan timeout) =>
-        $"{Prefix}보고 시간 초과 (일련번호 {Number(sequence)}, {Number((ulong)timeout.TotalSeconds)}초)";
-
     public static string NotApplied(string detail) => $"{Prefix}{detail}";
 
     public static string Mismatch(ulong sequence) => $"{Prefix}해시 불일치 (일련번호 {Number(sequence)})";

@@ -1,4 +1,5 @@
 using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.RpcInjection;
 
 namespace Purplex.Agent.Core.Probing;
 
@@ -23,6 +24,12 @@ public sealed class ProbeOutcomeRecorder
 
     public InjectionProbeCache Cache { get; } = new();
 
+    /// <summary>있으면 확정 공백 사유에 시도 수를 덧붙인다(PORTAL-004 BR-49).</summary>
+    public RpcAttemptLedger? Attempts { get; init; }
+
+    /// <summary>있으면 주입할 수 없는 프로세스를 경고 로그에 남긴다(PORTAL-004 BR-42).</summary>
+    public UninjectableProcessWarnings? Uninjectable { get; init; }
+
     public void Record(ScanResult result)
     {
         Cache.Replace(result, _clock.GetUtcNow());
@@ -42,9 +49,10 @@ public sealed class ProbeOutcomeRecorder
     private void RecordSuccess(ScanResult result, IReadOnlyList<RpcProcess> confirmedGaps)
     {
         _reasons.Clear(StatusReasonSlot.RpcInjectionStatusUnknown);
+        Uninjectable?.ObserveScan(result);
         if (confirmedGaps.Count > 0)
         {
-            _reasons.Set(StatusReasonSlot.RpcNotInjected, InjectionReasonTexts.NotInjected(confirmedGaps));
+            _reasons.Set(StatusReasonSlot.RpcNotInjected, InjectionReasonTexts.NotInjected(confirmedGaps, AttemptCounts(result)));
         }
         else
         {
@@ -59,5 +67,20 @@ public sealed class ProbeOutcomeRecorder
         {
             _tracker.UpdateMissingIfCurrent(current.Sequence, target);
         }
+    }
+
+    // 시도 기록은 PID와 생성 시각으로 맞춘다. 시도하지 않은 프로세스는 담지 않는다.
+    private Dictionary<long, int> AttemptCounts(ScanResult result)
+    {
+        var counts = new Dictionary<long, int>();
+        foreach (var item in result.Classified(ProcessClass.Missing))
+        {
+            if (item.CreationTime is { } time && Attempts?.Find(item.Process.ProcessId, time) is { Attempts: > 0 } entry)
+            {
+                counts[item.Process.ProcessId] = entry.Attempts;
+            }
+        }
+
+        return counts;
     }
 }

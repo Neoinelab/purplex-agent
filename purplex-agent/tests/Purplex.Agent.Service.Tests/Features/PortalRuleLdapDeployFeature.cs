@@ -10,6 +10,7 @@ public sealed class PortalRuleLdapDeployFeature
 {
     private const string Push = "ldap_config_push";
     private const string Restored = "규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다";
+    private const string NoResponse = "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림)";
 
     private static PortalRulesOptions WithL0() => new() { LdapFile = PortalRuleSamples.L0 };
 
@@ -82,40 +83,45 @@ public sealed class PortalRuleLdapDeployFeature
         Assert.Equal($"LDAP DLL이 규칙을 거부했습니다: rule parse failed ({Restored})", rig.MessageOf(Push));
     }
 
-    // Scenario: PORTAL-002/S-11 LDAP 보고가 시간 안에 없으면 되돌리고 시간 초과로 답한다
+    // Scenario: PORTAL-002/S-11 LDAP 보고가 없으면 같은 규칙을 3번 다시 쓴 뒤 되돌리고 응답 없음으로 답한다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-11")]
-    public async Task Push_NoReportWithinTimeout_RestoresAndAnswersM15()
+    public async Task Push_NoReportWithinFourTimeouts_RewritesRestoresAndAnswersM15()
     {
         // Given
         using var rig = await StartedAsync(WithL0(), DllReply.Silent);
         // When
         rig.PushLdap(PortalRuleSamples.L1);
-        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy)));
+        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy) && rig.Ldap.Writes.Count == 2));
+        rig.AdvanceThroughRewrites(3);
         rig.Advance(9.9);
         Assert.Empty(rig.Sent(Push));
         rig.Advance(0.1);
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
+        var deployed = rig.Ldap.Writes.Skip(1).Take(4).ToList();
+        Assert.All(deployed, write => Assert.Equal(deployed[0].Bytes, write.Bytes));
+        Assert.Equal([2UL, 3UL, 4UL, 5UL], deployed.Select(write => write.Sequence));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
-        Assert.Equal($"LDAP DLL의 적용 보고가 10초 안에 오지 않았습니다 ({Restored})", rig.MessageOf(Push));
+        Assert.Equal($"{NoResponse} ({Restored})", rig.MessageOf(Push));
     }
 
-    // Scenario: PORTAL-002/S-12 .bak이 없는 첫 배포가 시간 초과되면 파일을 되돌리지 못한 사실을 밝힌다
+    // Scenario: PORTAL-002/S-12 .bak이 없는 첫 배포에 응답이 없으면 파일을 되돌리지 못한 사실을 밝힌다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-12")]
-    public async Task Push_FirstDeployTimesOut_SaysFileAndMemoryNotRestored()
+    public async Task Push_FirstDeployNoResponse_SaysFileAndMemoryNotRestored()
     {
         // Given
         using var rig = await StartedAsync(new PortalRulesOptions { ConfirmStartup = false }, DllReply.Silent);
         // When
         rig.PushLdap(PortalRuleSamples.L1);
-        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy)));
+        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy) && rig.Ldap.Writes.Count == 2));
+        rig.AdvanceThroughRewrites(3);
         rig.Advance(10);
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
-        Assert.Equal("LDAP DLL의 적용 보고가 10초 안에 오지 않았습니다 (규칙 파일과 공유 메모리를 되돌리지 못했습니다)", rig.MessageOf(Push));
+        Assert.Equal($"{NoResponse} (규칙 파일과 공유 메모리를 되돌리지 못했습니다)", rig.MessageOf(Push));
     }
 
     // Scenario: PORTAL-002/S-13 해시가 다른 보고는 되돌리지 않고 불일치로 답한다

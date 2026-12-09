@@ -61,6 +61,9 @@ public sealed class FakeDllReports
 
     public void Disconnect() => SetConnected(false);
 
+    /// <summary>DLL이 보호 시작을 알린다(protection_added). 연결된 DLL은 이 보고를 이미 보낸 상태다.</summary>
+    public void ProtectionAdded() => _host().GetRequiredService<IProtectionEventSink>().OnProtectionAdded();
+
     /// <summary>적용 대기 중인 문서에 같은 네 값의 config_updated를 보낸다.</summary>
     public void ConfirmPending() => Report(Pending(), "config_updated", null);
 

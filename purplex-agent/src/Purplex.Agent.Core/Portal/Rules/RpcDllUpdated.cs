@@ -16,10 +16,13 @@ public static class RpcDllUpdated
     public static bool Judge(RpcDllState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return state.CurrentHash is not null
-            && string.Equals(state.FileHash, state.CurrentHash, StringComparison.Ordinal)
+        return ServesTheFile(state)
             && state.Applied.Count > 0
             && state.Rejected.Count == 0
             && state.Mismatched.Count == 0;
     }
+
+    // 지금 공유 메모리의 문서가 규칙 파일의 것인가. 아니면 적용 보고는 다른 문서에 대한 것이다.
+    private static bool ServesTheFile(RpcDllState state) =>
+        state.CurrentHash is not null && string.Equals(state.FileHash, state.CurrentHash, StringComparison.Ordinal);
 }

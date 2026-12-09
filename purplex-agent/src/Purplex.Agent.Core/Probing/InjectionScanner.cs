@@ -53,7 +53,7 @@ public sealed class InjectionScanner
 
             if (ProcessClassifier.Classify(detail, _target.OurDllName) is { } kind)
             {
-                found.Add(new ClassifiedProcess(kind, new RpcProcess(entry.ImageName, entry.ProcessId)));
+                found.Add(new ClassifiedProcess(kind, new RpcProcess(entry.ImageName, entry.ProcessId)) { CreationTime = detail.CreationTime });
             }
         }
 

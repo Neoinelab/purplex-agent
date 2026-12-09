@@ -33,10 +33,14 @@ public static class SharedChannelWiring
         // 안전 잠금이 거절하며 이미 만든 상태 사유 모음이 있으면 그것을 이어 쓴다.
         services.TryAddSingleton<StatusReasons>();
         services.TryAddSingleton<PublishedRuleLedger>();
+        services.TryAddSingleton<LsassInjectionJournal>();
         services.AddSingleton(provider => new PathServices(
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IAgentLog>(),
-            provider.GetRequiredService<StatusReasons>()));
+            provider.GetRequiredService<StatusReasons>())
+        {
+            Journal = provider.GetRequiredService<LsassInjectionJournal>(),
+        });
         AddRuleDocumentPath(services);
         services.AddSingleton<IRuleFileSystem, PhysicalRuleFileSystem>();
         AddEventQueue(services);

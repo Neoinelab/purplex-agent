@@ -114,6 +114,7 @@ public sealed class AgentHostFactory
         var ldap = new StartGate().Decide(inputs);
         var rpc = new RpcStartGate().Decide(inputs);
         ReportRefusals(services, [(ldap, StatusReasonSlot.Injection), (rpc, StatusReasonSlot.RpcRulesNotApplied)], log);
+        NoteLsassSkipped(services, ldap);
         if (!ldap.ShouldStart && !rpc.ShouldStart)
         {
             return false;
@@ -143,6 +144,22 @@ public sealed class AgentHostFactory
         HealthWiring.AddHealth(services);
         LogCleanupWiring.AddLogCleanup(services);
         return true;
+    }
+
+    // 보호 부품이 없는 호스트에서도 조회가 이유를 답하게 안전 잠금 거절을 LSASS 주입 상황에 적는다(PORTAL-004 BR-27의 1줄).
+    private static void NoteLsassSkipped(IServiceCollection services, StartDecision ldap)
+    {
+        if (ldap.StatusReason is not { } reason)
+        {
+            return;
+        }
+
+        services.AddSingleton(provider =>
+        {
+            var journal = new LsassInjectionJournal(provider.GetRequiredService<TimeProvider>());
+            journal.Skip(reason[InjectionReasons.Prefix.Length..]);
+            return journal;
+        });
     }
 
     /// <summary>

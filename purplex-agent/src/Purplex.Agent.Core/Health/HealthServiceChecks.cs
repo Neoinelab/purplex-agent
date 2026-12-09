@@ -11,7 +11,7 @@ internal sealed class HealthServiceChecks
 
     // LDAP-002/S-04 허용 파일: BR-8이 Core 판정에서 이름을 직접 찾으라고 해서 이 파일에도 글자를 둔다.
     private static readonly string LsassItem = "LSASS";
-    private static readonly string LsassImage = "lsass.exe";
+    internal static readonly string LsassImage = "lsass.exe";
     private static readonly TimeSpan ConnectLimit = TimeSpan.FromMilliseconds(2000);
 
     private readonly HealthRoundInputs _inputs;

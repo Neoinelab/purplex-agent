@@ -28,4 +28,10 @@ public sealed record RpcInjectionOptions
     public LsassInjectionCoordinator? CriticalCoordinator { get; init; }
 
     public InjectionProbeJob? Probe { get; init; }
+
+    /// <summary>적용 보고 처리·조사·조회와 함께 쓰는 시도 기록. 없으면 주입 작업만의 기록을 쓴다.</summary>
+    public RpcAttemptLedger? Attempts { get; init; }
+
+    /// <summary>주입할 수 없는 프로세스의 경고를 한 번만 남기는 곳. 조사와 함께 쓴다.</summary>
+    public UninjectableProcessWarnings? Uninjectable { get; init; }
 }

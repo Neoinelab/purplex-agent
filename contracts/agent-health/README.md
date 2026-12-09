@@ -25,6 +25,7 @@
 | --- | --- | --- |
 | `agent-status-fail.json` | 4.2절 예 | 사유 두 개가 있는 상태 파일 한 줄 |
 | `agent-status-running.json` | 4.2절 형식 | 위 파일에서 사유를 빼고(`status` `running`, `message` 빈 글자, `reasons` `[]`) `portalConnected`만 `true`로 바꾼 한 줄 |
+| `agent-status-warn.json` | PORTAL-004 4.2절 | `agent-status-running.json`과 같은 값에 `status` `warn`, 경고 사유 `LDAP rule config not updated: no_response` 하나를 둔 한 줄 |
 | `status-output-fail.txt` | 4.3절 예 | `agent-status-fail.json`을 2026-12-01T09:00:42Z에 읽은 `status` 표준 출력 |
 | `offsets-output.txt` | 4.4절 예 | `export=12 symbol=2`인 `offsets` 성공 출력. 숫자는 형식 설명용 예입니다 |
 | `metrics.txt` | 4.5절 예 | 4.2절 예와 같은 판정에서 나온 지표 본문 |

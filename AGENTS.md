@@ -92,16 +92,16 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 계약 | 쓰는 쪽 → 읽는 쪽 |
 | --- | --- |
 | 규칙 JSON 문서 | 포털·운영자 → 에이전트 (`apiVersion: purplex/v1`, `kind: LdapRuleSet`/`RpcRuleSet`/`RpcPlatformFilterSet`; PRD 부록 A) |
-| LDAP 규칙 공유 메모리 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapRules` + `Global\PurplexLdapRulesChanged`, 내용 `kind: LdapHookConfig`) |
+| LDAP 규칙 공유 메모리 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapRules` + `Global\PurplexLdapRulesChanged`, 내용 `kind: LdapHookConfig`. DLL이 응답하지 않으면 같은 문서를 새 일련번호로 다시 씀, PORTAL-004) |
 | RPC 규칙 공유 메모리 | 에이전트 → purplex-rpc.dll (`Global\PurplexRpcRules` + `Global\PurplexRpcRulesChanged`, 정규화된 `rpc-rules.json`) |
 | 규칙 해석 DLL | purplex-rules.dll → 에이전트(P/Invoke)·두 후킹 DLL(링크). 같은 JSON에 같은 검증·정규화 결과 |
 | LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 (`\\.\pipe\PurplexLdapEvents`, NDJSON) |
 | RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 (`\\.\pipe\PurplexRpcEvents`, NDJSON) |
-| 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`) |
+| 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`. `protection_removed`의 사유 글자 `첫 후킹 설정 문서 대기 시간 초과 (25초)`·`첫 RPC 규칙 문서 대기 시간 초과 (25초)`는 에이전트가 `time_over`로 읽음, PORTAL-004 BR-51) |
 | 주입 가시성 출력 | purplex-agent injection (에이전트 Core가 형식을 씀 → 운영자·모니터링 스크립트, RPC-002 4.2절) |
 | Windows 내장 RPC 필터 | 에이전트 → Windows 필터 엔진(WFP, 우리 공급자 GUID로 만든 필터만). 읽는 쪽은 `filters` 명령·제품 제거(RPC-005 4.2·4.5절). 정규화된 `RpcPlatformFilterSet`은 purplex-rules.dll → 에이전트 Core 계획 만들기 |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`. 서비스는 만들어 꺼 두고, 켜는 쪽은 제품 제거 때의 `purplex-agent uninstall cleanup`뿐, INS-003 BR-22) |
-| 포털 WebSocket | 에이전트 ↔ 포털 (봉투 `{messageType, agentId, agentIp, payload}`와 메시지 14종, 예시 `contracts/portal-ws/`, PORTAL-001·002·003 4.2절) |
+| 포털 WebSocket | 에이전트 ↔ 포털 (봉투 `{messageType, agentId, agentIp, payload}`와 메시지 14종, 예시 `contracts/portal-ws/`, PORTAL-001·002·003 4.2절. 규칙 조회 응답의 `notInjectedReason`과 상태 값 `warn`은 PORTAL-004 4.2절) |
 | 포털 REST | 에이전트 → 포털 (`/api/rule/config/export`, `/api/cluster/collectors/running`, 예시 `contracts/portal-rest/`, PORTAL-003 4.3절) |
 | 포털 토큰 파일 | `purplex-agent setup`(MSI 속성 `PORTAL_TOKEN`) → 에이전트 (`<ProgramData>\.portal-token`, DPAPI 컴퓨터 범위, PORTAL-001 4.5절, INS-002 BR-22) |
 | `setup` 명령줄 | MSI Custom Action(`install/PurplexAgent.wxs`) → `purplex-agent setup` (`<이름>=<값>` 9개, 종료 코드 0~3, INS-002 4.1·4.3절. 3은 필수 1~6단계 실패, INS-003 BR-48) |
@@ -111,7 +111,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 설정 덮어쓰기 파일 | `purplex-agent setup` → 에이전트 (설치 폴더의 `appsettings.override.json`, 최상위 키 `Agent`, INS-002 4.2절) |
 | Collector gRPC | 에이전트 → Collector (`contracts/collector-grpc/purplex_collector_v1.proto`, 패키지 `purplex.collector.v1`, COLL-001 4.2절) |
 | WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 (채널별 WAL 폴더의 세그먼트·레코드·WAL 문서·진행 위치 파일, 예시 `contracts/event-wal/`, PIPE-001 4.2~4.4절) |
-| 상태 파일 | 에이전트 서비스의 판정 → 같은 `purplex-agent.exe`의 `status` 명령 (`<ProgramData>\agent-status.json`, 필드 34개, 예시 `contracts/agent-health/`, HEALTH-001 4.2절) |
+| 상태 파일 | 에이전트 서비스의 판정 → 같은 `purplex-agent.exe`의 `status` 명령 (`<ProgramData>\agent-status.json`, 필드 34개, `status` 값은 `running`·`warn`·`fail`·`off`, 예시 `contracts/agent-health/`, HEALTH-001 4.2절) |
 | `status`·`offsets` 명령 출력과 지표 텍스트 | 에이전트 Core가 글자를 만듦 → 운영자·모니터링 스크립트·Prometheus (루프백 `http://localhost:<MetricsPort>/metrics`, 예시 `contracts/agent-health/`, HEALTH-001 4.3~4.5절) |
 
 - 규칙 공유 메모리는 **SYSTEM만 쓰며 NULL DACL을 쓰지 않습니다**(PRD NFR-04·D-18).

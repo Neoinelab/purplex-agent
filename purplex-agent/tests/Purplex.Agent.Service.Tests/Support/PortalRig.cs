@@ -40,6 +40,9 @@ public sealed record PortalRigOptions
     /// <summary>포털 Fake 등록이 끝난 뒤 불러 등록을 더하거나 덮는다(PORTAL-002 규칙 배포 시험의 Fake).</summary>
     public Action<IServiceCollection>? Customize { get; init; }
 
+    /// <summary>값이 있으면 LSASS·RPC 주입 시도를 이 대역으로 바꾼다.</summary>
+    public Purplex.Agent.Core.Startup.IInjectionAttempt? InjectionAttempt { get; init; }
+
     /// <summary>값이 있으면 호스트 로거가 받는 곳에 이것도 더한다(실제 로그 파일을 보는 PORTAL-003 시험).</summary>
     public Serilog.Core.ILogEventSink? ExtraSink { get; init; }
 }
@@ -73,6 +76,7 @@ public sealed class PortalRig : IDisposable
                 options.Customize?.Invoke(services);
             },
             ExtraSink = holder.Sink,
+            InjectionAttempt = options.InjectionAttempt,
         });
         _fakes = new PortalFakeSet(_inner.Clock, _inner.Order, options.Token) { Transport = options.Transport, KeepRealUninstallState = options.RealUninstallState };
         holder.Value = _fakes;

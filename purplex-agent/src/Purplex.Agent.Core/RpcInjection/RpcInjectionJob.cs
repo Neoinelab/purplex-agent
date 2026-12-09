@@ -26,13 +26,7 @@ public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
 
     public int AttemptedCount => _execution.AttemptedCount;
 
-    public void Offer(ProcessEntry entry)
-    {
-        if (Volatile.Read(ref _accepting) != 0 && _options.Target.IncludesProcess(entry.ProcessId))
-        {
-            _queue.Offer(entry);
-        }
-    }
+    public void Offer(ProcessEntry entry) => Enqueue(new RpcCandidate(entry, FromProbe: false));
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -63,9 +57,9 @@ public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
 
             while (true)
             {
-                var entry = await _queue.ReadAsync(cancellationToken).ConfigureAwait(false);
+                var candidate = await _queue.ReadAsync(cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                await ExecuteSafelyAsync(entry, cancellationToken).ConfigureAwait(false);
+                await ExecuteSafelyAsync(candidate, cancellationToken).ConfigureAwait(false);
                 if (_queue.Count == 0)
                 {
                     _execution.FinishInitialDiscovery();
@@ -103,8 +97,16 @@ public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
         {
             if (process.ProcessId is > 0 and <= int.MaxValue)
             {
-                Offer(new ProcessEntry((int)process.ProcessId, process.Name));
+                Enqueue(new RpcCandidate(new ProcessEntry((int)process.ProcessId, process.Name), FromProbe: true));
             }
+        }
+    }
+
+    private void Enqueue(RpcCandidate candidate)
+    {
+        if (Volatile.Read(ref _accepting) != 0 && _options.Target.IncludesProcess(candidate.Entry.ProcessId))
+        {
+            _queue.Offer(candidate);
         }
     }
 
@@ -146,15 +148,15 @@ public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
         }
     }
 
-    private async Task ExecuteSafelyAsync(ProcessEntry entry, CancellationToken cancellationToken)
+    private async Task ExecuteSafelyAsync(RpcCandidate candidate, CancellationToken cancellationToken)
     {
         try
         {
-            await _execution.RunAsync(entry, cancellationToken).ConfigureAwait(false);
+            await _execution.RunAsync(candidate, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
         {
-            _options.Log.Warning($"RPC 주입 후보 처리 중 예외 (PID {entry.ProcessId}, {exception.GetType().Name})");
+            _options.Log.Warning($"RPC 주입 후보 처리 중 예외 (PID {candidate.Entry.ProcessId}, {exception.GetType().Name})");
         }
     }
 

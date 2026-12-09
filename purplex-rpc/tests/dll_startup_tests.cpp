@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "dll_startup.h"
+#include "event_fields.h"
 #include "fake_startup_steps.h"
 #include "line_probe.h"
 #include "native_test.h"
@@ -71,6 +72,19 @@ PURPLEX_TEST(channel_not_opened_for_25_seconds_ends_with_the_timeout_reason) {
     check_that(steps.attach_calls == 0);
     check_that(steps.elapsed_at_end() >= 25000);
     check_removal_pair(rig, "첫 RPC 규칙 문서 대기 시간 초과 (25초)");
+}
+
+// Scenario: PORTAL-004/S-40 해제 사유 예시 파일을 네이티브와 에이전트가 함께 읽는다.
+PURPLEX_TEST(the_25_second_timeout_reason_equals_the_shared_removal_sample) {
+    // Given contracts/rpc-event/protection-removed-timeout의 사유와, 규칙 통로를 열지 못하는 DLL 시작 상태.
+    const std::string shared_reason = rpc_test::read_fields("protection-removed-timeout").at("Reason");
+    rpc_test::StateRig rig;
+    FakeSteps steps(rig.state());
+    steps.channel_opens = false;
+    // When DLL 시작 판단이 25초를 넘겨 포기한다.
+    run(steps, rig);
+    // Then 보호 해제 보고의 사유는 예시 파일의 Reason과 같은 글자다.
+    check_removal_pair(rig, shared_reason);
 }
 
 // Scenario: RPC-003/S-06 후킹 전 실패의 사유 문구가 정해진 글자와 같다.

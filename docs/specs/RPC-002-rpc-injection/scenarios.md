@@ -679,10 +679,10 @@ Feature: RPC 프로세스에 한 번 주입하고 상태를 확인한다
 
   # 위치: Purplex.Agent.Core.Tests (Features) / 등급: unit
   @RPC-002/S-67 @feature @csharp
-  Scenario: 실패한 프로세스에는 다시 시도하지 않는다
-    Given 주입 실패·시간 초과·예외를 각각 돌려주는 Fake
-    When 중복 알림과 연속 missing 전달
-    Then 한 번만 시도하고 실패 기록을 남김. 확정 공백은 기존 규칙대로 생김
+  Scenario: 실패한 프로세스는 알림으로는 다시 시도하지 않고 확실한 실패만 정기 조사가 다시 시도한다
+    Given 주입 실패(대상 열기)·시간 초과·예외를 각각 돌려주는 Fake
+    When 중복 알림을 전달한 뒤 정기 조사가 그 프로세스를 missing으로 보냄
+    Then 알림으로는 한 번만 시도함. 정기 조사 뒤에는 대상 열기 실패만 두 번째 시도를 하고 시간 초과와 예외는 그대로 한 번
 ```
 
 ```gherkin

@@ -46,6 +46,7 @@ public sealed class InjectionStartup
         cancellationToken.ThrowIfCancellationRequested();
         if (route.Kind == RouteKind.Reconnect)
         {
+            _runners.Services.Journal?.Target(route.Request!.ProcessId);
             await _runners.Reconnect.RunAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -54,7 +55,9 @@ public sealed class InjectionStartup
         if (earlierCause is not null || route.Kind == RouteKind.Blocked)
         {
             _runners.Coordinator?.Skip("ldap");
-            _runners.Services.SetInjectionReason(earlierCause ?? route.Cause!);
+            var cause = earlierCause ?? route.Cause!;
+            _runners.Services.SetInjectionReason(cause);
+            _runners.Services.Journal?.Skip(cause);
             return;
         }
 

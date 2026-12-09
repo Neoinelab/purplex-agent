@@ -16,38 +16,6 @@ using Purplex.Agent.Core.Tests.Portal.Rules;
 
 namespace Purplex.Agent.Service.Tests.Support;
 
-/// <summary>규칙 배포 시험이 정하는 환경. 파일 글자는 호스트를 시작하기 전에 규칙 폴더에 쓴다.</summary>
-public sealed record PortalRulesOptions
-{
-    public string Mode { get; init; } = "Both";
-
-    public bool IsService { get; init; } = true;
-
-    public string Account { get; init; } = "SYSTEM";
-
-    public string? LdapFile { get; init; }
-
-    public byte[]? LdapFileBytes { get; init; }
-
-    public string? RpcFile { get; init; }
-
-    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
-
-    public DateTimeOffset? StartAt { get; init; }
-
-    /// <summary>참이면 시작 때 쓴 LDAP 문서를 DLL이 확인한 것으로 한다(시나리오의 "L0이 마지막 적용 문서이다").</summary>
-    public bool ConfirmStartup { get; init; } = true;
-
-    /// <summary>참이면 시작한 뒤 LDAP DLL이 파이프에 연결된 것으로 한다.</summary>
-    public bool DllConnected { get; init; } = true;
-
-    /// <summary>값이 있으면 LDAP 규칙 쓰기를 가짜 대신 실제 조립(장부 기록을 포함)으로 하되 이 프로필의 공유 메모리 이름을 쓴다. 시험용 이름이다.</summary>
-    public ChannelProfile? LdapMemory { get; init; }
-
-    /// <summary>값이 있으면 RPC 규칙 쓰기도 실제 조립으로 하고 이 프로필의 공유 메모리 이름을 쓴다.</summary>
-    public ChannelProfile? RpcMemory { get; init; }
-}
-
 /// <summary>
 /// 포털 시험 도구(<see cref="PortalRig"/>) 위에 PORTAL-002의 Fake를 얹은 도구: 실제 purplex-rules.dll, 실제 규칙 파일(임시 폴더), 실제 적용 추적기,
 /// 가짜 LDAP·RPC 공유 메모리, 가짜 DLL 보고 공급자, 메모리 REST 원천, 가짜 내장 필터 처리. 주기 처리는 가짜 시계 위에서 실제로 돈다.
@@ -72,6 +40,7 @@ public sealed class PortalRulesRig : IDisposable
             Settings = _options.Settings,
             StartAt = _options.StartAt,
             Customize = Register,
+            InjectionAttempt = _options.InjectionAttempt,
         });
         Ldap = new FakeLdapMemory(_rig.Order);
         Dll = new FakeDllReports(() => _rig.Host.Host.Services, _rig.Clock);
@@ -190,6 +159,20 @@ public sealed class PortalRulesRig : IDisposable
 
     public void Advance(double seconds) => _rig.AdvanceSeconds(seconds);
 
+    /// <summary>
+    /// 10초씩 옮기며 같은 문서의 다시 쓰기가 한 번씩 일어나기를 기다린다(PORTAL-004 BR-1). 다시 쓰기를 확인한 뒤에
+    /// 시계를 더 옮기므로 대기 시간이 밀리지 않는다.
+    /// </summary>
+    public void AdvanceThroughRewrites(int count)
+    {
+        for (var number = 0; number < count; number++)
+        {
+            var writes = Ldap.Writes.Count;
+            Advance(10);
+            Assert.True(PortalRig.WaitUntil(() => Ldap.Writes.Count == writes + 1), $"{number + 1}번째 다시 쓰기가 없습니다");
+        }
+    }
+
     public byte[] LdapBytes() => ReadWhenFree(LdapPath);
 
     public byte[] RpcBytes() => ReadWhenFree(RpcPath);
@@ -222,6 +205,13 @@ public sealed class PortalRulesRig : IDisposable
         }
 
         Dll.Connect();
+        if (_options.ReportProtection)
+        {
+            // 주입 시도가 끝나기 전에 보고가 가지 않게 시도를 기다린다.
+            StartPathRig.WaitUntil(() => _rig.Order.CountOf("주입 시도") > 0);
+            Dll.ProtectionAdded();
+        }
+
         if (_options.ConfirmStartup && _rig.Get<ApplyTracker>().Pending is not null)
         {
             Dll.ConfirmPending();

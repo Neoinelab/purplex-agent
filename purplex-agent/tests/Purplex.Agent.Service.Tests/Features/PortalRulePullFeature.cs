@@ -35,7 +35,7 @@ public sealed class PortalRulePullFeature
         Assert.True(rig.WaitForResponses(Pull, 1));
         var payload = PortalProbe.Payload(rig.Sent(Pull)[0]);
         Assert.Equal(
-            ["header", "document", "version", "updatedAt", "dllUpdated"],
+            ["header", "document", "version", "updatedAt", "dllUpdated", "notInjectedReason"],
             payload.EnumerateObject().Select(p => p.Name).ToArray());
         Assert.Equal(PortalRuleSamples.LdapIndented, payload.GetProperty("document").GetString());
         Assert.Equal("9", payload.GetProperty("version").GetString());
@@ -109,6 +109,8 @@ public sealed class PortalRulePullFeature
         Assert.Equal(JsonValueKindNull, payload.GetProperty("version").ValueKind);
         Assert.Equal("2026-11-19T01:02:03Z", payload.GetProperty("updatedAt").GetString());
         Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.Equal(["header", "document", "version", "updatedAt", "dllUpdated", "notInjectedReason"], payload.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.Equal(System.Text.Json.JsonValueKind.Array, payload.GetProperty("notInjectedReason").ValueKind);
     }
 
     private const System.Text.Json.JsonValueKind JsonValueKindNull = System.Text.Json.JsonValueKind.Null;

@@ -1,0 +1,1 @@
+{"Operation":"protection_removed","User":"SYSTEM","Action":"Allowed","ProcessID":712,"ProcessName":"lsass.exe","Reason":"첫 RPC 규칙 문서 대기 시간 초과 (25초)","NativeEventId":99,"Timestamp":1700000009999}

@@ -29,11 +29,23 @@ public sealed class FakeApplyEffects : IApplyEffects
     /// <summary>값이 있으면 성공한 쓰기 결과에 이 경고를 실어 돌려준다.</summary>
     public string? WriteWarning { get; set; }
 
+    /// <summary>실패한 쓰기까지 센 쓰기 호출 수.</summary>
+    public int Calls { get; private set; }
+
+    /// <summary>여기에 든 번째(1부터)의 쓰기 호출만 실패한다. 다시 쓰기 한 번의 실패를 만들 때 쓴다(PORTAL-004 BR-7).</summary>
+    public HashSet<int> FailingCalls { get; } = [];
+
     public SharedRuleWriteResult WriteDocument(HookDocument document)
     {
+        Calls++;
         if (WriteError is not null)
         {
             return new SharedRuleWriteResult(false, 0, WriteError);
+        }
+
+        if (FailingCalls.Contains(Calls))
+        {
+            return new SharedRuleWriteResult(false, 0, "Fake 쓰기 실패");
         }
 
         var sequence = _nextSequence++;

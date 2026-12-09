@@ -52,8 +52,8 @@ internal static class PortalRuleWiring
         var rpcTurn = turns.Rpc;
         var pipeline = provider.GetRequiredService<RuleNormalizationPipeline>();
         var settings = provider.GetRequiredService<AgentSettings>();
-        var ldapPull = RulePullSource.ForLdap(provider.GetRequiredService<RuleFileStore>(), provider.GetRequiredService<RuleApplyHistoryStore>(), settings);
-        var rpcPull = RulePullSource.ForRpc(provider.GetRequiredKeyedService<RuleFileStore>(RpcKey), (rpcTurn.Enabled && rpcTurn.Failure != RuleStartFailure.NotSystem ? provider.GetRequiredService<RpcApplyTracker>() : null), settings);
+        var ldapPull = LdapPull(provider, settings);
+        var rpcPull = RpcPull(provider, settings, Assembled(rpcTurn));
         return
         [
             new("ldap_config_push", new RuleDeployMessageHandler(RuleDeployKind.Ldap, service, replies)),
@@ -61,6 +61,22 @@ internal static class PortalRuleWiring
             new("ldap_config_pull", new RulePullMessageHandler(new RulePullReader(pipeline, ldapPull, turns.Ldap), replies)),
             new("rpc_config_pull", new RulePullMessageHandler(new RulePullReader(pipeline, rpcPull, turns.Rpc), replies)),
         ];
+    }
+
+    private static RulePullSource LdapPull(IServiceProvider provider, AgentSettings settings)
+    {
+        var state = new LdapPullState(
+            provider.GetRequiredService<RuleApplyHistoryStore>(),
+            provider.GetRequiredService<LsassInjectionJournal>(),
+            provider.GetService<ApplyTracker>());
+        return RulePullSource.ForLdap(provider.GetRequiredService<RuleFileStore>(), state, settings);
+    }
+
+    private static RulePullSource RpcPull(IServiceProvider provider, AgentSettings settings, bool assembled)
+    {
+        var tracker = assembled ? provider.GetRequiredService<RpcApplyTracker>() : null;
+        var source = RulePullSource.ForRpc(provider.GetRequiredKeyedService<RuleFileStore>(RpcKey), tracker, settings);
+        return assembled && provider.GetService<RpcNotInjectedReader>() is { } items ? source with { NotInjected = items.Read } : source;
     }
 
     private static void AddFileParts(IServiceCollection services)
@@ -76,6 +92,8 @@ internal static class PortalRuleWiring
         services.TryAddSingleton(provider => new RuleApplyHistoryStore(
             Path.Combine(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, LdapChannelWiring.HistoryFileName),
             provider.GetRequiredService<Purplex.Agent.Core.Logging.IAgentLog>()));
+        // 안전 잠금이 모두 거절한 호스트에도 조회가 읽을 주입 상황은 있어야 한다.
+        services.TryAddSingleton<LsassInjectionJournal>();
     }
 
     // 모드가 켠 종류에서 안전 잠금이 거절했으면 시작하지 못한 것으로 정해 둔다. 기다리던 배포가 바로 M6으로 답한다(BR-20).
@@ -126,7 +144,7 @@ internal static class PortalRuleWiring
         var relay = provider.GetRequiredService<ApplyOutcomeRelay>();
 
         var saver = new RuleDocumentSaver(provider.GetRequiredService<RuleFileStore>(), provider.GetRequiredService<RuleFileBaseline>());
-        var wait = new LdapApplyWait(provider.GetRequiredService<IHookDocumentSink>(), relay, provider.GetRequiredService<AgentSettings>());
+        var wait = new LdapApplyWait(provider.GetRequiredService<IHookDocumentSink>(), relay);
         var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, file)), saver, new LdapRuleDelivery(factory, wait, saver));
         return new RuleKindDeploy(pipeline, saver);
     }

@@ -1,6 +1,8 @@
+using System.Text.Json;
+
 namespace Purplex.Agent.Core.Portal.Rules;
 
-/// <summary>RuleResponse를 JSON 글자로 적는다. 키 순서는 header, validation_errors 또는 조회 네 필드이다.</summary>
+/// <summary>RuleResponse를 JSON 글자로 적는다. 키 순서는 header, validation_errors 또는 조회 필드이다.</summary>
 internal static class RulePayloadWriter
 {
     public static string Write(RuleResponse response) =>
@@ -33,8 +35,36 @@ internal static class RulePayloadWriter
 
                 writer.WriteString("updatedAt", pull.UpdatedAt);
                 writer.WriteBoolean("dllUpdated", pull.DllUpdated);
+                WriteNotInjected(writer, pull.NotInjected);
             }
 
             writer.WriteEndObject();
         });
+
+    private static void WriteNotInjected(Utf8JsonWriter writer, IReadOnlyList<NotInjectedItem> items)
+    {
+        writer.WriteStartArray("notInjectedReason");
+        foreach (var item in items)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("protection", item.Protection);
+            writer.WriteString("reason", item.Reason);
+            if (item.ProcessId is { } processId)
+            {
+                writer.WriteNumber("processId", processId);
+            }
+            else
+            {
+                writer.WriteNull("processId");
+            }
+
+            writer.WriteString("processName", item.ProcessName);
+            writer.WriteNumber("attempts", item.Attempts);
+            writer.WriteString("detail", item.Detail);
+            writer.WriteString("occurredAt", PortalTimestamp.StartedAt(item.OccurredAt));
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
 }

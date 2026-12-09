@@ -58,11 +58,12 @@ public static partial class RuleResponses
         return Plain(false, $"LDAP DLL이 규칙을 거부했습니다: {RpcInputText.Tidy(reason)} ({RuleRestoreText.FromNotes(notes)})");
     }
 
-    public static RuleResponse DllTimedOut(int timeoutSeconds, IReadOnlyList<string> notes)
+    /// <summary>M15. 같은 규칙을 쓴 수와 기다린 시간을 알린다(PORTAL-004 BR-17).</summary>
+    public static RuleResponse DllNoResponse(int writes, int waitSeconds, IReadOnlyList<string> notes)
     {
         ArgumentNullException.ThrowIfNull(notes);
-        var seconds = timeoutSeconds.ToString(CultureInfo.InvariantCulture);
-        return Plain(false, $"LDAP DLL의 적용 보고가 {seconds}초 안에 오지 않았습니다 ({RuleRestoreText.FromNotes(notes)})");
+        var waited = string.Create(CultureInfo.InvariantCulture, $"같은 규칙을 {writes}번 쓰고 {waitSeconds}초 기다림");
+        return Plain(false, $"LDAP DLL의 적용 보고가 없습니다 (no_response, {waited}) ({RuleRestoreText.FromNotes(notes)})");
     }
 
     public static RuleResponse DllMismatch() =>

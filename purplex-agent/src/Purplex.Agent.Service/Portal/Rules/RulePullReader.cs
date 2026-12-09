@@ -9,7 +9,7 @@ namespace Purplex.Agent.Service.Portal.Rules;
 
 /// <summary>
 /// 조회가 보는 종류별 사실: 규칙 파일(없으면 null, 읽지 못하면 IO 예외), 그 경로, 문서 종류, DLL이 지금 규칙을 적용했는지.
-/// LDAP의 dllUpdated는 적용 이력 맨 앞 항목의 규칙 묶음 해시와 같을 때 참이고(PORTAL-002 BR-33),
+/// LDAP의 dllUpdated는 적용 이력 맨 앞 항목의 규칙 묶음 해시와 같고(PORTAL-002 BR-33) DLL이 연결돼 있을 때 참이고(PORTAL-004 BR-23),
 /// RPC는 현재 문서가 파일과 같고 적용 보고가 있고 거부·불일치 보고가 없을 때만 참이다(BR-34). fileHash는 16자리 소문자 16진수이다.
 /// </summary>
 public sealed record RulePullSource
@@ -24,13 +24,17 @@ public sealed record RulePullSource
 
     public required Func<string, bool> DllUpdated { get; init; }
 
-    public static RulePullSource ForLdap(RuleFileStore store, RuleApplyHistoryStore history, AgentSettings settings) => new()
+    /// <summary>그 순간의 미적용 항목. 보호 부품이 없는 종류는 비어 있다(PORTAL-004 BR-25).</summary>
+    public Func<IReadOnlyList<NotInjectedItem>> NotInjected { get; init; } = static () => [];
+
+    public static RulePullSource ForLdap(RuleFileStore store, LdapPullState state, AgentSettings settings) => new()
     {
         Kind = RuleDeployKind.Ldap,
         DocumentKind = RuleKind.LdapRuleSet,
         Path = settings.LdapRulesPath,
         Read = store.ReadRulesFile,
-        DllUpdated = history.IsAppliedByDll,
+        DllUpdated = state.DllUpdated,
+        NotInjected = state.NotInjected,
     };
 
     /// <summary>RPC 보호 부품이 조립되지 않은 호스트에서는 추적기가 없어 dllUpdated는 늘 false이다.</summary>
@@ -95,7 +99,11 @@ public sealed class RulePullReader
             }
 
             var hash = normalized.Hash.ToString("x16", CultureInfo.InvariantCulture);
-            return RuleResponses.Pulled(new RulePullInput(file.Bytes, file.Modified, normalized.Summary, _source.DllUpdated(hash)));
+            var input = new RulePullInput(file.Bytes, file.Modified, normalized.Summary, _source.DllUpdated(hash))
+            {
+                NotInjected = _source.NotInjected(),
+            };
+            return RuleResponses.Pulled(input);
         }
         catch (RulesLibraryException)
         {
@@ -103,6 +111,8 @@ public sealed class RulePullReader
         }
     }
 
-    private static RuleResponse Invalid(RuleFileContent file, int errorCount) =>
-        RuleResponses.PullInvalid(new RulePullInput(file.Bytes, file.Modified, null, false), errorCount);
+    private RuleResponse Invalid(RuleFileContent file, int errorCount) =>
+        RuleResponses.PullInvalid(
+            new RulePullInput(file.Bytes, file.Modified, null, false) { NotInjected = _source.NotInjected() },
+            errorCount);
 }

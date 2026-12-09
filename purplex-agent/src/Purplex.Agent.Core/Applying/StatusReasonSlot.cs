@@ -1,6 +1,6 @@
 namespace Purplex.Agent.Core.Applying;
 
-/// <summary>상태를 fail로 만드는 사유의 자리. 자리마다 사유 하나만 둔다.</summary>
+/// <summary>상태를 fail이나 warn으로 만드는 사유의 자리. 자리마다 사유 하나만 둔다.</summary>
 public enum StatusReasonSlot
 {
     // LSASS 없음과 445 포트는 판정이 켜는 맨 앞 두 자리다(HEALTH-001 BR-1).
@@ -11,6 +11,8 @@ public enum StatusReasonSlot
     Injection,
     RulesFileInvalid,
     RulesNotApplied,
+    // LDAP 규칙 적용 경고. 이 자리만 경고 사유이고 나머지는 실패 사유다(PORTAL-004 BR-10).
+    RulesApplyWarning,
     RpcRulesFileInvalid,
     RpcRulesNotApplied,
     PlatformFilters,

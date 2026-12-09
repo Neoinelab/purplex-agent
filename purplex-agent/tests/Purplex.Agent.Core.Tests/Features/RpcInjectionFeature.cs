@@ -44,30 +44,39 @@ public sealed class RpcInjectionFeature
         Assert.Equal(101, Assert.Single(rig.Attempt.Requests).ProcessId);
     }
 
-    // Scenario: RPC-002/S-67 실패한 프로세스에는 다시 시도하지 않는다
+    // Scenario: RPC-002/S-67 실패한 프로세스는 알림으로는 다시 시도하지 않고 확실한 실패만 정기 조사가 다시 시도한다
     [Theory]
     [Trait("Scenario", "RPC-002/S-67")]
-    [InlineData("failure")]
-    [InlineData("timeout")]
-    [InlineData("exception")]
-    public async Task Offer_FailedAttemptThenRepeatedDiscovery_DoesNotRetry(string outcome)
+    [InlineData("failure", 2)]
+    [InlineData("timeout", 1)]
+    [InlineData("exception", 1)]
+    public async Task Offer_FailedAttemptThenRepeatedDiscovery_RetriesOnlyCertainFailureFromProbe(string outcome, int attemptsAfterProbe)
     {
         // Given
-        await using var rig = new RpcJobRig();
+        await using var rig = new RpcJobRig(new RpcJobRigOptions { ProbeIntervalSec = 60 });
+        var probe = new ProbeClockDriver(rig.Clock, rig.Processes, rig.Recorder.Cache);
         rig.Add(101);
         rig.Attempt.Result = AttemptResult.Failure(outcome == "timeout" ? AttemptSteps.WaitThread : AttemptSteps.OpenTarget, 5);
         rig.Attempt.Failure = outcome == "exception" ? new IOException("비밀 경로") : null;
         rig.Start();
         RpcJobRig.Until(() => rig.Attempt.Requests.Length == 1 && rig.Log.Warnings.Count > 0);
+        probe.WaitUntilArmed();
         var before = rig.Processes.DetailReads;
-        // When
         rig.Source.Publish(101);
         rig.Offer(101);
         RpcJobRig.Until(() => rig.Processes.DetailReads > before && rig.Job.PendingCount == 0);
+        var attemptsAfterNotice = rig.Attempt.Requests.Length;
+        // When
+        probe.Tick(60);
+        rig.Add(900);
+        rig.Source.Publish(900);
+        // 요청은 결과나 예외가 나오기 전에 기록된다. 900의 경고까지 기다려야 정리 때의 취소와 예외가 겹치지 않는다.
+        RpcJobRig.Until(() => rig.Log.Warnings.Any(line => line.Contains("900", StringComparison.Ordinal)));
         // Then
-        Assert.Single(rig.Attempt.Requests);
+        Assert.Equal(1, attemptsAfterNotice);
+        Assert.Equal(attemptsAfterProbe, rig.Attempt.Requests.Count(request => request.ProcessId == 101));
         Assert.DoesNotContain(rig.Log.Warnings, line => line.Contains("비밀 경로", StringComparison.Ordinal));
-        Assert.Equal(1, rig.Job.AttemptedCount);
+        Assert.Equal(2, rig.Job.AttemptedCount);
     }
 
     // Scenario: RPC-002/S-74 대기열 한도와 중복 제거가 첫 시도 기회를 보존한다

@@ -83,10 +83,10 @@ LDAP DLL은 하나이고 SYSTEM만 이벤트 파이프에 쓸 수 있으므로, 
   | --- | --- | --- |
   | 확인(`config_updated`의 네 값이 같음) | 적용 이력에 기록 | 성공 M1 |
   | 거부(`config_rejected`) | 파일을 `.bak`으로, 공유 메모리를 마지막 적용 문서로 되돌림 | 실패 M14 |
-  | 시간 초과(`LdapRuleApplyTimeoutSec`, 기본 10초) | 위와 같음 | 실패 M15 |
+  | 응답 없음(같은 규칙을 새 일련번호로 3번 다시 쓰고 `4 × LdapRuleApplyTimeoutSec`초, 기본 40초 동안 보고 없음, PORTAL-004 BR-1~BR-3) | 위와 같음(상태는 `warn`) | 실패 M15 |
   | 불일치(일련번호는 같고 해시가 다름) | 되돌리지 않음(DLL이 이미 적용함) | 실패 M16 |
 
-  - 시간은 DLL이 연결돼 있는 동안만 잽니다(LDAP-001 BR-66). 그래서 응답은 보통 쓴 뒤 10초 안에 나갑니다.
+  - 시간은 DLL이 연결돼 있는 동안만 잽니다(LDAP-001 BR-66). 그래서 DLL이 보고하면 바로 답하고, 보고가 없으면 쓴 뒤 기본 40초에 답합니다(PORTAL-004 BR-17).
 - BR-13: 공유 메모리에 쓸 때 LDAP DLL이 연결돼 있지 않으면, 에이전트는 기다리지 않고 바로 성공 응답 M3을 보냅니다. 기다리는 동안 연결이 끊겨도 그때 바로 M3을 보냅니다. 문서는 대기 문서로 남고, DLL이 연결되면 LDAP-001 BR-66대로 시간을 다시 잽니다. 그 뒤의 결과(거부·시간 초과·되돌림)는 포털에 따로 알리지 않고 상태 사유와 heartbeat로 드러납니다(PORTAL-001 BR-47).
   - 이유: 주입 전이거나 주입에 실패한 DC에서 배포가 응답 없이 묶이지 않게 하려는 것입니다. 연결된 DLL이 없으면 시간 초과로 보지 않는다는 FR-RULE-32a와 같습니다.
 - BR-14: M14·M15의 `<되돌림 결과>`는 되돌리기가 남긴 표시(LDAP-001 BR-70·BR-71의 "파일을 되돌리지 못함", "공유 메모리를 되돌리지 못함")로 정합니다. 글자는 4.3절 표 아래에 있습니다.
@@ -160,6 +160,7 @@ PORTAL-001 BR-40은 받은 메시지를 하나씩 처리합니다. LDAP 배포�
   4. 규칙 파일 감시의 처리(LDAP-001 BR-53~BR-56, RPC-004)
 - BR-24: 포털 배포 하나는 시작 때 적용이 끝나고 앞선 처리들이 끝난 뒤 처리됩니다. 메시지를 받은 때부터 60초 안에 차례가 오지 않으면 에이전트는 처리하지 않고 실패 응답 M7을 보냅니다. 차례를 얻은 뒤의 처리 시간(DLL 보고 대기 포함)은 이 60초에 넣지 않습니다(Q6).
   - 예: LDAP 시작 경로가 심볼 조회로 2분 동안 첫 문서를 쓰지 못하는 중에 `ldap_config_push`가 오면, 60초 뒤 `LDAP 규칙 처리 차례를 60초 안에 얻지 못해 배포하지 않았습니다`로 답하고 규칙 파일은 바뀌지 않습니다.
+  - 보고하지 않는 LDAP DLL 앞에 배포가 몰리면 앞 배포가 `4 × LdapRuleApplyTimeoutSec`초를 쓰므로, 뒤의 배포는 M7로 거부될 수 있습니다(PORTAL-004 BR-18).
 - BR-25: 같은 종류의 배포 둘이 거의 동시에 오면 에이전트는 받은 순서대로 하나씩 끝까지 처리하고, 응답도 그 순서로 둘 보냅니다. 앞 배포를 건너뛰거나 합치지 않습니다. 나중 배포가 마지막 규칙이 됩니다.
   - 예: LDAP 배포 A와 B가 1초 차이로 오면 A를 쓰고 DLL 확인(또는 시간 초과)까지 기다려 A에 답한 뒤 B를 처리합니다. A가 되돌려졌어도 B는 그대로 처리합니다.
 - BR-26: 배포가 차례를 기다리거나 처리 중일 때 규칙 파일 변경 알림이 오면 파일 감시의 처리는 배포가 끝난 뒤에 합니다. 그때 읽는 내용은 그 시점의 파일이고, 배포가 저장한 바이트와 같으면 건너뜁니다(BR-7).
@@ -181,18 +182,19 @@ PORTAL-001 BR-40은 받은 메시지를 하나씩 처리합니다. LDAP 배포�
 
 - BR-31: 조회를 받으면 에이전트는 그 종류의 규칙 파일(`LdapRulesPath` 또는 `RpcRulesPath`)을 읽어 아래 payload로 답합니다. 키 순서는 적힌 그대로입니다.
 
-  `{"header":{"success":true,"message":"<글자>"},"document":"<파일 내용>","version":<글자 또는 null>,"updatedAt":"<글자>","dllUpdated":<true|false>}`
+  `{"header":{"success":true,"message":"<글자>"},"document":"<파일 내용>","version":<글자 또는 null>,"updatedAt":"<글자>","dllUpdated":<true|false>,"notInjectedReason":[<항목>,…]}`
 
   - `document`: 파일 바이트를 UTF-8로 읽은 글자 그대로입니다. 맨 앞의 UTF-8 BOM(`EF BB BF`)은 뺍니다. 들여쓰기, 키 순서, `"*"`, `"on"`은 바꾸지 않습니다(FR-RULE-18, D-23).
   - `version`·`updatedAt`: 파일을 시작·파일 변경 때와 같은 방법(기본 시각은 파일 수정 시각)으로 정규화한 문서의 `metadata.version`·`metadata.updatedAt`입니다. `version`이 없으면 JSON `null`을 적습니다(Q8). `updatedAt`은 늘 `YYYY-MM-DDTHH:MM:SSZ`입니다(RULE-001 BR-55).
-  - `dllUpdated`: BR-33·BR-34입니다.
+  - `dllUpdated`: BR-33·BR-34와 PORTAL-004 BR-23입니다.
+  - `notInjectedReason`: 적용되지 않은 대상과 이유의 배열입니다(PORTAL-004 BR-20~BR-22).
   - `message`는 정상이면 `""`입니다.
 - BR-32: 파일 상태에 따라 아래처럼 답합니다.
 
   | 파일 상태 | 응답 |
   | --- | --- |
   | 정상 | BR-31 그대로, `message` `""` |
-  | 검증·정규화 실패 | BR-31 형식. `document`는 파일 내용 그대로, `version` `null`, `updatedAt`은 파일 수정 시각(UTC, 초 아래 버림), `dllUpdated` `false`, `message`는 M18 |
+  | 검증·정규화 실패 | BR-31 형식. `document`는 파일 내용 그대로, `version` `null`, `updatedAt`은 파일 수정 시각(UTC, 초 아래 버림), `dllUpdated` `false`, 뒤에 `notInjectedReason`(그 순간의 미적용 항목), `message`는 M18 |
   | 파일이나 폴더가 없음 | `{"header":{"success":false,"message":"<M19>"}}` |
   | 읽지 못함(권한, 잠금 등) | `{"header":{"success":false,"message":"<M20>"}}` |
   | `ProtectionMode`가 그 종류를 켜지 않음 | `{"header":{"success":false,"message":"<M5>"}}` |
@@ -204,6 +206,7 @@ PORTAL-001 BR-40은 받은 메시지를 하나씩 처리합니다. LDAP 배포�
   3. 현재 문서를 거부했거나 해시가 다르게 보고한 프로세스가 없음
 
   - 예: 배포 직후 아직 아무 프로세스도 보고하지 않았으면 `false`이고, `lsass.exe`와 `spoolsv.exe`가 적용을 보고하면 `true`입니다. 그 뒤 `svchost.exe` 하나가 거부하면 다시 `false`입니다.
+  - BR-33·BR-34의 조건에 더해, 조회한 종류의 미적용 항목이 하나라도 있으면 `dllUpdated`는 `false`입니다. LDAP은 DLL이 이벤트 파이프에 연결돼 있지 않아도 `false`입니다(PORTAL-004 BR-23).
   - 서비스를 다시 시작하면 보고가 올 때까지 `false`입니다.
 
 ### 3.11 시작 때 REST로 미리 받기 (선적재)
@@ -283,8 +286,8 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나, 
 | `ldap-config-push-kind.agent.json` | `ldap-config-push-kind.portal.json`에 대한 응답. `header`는 `success` `false`, `message` M9, `validation_errors`는 `["kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)"]`. 한글은 PORTAL-001 BR-27대로 `\uXXXX` |
 | `ldap-config-push-invalid.agent.json` | 오류 두 줄 `rules[1].match.atributes: 알 수 없는 키입니다`, `rules[3]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다`의 응답. `message` `Validation failed: 2 errors`(PRD B.5) |
 | `rpc-config-push-off.agent.json` | `{"messageType":"rpc_config_push",…,"payload":{"header":{"success":false,"message":"RPC 보호가 꺼져 있습니다 (ProtectionMode=Ldap)"}}}` (한글은 `\uXXXX`) |
-| `ldap-config-pull.agent.json` | PRD B.5 조회 응답의 payload(`document`는 B.5의 문서 글자, `version` `2026.11.02-1`, `updatedAt` `2026-11-02T09:00:00Z`, `dllUpdated` `true`)를 PORTAL-001 BR-27 표기로 적은 것 |
-| `rpc-config-pull-noversion.agent.json` | `version`이 없는 RPC 문서의 조회 응답. `"version":null`, `"dllUpdated":false` |
+| `ldap-config-pull.agent.json` | PRD B.5 조회 응답의 payload(`document`는 B.5의 문서 글자, `version` `2026.11.02-1`, `updatedAt` `2026-11-02T09:00:00Z`, `dllUpdated` `true`)에 `"notInjectedReason":[]`를 더해 PORTAL-001 BR-27 표기로 적은 것 |
+| `rpc-config-pull-noversion.agent.json` | `version`이 없는 RPC 문서의 조회 응답. `"version":null`, `"dllUpdated":false`, `"notInjectedReason":[]` |
 | `rule-export-ldap.portal.json` | 선적재 응답 본문 예시. PRD B.5 조회 응답의 `document` 글자를 푼 LDAP 규칙 문서 그대로 |
 
 - 예시 파일의 정확한 바이트는 test-engineer가 위 내용과 PORTAL-001 BR-27로 만들고, 이 표와 다르면 스펙을 먼저 고칩니다.
@@ -310,7 +313,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나, 
 | M12 | false | `공유 메모리에 쓰지 못했습니다: <쓰기 오류> (<파일 되돌림 결과>)` | BR-16 |
 | M13 | false | `RPC 규칙은 적용했지만 Windows 내장 RPC 필터를 적용하지 못했습니다: <사유>` | BR-18 |
 | M14 | false | `LDAP DLL이 규칙을 거부했습니다: <다듬은 이유> (<되돌림 결과>)` | BR-12 |
-| M15 | false | `LDAP DLL의 적용 보고가 <T>초 안에 오지 않았습니다 (<되돌림 결과>)` | BR-12 |
+| M15 | false | `LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 <W>번 쓰고 <S>초 기다림) (<되돌림 결과>)`. `<W>`는 쓴 수, `<S>`는 `4 × LdapRuleApplyTimeoutSec`(PORTAL-004 4.4절) | BR-12 |
 | M16 | false | `LDAP DLL이 보고한 해시가 에이전트와 다릅니다 (DLL은 이 규칙을 적용했고 되돌리지 않았습니다)` | BR-12 |
 | M17 | true | `""` (빈 글자) | 조회 정상(BR-31) |
 | M18 | true | `규칙 파일이 검증을 통과하지 못했습니다 (오류 <n>개)` | 조회, 파일 검증 실패(BR-32) |
@@ -359,7 +362,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나, 
 ## 5. 비기능·안전
 
 - **안전 방향**: 이 스펙이 정하는 안전 방향은 아래와 같습니다. 모두 8절의 "사람 확인 권장" 대상입니다.
-  - LDAP 배포가 DLL에서 거부되거나 시간 안에 보고가 없으면 규칙 파일과 공유 메모리를 이전 규칙으로 되돌립니다(BR-12, FR-RULE-32a). 시간 제한은 `LdapRuleApplyTimeoutSec`(기본 10초)이고 DLL이 연결된 동안만 잽니다. 값이 너무 짧으면 정상 배포도 되돌려집니다(D-28).
+  - LDAP 배포가 DLL에서 거부되거나 시간 안에 보고가 없으면 규칙 파일과 공유 메모리를 이전 규칙으로 되돌립니다(BR-12, FR-RULE-32a). 보고가 없으면 같은 규칙을 3번 다시 쓰고 `4 × LdapRuleApplyTimeoutSec`(기본 40초)에 되돌립니다(PORTAL-004 BR-2). 시간은 DLL이 연결된 동안만 잽니다. 값이 너무 짧으면 정상 배포도 되돌려집니다(D-28).
   - LDAP DLL이 연결돼 있지 않으면 기다리지 않고 성공(M3)으로 답합니다(BR-13). 나중에 DLL이 거부해도 포털은 응답이 아니라 heartbeat의 `fail`로만 압니다.
   - RPC 배포는 DLL 보고로 되돌리지 않습니다(BR-19, D-36). 가짜 거부 보고로 새 차단 규칙을 없앨 수 없게 하려는 것입니다.
   - 공유 메모리 쓰기가 실패하면 저장한 규칙 파일을 `.bak`으로 되돌립니다(BR-16). PRD에 없던 동작입니다(Q4).
@@ -500,3 +503,5 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나, 
 | 2026-11-19 | clean-room 예외 기록: PORTAL-001 7.1절과 같은 사용자 허용을 이 스펙에도 적용함. 가져와도 되는 부분과 새로 만들 부분을 7.1절에 적음. 실제로 가져온 파일과 범위는 구현할 때 이 표에 파일 단위로 더함 | 사용자 허용(2026-11-19) |
 | 2026-11-20 | **승인(approved)**. 사용자 위임(2026-11-04)에 따라 메인 세션이 9절 질문 Q1~Q13을 모두 권장안대로 결정함(선적재는 처음 포함 3번, 선적재 응답 본문은 규칙 문서 하나 그대로 — 포털 팀 확인, 바이트 비교, 공유 메모리 쓰기 실패 때 되돌림, 내장 필터 R1~R4는 실패, 차례 60초, RPC dllUpdated 세 조건, version null, updatedAt 받은 시각 고정, 새 설정 키 없음, 문구는 LDAP 성공은 원본·RPC 성공과 검증 실패는 PRD·새 실패는 한국어, DLL 없으면 성공 M3, 해시 불일치는 실패 M16). 안전 방향(되돌림·시간 제한·DLL 없을 때 성공 응답·RPC 되돌리지 않음)과 clean-room 예외는 최종 보고 "사람 확인 권장"에 올림 | 승인 위임, 스펙 승인 절차 |
 | 2026-11-24 | **구현 완료(implemented)**. 구현·게이트 기준(코드 리뷰 전). 원본 소스는 가져오지 않았음. 어긋남 보고: BR-36 4번(부모 폴더 검사)에 걸리면 R8이 아니라 R9로 답함(Core가 1~3번만 검사), 선적재에서 CA 파일을 못 읽으면 재시도 없이 진행(D7), 되돌림 문서가 `IHookDocumentSink`를 거치지 않는 시험 기대 불일치와 60초 차례 시험의 시계 경쟁은 시험 쪽 보고로 남음 | Phase 5 구현·게이트 통과, 문서·하네스 반영 |
+| 2026-12-08 | PORTAL-004 승인 반영: BR-12 표의 시간 초과 행을 응답 없음(3번 다시 쓰고 `4 × T`초)으로, 4.3절 M15 글자를 바꿈. BR-24에 뒤에 몰린 배포의 M7 가능성, BR-31·BR-32에 `notInjectedReason`, BR-33·BR-34에 "미적용 항목 없음" 조건, 4.2절 조회 예시 두 개와 5절 안전 방향을 고침. 시나리오 S-07의 시간 초과 행, S-11, S-12, S-37, S-42를 고침 | PORTAL-004 10절(바뀌는 기존 규칙·시나리오) |
+| 2026-12-08 | PORTAL-004 리뷰 반영: BR-34 아래에 LDAP `dllUpdated`의 DLL 연결 조건을 적음. 시나리오 S-39의 준비에 "DLL이 파이프에 연결돼 있다"를 더함(기대값은 그대로) | PORTAL-004 BR-23 조건 3 |

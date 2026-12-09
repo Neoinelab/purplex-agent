@@ -1,0 +1,6 @@
+Operation	protection_removed
+User	SYSTEM
+Action	Allowed
+Reason	첫 후킹 설정 문서 대기 시간 초과 (25초)
+NativeEventId	99
+Timestamp	1700000009999

@@ -142,7 +142,7 @@ Feature: 에이전트는 실패 원인을 나누고 정해진 문구로 적는�
       | RPC 시작 안 됨, 시작 경로 오류 | false | RPC 보호가 시작되지 않았습니다 (시작 경로 오류) |
       | LDAP 차례 없음 | false | LDAP 규칙 처리 차례를 60초 안에 얻지 못해 배포하지 않았습니다 |
       | 파일 저장 실패 IOException | false | 규칙 파일을 저장하지 못해 이전 규칙을 유지합니다: IOException |
-      | LDAP 시간 초과 10초, 표시 없음 | false | LDAP DLL의 적용 보고가 10초 안에 오지 않았습니다 (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다) |
+      | LDAP 응답 없음 4번 40초, 표시 없음 | false | LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다) |
       | 해시 불일치 | false | LDAP DLL이 보고한 해시가 에이전트와 다릅니다 (DLL은 이 규칙을 적용했고 되돌리지 않았습니다) |
       | 거부 이유 "a\nb" | false | LDAP DLL이 규칙을 거부했습니다: a\u000Ab (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다) |
       | 처리 예외 InvalidOperationException | false | 규칙 배포를 처리하다 오류가 났습니다 (InvalidOperationException) |
@@ -186,22 +186,23 @@ Feature: 에이전트는 LDAP 배포를 저장하고 DLL의 적용을 확인한 
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-11 @feature @csharp
-  Scenario: LDAP 보고가 시간 안에 없으면 되돌리고 시간 초과로 답한다
+  Scenario: LDAP 보고가 없으면 같은 규칙을 3번 다시 쓴 뒤 되돌리고 응답 없음으로 답한다
     Given 서비스 호스트, 디스크는 문서 L0이고 L0이 마지막 적용 문서이다
     And 가짜 DLL 보고 공급자는 연결돼 있지만 보고를 보내지 않는다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 10초 지난다
-    Then ldap-rules.json의 바이트는 문서 L0이다
-    And 응답 메시지는 "LDAP DLL의 적용 보고가 10초 안에 오지 않았습니다 (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"이다
-    And 가짜 시계가 9.9초일 때는 아직 응답이 없었다
+    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 40초 지난다
+    Then 10초, 20초, 30초에 문서 L1이 일련번호를 하나씩 올려 다시 쓰인다
+    And ldap-rules.json의 바이트는 문서 L0이다
+    And 응답 메시지는 "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"이다
+    And 가짜 시계가 39.9초일 때는 아직 응답이 없었다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-12 @feature @csharp
-  Scenario: .bak이 없는 첫 배포가 시간 초과되면 파일을 되돌리지 못한 사실을 밝힌다
+  Scenario: .bak이 없는 첫 배포에 응답이 없으면 파일을 되돌리지 못한 사실을 밝힌다
     Given 서비스 호스트, ldap-rules.json과 .bak이 없고 확인된 문서가 없다
     And 가짜 DLL 보고 공급자는 연결돼 있지만 보고를 보내지 않는다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 10초 지난다
+    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 40초 지난다
     Then ldap-rules.json의 바이트는 문서 L1이다
-    And 응답 메시지는 "LDAP DLL의 적용 보고가 10초 안에 오지 않았습니다 (규칙 파일과 공유 메모리를 되돌리지 못했습니다)"이다
+    And 응답 메시지는 "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 되돌리지 못했습니다)"이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-13 @feature @csharp
@@ -478,7 +479,7 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
   Scenario: LDAP 조회는 파일 바이트 그대로(BOM 제외)와 정규화한 version·updatedAt을 답한다
     Given 서비스 호스트, ldap-rules.json은 UTF-8 BOM 뒤에 들여쓰기와 "*"가 있는 LDAP 문서이고 metadata.version "9", updatedAt "2026-11-02T18:00:00+09:00"이다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
-    Then 응답 payload 키 순서는 header, document, version, updatedAt, dllUpdated이다
+    Then 응답 payload 키 순서는 header, document, version, updatedAt, dllUpdated, notInjectedReason이다
     And document는 BOM을 뺀 파일 내용 글자와 같고 들여쓰기와 "*"가 그대로이다
     And version은 "9", updatedAt은 "2026-11-02T09:00:00Z"이다
     And header는 {"success":true,"message":""}이다
@@ -495,6 +496,7 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
   @PORTAL-002/S-39 @feature @csharp
   Scenario Outline: LDAP dllUpdated는 적용 이력 맨 앞의 규칙 묶음 해시로 판단한다
     Given 서비스 호스트, ldap-rules.json은 문서 L1이고 적용 이력은 <이력>이다
+    And LDAP DLL은 이벤트 파이프에 연결돼 있다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
     Then 응답의 dllUpdated는 <값>이다
 
@@ -540,6 +542,7 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
     Then 응답 header는 {"success":true,"message":"규칙 파일이 검증을 통과하지 못했습니다 (오류 1개)"}이다
     And document는 파일 내용 그대로, version은 null, updatedAt은 "2026-11-19T01:02:03Z", dllUpdated는 false이다
+    And dllUpdated 바로 뒤에 notInjectedReason 배열이 있다
 ```
 
 ## 8. 시작 때 REST로 미리 받기

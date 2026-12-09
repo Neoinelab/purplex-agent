@@ -273,7 +273,7 @@
   응답을 보내기 전에 연결이 끊기면 다시 연결한 뒤에 그 응답을 다시 보내지 않습니다.
 - BR-47: `status`와 `message`는 보내는 순간의 상태 사유로 정합니다(FR-HEALTH-01).
   - 상태 사유가 없으면 `status`는 `running`, `message`는 `""`입니다.
-  - 상태 사유가 있으면 `status`는 `fail`이고, `message`는 사유들을 FR-HEALTH-02 순서대로 `; `로 이은 글자입니다.
+  - 실패 사유가 하나라도 있으면 `status`는 `fail`, 경고 사유만 있으면 `warn`입니다(PORTAL-004 BR-13). `message`는 켜진 사유 모두를 FR-HEALTH-02 순서대로 `; `로 이은 글자입니다.
   - 서비스가 멈출 때 보내는 종료 heartbeat는 `status`가 `off`, `message`가 `graceful shutdown`입니다(BR-56, 원본과 같은 글자, Q20).
   - 예: 실행 계정이 SYSTEM이 아니라 두 안전 잠금이 모두 거절하면 사유가 `DLL not injected into LSASS: 실행 계정이 SYSTEM이 아닙니다`와 `RPC rules not applied by hook: 실행 계정이 SYSTEM이 아닙니다` 두 개입니다. 이때 `message`는 `DLL not injected into LSASS: 실행 계정이 SYSTEM이 아닙니다; RPC rules not applied by hook: 실행 계정이 SYSTEM이 아닙니다`입니다.
 - BR-48: `cpuUsage`, `diskUsage`, `memoryUsage`는 0~100의 숫자(백분율)이고, 소수 셋째 자리에서 반올림해 둘째 자리까지 적습니다(0.5는 올림). 정수가 되면 소수점 없이 적습니다(예: `75`).
@@ -636,3 +636,4 @@ L4의 `<원인>`은 아래 중 하나입니다.
 | 2026-11-24 | **구현 완료(implemented)**. 구현·게이트 기준(코드 리뷰 전). 원본 소스는 가져오지 않았음. 어긋남 보고: 선적재에서 CA 파일을 못 읽으면 재시도 없이 디스크 규칙으로 진행(PORTAL-002 D7), 느린 연결 실패의 기준 시각은 시도 시작(BR-24는 핸드셰이크 시간 초과만 30초 뒤 대기). JSON 표기는 `"`를 .NET 기본 인코더로 적음(`"`로 쓰는 곳이 있어 contracts 예시에는 따옴표가 든 값이 없음). 문서 반영(PRD, 운영 문서, 용어집, 계약 표, 하네스 매핑, 금지어)을 마침 | Phase 5 구현·게이트 통과, 문서·하네스 반영 |
 | 2026-11-30 | PIPE-001 승인 반영: BR-52 5번(WAL에 들어간 이벤트는 세지 않고 잃은 이벤트만 셈, PIPE-001 BR-40)과 BR-53(`pendingQueueCount` = 메모리 큐 + 쓰기 대기열 + WAL 못 보낸 수, PIPE-001 BR-39)에 "PIPE-001로 바뀜"을 적음. 테스트 입력 변경: S-56의 "전송 창구 예외 1건"을 "전송 창구가 보낼 수 없음을 돌려줘 1건"으로 바꿈(예외는 이제 WAL로 가서 유실이 아님). 기대값 7은 그대로. S-57은 WAL이 비어 있는 경우라 기대값 그대로 | PIPE-001 10절 |
 | 2026-12-05 | INS-003 승인 반영: 1.2절 범위 밖 행, BR-58, Q15에 "제거 중" 입력의 출처가 `<ProgramData>\uninstall-pending.flag`임을 적음(INS-003 BR-7). 보내기 동작과 이 스펙의 시나리오 기대값은 그대로 | INS-003 10절 |
+| 2026-12-08 | PORTAL-004 승인 반영: BR-47에 상태 `warn`을 더함. 시나리오 기대값은 바뀌지 않음 | PORTAL-004 10절(바뀌는 기존 규칙·시나리오) |

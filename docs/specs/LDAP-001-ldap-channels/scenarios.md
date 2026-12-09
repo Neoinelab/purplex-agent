@@ -704,35 +704,39 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-48 @unit @csharp
-  Scenario Outline: 시간 안에 보고가 없으면 출처별로 처리한다
+  Scenario Outline: 보고가 없으면 같은 문서를 3번 다시 쓴 뒤 출처별로 처리한다
     Given 마지막 적용 문서가 <last>이고 출처가 <source>인 일련번호 8의 문서B
     When Fake 시계가 <elapsed>초 지난다
-    Then 상태 사유는 <reason>이다
+    Then 처음 쓰기 뒤의 공유 메모리 쓰기는 <memory>이다
     And 규칙 파일 처리는 <file>이다
-    And 공유 메모리 쓰기는 <memory>이다
+    And 경고 사유는 <warn>이고 적용 실패 사유는 없다
 
     Examples:
-      | last  | source      | elapsed | reason                                                            | file          | memory             |
-      | 문서A | 포털 배포   | 9       | 없음                                                              | 없음          | 없음               |
-      | 문서A | 포털 배포   | 10      | LDAP rules not applied by hook: 보고 시간 초과 (일련번호 8, 10초) | .bak으로 복원 | 문서A를 일련번호 9 |
-      | 문서A | 운영자 편집 | 10      | LDAP rules not applied by hook: 보고 시간 초과 (일련번호 8, 10초) | 그대로        | 문서A를 일련번호 9 |
-      | 없음  | 시작        | 10      | LDAP rules not applied by hook: 보고 시간 초과 (일련번호 8, 10초) | 그대로        | 없음               |
+      | last  | source      | elapsed | memory                                              | file          | warn                                      |
+      | 문서A | 포털 배포   | 9       | 없음                                                | 없음          | 없음                                      |
+      | 문서A | 포털 배포   | 10      | 문서B 일련번호 9                                     | 없음          | LDAP rule config not updated: waiting     |
+      | 문서A | 포털 배포   | 39      | 문서B 일련번호 9, 10, 11                             | 없음          | LDAP rule config not updated: waiting     |
+      | 문서A | 포털 배포   | 40      | 문서B 9, 10, 11과 문서A 일련번호 12(출처 되돌림)         | .bak으로 복원 | LDAP rule config not updated: no_response |
+      | 문서A | 운영자 편집 | 40      | 문서B 9, 10, 11과 문서A 일련번호 12(출처 되돌림)         | 그대로        | LDAP rule config not updated: no_response |
+      | 없음  | 시작        | 40      | 문서B 일련번호 9, 10, 11                             | 그대로        | LDAP rule config not updated: no_response |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-49 @unit @csharp
   Scenario Outline: DLL이 연결돼 있는 동안만 시간을 잰다
     Given 일련번호 8의 문서B를 쓴 시점의 연결 상태가 <start>이다
     When <events>
-    Then 시간 초과는 <timeout>이다
+    Then 다시 쓰기 수는 <rewrites>이고 응답 없음은 <decided>이다
 
     Examples:
-      | start | events                               | timeout |
-      | 없음  | 1시간 지남                           | 없음    |
-      | 없음  | 연결되고 9초 지남                    | 없음    |
-      | 없음  | 연결되고 10초 지남                   | 있음    |
-      | 있음  | 9초 지나고 끊긴 뒤 1시간 지남        | 없음    |
-      | 있음  | 9초 지나고 끊겼다 연결되고 9초 지남  | 없음    |
-      | 있음  | 9초 지나고 끊겼다 연결되고 10초 지남 | 있음    |
+      | start | events                               | rewrites | decided |
+      | 없음  | 1시간 지남                           | 0        | 없음    |
+      | 없음  | 연결되고 9초 지남                    | 0        | 없음    |
+      | 없음  | 연결되고 10초 지남                   | 1        | 없음    |
+      | 없음  | 연결되고 40초 지남                   | 3        | 있음    |
+      | 있음  | 9초 지나고 끊긴 뒤 1시간 지남        | 0        | 없음    |
+      | 있음  | 9초 지나고 끊겼다 연결되고 9초 지남  | 0        | 없음    |
+      | 있음  | 9초 지나고 끊겼다 연결되고 10초 지남 | 1        | 없음    |
+      | 있음  | 9초 지나고 끊겼다 연결되고 40초 지남 | 3        | 있음    |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-50 @unit @csharp
@@ -763,36 +767,36 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-53 @unit @csharp
-  Scenario: 시간 초과 뒤 늦은 config_updated는 성공이 아니다
-    Given 일련번호 8의 문서B가 시간 초과되어 문서A를 일련번호 9로 되돌렸다
-    When 일련번호 8의 config_updated를 받는다
+  Scenario: 응답 없음 뒤 늦은 config_updated는 성공이 아니다
+    Given 문서B가 일련번호 8~11로 응답 없음이 되어 문서A를 일련번호 12로 되돌렸다
+    When 일련번호 8(또는 11)의 config_updated를 받는다
     Then 문서B는 마지막 적용 문서가 아니다
-    And 공유 메모리에 문서A가 일련번호 10, 출처 되돌림으로 한 번 쓰인다
-    And 적용 실패 사유는 그대로이다
+    And 공유 메모리에 문서A가 일련번호 13, 출처 되돌림으로 한 번 쓰인다
+    And 경고 사유 "LDAP rule config not updated: no_response"는 그대로이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-98 @unit @csharp
   Scenario: 운영자의 새 문서가 대기 중이면 실패한 일련번호의 늦은 보고를 무시한다
-    Given 일련번호 8의 문서B가 시간 초과되어 문서A를 일련번호 9로 되돌렸다
-    And 출처 운영자 편집의 문서C를 일련번호 10으로 써서 대기 중이다
-    When 일련번호 8의 config_updated를 받는다
+    Given 문서B가 일련번호 8~11로 응답 없음이 되어 문서A를 일련번호 12로 되돌렸다
+    And 출처 운영자 편집의 문서C를 일련번호 13으로 써서 대기 중이다
+    When 일련번호 8(또는 11)의 config_updated를 받는다
     Then 공유 메모리 쓰기는 더 일어나지 않는다
-    And 대기 문서는 일련번호 10의 문서C이다
+    And 대기 문서는 일련번호 13의 문서C이다
     And 문서B는 마지막 적용 문서가 아니다
-    And 적용 실패 사유는 그대로이다
+    And 경고 사유는 그대로이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-54 @unit @csharp
   Scenario Outline: 되돌린 문서가 적용되지 않아도 더 되돌리지 않는다
-    Given 문서A를 일련번호 9, 출처 되돌림으로 썼다
+    Given 문서B가 거부되어 문서A를 일련번호 9, 출처 되돌림으로 썼다
     When <event>
-    Then 공유 메모리와 파일 쓰기는 더 일어나지 않는다
+    Then 처음 되돌림 뒤의 공유 메모리 쓰기는 <memory>이고 파일 쓰기는 더 일어나지 않는다
     And 상태는 fail이다
 
     Examples:
-      | event                                 |
-      | Fake 시계가 10초 지난다               |
-      | 일련번호 9의 config_rejected를 받는다 |
+      | event                                 | memory                          |
+      | Fake 시계가 40초 지난다               | 문서A의 다시 쓰기 10, 11, 12뿐   |
+      | 일련번호 9의 config_rejected를 받는다 | 없음                            |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-55 @unit @csharp

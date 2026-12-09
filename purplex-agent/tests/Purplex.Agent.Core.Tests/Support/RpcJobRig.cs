@@ -1,5 +1,7 @@
+using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Probing;
 using Purplex.Agent.Core.RpcInjection;
+using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.Startup;
 using Purplex.Agent.Core.Tests.Fakes;
 
@@ -11,20 +13,33 @@ internal sealed class RpcJobRig : IAsyncDisposable
     private Task? _running;
 
     public RpcJobRig(LsassInjectionCoordinator? coordinator = null)
+        : this(new RpcJobRigOptions { Coordinator = coordinator })
+    {
+    }
+
+    public RpcJobRig(RpcJobRigOptions options)
     {
         Processes = new FakeProcessInfoPort(Clock);
+        Reasons = new StatusReasons(new ListAgentLog());
+        Uninjectable = new UninjectableProcessWarnings(Log);
+        Tracker = new RpcApplyTracker(new RpcApplyTrackerOptions { Reasons = Reasons, Log = Log, Attempts = Ledger, Clock = Clock });
+        Recorder = new ProbeOutcomeRecorder(Reasons, Tracker, Clock) { Attempts = Ledger, Uninjectable = Uninjectable };
+        Probe = options.ProbeIntervalSec is { } interval ? CreateProbe(interval) : null;
         Options = new RpcInjectionOptions
         {
             Processes = Processes,
             Notifications = Source,
             Readiness = Readiness,
-            Attempt = Attempt,
+            Attempt = options.Attempt ?? Attempt,
+            Attempts = Ledger,
+            Uninjectable = Uninjectable,
+            Probe = Probe,
             Target = ScanTarget.FromHookPath(ProbeSamples.HookPath, ProbeSamples.SelfPid, ProbeSamples.SelfPath),
             DllPath = ProbeSamples.HookPath,
             CriticalImagePath = @"C:\Windows\System32\lsass.exe",
             Clock = Clock,
             Log = Log,
-            CriticalCoordinator = coordinator,
+            CriticalCoordinator = options.Coordinator,
         };
         Job = new RpcInjectionJob(Options);
     }
@@ -45,11 +60,33 @@ internal sealed class RpcJobRig : IAsyncDisposable
 
     public RpcInjectionJob Job { get; }
 
+    /// <summary>시도 기록(PORTAL-004 3.9절). 주입 작업, 적용 추적기, 조사 기록이 함께 쓴다.</summary>
+    public RpcAttemptLedger Ledger { get; } = new();
+
+    public StatusReasons Reasons { get; }
+
+    public UninjectableProcessWarnings Uninjectable { get; }
+
+    public RpcApplyTracker Tracker { get; }
+
+    public ProbeOutcomeRecorder Recorder { get; }
+
+    public InjectionProbeJob? Probe { get; }
+
     public void Add(int pid, ProcessDetail? detail = null) => Processes.Add(pid, $"svc{pid}.exe", detail ?? ProbeSamples.Missing());
 
     public void Start() => _running = Task.Run(() => Job.RunAsync(_stop.Token));
 
     public void Offer(int pid) => Job.Offer(new ProcessEntry(pid, $"svc{pid}.exe"));
+
+    private InjectionProbeJob CreateProbe(int intervalSec) => new(new InjectionProbeOptions
+    {
+        Mode = ProtectionMode.Both,
+        IntervalSec = intervalSec,
+        Scanner = new InjectionScanner(Processes, ScanTarget.FromHookPath(ProbeSamples.HookPath, ProbeSamples.SelfPid, ProbeSamples.SelfPath)),
+        Recorder = Recorder,
+        Clock = Clock,
+    });
 
     public static void Until(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(5)));
 
@@ -63,9 +100,20 @@ internal sealed class RpcJobRig : IAsyncDisposable
         }
 
         Job.Dispose();
+        Probe?.Dispose();
         Attempt.Dispose();
         _stop.Dispose();
     }
+}
+
+/// <summary>주입 작업 시험 도구의 선택값. <see cref="ProbeIntervalSec"/>가 null이면 정기 조사를 붙이지 않는다.</summary>
+internal sealed record RpcJobRigOptions
+{
+    public LsassInjectionCoordinator? Coordinator { get; init; }
+
+    public int? ProbeIntervalSec { get; init; }
+
+    public IInjectionAttempt? Attempt { get; init; }
 }
 
 internal sealed class RpcTestReadiness : IRpcInjectionReadiness

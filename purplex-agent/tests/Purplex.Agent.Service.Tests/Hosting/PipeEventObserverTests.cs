@@ -33,8 +33,18 @@ public sealed class PipeEventObserverTests
         observer.ConnectionChanged(true);
 
         Assert.Equal(1, producer.ProcessAvailable());
+        // 연결이 알려졌으므로 10초 뒤에는 같은 문서를 다시 쓰고, 다시 쓰기 3번 뒤 응답 없음이 된다(PORTAL-004 BR-1·BR-3).
         _clock.Advance(TimeSpan.FromSeconds(10));
-        Assert.Equal(ApplyResult.TimedOut, tracker.CheckTimeout().Result);
+        tracker.CheckTimeout();
+        Assert.Equal(2, _effects.Writes.Count);
+        var last = ApplyResult.None;
+        for (var rewrite = 0; rewrite < 3; rewrite++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(10));
+            last = tracker.CheckTimeout().Result;
+        }
+
+        Assert.Equal(ApplyResult.TimedOut, last);
     }
 
     private EventProducer NewProducer()

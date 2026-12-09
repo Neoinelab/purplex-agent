@@ -76,8 +76,9 @@ internal static class RpcEvents
         Timestamp = 1700000000000L,
     };
 
-    public static RpcEventEntry Removed(RpcProcess process) => new()
+    public static RpcEventEntry Removed(RpcProcess process, string reason = "") => new()
     {
+        Reason = reason,
         Operation = "protection_removed",
         User = "SYSTEM",
         Action = "Allowed",
