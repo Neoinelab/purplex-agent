@@ -64,7 +64,7 @@ PURPLEX_TEST(lookup_list_follows_document_order_and_lists_each_value_once) {
             {rpc(R"j({"action":"block","match":{"sid":"DA"}},{"action":"block","match":{"sid":"S-1-5-18"}},)j"
                  R"j({"action":"block","match":{"sid":"DD"}},{"action":"block","match":{"sid":"DA"}})j"),
              "2:DA | 2:DD"},
-            {fixture("appendix-b/b1-1.json"), R"j(1:CORP\LAPS Readers)j"},
+            {fixture("appendix-b/b1-1.json"), R"j(1:CORP\LAPS Readers | 1:CORP\svc-entraconnect)j"},
             {ldap(R"j({"action":"allow","match":{"groups":["CORP\\A"]}},{"action":"allow"})j"), ""},
     };
     for (const LookupCase& row : cases) {

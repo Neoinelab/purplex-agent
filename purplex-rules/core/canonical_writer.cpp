@@ -125,7 +125,7 @@ class CanonicalWriter {
             ObjectWriter out(object.key("match"));
             write_strings(out, "operations", match.operations);
             write_strings(out, "ips", match.ips);
-            write_strings(out, "users", match.users);
+            write_users(out, match.users);
             write_groups(out, match.groups);
             write_text(out, "dn", match.dn);
             write_strings(out, "attributes", match.attributes);
@@ -136,7 +136,7 @@ class CanonicalWriter {
         }
         if (!rule.except.empty()) {
             ObjectWriter out(object.key("except"));
-            write_strings(out, "users", rule.except.users);
+            write_users(out, rule.except.users);
             write_groups(out, rule.except.groups);
             write_strings(out, "ips", rule.except.ips);
             out.close();
@@ -188,6 +188,20 @@ class CanonicalWriter {
         if (value) {
             append_json_string(object.key(key), *value);
         }
+    }
+
+    void write_users(ObjectWriter& object, const std::vector<std::string>& users) {
+        if (users.empty()) {
+            return;
+        }
+        BoundedText& out = object.key("users");
+        out.append("[");
+        const std::vector<std::string_view> written = resolved_users(users, context_);
+        for (std::size_t index = 0; index < written.size(); ++index) {
+            out.append(index == 0 ? "" : ",");
+            append_json_string(out, written[index]);
+        }
+        out.append("]");
     }
 
     void write_groups(ObjectWriter& object, const std::vector<GroupValue>& groups) {

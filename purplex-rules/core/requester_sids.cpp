@@ -74,6 +74,10 @@ void unite_user(const PurplexRulesSidSet& set, const ValueIndex& index, PassingR
     unite_sid(set.user, index, rules);
 }
 
+const RuleSet* user_listed(const PurplexRulesSidSet& set, const ValueIndex& index) noexcept {
+    return is_well_formed_sid(set.user) ? index.find(bytes_of(set.user)) : nullptr;
+}
+
 std::optional<std::string> binary_sid(std::string_view text) {
     if (text.size() < 4 || text.substr(0, 4) != "S-1-") {
         return std::nullopt;

@@ -28,9 +28,41 @@ std::string RequestIdentity::sid_text() {
     return raw;
 }
 
-bool RequestIdentity::load_groups() {
+// 사용자 SID와 그룹 중 하나만 읽어도 읽은 쪽을 돌려준다. 둘 다 못 읽으면 실패다(LDAP-007 BR-13).
+bool RequestIdentity::load() {
     if (loaded_) { return known_; }
     loaded_ = true;
+    const bool user = load_user();
+    bool groups = false;
+    try {
+        groups = load_groups();
+    } catch (...) {
+        // 그룹 읽기 중 메모리 오류가 나도 이미 읽은 사용자 SID는 버리지 않는다(BR-13). 그룹만 비운다.
+        groups = false;
+    }
+    if (!groups) {
+        sids_.groups = nullptr;
+        sids_.group_count = 0;
+    }
+    known_ = user || groups;
+    return known_;
+}
+
+// 이벤트의 사용자 글자와 같은 출처다(BR-12). 내부 함수가 준 메모리 대신 이 요청의 칸에 복사해 판정 동안 유효하게 둔다(BR-14).
+bool RequestIdentity::load_user() {
+    void* sid = nullptr;
+    if (functions_.current_sid(thread_state_, &sid) != 0 || sid == nullptr || !IsValidSid(sid)) {
+        return false;
+    }
+    const DWORD length = GetLengthSid(sid);
+    if (length > user_sid_.size() || !CopySid(length, user_sid_.data(), sid)) {
+        return false;
+    }
+    sids_.user = {user_sid_.data(), length, 0, 0};
+    return true;
+}
+
+bool RequestIdentity::load_groups() {
     KernelResource token(open_request_token(functions_));
     if (!token) { return false; }
     DWORD needed = 0;
@@ -50,14 +82,15 @@ bool RequestIdentity::load_groups() {
     }
     sids_.groups = groups_.data();
     sids_.group_count = groups_.size();
-    known_ = true;
     return true;
 }
 
 std::int32_t RequestIdentity::supply(void* context, PurplexRulesSidSet* result) noexcept {
     try {
         auto& identity = *static_cast<RequestIdentity*>(context);
-        if (!identity.load_groups()) { return -1; }
+        if (!identity.load()) {
+            return -1;
+        }
         *result = identity.sids_;
         return 0;
     } catch (...) {

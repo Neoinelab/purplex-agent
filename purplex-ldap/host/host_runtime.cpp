@@ -37,7 +37,8 @@ void HostRuntime::report_counters() {
 // 관리 줄 유실은 일반 이벤트 유실과 섞지 않고 그 밖의 유실로 센다(LDAP-004 BR-26).
 purplex_hostkit::DllCounters HostRuntime::counters() const {
     return {connections.dropped_count(), events.general_lost_count(),
-        extra_lost.load(std::memory_order_relaxed) + events.management_lost_count(), diagnostics.lost_count(), faults.caught()};
+        extra_lost.load(std::memory_order_relaxed) + events.management_lost_count(), diagnostics.lost_count(), faults.caught(),
+        connections.unrecorded_count()};
 }
 void HostRuntime::audit(RequestEvent& event) {
     if (!ready.load(std::memory_order_acquire)) { return; }

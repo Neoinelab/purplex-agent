@@ -33,6 +33,9 @@ class ConnectionDirectory {
     void remember_user(std::uintptr_t key, std::string_view user);
     void forget(std::uintptr_t key);
     ConnectionFacts find(std::uintptr_t key) const;
+    // 요청 하나의 주소를 찾는다. 주소가 없으면 기록 없는 연결 요청으로 한 번 센다(LDAP-007 BR-16, BR-18). 요청당 한 번만 부른다.
+    ConnectionFacts find_for_request(std::uintptr_t key);
+    std::uint64_t unrecorded_count() const;
     // 기록하지 못한 변경 수. 탐색 구간이 다른 연결로 가득 찼거나 재시도 상한에 걸린 경우를 센다.
     std::uint64_t dropped_count() const;
 
@@ -65,6 +68,7 @@ class ConnectionDirectory {
     std::size_t capacity_;
     std::unique_ptr<Cell[]> cells_;
     std::atomic<std::uint64_t> dropped_{0};
+    std::atomic<std::uint64_t> unrecorded_{0};
 };
 
 } // namespace purplex_ldap

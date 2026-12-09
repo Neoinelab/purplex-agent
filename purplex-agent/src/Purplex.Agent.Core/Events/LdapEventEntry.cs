@@ -50,6 +50,9 @@ public sealed record LdapEventEntry
 
     public long FaultsCaught { get; init; }
 
+    /// <summary>DLL이 기록을 남기지 못한 연결 요청의 누적 수(LDAP-007 BR-17).</summary>
+    public long UnrecordedConnections { get; init; }
+
     public long NativeEventId { get; init; }
 
     public long Timestamp { get; init; }

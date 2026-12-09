@@ -1,0 +1,8 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "LdapRuleSet",
+  "rules": [
+    { "name": "사용자 차단", "action": "block", "match": { "users": ["CORP\\alice"] } },
+    { "name": "사용자 예외", "action": "block", "match": { "operations": ["search"] }, "except": { "users": ["CORP\\bob"] } }
+  ]
+}

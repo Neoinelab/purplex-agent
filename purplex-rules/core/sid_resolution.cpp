@@ -1,7 +1,11 @@
 #include "sid_resolution.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "value_formats.h"
 
 namespace purplex_rules {
 
@@ -33,6 +37,27 @@ std::string_view resolved_group(const GroupValue& group, const NormalizeContext&
     }
     const auto found = context.sids.find(group.text);
     return found != context.sids.end() ? std::string_view(found->second) : std::string_view(group.text);
+}
+
+std::vector<std::string_view> resolved_users(const std::vector<std::string>& users, const NormalizeContext& context) {
+    std::vector<std::string> listed_sids;
+    for (const std::string& user : users) {
+        if (std::optional<std::string> sid = canonical_sid(user)) {
+            listed_sids.push_back(std::move(*sid));
+        }
+    }
+    std::vector<std::string_view> written;
+    for (const std::string& user : users) {
+        written.emplace_back(user);
+        const auto found = canonical_sid(user) ? context.sids.end() : context.sids.find(user);
+        if (found == context.sids.end() ||
+            std::find(listed_sids.begin(), listed_sids.end(), found->second) != listed_sids.end()) {
+            continue;
+        }
+        listed_sids.push_back(found->second);
+        written.emplace_back(found->second);
+    }
+    return written;
 }
 
 void add_unresolved_group_warnings(

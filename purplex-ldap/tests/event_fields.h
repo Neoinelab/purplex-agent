@@ -141,6 +141,10 @@ inline purplex_ldap::ManagementEvent management_from(const FieldMap& fields) {
     event.rule_count = static_cast<std::uint32_t>(number("RuleCount"));
     event.counters = purplex_hostkit::DllCounters{
             number("ConnectionsDropped"), number("EventsLost"), number("OtherLost"), number("DiagnosticsLost"), number("FaultsCaught")};
+    // 기록 없는 연결 요청 수는 LDAP 줄에만 있다(LDAP-007). 키가 없으면 값 없음으로 둔다.
+    if (fields.count("UnrecordedConnections") != 0) {
+        event.counters.unrecorded_connections = number("UnrecordedConnections");
+    }
     event.reason = fields.count("Reason") != 0 ? fields.at("Reason") : std::string();
     event.native_event_id = number("NativeEventId");
     event.timestamp = static_cast<std::int64_t>(number("Timestamp"));

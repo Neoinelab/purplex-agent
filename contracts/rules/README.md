@@ -14,6 +14,7 @@
 | `appendix-b/<id>.errors.txt` | 거부 예시의 기대 오류(한 줄에 하나, 순서대로) | 같음 | 같음 |
 | `extra/ldap-variant-a.json`, `ldap-variant-b.json`, `ldap-variant.canonical.json`, `ldap-variant.hash` | 표기만 다른 두 문서와 둘이 같아야 할 정규화 바이트·해시 | 같음 | 같음 |
 | `extra/ldap-unresolved-group.*`, `extra/ldap-warnings.*` | SID 표에 없는 그룹(경고, 이름이 남은 정규화 문서), `deny`·이름 중복·검색 조건식 경고 | 같음 | 같음 |
+| `extra/ldap-users-sid.*` | `users`·`except.users`가 이름으로 적힌 규칙 문서와, 이름 뒤에 SID 항목이 붙은 정규화 바이트·해시·조회 목록(LDAP-007 S-03). 이름→SID는 `normalize-context.tsv`의 `CORP\alice`·`CORP\bob` | 같음 | 같음 |
 | `extra/rpc-alias-unresolved.json`, `.errors.txt` | 표에 없는 RPC 별칭 `CA`(정규화 거부) | 같음 | 같음 |
 
 - 형식: UTF-8(BOM 없음), 줄 끝 LF, 마지막 줄바꿈 하나. 읽는 쪽은 CRLF를 LF로 바꾸고 끝의 줄바꿈을 지운 뒤 씁니다.

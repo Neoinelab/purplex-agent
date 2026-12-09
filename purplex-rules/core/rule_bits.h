@@ -51,6 +51,7 @@ class RuleBits {
     void keep(const RuleBits& set) noexcept;
     void keep(const RuleWords& set) noexcept;
     void remove(const RuleBits& set) noexcept;
+    void remove(const RuleSet& set) noexcept;
     // `open`이나 `listed`(nullptr: 없음)에 있는 규칙만 워드를 한 번 훑어 남긴다.
     void keep_open_or(const RuleWords& open, const RuleSet* listed) noexcept;
     // 두 집합이 모두 단어 표현일 때만 한 번에 좁히고 true. 아니면 아무것도 바꾸지 않고 false.

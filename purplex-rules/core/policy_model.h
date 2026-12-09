@@ -74,19 +74,28 @@ struct PatternAxis {
     std::vector<PatternValue> values;
 };
 
+// users·except.users(LDAP-007 BR-7): 사용자 글자로 맞거나, SID 항목이면 요청자 SID로도 맞는다.
+struct UserAxis {
+    ValueAxis text; // 모든 항목을 대소문자 무시 글자로 비교한다(BR-11).
+    bool sid_used = false;
+    RuleWords by_sid; // SID 항목이 하나라도 있는 규칙. 글자로 못 맞아도 SID 비교까지 남는다.
+    RuleWords kept;   // 글자 비교에서 늘 남는 규칙: users를 쓰지 않거나 SID 항목이 있는 규칙.
+    ValueIndex sids;  // 이진 SID -> 그 SID 항목을 가진 규칙.
+};
+
 struct LdapAxes {
     std::array<RuleWords, 8> operations; // [operation]: 그것을 통과하는 규칙(열린 규칙 포함).
     bool scope_used = false;
     std::array<RuleWords, 4> scopes; // [scope]: 그것을 통과하는 규칙.
     ValueAxis oid;
-    ValueAxis users;
+    UserAxis users;
     SuffixAxis dn;
     AddressAxis ips;
     ValueAxis attributes;
     FilterAxis filter;
     ValueAxis groups;
     RuleWords with_except;
-    ValueAxis except_users;
+    UserAxis except_users;
     AddressAxis except_ips;
     ValueAxis except_groups;
 };

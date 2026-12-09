@@ -6,5 +6,6 @@ EventsLost	120
 OtherLost	2
 DiagnosticsLost	0
 FaultsCaught	1
+UnrecordedConnections	7
 NativeEventId	42
 Timestamp	1700000060000

@@ -37,6 +37,7 @@ public sealed class LdapEventLineReader
             OtherLost = counters ? fields.RequiredCount("OtherLost") : 0,
             DiagnosticsLost = counters ? fields.RequiredCount("DiagnosticsLost") : 0,
             FaultsCaught = counters ? fields.RequiredCount("FaultsCaught") : 0,
+            UnrecordedConnections = counters && fields.Has("UnrecordedConnections") ? fields.RequiredCount("UnrecordedConnections") : 0,
             Operation = operation,
             Action = action,
             NativeEventId = fields.RequiredNumber("NativeEventId"),

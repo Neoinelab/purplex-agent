@@ -58,7 +58,7 @@ LDAP-004 추가분 (`ldap-event/`)
 
 - 일반 이벤트 줄에 키 `InputLimit`(문자열)이 늘 있습니다. `ExemptedRuleName` 바로 뒤, `NativeEventId` 앞이며 평소 값은 `""`입니다. 기존 예시 `search-blocked`, `add-allowed`, `modifydn`, `extended`, `escape`에 `"InputLimit":""`를 더했습니다.
 - `search-limit-exceeded.jsonl`·`.fields.tsv`: 검색 조건 깊이가 상한을 넘어 판정 없이 막은 검색입니다. `InputLimit`이 `filter_depth`이고 `Filter`는 `""`, `Attributes`는 빈 목록입니다. 쓰는 쪽은 `purplex-ldap-tests`, 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.
-- `dll-counters.jsonl`·`.fields.tsv`: 관리 이벤트 `dll_counters`입니다. 키 순서는 `Operation`, `User`, `Action`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `NativeEventId`, `Timestamp`이고 다섯 값은 0 이상의 정수입니다. 쓰는 쪽은 `purplex-ldap-tests`(줄 만들기는 `purplex-hostkit/core`의 코드), 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.
+- `dll-counters.jsonl`·`.fields.tsv`: 관리 이벤트 `dll_counters`입니다. 키 순서는 `Operation`, `User`, `Action`, `ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`, `UnrecordedConnections`, `NativeEventId`, `Timestamp`이고 여섯 값은 0 이상의 정수입니다(`UnrecordedConnections`는 LDAP-007에서 더한 "기록 없는 연결 요청 수"이며 LDAP 줄에만 있습니다). 쓰는 쪽은 `purplex-ldap-tests`(줄 만들기는 `purplex-hostkit/core`의 코드), 읽는 쪽은 `Purplex.Agent.Core.Tests`입니다.
 
 COLL-001 변경분 (`ldap-event/`, `collector-grpc/`)
 

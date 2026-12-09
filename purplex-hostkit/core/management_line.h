@@ -29,6 +29,8 @@ struct DllCounters {
     std::uint64_t other_lost = 0;
     std::uint64_t diagnostics_lost = 0;
     std::uint64_t faults_caught = 0;
+    // LDAP만 씁니다(LDAP-007 BR-17). 값이 없으면 키를 쓰지 않아 RPC 줄은 그대로입니다.
+    std::optional<std::uint64_t> unrecorded_connections;
 };
 
 struct ManagementEvent {

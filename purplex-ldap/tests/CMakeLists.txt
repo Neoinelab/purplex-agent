@@ -17,6 +17,7 @@ add_executable(purplex-ldap-tests
     requester_name_expiry_tests.cpp
     unload_policy_tests.cpp
     counter_report_tests.cpp
+    unrecorded_connection_tests.cpp
 )
 target_link_libraries(purplex-ldap-tests PRIVATE purplex-ldap-core purplex-hostkit)
 

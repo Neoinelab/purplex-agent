@@ -130,4 +130,11 @@ ConnectionFacts ConnectionDirectory::find(std::uintptr_t key) const {
     }
     return {};
 }
+
+ConnectionFacts ConnectionDirectory::find_for_request(std::uintptr_t key) {
+    ConnectionFacts found = find(key);
+    if (found.address.empty()) { unrecorded_.fetch_add(1, std::memory_order_relaxed); }
+    return found;
+}
+std::uint64_t ConnectionDirectory::unrecorded_count() const { return unrecorded_.load(std::memory_order_relaxed); }
 } // namespace purplex_ldap

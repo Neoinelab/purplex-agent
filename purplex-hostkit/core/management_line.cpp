@@ -33,6 +33,9 @@ void write_counters(JsonLine& line, const DllCounters& counters) {
     line.unsigned_number("OtherLost", counters.other_lost);
     line.unsigned_number("DiagnosticsLost", counters.diagnostics_lost);
     line.unsigned_number("FaultsCaught", counters.faults_caught);
+    if (counters.unrecorded_connections.has_value()) {
+        line.unsigned_number("UnrecordedConnections", *counters.unrecorded_connections);
+    }
 }
 
 void write_hash(JsonLine& line, std::string_view key, const std::optional<std::uint64_t>& value) {

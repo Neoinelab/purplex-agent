@@ -170,6 +170,19 @@ void RuleBits::remove(const RuleBits& set) noexcept {
     }
 }
 
+void RuleBits::remove(const RuleSet& set) noexcept {
+    if (!set.words_.empty()) {
+        const std::size_t known = shared(set.words_);
+        for (std::size_t word = 0; word < known; ++word) {
+            bits_[word] &= ~set.words_[word];
+        }
+        return;
+    }
+    for (const std::uint16_t rule : set.members_) {
+        bits_[rule / 64] &= ~(std::uint64_t{1} << (rule % 64));
+    }
+}
+
 bool RuleBits::any() const noexcept {
     for (std::size_t word = 0; word < words_; ++word) {
         if (bits_[word] != 0) {

@@ -4,6 +4,7 @@
 
 #include "rule_kinds.h"
 #include "rule_messages.h"
+#include "value_formats.h"
 
 namespace purplex_rules {
 
@@ -18,6 +19,15 @@ class LookupCollector {
     void add(const std::string& value, std::int32_t kind) {
         if (seen_.insert(value).second) {
             entries_.push_back(LookupEntry{value, kind});
+        }
+    }
+
+    // LDAP-007 BR-1: SID 글자가 아닌 users 항목은 계정 이름으로 조회한다.
+    void add_users(const std::vector<std::string>& users) {
+        for (const std::string& user : users) {
+            if (!canonical_sid(user)) {
+                add(user, kLookupAccountName);
+            }
         }
     }
 
@@ -61,7 +71,9 @@ void check_policy(const RuleDocument& document, MessageList& errors) {
 std::vector<LookupEntry> lookup_list(const RuleDocument& document) {
     LookupCollector collector;
     for (const RuleEntry& rule : document.rules) {
+        collector.add_users(rule.ldap.users);
         collector.add_groups(rule.ldap.groups);
+        collector.add_users(rule.except.users);
         collector.add_groups(rule.except.groups);
         if (rule.rpc.sid && rule.rpc.sid->is_alias) {
             collector.add(rule.rpc.sid->text, kLookupSddlAlias);

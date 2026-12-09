@@ -24,7 +24,7 @@ public sealed class RuleDocumentFeature : IDisposable
         Assert.Empty(result.Errors);
         Assert.Empty(result.Warnings);
         Assert.Equal(new RuleSummary(RuleKind.LdapRuleSet, "2026.11.02-1", 2), result.Summary);
-        Assert.Equal(new[] { new RuleLookup(RuleLookupKind.AccountName, "CORP\\LAPS Readers") }, result.Lookups);
+        Assert.Equal(new[] { new RuleLookup(RuleLookupKind.AccountName, "CORP\\LAPS Readers"), new RuleLookup(RuleLookupKind.AccountName, "CORP\\svc-entraconnect") }, result.Lookups);
     }
 
     // Scenario: RULE-001/S-41 검증 결과에 경고·요약·조회 목록이 실린다

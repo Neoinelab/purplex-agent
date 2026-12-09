@@ -36,6 +36,9 @@ void unite_enabled_groups(const PurplexRulesSidSet& set, const ValueIndex& index
 // 사용자 SID에 나열된 규칙을 더한다(RPC `sid`, BR-30).
 void unite_user(const PurplexRulesSidSet& set, const ValueIndex& index, PassingRules& rules) noexcept;
 
+// 요청자 SID를 SID 항목으로 나열한 규칙. 비었거나 형식이 틀리면 없음이다(LDAP-007 BR-9).
+const RuleSet* user_listed(const PurplexRulesSidSet& set, const ValueIndex& index) noexcept;
+
 // 정규 SID 문자열("S-1-5-32-544")의 이진 형태.
 std::optional<std::string> binary_sid(std::string_view text);
 

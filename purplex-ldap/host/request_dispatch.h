@@ -37,15 +37,22 @@ class RequestWork {
             [this](RequestEvent& event) { record(event); }});
     }
   private:
-    void fill_origin(RequestEvent& event) {
-        connection_ = state_.connections.find(reinterpret_cast<std::uintptr_t>(input_.connection));
+    // 판정하는 요청만 기록 없는 연결로 센다(LDAP-007 BR-16). 상한 초과 요청은 판정하지 않으므로 세지 않는다.
+    enum class OriginUse {
+        kJudged,
+        kLimitExceeded
+    };
+    void fill_origin(RequestEvent& event, OriginUse use) {
+        const auto key = reinterpret_cast<std::uintptr_t>(input_.connection);
+        connection_ = use == OriginUse::kJudged ? state_.connections.find_for_request(key)
+                                                : state_.connections.find(key);
         event.source_ip = connection_.address;
         event.source_port = connection_.port;
         event.user = connection_.user.empty() ? state_.names.name_or_sid(identity_.sid_text()) : connection_.user;
     }
     RequestVerdict judge(DecodedRequest& request) {
         auto& event = request.event;
-        fill_origin(event);
+        fill_origin(event, OriginUse::kJudged);
         attributes_.reserve(event.attributes.size());
         for (const auto& name : event.attributes) { attributes_.push_back(text_reference(name)); }
         const PurplexRulesLdapRequest rules_request{input_.operation, request.scope, text_reference(event.source_ip), text_reference(event.user),
@@ -60,7 +67,7 @@ class RequestWork {
     void record(RequestEvent& event) {
         if (!event.input_limit.empty()) {
             // 상한 초과 이벤트는 audit 값과 상관없이 보낸다(LDAP-004 BR-3).
-            fill_origin(event);
+            fill_origin(event, OriginUse::kLimitExceeded);
             event.ruleset_hash = policy_->hash;
             state_.audit(event);
             if (policy_->debug) { state_.diagnostic(*policy_, event); }

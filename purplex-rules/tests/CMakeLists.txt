@@ -38,6 +38,8 @@ add_executable(purplex-rules-tests
     decision_rule_tests.cpp
     ldap_condition_tests.cpp
     ldap_group_tests.cpp
+    ldap_user_sid_tests.cpp
+    ldap_user_sid_contract_tests.cpp
     ldap_filter_tests.cpp
     ldap_except_tests.cpp
     rpc_condition_tests.cpp
