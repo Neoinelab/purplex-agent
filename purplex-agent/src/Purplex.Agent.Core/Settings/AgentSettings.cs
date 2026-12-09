@@ -134,4 +134,7 @@ public sealed record AgentSettings
 
     /// <summary>상태 판정 주기(초). 1~3600이고 서비스 시작 때 한 번 읽는다(HEALTH-001 BR-4).</summary>
     public int HealthCheckIntervalSec { get; init; } = 30;
+
+    /// <summary>그룹 SID를 다시 조회하는 주기(초). 60~3600(AGT-002).</summary>
+    public int SidRefreshIntervalSec { get; init; } = 600;
 }

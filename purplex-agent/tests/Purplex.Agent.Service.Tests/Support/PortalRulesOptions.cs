@@ -1,4 +1,5 @@
 using Purplex.Agent.Communication.Channels;
+using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Startup;
 
 namespace Purplex.Agent.Service.Tests.Support;
@@ -17,6 +18,9 @@ public sealed record PortalRulesOptions
     public byte[]? LdapFileBytes { get; init; }
 
     public string? RpcFile { get; init; }
+
+    /// <summary>계정 조회 대역. 없으면 어떤 이름도 풀지 못한다.</summary>
+    public ISidResolver? SidResolver { get; init; }
 
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 

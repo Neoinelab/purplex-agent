@@ -6,4 +6,7 @@ public sealed record HookDocument(ReadOnlyMemory<byte> Bytes, string DocumentHas
     public string? Version { get; init; }
 
     public DateTimeOffset? UpdatedAt { get; init; }
+
+    /// <summary>만든 원본과 쓴 그룹 SID. <see cref="HookDocumentFactory"/>가 채운다.</summary>
+    public GroupSidUse? Groups { get; init; }
 }

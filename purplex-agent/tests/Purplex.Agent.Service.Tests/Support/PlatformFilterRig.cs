@@ -13,10 +13,10 @@ using Purplex.Agent.Service.Tests.Fakes;
 
 namespace Purplex.Agent.Service.Tests.Support;
 
-/// <summary>SID 조회가 필요 없는 문서용. 비어 있는 표를 돌려준다.</summary>
+/// <summary>SID 조회가 필요 없는 문서용. 어떤 이름도 풀지 못한다.</summary>
 public sealed class EmptySidResolver : ISidResolver
 {
-    public IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<RuleLookup> lookups) => new Dictionary<string, string>();
+    public SidLookupResult Resolve(RuleLookup lookup) => new(SidLookupStatus.NameNotFound, null);
 }
 
 /// <summary>

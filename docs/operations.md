@@ -77,6 +77,7 @@
 | `DllCounterReportIntervalSec` | `30` | `1~3600` | DLL이 누적 수 보고(`dll_counters`)를 확인하는 주기(초)입니다. 에이전트가 공유 메모리로 LDAP·RPC DLL에 함께 전달합니다. 바꾸면 에이전트를 다시 시작한 뒤 DLL이 다음 규칙 문서를 적용할 때 반영됩니다. 범위 밖이면 다른 키처럼 설정 오류로 시작하지 않습니다 |
 | `RuleCheckIntervalSec` | `1` | `1 이상의 정수` | DLL이 새 규칙을 확인하는 주기(초)입니다. 에이전트가 공유 메모리로 DLL에 전달합니다 |
 | `LdapRuleApplyTimeoutSec` | `10` | `RuleCheckIntervalSec보다 큰 정수` | 에이전트가 규칙을 쓴 뒤 DLL의 적용 보고를 기다리는 시간(초)입니다. DLL이 연결돼 있는 동안만 잽니다. 보고가 없으면 같은 규칙을 3번 더 쓰므로 되돌리기까지는 이 값의 4배(기본 40초)가 걸립니다 |
+| `SidRefreshIntervalSec` | `600` | `60~3600` | LDAP 규칙에 적힌 그룹 이름의 SID(Windows가 계정마다 붙이는 고유 번호)를 다시 조회하는 주기(초)입니다. 아래 "그룹 SID 다시 조회"를 봅니다 |
 
 `LdapRuleApplyTimeoutSec`은 다른 키와의 관계로 검사하므로 오류 문구가 두 가지입니다.
 
@@ -97,6 +98,28 @@
 운영자가 규칙 파일을 고쳐 저장하면 됩니다. 고친 파일이 에이전트의 처리를 통과하면 이 사유는 저절로 사라집니다. 에이전트는 시작할 때 규칙 파일과 `.bak` 파일을 고치거나 다시 쓰지 않습니다.
 
 `LDAP rules not applied by hook:`로 시작하는 사유는 다른 문제입니다. 규칙 파일이 아니라 DLL에 규칙이 적용되지 않았다는 뜻입니다. 예를 들어 `LDAP rules not applied by hook: 함수 위치를 구하지 못했습니다`이면 규칙 파일은 멀쩡하므로 파일을 살펴볼 필요가 없습니다. 이 사유는 다음 새 문서가 적용됐다고 확인되면 사라집니다. DLL이 응답하지 않을 때의 `LDAP rule config not updated:` 사유는 아래 "규칙 적용 상태 보고"에서 설명합니다.
+
+### 그룹 SID 다시 조회
+
+LDAP DLL은 사용자가 어느 그룹에 속하는지를 SID로 비교합니다. 그래서 에이전트는 규칙의 그룹 이름을 SID로 바꿔 DLL에 보냅니다. 그룹을 지우고 같은 이름으로 다시 만들면 SID가 달라지므로, 에이전트는 주기적으로 다시 조회합니다(AGT-002).
+
+- `SidRefreshIntervalSec`(기본 600초)마다 지금 쓰는 문서의 그룹 이름을 모두 조회합니다. SID가 달라졌으면 문서를 다시 만들어 보냅니다. 규칙 파일과 `.bak`은 고치지 않고, 마지막 규칙 배포 시각도 바뀌지 않습니다.
+- 도메인에 닿지 못하는 등 **일시적으로** 실패한 이름은 직전 시도에서 30초, 60초, 120초, 240초 뒤에, 그 뒤로는 300초마다 성공할 때까지 조회합니다.
+- Windows가 **그런 이름이 없다고** 답하면 위 주기에만 조회합니다.
+- 조회에 실패해도 이전에 얻은 SID가 있으면 그 SID를 계속 씁니다. 이 기억은 서비스를 다시 시작하면 사라집니다. 정말 지운 그룹의 옛 SID를 없애려면 규칙에서 빼거나 서비스를 다시 시작합니다.
+- 다시 보낸 문서를 DLL이 거부하거나 응답하지 않으면 공유 메모리만 이전 문서로 되돌리고, 같은 문서는 다시 보내지 않습니다.
+- 다시 보낸 문서를 DLL이 거부하면 상태가 `fail`이 될 수 있습니다.
+- 그래서 포털이 배포하지 않아도 규칙 묶음 해시와 일련번호가 바뀔 수 있습니다.
+- RPC 규칙에는 해당하지 않습니다.
+
+경고 사유 `LDAP group SID not resolved: <이름 목록>`은 이름이 없다는 답은 첫 실패에, 일시 실패는 같은 이름이 3번 이어서 실패했을 때 켜집니다. 그 이름의 조회에 성공하거나 규칙에서 빠지면 꺼집니다. 목록이 10개를 넘으면 ` 외 <N>개`가 붙습니다. 이 사유가 보이면 먼저 규칙의 그룹 이름에 오타가 없는지, 다음으로 서버가 도메인에 닿는지 확인합니다.
+
+| 번호 | 수준 | 글자 |
+| --- | --- | --- |
+| L1 | 정보 | `그룹 SID가 바뀌어 LDAP 규칙을 다시 보냅니다: <이름> <옛 SID 또는 없음> -> <새 SID>` |
+| L2 | 경고 | `그룹 SID를 조회하지 못했습니다: <이름> (<이름 없음 또는 일시 실패>)` |
+| L3 | 경고 | `그룹 SID 조회 실패를 상태에 경고로 올립니다: <이름>` |
+| L4 | 정보 | `그룹 SID 조회가 다시 성공했습니다: <이름>` |
 
 ### 파일
 
@@ -972,7 +995,7 @@ LDAP 삭제·수정 이벤트만으로는 지운 것이 사용자인지 OU인지
 
 ### 상태 사유
 
-사유는 아래 19개 자리에 하나씩 들어가고, 이 순서로 `; `(세미콜론과 공백 하나)로 이어 붙여 메시지가 됩니다. 사유가 없으면 상태는 `running`, 메시지는 빈 글자입니다. 실패 사유가 하나라도 있으면 상태는 `fail`이고, 실패 사유 없이 경고 사유(6번 자리 하나)만 있으면 `warn`입니다. 포털 heartbeat·health, 상태 파일, `status` 명령이 모두 이 규칙 하나를 씁니다.
+사유는 아래 20개 자리에 하나씩 들어가고, 이 순서로 `; `(세미콜론과 공백 하나)로 이어 붙여 메시지가 됩니다. 사유가 없으면 상태는 `running`, 메시지는 빈 글자입니다. 실패 사유가 하나라도 있으면 상태는 `fail`이고, 실패 사유 없이 경고 사유(6번과 7번 자리)만 있으면 `warn`입니다. 포털 heartbeat·health, 상태 파일, `status` 명령이 모두 이 규칙 하나를 씁니다.
 
 "켜고 끄는 곳"이 "판정"인 자리는 판정 때만 바뀝니다. 나머지 자리는 일이 생긴 곳이 바로 켜고 끄고, 판정은 읽기만 합니다. 어느 쪽이든 문제가 풀리면 사람이 손대지 않아도 사유가 꺼집니다.
 
@@ -984,19 +1007,20 @@ LDAP 삭제·수정 이벤트만으로는 지운 것이 사용자인지 OU인지
 | 4 | `LDAP rules file invalid: …` | LDAP 규칙 파일이 깨졌습니다(위 "LDAP 통로"의 "상태 사유") | 규칙 처리 |
 | 5 | `LDAP rules not applied by hook: …` | LDAP DLL이 규칙을 적용하지 않았습니다 | 적용 확인 |
 | 6 | `LDAP rule config not updated: waiting` / `…: no_response` | **경고 사유**입니다. LDAP DLL이 새 규칙에 아직 응답하지 않았거나, 3번 더 써도 응답하지 않았습니다 | 적용 확인 |
-| 7 | `RPC rules file invalid: …` | RPC 규칙 파일이 깨졌습니다 | 규칙 처리 |
-| 8 | `RPC rules not applied by hook: …` | RPC DLL이 규칙을 적용하지 않았습니다 | 적용 확인 |
-| 9 | `RPC platform filters not applied: …` / `RPC platform filters partially applied: …` | Windows 내장 RPC 필터를 적용하지 못했습니다 | 내장 필터 처리 |
-| 10 | `Collector disconnected after 3 consecutive attempts: ldap[ - <오류>]` | LDAP 이벤트를 Collector에 3번 이어서 보내지 못했습니다 | Collector 전송 |
-| 11 | `Collector disconnected after 3 consecutive attempts: rpc[ - <오류>]` | RPC 이벤트를 Collector에 3번 이어서 보내지 못했습니다 | Collector 전송 |
-| 12 | `Collector disconnected: WebSocket` | 포털 WebSocket 연결이 실패했거나 끊겼습니다 | 포털 연결 |
-| 13 | `LDAP queue failure: WAL에 쓰지 못했습니다 (<원인>)` | 지난 판정 뒤에 LDAP WAL 묶음 쓰기가 3번 모두 실패해 이벤트를 잃었습니다 | 판정 |
-| 14 | `RPC queue failure: WAL에 쓰지 못했습니다 (<원인>)` | 같은 일이 RPC WAL에서 있었습니다 | 판정 |
-| 15 | `agent-fail: unconsumed WAL records <N> exceed <T>` | WAL에 못 보낸 이벤트가 상한보다 많습니다(위 "이벤트 보관의 상태 사유와 숫자") | WAL |
-| 16 | `Queue full 상태로 데이터 전송 불가` | 지난 판정 뒤에 LDAP 일반 이벤트 수신 버퍼가 가득 찼습니다 | 판정 |
-| 17 | `RPC Queue full 상태로 데이터 전송 불가` | 같은 일이 RPC 일반 이벤트 수신 버퍼에서 있었습니다 | 판정 |
-| 18 | `RPC injection status unknown: …` | 마지막 주입 조사의 결과를 모릅니다(위 "주입 조사 상태 사유") | 주입 조사 |
-| 19 | `RPC protection not injected: …` | RPC DLL이 빠진 프로세스가 있습니다 | 주입 조사 |
+| 7 | `LDAP group SID not resolved: <이름 목록>` | **경고 사유**입니다. 규칙의 그룹 이름을 SID로 바꾸지 못했습니다(위 "그룹 SID 다시 조회") | 그룹 SID 조회 |
+| 8 | `RPC rules file invalid: …` | RPC 규칙 파일이 깨졌습니다 | 규칙 처리 |
+| 9 | `RPC rules not applied by hook: …` | RPC DLL이 규칙을 적용하지 않았습니다 | 적용 확인 |
+| 10 | `RPC platform filters not applied: …` / `RPC platform filters partially applied: …` | Windows 내장 RPC 필터를 적용하지 못했습니다 | 내장 필터 처리 |
+| 11 | `Collector disconnected after 3 consecutive attempts: ldap[ - <오류>]` | LDAP 이벤트를 Collector에 3번 이어서 보내지 못했습니다 | Collector 전송 |
+| 12 | `Collector disconnected after 3 consecutive attempts: rpc[ - <오류>]` | RPC 이벤트를 Collector에 3번 이어서 보내지 못했습니다 | Collector 전송 |
+| 13 | `Collector disconnected: WebSocket` | 포털 WebSocket 연결이 실패했거나 끊겼습니다 | 포털 연결 |
+| 14 | `LDAP queue failure: WAL에 쓰지 못했습니다 (<원인>)` | 지난 판정 뒤에 LDAP WAL 묶음 쓰기가 3번 모두 실패해 이벤트를 잃었습니다 | 판정 |
+| 15 | `RPC queue failure: WAL에 쓰지 못했습니다 (<원인>)` | 같은 일이 RPC WAL에서 있었습니다 | 판정 |
+| 16 | `agent-fail: unconsumed WAL records <N> exceed <T>` | WAL에 못 보낸 이벤트가 상한보다 많습니다(위 "이벤트 보관의 상태 사유와 숫자") | WAL |
+| 17 | `Queue full 상태로 데이터 전송 불가` | 지난 판정 뒤에 LDAP 일반 이벤트 수신 버퍼가 가득 찼습니다 | 판정 |
+| 18 | `RPC Queue full 상태로 데이터 전송 불가` | 같은 일이 RPC 일반 이벤트 수신 버퍼에서 있었습니다 | 판정 |
+| 19 | `RPC injection status unknown: …` | 마지막 주입 조사의 결과를 모릅니다(위 "주입 조사 상태 사유") | 주입 조사 |
+| 20 | `RPC protection not injected: …` | RPC DLL이 빠진 프로세스가 있습니다 | 주입 조사 |
 
 - 예: LSASS 주입 사유, 포털 연결 사유, LDAP 버퍼 가득 참이 함께 켜지면 메시지는 `DLL not injected into LSASS: …; Collector disconnected: WebSocket; Queue full 상태로 데이터 전송 불가`입니다.
 - 큐 실패의 `<원인>`은 그 사이 마지막 실패의 원인입니다. 디스크 사용률 상한이면 `디스크 사용률 상한`, 예외면 예외 형식 이름(예 `IOException`)입니다. 예외 메시지는 넣지 않습니다.

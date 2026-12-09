@@ -27,6 +27,8 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\UninstallFakes.cs" Link="Linked\UninstallFakes.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeEventTransport.cs" Link="Linked\FakeEventTransport.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedRules.cs" Link="Linked\ScriptedRules.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedSidResolver.cs" Link="Linked\ScriptedSidResolver.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Support\GroupSidSamples.cs" Link="Linked\GroupSidSamples.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ManualTimeProvider.cs" Link="Linked\ManualTimeProvider.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeApplyEffects.cs" Link="Linked\FakeApplyEffects.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeSymbols.cs" Link="Linked\FakeSymbols.cs" />

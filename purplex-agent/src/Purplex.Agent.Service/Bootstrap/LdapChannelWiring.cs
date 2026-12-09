@@ -58,7 +58,17 @@ public static class LdapChannelWiring
             Offsets = provider.GetRequiredService<IHookOffsetsSource>(),
             ProgramDataDirectory = provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory,
         });
-        services.AddSingleton<HookDocumentFactory>();
+        services.AddSingleton(provider => new GroupSidMemory(provider.GetRequiredService<ISidResolver>(), new GroupSidMemoryOptions
+        {
+            Reasons = provider.GetRequiredService<StatusReasons>(),
+            Log = provider.GetRequiredService<IAgentLog>(),
+            Clock = provider.GetRequiredService<TimeProvider>(),
+        }));
+        // LDAP 문서만 그룹 SID를 기억한다. RPC가 함께 쓰는 정규화 경로는 OS 조회 그대로다(AGT-002 BR-2).
+        services.AddSingleton(provider => new HookDocumentFactory(
+            provider.GetRequiredService<RuleNormalizationPipeline>().Using(provider.GetRequiredService<GroupSidMemory>()),
+            provider.GetRequiredService<IHookConfigBuilder>(),
+            provider.GetRequiredService<HookDocumentOptions>()));
     }
 
     private static void AddRuleFiles(IServiceCollection services)
@@ -93,8 +103,19 @@ public static class LdapChannelWiring
             Ledger = provider.GetRequiredService<PublishedRuleLedger>(),
             NotApplied = provider.GetRequiredService<RuleApplyHistoryStore>(),
             Journal = provider.GetRequiredService<LsassInjectionJournal>(),
+            GroupSids = provider.GetRequiredService<GroupSidMemory>(),
         });
         services.AddSingleton<ApplyTracker>();
+        services.AddSingleton(provider => new GroupSidRefresher(
+            provider.GetRequiredService<ApplyTracker>(),
+            provider.GetRequiredService<HookDocumentFactory>(),
+            new GroupSidRefreshOptions
+            {
+                Memory = provider.GetRequiredService<GroupSidMemory>(),
+                Clock = provider.GetRequiredService<TimeProvider>(),
+                Log = provider.GetRequiredService<IAgentLog>(),
+                Interval = TimeSpan.FromSeconds(provider.GetRequiredService<AgentSettings>().SidRefreshIntervalSec),
+            }));
         services.AddSingleton<IHookDocumentSink>(provider => provider.GetRequiredService<ApplyTracker>());
         services.AddSingleton<IApplyReportHandler>(provider => provider.GetRequiredService<ApplyTracker>());
         services.AddSingleton<RuleApplier>();

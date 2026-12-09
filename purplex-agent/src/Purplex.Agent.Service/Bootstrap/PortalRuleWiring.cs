@@ -51,6 +51,8 @@ internal static class PortalRuleWiring
         var turns = provider.GetRequiredService<RuleTurns>();
         var rpcTurn = turns.Rpc;
         var pipeline = provider.GetRequiredService<RuleNormalizationPipeline>();
+        // 조회 응답은 기억한 SID를 쓰되 실패 횟수와 경고를 바꾸지 않는다(AGT-002 BR-21).
+        var ldapPipeline = provider.GetService<GroupSidMemory>() is { } memory ? pipeline.Using(memory.Peek) : pipeline;
         var settings = provider.GetRequiredService<AgentSettings>();
         var ldapPull = LdapPull(provider, settings);
         var rpcPull = RpcPull(provider, settings, Assembled(rpcTurn));
@@ -58,7 +60,7 @@ internal static class PortalRuleWiring
         [
             new("ldap_config_push", new RuleDeployMessageHandler(RuleDeployKind.Ldap, service, replies)),
             new("rpc_config_push", new RuleDeployMessageHandler(RuleDeployKind.Rpc, service, replies)),
-            new("ldap_config_pull", new RulePullMessageHandler(new RulePullReader(pipeline, ldapPull, turns.Ldap), replies)),
+            new("ldap_config_pull", new RulePullMessageHandler(new RulePullReader(ldapPipeline, ldapPull, turns.Ldap), replies)),
             new("rpc_config_pull", new RulePullMessageHandler(new RulePullReader(pipeline, rpcPull, turns.Rpc), replies)),
         ];
     }
@@ -115,9 +117,10 @@ internal static class PortalRuleWiring
         return new RuleTurns(ldap, rpc);
     }
 
-    private static RuleCheckResult LdapCheck(HookDocumentFactory factory, RuleFileContent file)
+    // 배포 검증은 내보내는 조회가 아니다. 배포 한 번이 이름마다 한 번만 세게 한다(AGT-002 BR-21).
+    private static RuleCheckResult LdapCheck(HookDocumentFactory factory, GroupSidMemory memory, RuleFileContent file)
     {
-        var outcome = factory.Create(file);
+        var outcome = factory.CreateWith(file, memory.Peek);
         return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], outcome.OffsetsUnavailable);
     }
 
@@ -142,10 +145,11 @@ internal static class PortalRuleWiring
     {
         var factory = provider.GetRequiredService<HookDocumentFactory>();
         var relay = provider.GetRequiredService<ApplyOutcomeRelay>();
+        var memory = provider.GetRequiredService<GroupSidMemory>();
 
         var saver = new RuleDocumentSaver(provider.GetRequiredService<RuleFileStore>(), provider.GetRequiredService<RuleFileBaseline>());
         var wait = new LdapApplyWait(provider.GetRequiredService<IHookDocumentSink>(), relay);
-        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, file)), saver, new LdapRuleDelivery(factory, wait, saver));
+        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, memory, file)), saver, new LdapRuleDelivery(factory, wait, saver));
         return new RuleKindDeploy(pipeline, saver);
     }
 

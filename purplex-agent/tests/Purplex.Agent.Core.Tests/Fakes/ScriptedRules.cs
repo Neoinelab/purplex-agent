@@ -22,8 +22,6 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
 
     public string? LastLogPath { get; private set; }
 
-    public IReadOnlyList<RuleLookup>? LastLookups { get; private set; }
-
     public static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
     /// <summary>계약 예시(offsets.tsv)의 값. 실제 후킹 설정 만들기가 받아들이는 값(버전 칸은 1 또는 2 등)이어야 한다.</summary>
@@ -73,11 +71,7 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
         };
     }
 
-    public IReadOnlyDictionary<string, string> Resolve(IReadOnlyList<RuleLookup> lookups)
-    {
-        LastLookups = lookups;
-        return lookups.ToDictionary(lookup => lookup.Value, _ => "S-1-5-21-1-2-3-500", StringComparer.Ordinal);
-    }
+    public SidLookupResult Resolve(RuleLookup lookup) => new(SidLookupStatus.Resolved, "S-1-5-21-1-2-3-500");
 
     public HookOffsets? Find() => OffsetsAvailable ? Offsets() : null;
 

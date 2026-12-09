@@ -12,6 +12,9 @@ public sealed record RuleNormalizationResult(bool Accepted, IReadOnlyList<string
     /// <summary>이름 조회 목록.</summary>
     public IReadOnlyList<RuleLookup> Lookups { get; init; } = [];
 
+    /// <summary>정규화에 넘긴 이름→SID 표. <see cref="RuleNormalizationPipeline"/>이 채운다.</summary>
+    public IReadOnlyDictionary<string, string> SidTable { get; init; } = new Dictionary<string, string>();
+
     /// <summary>정규화된 문서 바이트.</summary>
     public ReadOnlyMemory<byte> CanonicalBytes { get; init; }
 

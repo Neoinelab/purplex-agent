@@ -12,6 +12,9 @@ public static class AgentSettingsFactory
     // DLL이 헤더 값 3601 이상을 기본값으로 되돌리므로 에이전트도 같은 상한에서 막는다(LDAP-005 BR-2·BR-11).
     private const int MaxCounterReportIntervalSec = 3600;
 
+    private const int MinSidRefreshSec = 60;
+    private const int MaxSidRefreshSec = 3600;
+
     public static AgentSettingsResult Create(IReadOnlyDictionary<string, string?> values, SettingsContext context)
     {
         var defaults = AgentSettingDefaults.For(context);
@@ -82,6 +85,7 @@ public static class AgentSettingsFactory
             FasterLogConsumerRetryMs = reader.WholeNumberInRange(SettingKeys.FasterLogConsumerRetryMs, defaults.FasterLogConsumerRetryMs, WalSettingRanges.ConsumerRetryMs),
             WriteToEventLog = reader.Boolean(SettingKeys.WriteToEventLog, defaults.WriteToEventLog),
             HealthCheckIntervalSec = reader.IntInRange(SettingKeys.HealthCheckIntervalSec, defaults.HealthCheckIntervalSec, PortalSettingRanges.Seconds),
+            SidRefreshIntervalSec = reader.IntInRange(SettingKeys.SidRefreshIntervalSec, defaults.SidRefreshIntervalSec, new IntRange(MinSidRefreshSec, MaxSidRefreshSec)),
         };
 
         var unknownKeys = UnknownKeyFinder.Find(values);

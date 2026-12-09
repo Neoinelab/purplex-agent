@@ -20,11 +20,29 @@ public sealed class HookDocumentFactory
         _options = options;
     }
 
-    public HookDocumentOutcome Create(RuleFileContent file)
+    public HookDocumentOutcome Create(RuleFileContent file) => Create(_pipeline, file);
+
+    /// <summary>조회만 바꿔 만든다. 내보내지 않는 검증은 <see cref="GroupSidMemory.Peek"/>를 넘긴다(AGT-002 BR-21).</summary>
+    public HookDocumentOutcome CreateWith(RuleFileContent file, ISidResolver sids) => Create(_pipeline.Using(sids), file);
+
+    private static string HashText(ulong hash) => hash.ToString("x16", CultureInfo.InvariantCulture);
+
+    private static GroupSidUse GroupsOf(RuleFileContent file, RuleNormalizationResult normalized)
+    {
+        var sids = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var lookup in normalized.Lookups.Where(lookup => lookup.Kind == RuleLookupKind.AccountName))
+        {
+            sids[lookup.Value] = normalized.SidTable.GetValueOrDefault(lookup.Value) ?? sids.GetValueOrDefault(lookup.Value);
+        }
+
+        return new GroupSidUse(file, sids);
+    }
+
+    private HookDocumentOutcome Create(RuleNormalizationPipeline pipeline, RuleFileContent file)
     {
         try
         {
-            return CreateChecked(file);
+            return CreateChecked(pipeline, file);
         }
         catch (RulesLibraryException exception)
         {
@@ -32,11 +50,9 @@ public sealed class HookDocumentFactory
         }
     }
 
-    private static string HashText(ulong hash) => hash.ToString("x16", CultureInfo.InvariantCulture);
-
-    private HookDocumentOutcome CreateChecked(RuleFileContent file)
+    private HookDocumentOutcome CreateChecked(RuleNormalizationPipeline pipeline, RuleFileContent file)
     {
-        var normalized = _pipeline.Run(file.Bytes.Span, RuleKind.LdapRuleSet, file.Modified);
+        var normalized = pipeline.Run(file.Bytes.Span, RuleKind.LdapRuleSet, file.Modified);
         if (!normalized.Accepted)
         {
             return HookDocumentOutcome.Failure(normalized.Errors);
@@ -60,6 +76,7 @@ public sealed class HookDocumentFactory
         {
             Version = normalized.Summary.Version,
             UpdatedAt = normalized.Summary.UpdatedAt,
+            Groups = GroupsOf(file, normalized),
         };
         return new HookDocumentOutcome(document, []);
     }

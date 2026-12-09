@@ -29,6 +29,7 @@ internal static class ProtectionPortWiring
         services.AddSingleton<EventPipeServer>();
         services.AddSingleton<IPipeStarter, PipeServerStarter>();
         services.AddSingleton<IBackgroundWork, PeriodicBackgroundWork>();
+        services.AddSingleton<GroupSidRefreshWork>();
     }
 
     /// <summary>처리 결과 로그, 보호 알림을 받는 곳(producer가 <c>EventStages.Protection</c>으로 부름, BR-65), 주기 처리 항목(BR-62)을 더한다. 앞서 등록된 같은 종류는 뒤의 등록이 이긴다.</summary>
@@ -69,6 +70,8 @@ internal static class ProtectionPortWiring
         var turn = provider.GetRequiredService<RuleTurns>().Ldap;
         var tail = provider.GetRequiredService<EventTailFile>();
         var keeper = provider.GetRequiredService<LsassInjectionCoordinator>();
+        // 여기서 만들어야 서비스 시작부터 다시 조회 주기를 잰다(AGT-002 BR-5).
+        var sidRefresh = provider.GetRequiredService<GroupSidRefreshWork>();
         List<PeriodicItem> items =
         [
             new PeriodicItem("버퍼 처리", () => producer.ProcessAvailable()),
@@ -76,6 +79,7 @@ internal static class ProtectionPortWiring
             new PeriodicItem("규칙 변경", () => turn.RunWhenFree(processor.Poll)),
             new PeriodicItem("최근 이벤트 쓰기", tail.FlushIfDue),
             new PeriodicItem("표시 확인", keeper.Tick),
+            new PeriodicItem("그룹 SID 다시 조회", sidRefresh.StartIfIdle),
         ];
         // WAL은 Collector 전송 창구를 쓰는 서비스 조립에만 있다(PIPE-001 BR-32).
         if (provider.GetService<WalBacklogCheck>() is { } backlog)

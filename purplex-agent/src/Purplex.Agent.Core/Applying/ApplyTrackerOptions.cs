@@ -23,4 +23,7 @@ public sealed record ApplyTrackerOptions
 
     /// <summary>미적용 기록에 적을 LSASS PID를 읽는 곳. 없으면 PID는 null이다.</summary>
     public LsassInjectionJournal? Journal { get; init; }
+
+    /// <summary>적용이 확인되면 그 문서에 없는 그룹의 기억을 버린다(AGT-002 BR-4). 없으면 아무것도 하지 않는다.</summary>
+    public GroupSidMemory? GroupSids { get; init; }
 }

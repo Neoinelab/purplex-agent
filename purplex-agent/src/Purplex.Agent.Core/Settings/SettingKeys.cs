@@ -64,6 +64,7 @@ public static class SettingKeys
     public const string FasterLogConsumerRetryMs = "FasterLogConsumerRetryMs";
     public const string WriteToEventLog = "WriteToEventLog";
     public const string HealthCheckIntervalSec = "HealthCheckIntervalSec";
+    public const string SidRefreshIntervalSec = "SidRefreshIntervalSec";
 
     /// <summary>값이 목록인 키. 구성 이름은 항목마다 "Agent:LdapCollectorUrls:0"처럼 번호가 붙는다(COLL-001 BR-75).</summary>
     public static IReadOnlyList<string> Lists { get; } = [LdapCollectorUrls, RpcCollectorUrls];
@@ -126,5 +127,6 @@ public static class SettingKeys
         FasterLogConsumerRetryMs,
         WriteToEventLog,
         HealthCheckIntervalSec,
+        SidRefreshIntervalSec,
     ];
 }

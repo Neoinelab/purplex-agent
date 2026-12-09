@@ -36,16 +36,23 @@ public sealed class WindowsAccountIntegrationTests : IDisposable
         var name = kind == RuleLookupKind.AccountName ? IntegrationValues.Require(nameOrValueKey) : nameOrValueKey;
         var resolver = new WindowsSidResolver();
 
-        var table = resolver.Resolve([new RuleLookup(kind, name)]);
+        var result = resolver.Resolve(new RuleLookup(kind, name));
 
-        if (sid is null)
-        {
-            Assert.DoesNotContain(name, table.Keys);
-        }
-        else
-        {
-            Assert.Equal(sid, table[name]);
-        }
+        Assert.Equal(sid, result.Sid);
+        Assert.Equal(sid is not null, result.Status == SidLookupStatus.Resolved);
+    }
+
+    // Scenario: AGT-002/S-21 실제 Windows에서 없는 계정 이름은 이름 없음이다
+    [Fact]
+    [Trait("Scenario", "AGT-002/S-21")]
+    public void Resolve_MissingAccountName_ReportsNameNotFound()
+    {
+        var name = IntegrationValues.Require("accounts.missingName");
+        var resolver = new WindowsSidResolver();
+
+        var result = resolver.Resolve(new RuleLookup(RuleLookupKind.AccountName, name));
+
+        Assert.Equal(new SidLookupResult(SidLookupStatus.NameNotFound, null), result);
     }
 
     // Scenario: LDAP-001/S-88 실제 파일 감시가 변경을 알린다

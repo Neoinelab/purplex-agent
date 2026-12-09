@@ -231,7 +231,7 @@ public sealed class PortalRulesRig : IDisposable
                 Ldap, provider.GetRequiredService<RulesetHashWatch>(), provider.GetRequiredService<ApplyFileTargets>()));
         }
 
-        services.AddSingleton<ISidResolver>(new EmptySidResolver());
+        services.AddSingleton<ISidResolver>(_options.SidResolver ?? new EmptySidResolver());
         services.AddSingleton<IRuleFileSystem>(Disk);
         services.AddSingleton<IHookDocumentSink>(provider => _sink = new RecordingHookSink(provider.GetRequiredService<ApplyTracker>()));
         services.AddSingleton<IRuleExportSource>(Export);

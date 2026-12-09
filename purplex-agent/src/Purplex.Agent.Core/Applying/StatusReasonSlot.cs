@@ -11,8 +11,9 @@ public enum StatusReasonSlot
     Injection,
     RulesFileInvalid,
     RulesNotApplied,
-    // LDAP 규칙 적용 경고. 이 자리만 경고 사유이고 나머지는 실패 사유다(PORTAL-004 BR-10).
+    // LDAP 규칙 적용 경고와 그룹 SID 조회 실패. 이 두 자리만 경고 사유이고 나머지는 실패 사유다(PORTAL-004 BR-10, AGT-002 BR-19).
     RulesApplyWarning,
+    LdapGroupSid,
     RpcRulesFileInvalid,
     RpcRulesNotApplied,
     PlatformFilters,

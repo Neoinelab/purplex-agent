@@ -11,7 +11,7 @@ namespace Purplex.Agent.Core.Applying;
 /// 쓴 문서가 DLL에 적용됐는지 보고(config_updated/config_rejected)와 시간으로 판단하고, 다시 쓸지 되돌릴지 정한다.
 /// 파일·메모리 쓰기는 <see cref="IApplyEffects"/>에 맡긴다. 여러 스레드(파이프 처리, 시간 확인, 파일 감시)가 부르므로 잠금으로 직렬화한다.
 /// </summary>
-public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
+public sealed partial class ApplyTracker : IHookDocumentSink, IApplyReportHandler
 {
     private readonly object _gate = new();
     private readonly IApplyEffects _effects;
@@ -20,6 +20,7 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
     private readonly ApplyTrackerOptions _options;
     private readonly ApplyReasonBoard _board;
     private readonly LdapFailureMemory _failures;
+    private readonly LdapWrittenDocument _written;
 
     // 거부·응답 없음으로 끝난 갱신이 쓴 일련번호. 늦은 확인을 알아보는 데 쓴다(PORTAL-004 BR-8).
     private readonly HashSet<ulong> _failedSequences = [];
@@ -35,11 +36,15 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
         _options = options;
         _board = new ApplyReasonBoard(options.Reasons);
         _failures = new LdapFailureMemory(options.NotApplied);
+        _written = new LdapWrittenDocument(options.Ledger, options.Clock);
     }
 
     public PendingDocument? Pending => Locked(() => _update?.Pending);
 
     public HookDocument? LastApplied => Locked(() => _lastApplied);
+
+    /// <summary>마지막으로 공유 메모리에 쓰는 데 성공한 문서(AGT-002 2절의 "지금 문서").</summary>
+    internal HookDocument? Current => Locked(() => _written.Current);
 
     public LdapApplySnapshot Snapshot => Locked(() => new LdapApplySnapshot
     {
@@ -55,6 +60,37 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
         lock (_gate)
         {
             return PublishLocked(document, origin);
+        }
+    }
+
+    /// <summary>돌아온 뒤에는 <see cref="Resend"/>가 아무것도 쓰지 않는다. 쓰기와 같은 잠금이라 그 사이에 끼어들지 못한다.</summary>
+    internal void StopResending()
+    {
+        lock (_gate)
+        {
+            _written.StopResending();
+        }
+    }
+
+    /// <summary>
+    /// 그룹 SID로 다시 만든 문서를 내보낸다. 보고를 기다리는 갱신이 있거나, 만드는 데 쓴 문서가 더는 지금 문서가 아니거나,
+    /// 달라진 것이 없거나, 이미 실패한 문서면 쓰지 않는다(AGT-002 BR-7, BR-10~BR-12).
+    /// </summary>
+    internal void Resend(HookDocument basis, HookDocument rebuilt)
+    {
+        lock (_gate)
+        {
+            if (_update is not null || !_written.AllowsResend(basis, rebuilt))
+            {
+                return;
+            }
+
+            foreach (var line in GroupSidChanges.Lines(basis, rebuilt))
+            {
+                _log.Information(line);
+            }
+
+            PublishLocked(rebuilt, ApplyOrigin.SidRefresh);
         }
     }
 
@@ -133,7 +169,7 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
             return written;
         }
 
-        _options.Ledger?.Record(EventOrigin.Ldap, new PublishedRuleSet(document.RuleCount, document.Version ?? string.Empty, Now()));
+        _written.Written(document, origin);
         _update = new LdapUpdate(new PendingDocument(written.Sequence, document, origin), Now());
         if (_connected)
         {
@@ -169,7 +205,7 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
 
         LogNotApplied(update, sequence, $"DLL 거부, 이유: {entry.Reason}");
         _board.Rejected(ApplyReasonTexts.Rejected(sequence, update.Document.DocumentHash, entry.Reason), update.Origin);
-        _failures.Failed(Stamp(update).Rejected(entry), update.Origin);
+        RememberFailure(Stamp(update).Rejected(entry), update.Origin);
         return Fail(update, ApplyResult.Rejected);
     }
 
@@ -177,8 +213,17 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
     {
         LogNotApplied(update, update.LastSequence, $"응답 없음 (같은 규칙을 {update.Writes}번 씀)");
         _board.NoResponse(update.Origin);
-        _failures.Failed(Stamp(update).NoResponse(), update.Origin);
+        RememberFailure(Stamp(update).NoResponse(), update.Origin);
         return Fail(update, ApplyResult.TimedOut) with { Waited = _options.ReportTimeout * (LdapUpdate.MaxRewrites + 1) };
+    }
+
+    // 앞선 실패 사유가 켜져 있으면 다시 보내기의 실패는 로그로만 남긴다(AGT-002 BR-9).
+    private void RememberFailure(NotAppliedRecord record, ApplyOrigin origin)
+    {
+        if (origin != ApplyOrigin.SidRefresh || !_board.HoldsEarlierFailure)
+        {
+            _failures.Failed(record, origin);
+        }
     }
 
     private LdapFailureStamp Stamp(LdapUpdate update) => new(update, _options.Journal?.Latest.ProcessId, Now());
@@ -200,6 +245,7 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
             sequence, document.DocumentHash, document.RulesetHash, document.RuleCount, document.Version, document.UpdatedAt, Now()));
         _board.Confirmed(update.Origin);
         _failures.Confirmed(update.Origin);
+        _options.GroupSids?.Confirmed(document);
         _log.Information($"규칙 적용을 확인했습니다 (일련번호 {Text(sequence)}, 해시 {document.DocumentHash})");
         return new ApplyOutcome(ApplyResult.Confirmed);
     }
@@ -208,75 +254,11 @@ public sealed class ApplyTracker : IHookDocumentSink, IApplyReportHandler
     private ApplyOutcome Mismatch(LdapUpdate update, ulong sequence)
     {
         _update = null;
-        _board.Mismatched(sequence);
+        _written.Failed(update);
+        _board.Mismatched(sequence, update.Origin);
         _failures.Mismatched(Stamp(update).Mismatch(sequence), update.Origin);
         _log.Error($"적용 보고의 해시가 일치하지 않습니다 (일련번호 {Text(sequence)}, 해시 {update.Document.DocumentHash})");
         return new ApplyOutcome(ApplyResult.Mismatch);
-    }
-
-    // 되돌린 문서마저 안 되면 더 되돌리지 않는다(BR-69).
-    private ApplyOutcome Fail(LdapUpdate update, ApplyResult result)
-    {
-        _update = null;
-        var outcome = new ApplyOutcome(result) { Writes = update.Writes };
-        if (update.Origin == ApplyOrigin.Rollback)
-        {
-            return outcome;
-        }
-
-        _failedSequences.UnionWith(update.Sequences);
-        return outcome with { Notes = RollBack(update.Origin) };
-    }
-
-    private List<string> RollBack(ApplyOrigin origin)
-    {
-        var notes = new List<string>();
-        if (origin == ApplyOrigin.PortalDeploy)
-        {
-            RestoreFile(notes);
-        }
-
-        if (origin is ApplyOrigin.PortalDeploy or ApplyOrigin.OperatorEdit)
-        {
-            RestoreMemory(notes);
-        }
-
-        return notes;
-    }
-
-    private void RestoreFile(List<string> notes)
-    {
-        var restored = _effects.RestoreRulesFile();
-        if (restored.Restored)
-        {
-            _options.Baseline.Update(restored.Bytes);
-        }
-        else
-        {
-            notes.Add(ApplyOutcome.FileNotRestored);
-        }
-    }
-
-    private void RestoreMemory(List<string> notes)
-    {
-        if (_lastApplied is null || !PublishLocked(_lastApplied, ApplyOrigin.Rollback).Succeeded)
-        {
-            notes.Add(ApplyOutcome.MemoryNotRestored);
-        }
-    }
-
-    // 응답 없음으로 되돌린 뒤 DLL이 옛 문서를 뒤늦게 적용했을 수 있어, 되돌린 문서를 한 번 더 써서 돌아오게 한다(BR-8).
-    private ApplyOutcome RewriteAfterLateConfirmation()
-    {
-        _failedSequences.Clear();
-        if (_lastApplied is null)
-        {
-            return new ApplyOutcome(ApplyResult.None);
-        }
-
-        var written = PublishLocked(_lastApplied, ApplyOrigin.Rollback);
-        var notes = written.Succeeded ? [] : new List<string> { ApplyOutcome.MemoryNotRestored };
-        return new ApplyOutcome(ApplyResult.LateConfirmationRewritten) { Notes = notes };
     }
 
     private static string Text(ulong value) => value.ToString(CultureInfo.InvariantCulture);

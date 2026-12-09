@@ -37,6 +37,7 @@
 | ID | 제목 | 상태 | 관련 기준 문서 |
 | --- | --- | --- | --- |
 | [AGT-001](AGT-001-phase0-skeleton/spec.md) | Phase 0 기반과 뼈대 (모듈 골격, purplex-rules C ABI·P/Invoke, 설정·로그·실행 형태, 빌드 스크립트) | implemented | PRD 4.1·4.2, 5.3.8, 5.8~5.10, 16.2·16.4; `docs/dev/build.md`, `docs/operations.md`, (신설) `docs/dev/rules-abi.md` |
+| [AGT-002](AGT-002-group-sid-refresh/spec.md) | 그룹 SID 다시 조회와 조회 실패 재시도 (Phase 8b: 주기적 다시 조회, 기억한 SID 유지, 실패 원인별 재시도, 경고 사유, 설정 키 `SidRefreshIntervalSec`) | implemented | PRD FR-RULE-34·34a·34b, D-54; PORTAL-004, LDAP-001, `docs/operations.md` |
 | [HAR-001](HAR-001-architecture-tests/spec.md) | C# 아키텍처 테스트 A1~A12 정의 (검사 대상 찾기, 규칙별 판정·키·예외, KnownDebt 형식과 부채 0 고정) | implemented | `docs/harness-guide.md` 8.3·13.4·14.1, `purplex-agent/AGENTS.md`, `tools/fault-injection.ps1` |
 | [INS-001](INS-001-msi-build/spec.md) | MSI 빌드 (`build-msi.cmd` 실행기, `install/build.ps1` 7단계, 파일 복사 전용 WiX 패키지, clean-room·영향 영역 게이트 연결) | implemented | PRD 5.10(FR-INSTALL-01·02·06·09·10), 14장; `docs/dev/build.md`, AGT-001 3.6·4.6, `docs/harness-guide.md` 8.5 |
 | [INS-002](INS-002-install-setup/spec.md) | 설치 때 하는 일 (Phase 8a: 속성 9개, `setup` 명령, override 설정·DPAPI 토큰·빈 규칙·예시 규칙 19개, `C:\Symbols` 권한, 서비스 등록, 재부팅 억제) | implemented | PRD FR-INSTALL-01~05·07·12, FR-RULE-22; `docs/operations.md` |
@@ -50,6 +51,7 @@
 | [LDAP-002](LDAP-002-ldap-injection/spec.md) | 함수 주소 확보와 LSASS 주입 (Phase 2b: 함수 위치, 주입과 재시도, 크래시 반복 방지, 시작 경로 연결) | approved | `docs/purplex-agent-prd.md` FR-LDAP-01~06, D-30~D-33 |
 | [LDAP-003](LDAP-003-ldap-hooks/spec.md) | LDAP 후킹과 실제 서버 확인 (Phase 2c: DLL 실행 경로, 요청 판정·차단, 규칙 교체, 이벤트 전송, 제거) | approved | PRD FR-LDAP-08~18, LDAP-001·LDAP-002 |
 | [LDAP-004](LDAP-004-ldap-safety-decisions/spec.md) | LDAP 안전 방향 결정 반영 (Phase 2 리뷰 후속: 입력 상한 초과 차단, RunAsPPL 주입 건너뛰기, 후킹 묶음 문장, 이름 캐시 만료·내보내기, 후킹 풀기와 DLL 내리기, 누적 수 보고 `dll_counters`) | implemented | PRD 0.8·5.11·7장, FR-LDAP-10·13·15·16·17, LDAP-001·LDAP-002·LDAP-003 |
+| [LDAP-006](LDAP-006-ldap-reinjection/spec.md) | 빠진 LDAP DLL 다시 주입 (`protection_removed` 뒤 규칙을 다시 보내면 서비스 재시작 없이 주입, DLL이 없는지 확인, 서비스 실행당 3번) | draft | PRD FR-LDAP-10, D-30·D-32, 16.5; LDAP-002, PORTAL-004 |
 | [RPC-001](RPC-001-rpc-channels/spec.md) | RPC 통로와 계약 (Phase 3a: RPC 통로 프로필·읽기 주체 권한, 정규화 RpcRuleSet 공유 메모리, 바인딩 문자열 해석, RPC 이벤트 줄·번호, 파이프 여러 개와 연결 PID 확인, 되돌리지 않는 적용 보고, RPC 입력 로그 빈도 제한·글자 다듬기) | implemented | PRD FR-RPC-02·03·03a·07, FR-RULE-32·32a·32b, D-36·D-37, LDAP-001 |
 | [RPC-002](RPC-002-rpc-injection/spec.md) | RPC 주입과 주입 가시성 (Phase 3b: 서비스 토큰 대상, 한 번 주입, 공용 LSASS 표시, 통로 준비·WMI·조사 연결, 다섯 분류, 확정 공백과 적용 보고 비교) | implemented(2026-11-17 개발 PC 검증·독립 리뷰 완료, 실제 DC 수동 시험 남음) | PRD FR-RPC-01·09·10·11, D-38, `docs/dev/rpc-injection.md`, LDAP-002 |
 | [RPC-003](RPC-003-rpc-hooks/spec.md) | RPC 후킹과 실제 서버 확인 (Phase 3c: 공용 host 부품, 규칙 통로를 연 뒤 후킹과 첫 규칙 전 허용·기록, rpcrt4 진입점 후킹, 호출 정보·토큰, 로컬 호출 처리, ACCESS_DENIED 차단, 파이프 서버 확인, DC 시험), LDAP-004 적용(입력 상한·걸기 울타리·dll_counters·규칙 DLL 미리 연결) | implemented | PRD FR-RPC-03·03a·07·08, 5.11, 9.2, LDAP-003 |
