@@ -48,6 +48,9 @@ public sealed record ExecutionPlan
     public static ExecutionPlan SetToken(IReadOnlyList<string> arguments) =>
         new() { Kind = ExecutionKind.SetToken, SetupArguments = arguments };
 
+    public static ExecutionPlan CleanData(IReadOnlyList<string> arguments) =>
+        new() { Kind = ExecutionKind.CleanData, SetupArguments = arguments };
+
     public static ExecutionPlan UsageError() => new() { Kind = ExecutionKind.UsageError };
 
     public static ExecutionPlan Unknown(string command) =>

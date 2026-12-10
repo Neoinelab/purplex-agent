@@ -68,7 +68,7 @@ public sealed class UninstallRig : IDisposable
     public void WriteData(string relative, string content = "x") => _folder.Write(Path.Combine("data", relative), content);
 
     /// <summary>데이터 폴더에 남은 항목의 상대 경로를 이름 순서로 돌려준다.</summary>
-    public IReadOnlyList<string> Remaining() => Directory.EnumerateFileSystemEntries(Data, "*", SearchOption.AllDirectories)
+    public IReadOnlyList<string> Remaining() => !Directory.Exists(Data) ? [] : Directory.EnumerateFileSystemEntries(Data, "*", SearchOption.AllDirectories)
         .Select(path => Path.GetRelativePath(Data, path))
         .Order(StringComparer.Ordinal)
         .ToList();

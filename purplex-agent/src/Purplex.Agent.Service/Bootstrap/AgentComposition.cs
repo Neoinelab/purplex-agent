@@ -25,6 +25,7 @@ public sealed class AgentComposition : IAsyncDisposable
         Setup = provider.GetRequiredService<SetupRunner>();
         TokenChange = provider.GetRequiredService<TokenChangeRunner>();
         Uninstall = provider.GetRequiredService<UninstallRunner>();
+        CleanInstall = provider.GetRequiredService<CleanInstallRunner>();
     }
 
     public CommandRunner Commands { get; }
@@ -42,6 +43,8 @@ public sealed class AgentComposition : IAsyncDisposable
     public TokenChangeRunner TokenChange { get; }
 
     public UninstallRunner Uninstall { get; }
+
+    public CleanInstallRunner CleanInstall { get; }
 
     public static AgentComposition Create(ExecutionEnvironment environment, ConsoleStreams console, CompositionOptions options)
     {

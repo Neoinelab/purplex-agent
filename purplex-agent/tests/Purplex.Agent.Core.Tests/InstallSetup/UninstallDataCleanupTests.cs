@@ -36,10 +36,10 @@ public sealed class UninstallDataCleanupTests : IDisposable
         File.SetAttributes(_rig.DataPath(".portal-token"), FileAttributes.Hidden | FileAttributes.ReadOnly);
     }
 
-    // Scenario: INS-003/S-17 기본 데이터 정리는 파일이 든 인증서 폴더와 제거 기록만 남긴다
+    // Scenario: INS-003/S-17 기본 데이터 정리는 인증서를 포함해 데이터 폴더를 통째로 지운다
     [Fact]
     [Trait("Scenario", "INS-003/S-17")]
-    public async Task Cleanup_DeletingData_KeepsOnlyFilledCertificateFoldersAndLog()
+    public async Task Cleanup_DeletingData_RemovesTheWholeDataFolder()
     {
         // Given
         WriteSample();
@@ -47,14 +47,26 @@ public sealed class UninstallDataCleanupTests : IDisposable
         // When
         var outcome = await _rig.CleanupAsync();
         // Then
-        Assert.Equal(["certs", @"certs\client.crt", "mycerts", @"mycerts\collector-ca.crt", "uninstall.log"], _rig.Remaining());
-        Assert.Contains("남김: certs", outcome.Lines);
-        Assert.Contains("남김: mycerts", outcome.Lines);
-        // 지운 파일 6개(규칙, 로그, 보낸 로그, 큐, 설치 기록, 표시)와 폴더 5개(rules, logs, sent-logs, ldap-queue, emptycerts)다.
-        Assert.Contains("완료: 데이터 정리 (지운 항목 11개)", outcome.Lines);
-        var log = File.ReadAllBytes(_rig.LogPath);
-        Assert.NotEqual(0xEF, log[0]);
-        Assert.Equal(outcome.Lines, File.ReadAllText(_rig.LogPath).TrimEnd('\r', '\n').Split(["\r\n", "\n"], StringSplitOptions.None));
+        Assert.False(Directory.Exists(_rig.Data));
+        Assert.Equal(0, outcome.ExitCode);
+        // 파일 8개와 폴더 7개(rules, logs, sent-logs, ldap-queue, certs, mycerts, emptycerts)다.
+        Assert.Contains("완료: 데이터 정리 (지운 항목 15개)", outcome.Lines);
+    }
+
+    // Scenario: INS-002/S-53 다시 설치할 때는 예시 규칙만 남기고 데이터를 지운다
+    [Fact]
+    [Trait("Scenario", "INS-002/S-53")]
+    public void CleanData_RemovesEverythingButRuleSamples()
+    {
+        // Given
+        WriteSample();
+        _rig.WriteData(@"rules\samples\b3.json");
+        _rig.Account.Sid = "S-1-5-18";
+        // When
+        var outcome = new Purplex.Agent.Core.Uninstall.CleanInstallRunner(_rig.Paths, _rig.Ports()).Run([]);
+        // Then
+        Assert.Equal(0, outcome.ExitCode);
+        Assert.Equal(["clean-data.log", "rules", @"rules\samples", @"rules\samples\b3.json"], _rig.Remaining());
     }
 
     // Scenario: INS-003/S-18 KEEP_DATA=1이면 제거 표시 파일만 지우고 나머지를 남긴다
@@ -115,9 +127,6 @@ public sealed class UninstallDataCleanupTests : IDisposable
         tree.Add(_rig.DataPath("logs"), SetupFolderKind.ReparsePoint);
         // 연결 지점 너머(다른 폴더 X)의 파일이다. 따라 들어가면 이 항목이 지워진다.
         tree.Add(_rig.DataPath(@"logs\in-target.txt"), SetupFolderKind.File);
-        // 파일이 든 인증서 폴더를 두어 데이터 폴더가 비지 않게 한다. 남기는 폴더는 지운 수에 들지 않는다.
-        tree.Add(_rig.DataPath("certs"), SetupFolderKind.Directory);
-        tree.Add(_rig.DataPath(@"certs\client.crt"), SetupFolderKind.File);
         _rig.Security = tree;
         _rig.Entries = tree;
         _rig.SetupFiles = new MemorySetupFiles();

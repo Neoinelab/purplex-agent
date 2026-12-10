@@ -407,7 +407,7 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   Scenario: setup Custom Action은 정해진 속성과 명령줄로 서비스 등록 뒤에 제거가 아닐 때만 돈다
     Given install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs
     When CustomAction과 InstallExecuteSequence의 Custom을 읽는다
-    Then CustomAction은 6개이고(RunAgentTokenChange 포함, 제거용 셋은 INS-003 S-36, PxStartOldRemoval은 INS-005 S-09), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
+    Then CustomAction은 8개이고(RunAgentTokenChange·SetAgentDelayedStart·SetAgentRecovery 포함, 제거용 셋은 INS-003 S-36, PxStartOldRemoval은 INS-005 S-09), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
     And ExeCommand는 spec 4.3절의 글자와 같다
     And Action=RunAgentSetup인 Custom은 하나이고 After=InstallServices, Condition은 NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"이다
     And File Id=AgentExe의 Source는 publish\purplex-agent.exe다
@@ -425,10 +425,11 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   @INS-002/S-30 @unit @powershell
   Scenario: 서비스는 지연 시작하고 세 번 모두 5초 뒤 재시작하며 하루 뒤 실패 횟수를 지운다
     Given install/PurplexAgent.wxs
-    When ServiceInstall의 자식을 읽는다
-    Then ServiceConfig는 하나이고 DelayedAutoStart=yes, OnInstall=yes, OnReinstall=yes다
-    And ServiceConfigFailureActions는 하나이고 OnInstall=yes, OnReinstall=yes, ResetPeriod=86400이다
-    And 그 자식 Failure는 셋이고 모두 Action=restartService, Delay=5000이다
+    When 서비스 설정에 관한 요소를 읽는다
+    Then ServiceConfig·ServiceConfigFailureActions 요소가 없다
+    And SetAgentDelayedStart는 sc.exe config PurplexAgent start= delayed-auto를 부른다
+    And SetAgentRecovery는 sc.exe failure PurplexAgent reset= 86400 actions= restart/5000 세 번을 부른다
+    And 둘 다 deferred, Impersonate=no, Return=check, 조건 NOT REMOVE~="ALL"이다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-002/S-31 @unit @powershell
@@ -470,7 +471,7 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
     Given install/PurplexAgent.wxs, install/PurplexAgentScreens.wxs와 저장소의 contracts/rules/appendix-b
     When 모든 요소와 속성을 읽는다
     Then 요소와 속성은 INS-001 4.5절과 INS-002 4.4절(INS-003 4.4절과 INS-005 4.4절의 변경을 반영)을 합친 목록 밖의 것이 없다
-    And Property 19개, StandardDirectory 3개, Directory 4개, Component 30개, CustomAction 6개다
+    And Property 19개, StandardDirectory 3개, Directory 4개, Component 30개, CustomAction 8개다
     And Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없고, 이름공간 선언은 WiX 기본과 ui(http://wixtoolset.org/schemas/v4/wxs/ui) 둘뿐이다
     And RuleSamples의 19개 이름이 모두 저장소 contracts/rules/appendix-b에 있고, b1-10.json과 b4로 시작하는 이름이 없다
 
@@ -509,8 +510,7 @@ Feature: 실제 WiX가 새 요소를 받아들이고 MSI 표에 정해진 값이
       | target                               | expected                                                                                                                        |
       | File 표                              | 30행이고 긴 이름에 b1-1.json~b1-9.json, b2-1.json~b2-9.json, b3.json이 있다                                                     |
       | ServiceInstall 표                    | 1행. Name=PurplexAgent, DisplayName=Purplex Agent, StartType=2(자동), ServiceType=16(자기 프로세스), StartName=LocalSystem       |
-      | MsiServiceConfig 표                  | PurplexAgent의 지연 자동 시작 설정 행이 있다                                                                                    |
-      | MsiServiceConfigFailureActions 표    | PurplexAgent 행의 ResetPeriod=86400이고 재시작 동작 셋, 지연 5000 셋이다                                                         |
+      | CustomAction 표의 서비스 설정        | SetAgentDelayedStart·SetAgentRecovery 행이 있고 MsiServiceConfig 계열 표는 비었거나 없다                                         |
       | ServiceControl 표                    | 2행. AgentServiceStart는 Event=1·Wait=0, AgentServiceStop은 Event=162·Wait=1이다(INS-003 4.3절)                                 |
       | CustomAction 표                      | RunAgentSetup 행의 Type=11282, Source=AgentExe이고 Target이 "setup "으로 시작한다                                               |
       | InstallExecuteSequence 표            | RunAgentSetup의 순서 번호가 InstallServices보다 크고 StartServices보다 작다                                                     |
@@ -672,6 +672,26 @@ Feature: 운영자는 설치한 서버에서 토큰만 바꾼다
     Given 제품을 설치한 테스트 VM과 설치에 쓴 MSI
     When msiexec /i <MSI> /qn TOKEN_ONLY=1 PORTAL_TOKEN=T /l*v token.log를 실행한다
     Then 종료 코드는 0이고 .portal-token이 바뀌고 서비스가 다시 시작되며 appsettings.override.json은 그대로이고 token.log에 T가 없다
+```
+
+## 다시 설치할 때 데이터 지우기
+
+```gherkin
+Feature: 다시 설치는 이전 데이터를 남기지 않는다
+
+  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/
+  @INS-002/S-53 @unit @csharp
+  Scenario: 다시 설치할 때는 예시 규칙만 남기고 데이터를 지운다
+    Given 규칙, 로그, 인증서와 rules\samples가 있는 데이터 폴더
+    When SYSTEM이 clean-data를 실행한다
+    Then rules\samples와 clean-data.log만 남는다
+
+  # 위치: tools/tests/Test-InstallBuild.ps1
+  @INS-002/S-54 @unit @powershell
+  Scenario: Reinstall은 CLEAN_INSTALL을 켜고 clean-data는 setup 앞에서 돈다
+    Given 설치 정의 파일
+    When CleanAgentData와 Reinstall 단추를 읽는다
+    Then CleanAgentData는 RunAgentSetup 앞이고 CLEAN_INSTALL="1"일 때만 돌며 Reinstall이 그 속성을 1로 둔다
 ```
 
 ## 변경 이력

@@ -159,6 +159,8 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 - BR-60: `purplex-agent set-token "PORTAL_TOKEN=<값>"`은 토큰만 바꿉니다. 인수는 이 하나입니다. 모양이 다르면 종료 코드 2, 값이 비었거나 공백·제어 문자가 있으면 종료 코드 1이며 둘 다 아무것도 바꾸지 않습니다.
 - BR-61: 값이 맞으면 BR-22~BR-24의 방법으로 토큰 파일만 다시 쓰고, 서비스가 돌고 있으면 멈췄다가 다시 시작합니다(에이전트는 토큰을 시작할 때 한 번만 읽습니다). 멈춰 있으면 시작하지 않습니다. 쓰기나 다시 시작에 실패하면 종료 코드 3입니다. 결과 줄은 표준 출력과 `<ProgramData>\token-change.log`에 쓰고 토큰 값은 싣지 않습니다.
 - BR-62: MSI에 `TOKEN_ONLY=1`을 주면 이미 설치한 같은 패키지에서 `setup` 대신 `set-token`을 부릅니다. 설치되지 않았거나(업그레이드 포함) `PORTAL_TOKEN`이 없으면 설치를 시작하기 전에 거부합니다.
+- BR-63: 지연 자동 시작과 "실패하면 5초 뒤 다시 시작(세 번 모두), 하루 뒤 횟수 초기화"는 설치 중 `sc.exe`로 설정합니다. MSI 내장 `ServiceConfig`·`ServiceConfigFailureActions`는 쓰지 않습니다. 설치가 `Service 'Purplex Agent' could not be configured`(오류 1939)로 멈추기 때문입니다.
+- BR-64: `CLEAN_INSTALL=1`이면 `setup` 앞에서 `purplex-agent clean-data`가 데이터 폴더의 이전 내용(규칙, 로그, 큐, 토큰, 데이터 폴더 안 인증서)을 지우고, 이번 설치가 놓은 `rules\samples`만 남깁니다. 설치 화면의 Reinstall이 이 속성을 켭니다. 속성 없는 업그레이드는 데이터를 남깁니다. 지우지 못한 항목은 `clean-data.log`에 적고 설치는 계속합니다.
 - BR-26: 토큰 값은 `setup`의 표준 출력·표준 오류, 설치 기록 파일(BR-41), 예외 메시지 어디에도 들어가지 않습니다. 토큰을 글자로 보여야 하는 자리에는 `(숨김)`을 씁니다. 사용 오류 줄(BR-7)에는 인수의 값을 어떤 경우에도 싣지 않으므로 어긋난 인수 안에 토큰이 섞여 있어도 나가지 않습니다. 토큰 단계가 실패했을 때의 `<이유>`는 예외 메시지가 아니라 예외 형식 이름입니다(예: `UnauthorizedAccessException`).
 
 ### 3.6 데이터 폴더, 빈 규칙 파일, 인증서 폴더
@@ -347,12 +349,9 @@ INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행�
 | `File` | `Id`, `Source` | `Id`는 실행 파일의 `AgentExe` 하나만. 예시의 `Source`는 `publish\samples\<이름>` | 바뀜 |
 | `ComponentGroupRef` | `Id` | `AgentFiles`, `RuleSamples` | 바뀜 |
 | `ServiceInstall` | `Name`, `DisplayName`, `Type`, `Start`, `ErrorControl`, `Account`, `Vital` | `PurplexAgent`, `Purplex Agent`, `ownProcess`, `auto`, `normal`, `LocalSystem`, `yes` | 새로 |
-| `ServiceConfig` | `DelayedAutoStart`, `OnInstall`, `OnReinstall` | `yes`, `yes`, `yes`. `ServiceInstall`의 자식 | 새로 |
-| `ServiceConfigFailureActions` | `OnInstall`, `OnReinstall`, `ResetPeriod` | `yes`, `yes`, `86400`. `ServiceInstall`의 자식 | 새로 |
-| `Failure` | `Action`, `Delay` | 3개 모두 `restartService`, `5000` | 새로 |
 | `ServiceControl` | `Id`, `Name`, `Start`, `Stop`, `Remove`, `Wait` | 2개(INS-003 4.3절): `AgentServiceStart`, `AgentServiceStop` | 새로 |
 | `RemoveFile` | `Id`, `Name`, `On` | `RemoveOverrideFile`, `appsettings.override.json`, `uninstall` | 새로 |
-| `CustomAction` | `Id`, `FileRef`, `Directory`, `Execute`, `Impersonate`, `Return`, `HideTarget`, `ExeCommand` | 5개(4.3절, INS-003 4.3절, INS-005의 `PxStartOldRemoval`). `HideTarget`은 `RunAgentSetup`만, `Directory`는 `PxStartOldRemoval`만 | 새로 |
+| `CustomAction` | `Id`, `FileRef`, `Directory`, `Execute`, `Impersonate`, `Return`, `HideTarget`, `ExeCommand` | 8개(4.3절, INS-003 4.3절, INS-005의 `PxStartOldRemoval`, `RunAgentTokenChange`, BR-63의 `SetAgentDelayedStart`·`SetAgentRecovery`). `Directory`는 `PxStartOldRemoval`과 BR-63의 둘만 | 새로 |
 | `InstallExecuteSequence` | (없음) | 1개 | 새로 |
 | `Custom` | `Action`, `After`, `Before`, `Condition` | 4개(4.3절과 INS-003 4.3절) | 새로 |
 
@@ -361,8 +360,6 @@ INS-001 4.5절의 행은 그대로 두고, 아래 표의 "바뀜"·"새로" 행�
 - `ServiceInstall`의 `Arguments`가 없습니다. 인수가 있으면 서비스가 호스트 모드로 돌지 않습니다.
 - `ServiceInstall`의 `Password`가 없습니다.
 - `purplex-agent.exe`를 부르는 `CustomAction` 넷(`RunAgentSetup`과 제거용 셋)에 `Impersonate="yes"`나 `Execute="immediate"`가 없습니다. 화면에서 옛 제품 제거를 띄우는 `PxStartOldRemoval`만 `Execute="immediate"`입니다(INS-005 BR-6).
-
-WiX 5.0.2가 `ServiceConfig`·`ServiceConfigFailureActions`를 `ServiceInstall`의 자식으로 받지 않거나 ICE 오류를 내면, 구현자는 멈추고 이 절을 고칩니다(S-37이 실제 빌드로 확인).
 
 ## 5. 비기능·안전
 
@@ -518,3 +515,5 @@ INS-001 문서는 이 스펙 범위가 아닙니다. 승인 뒤 메인 세션이
 | 2026-12-07 | INS-005의 설치 폴더 고정 반영(4.4절): `Property` 18개, `ComponentSearch`·`CreateFolder`·`PermissionEx`·`Component`의 `Guid`를 쓰지 않음 | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |
 | 2026-12-10 | BR-25를 바꿈: `PORTAL_TOKEN`이 없으면 기존 파일을 두지 않고 내장 기본 토큰을 저장함. S-16 기대값 변경. "저장소와 MSI에 토큰이 없다"(Q2 권장 A, 5장 비밀)는 기본 토큰에는 더 이상 맞지 않음 | 사용자 지시로 토큰 값을 고정(PRD D-55). 사람 확인 권장: 설치 파일을 가진 사람이 토큰을 꺼낼 수 있음 |
 | 2026-12-10 | BR-60~BR-62 추가: 토큰만 바꾸는 `set-token` 명령과 MSI `TOKEN_ONLY=1`. S-47~S-52 추가 | 사용자 지시("msi를 cli로 호출할때 옵션을 주어서 token값만 변경"). 승인은 위임받은 메인 세션이 결정 |
+| 2026-12-10 | BR-63: 서비스 지연 시작·복구 설정을 `sc.exe`로 바꿈. `ServiceConfig` 계열 요소 삭제, `CustomAction` 8개. S-30·S-31 갱신 | 사용자 보고: 설치 중 "Service Purplex Agent could not be configured"(오류 1939) |
+| 2026-12-10 | BR-64 추가(`CLEAN_INSTALL`, `clean-data`), S-53·S-54 | 사용자 지시와 확인 답변("데이터도 모두 삭제") |

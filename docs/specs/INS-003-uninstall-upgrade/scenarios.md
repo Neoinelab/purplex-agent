@@ -260,18 +260,12 @@ Feature: 정리 명령은 정해진 순서로 끝까지 정리하고 결과를 �
       | 공급자 지우기에서 오류 0x80320009로 실패한다                             | 경고: Windows 필터 지우기 (Windows 필터 엔진 오류: 공급자 지우기 (오류 0x80320009))                              |
       | 접근 거부 0x00000005로 실패한다                                          | 경고: Windows 필터 지우기 (Windows 필터 엔진을 쓸 권한이 없습니다. 관리자 권한으로 실행하세요 (오류 0x00000005)) |
 
-  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (임시 폴더)
+  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/
   @INS-003/S-17 @unit @csharp
-  Scenario: 기본 데이터 정리는 파일이 든 인증서 폴더와 제거 기록만 남긴다
-    Given <데이터>에 rules\ldap-rules.json, logs\a.log, sent-logs\b.log, ldap-queue\segment-00000001.wal, certs\client.crt, mycerts\collector-ca.crt, emptycerts\, install-setup.log, uninstall-pending.flag가 있다
-    And 가짜 레지스트리에 TLS_CERT_DIR=<데이터>\mycerts가 있다
-    When KEEP_DATA= 로 정리 명령을 실행한다
-    Then <데이터>에 남은 것은 certs\client.crt, mycerts\collector-ca.crt, uninstall.log뿐이다
-    And 줄 "남김: certs"와 "남김: mycerts"가 있다
-    And 데이터 정리 줄은 "완료: 데이터 정리 (지운 항목 <n>개)"이고 <n>은 지운 파일과 폴더의 수다
-    # 같은 ID의 추가 사례(BR-33·BR-35): TLS_CERT_DIR이 데이터 폴더 자체이거나 상위 폴더이거나 값에 ~가 있으면
-    # 아무것도 지우지 않고 경고 줄 "경고: 데이터 정리 (...)" 하나만 쓴다. 형제 폴더는 계속 정리한다.
-    # 설치 입력값 읽기에 실패해도 아무것도 지우지 않고 "경고: 데이터 정리 (<예외 형식 이름>)"를 쓴다.
+  Scenario: 기본 데이터 정리는 인증서를 포함해 데이터 폴더를 통째로 지운다
+    Given 규칙, 로그, 큐, 인증서가 있는 데이터 폴더
+    When KEEP_DATA 없이 uninstall cleanup을 실행한다
+    Then 데이터 폴더가 없고 종료 코드는 0이다
 
   # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (임시 폴더)
   @INS-003/S-18 @unit @csharp

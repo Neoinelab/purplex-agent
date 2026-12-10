@@ -7,13 +7,11 @@ internal sealed class DataCleanupStep
 {
     private readonly SetupPaths _paths;
     private readonly UninstallDataPorts _data;
-    private readonly IInstallSettingsStore _settings;
 
-    public DataCleanupStep(SetupPaths paths, UninstallDataPorts data, IInstallSettingsStore settings)
+    public DataCleanupStep(SetupPaths paths, UninstallDataPorts data)
     {
         _paths = paths;
         _data = data;
-        _settings = settings;
     }
 
     private string Root => _paths.ProgramDataDirectory;
@@ -53,20 +51,12 @@ internal sealed class DataCleanupStep
         }
     }
 
-    // 기억한 값을 읽지 못하면 예외를 그대로 올려 아무것도 지우지 않는다. 고객의 인증서 폴더를 모른 채 지우지 않기 위해서다.
     private SetupStepResult RemoveAll()
     {
-        var plan = CertificateKeepPlan.For(Root, _settings.Read().GetValueOrDefault(SetupPropertyNames.TlsCertDir));
-        if (plan.SkipReason is { } reason)
-        {
-            return SetupStepResult.Warning(UninstallStepNames.Data, reason);
-        }
-
-        var report = new DataFolderSweep(_data.Entries, Root, plan.Folders).Run();
-        var summary = report.Failures.Count == 0
+        var report = new DataFolderSweep(_data.Entries, Root, new HashSet<string>()).Run();
+        return report.Failures.Count == 0
             ? SetupStepResult.Done(UninstallStepNames.Data, $"지운 항목 {report.Deleted}개")
             : Failed(report.Failures);
-        return SetupStepResult.Passthrough([.. summary.Lines, .. report.Kept.Select(path => $"남김: {path}")]);
     }
 
     private static SetupStepResult Failed(IReadOnlyList<string> failures)

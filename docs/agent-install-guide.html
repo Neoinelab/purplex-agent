@@ -33,7 +33,7 @@
   <li><a href="#params">4. 설치 파라미터</a></li>
   <li><a href="#token">5. 토큰만 바꾸기</a></li>
   <li><a href="#check">6. 설치 확인과 문제 해결</a></li>
-  <li><a href="#upgrade">7. 업그레이드와 제거</a></li>
+  <li><a href="#upgrade">7. 다시 설치, 업그레이드, 제거</a></li>
 </ul>
 
 <h2 id="before">1. 설치 전에 확인할 것</h2>
@@ -125,10 +125,22 @@ $p.ExitCode</code></pre>
   <li>포털이 401(인증 실패)을 돌려주면 토큰이 틀린 것입니다. <a href="#token">5절</a>로 바꿉니다.</li>
 </ul>
 
-<h2 id="upgrade">7. 업그레이드와 제거</h2>
-<p>업그레이드는 새 MSI를 같은 방법으로 설치합니다. 생략한 값은 지난번 값을 씁니다.</p>
+<h2 id="upgrade">7. 다시 설치, 업그레이드, 제거</h2>
+<h3>이미 설치된 서버에서 MSI를 두 번 누를 때</h3>
+<p>환영 화면의 <b>Next</b>를 누르면 두 가지 중 하나를 고릅니다.</p>
+<div class="scroll"><table>
+<tr><th>단추</th><th>하는 일</th></tr>
+<tr><td>Reinstall(재설치)</td><td>프로그램 파일과 데이터(규칙, 로그, 전송 대기 이벤트, 데이터 폴더 안 인증서)를 모두 지우고 새로 설치합니다. 포털이 규칙을 다시 보낼 때까지 규칙은 비어 있습니다.</td></tr>
+<tr><td>Uninstall(제거)</td><td>에이전트와 데이터 폴더 <code>C:\ProgramData\PurpleXAgent</code>를 통째로 지웁니다.</td></tr>
+</table></div>
+<p class="note">지운 데이터는 되돌릴 수 없습니다. 인증서를 직접 넣었다면 먼저 다른 곳에 복사하세요.</p>
+<h3>명령줄</h3>
+<p>데이터를 지우는 재설치입니다. 아래는 설치에 쓴 것과 같은 MSI일 때의 명령입니다.</p>
+<pre><code>msiexec /i PurplexAgent-2.0.0.msi /qn REINSTALL=ALL REINSTALLMODE=ecmus CLEAN_INSTALL=1</code></pre>
+<p>새 버전 MSI로 <b>업그레이드</b>할 때 <code>CLEAN_INSTALL</code>을 주지 않으면 데이터를 남기고, 생략한 설정은 지난번 값을 씁니다.</p>
+<p>제거 명령입니다. 데이터를 남기려면 <code>KEEP_DATA=1</code>을 줍니다(토큰은 언제나 지웁니다).</p>
 <pre><code>msiexec /x PurplexAgent-2.0.0.msi /qn</code></pre>
-<p>제거하면 규칙·로그 같은 데이터와 토큰을 지웁니다. 데이터를 남기려면 <code>KEEP_DATA=1</code>을 줍니다(토큰은 언제나 지웁니다).</p>
+<p>제거 중 문제가 있었으면 <code>C:\ProgramData\PurpleXAgent\uninstall.log</code>만 남습니다. 문제가 없었으면 폴더가 없습니다. 심볼 캐시 <code>C:\Symbols</code>와 데이터 폴더 밖의 인증서 폴더는 지우지 않습니다.</p>
 <p class="muted">더 자세한 동작은 <code>docs/operations.md</code>를 보세요.</p>
 </main>
 </body>

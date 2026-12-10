@@ -1420,6 +1420,8 @@ MSI는 `MSIRESTARTMANAGERCONTROL=Disable`과 `REBOOT=ReallySuppress`를 두어, 
 
 제품을 제거하면 서비스만 지우는 것이 아니라, LSASS의 LDAP DLL과 Windows 내장 RPC 필터를 걷어 내고 토큰과 데이터를 지웁니다. 제거는 `msiexec /x PurplexAgent-<버전>.msi /qn`, "프로그램 추가/제거", 또는 설치 화면의 "Uninstall"(위 "설치 화면")에서 시작합니다. 제거는 DC를 재부팅하지 않습니다.
 
+> **2026-12-10 변경**: 기본 제거는 인증서를 포함해 데이터 폴더를 통째로 지웁니다. 문제가 있었을 때만 `uninstall.log`가 남습니다. 설치 화면의 Reinstall(`CLEAN_INSTALL=1`)도 이전 데이터를 지우고 설치합니다.
+
 ### `KEEP_DATA`
 
 데이터를 남길지는 속성 `KEEP_DATA`로 정합니다. 예: `msiexec /x PurplexAgent-<버전>.msi /qn KEEP_DATA=1`
@@ -1439,16 +1441,14 @@ MSI는 `MSIRESTARTMANAGERCONTROL=Disable`과 `REBOOT=ReallySuppress`를 두어, 
 | Windows 내장 RPC 필터·하위 계층·공급자(우리 것) | 지움 | 같음 |
 | 포털 토큰 파일 `.portal-token` | 지움 | **지움**. 다시 설치하면 기본 토큰이나 `PORTAL_TOKEN` 값으로 새로 만듭니다 |
 | 데이터 폴더의 규칙·로그·보낸 로그·큐·적용 이력·상태 파일 | 지움(데이터 정리를 건너뛰는 경우는 남음) | 남음(제거 표시 파일만 지움) |
-| 인증서 폴더(`certs\`, 데이터 폴더 안을 가리키는 `TLS_CERT_DIR`) | 파일이 하나 이상 있으면 남김, 비어 있으면 지움 | 남음 |
-| 데이터 폴더 자체와 `uninstall.log` | 남음 | 남음 |
+| 인증서 폴더(데이터 폴더 안) | 지움 | 남음 |
+| 데이터 폴더 자체와 `uninstall.log` | 문제가 없으면 지움, 있으면 남김 | 남음 |
 | 설치 입력값 레지스트리 `HKLM\Software\PurpleXAgent\Settings` | 지움(부모 키가 비면 부모도) | 남음 |
 | Windows 이벤트 로그 원본 `PurplexAgent` | 지움(이미 남은 이벤트 항목은 남음) | 같음 |
 | 심볼 캐시 `C:\Symbols`와 그 권한 | 남음(다른 도구와 함께 쓰는 캐시) | 남음 |
 | RPC 프로세스 안의 `purplex-rpc.dll` | 남음. 프로세스가 다시 시작하거나 재부팅하면 빠짐 | 같음 |
 
 데이터 폴더 바깥의 폴더(예: `TLS_CERT_DIR=D:\certs`)는 건드리지 않습니다.
-
-> **인증서 위치 주의**: 저장된 `TLS_CERT_DIR`이 데이터 폴더 자체(`C:\ProgramData\PurpleXAgent`)이거나 그 상위 폴더(예: `C:\ProgramData`)이거나, 값에 8.3 짧은 이름에 쓰는 `~`가 있어(예: `C:\PROGRA~3\PurpleXAgent`) 비교할 수 없으면, 기본 제거는 **데이터 정리 전체를 건너뛰고** 경고를 남깁니다. 인증서를 지키려고 규칙·로그·큐 같은 다른 데이터도 남깁니다. 토큰 지우기와 다른 단계는 그대로 합니다. 데이터까지 지워지게 하려면 인증서를 `certs\` 같은 하위 폴더나 데이터 폴더 밖에 두고, `~`가 없는 긴 이름으로 `TLS_CERT_DIR`을 주세요. 건너뛴 뒤 남은 데이터는 인증서를 확인하고 손으로 정리합니다.
 
 ### 제거 순서
 

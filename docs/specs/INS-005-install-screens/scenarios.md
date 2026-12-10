@@ -56,7 +56,7 @@ Feature: 설치 화면을 더해도 패키지 정의는 정해진 모양만 갖�
     When 모든 요소·속성을 읽는다
     Then 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절 + INS-005 4.4절) 밖의 요소·속성이 없다
     And Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없다
-    And Property 19개, CustomAction 6개, SetProperty 11개, Dialog 4개, StandardDirectory 3개, Component 30개이고, Component에는 속성이 없다
+    And Property 19개, CustomAction 8개, SetProperty 11개, Dialog 4개, StandardDirectory 3개, Component 30개이고, Component에는 속성이 없다
     And RunAgentSetup의 ExeCommand와 제거 Custom Action 셋의 값·순서·조건은 INS-002 4.3절, INS-003 4.3절 그대로다
     And AGENT_PROFILE에는 Value가 없고, RUN_OFFSET_EXTRACTION은 Value="0", PORTAL_TOKEN은 Hidden="yes" 하나뿐이다
 ```

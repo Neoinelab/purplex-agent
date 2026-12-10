@@ -42,6 +42,7 @@ public sealed class AgentProgram
             ExecutionKind.Setup => await RunSetupAsync(composition, plan, stopToken),
             ExecutionKind.Uninstall => await RunUninstallAsync(composition, plan, stopToken),
             ExecutionKind.SetToken => RunSetToken(composition, plan),
+            ExecutionKind.CleanData => RunCleanData(composition, plan),
             _ => composition.Commands.Run(plan),
         };
     }
@@ -56,6 +57,13 @@ public sealed class AgentProgram
     private int RunSetToken(AgentComposition composition, ExecutionPlan plan)
     {
         var outcome = composition.TokenChange.Run(plan.SetupArguments);
+        Write(outcome.Lines, outcome.ErrorLines);
+        return outcome.ExitCode;
+    }
+
+    private int RunCleanData(AgentComposition composition, ExecutionPlan plan)
+    {
+        var outcome = composition.CleanInstall.Run(plan.SetupArguments);
         Write(outcome.Lines, outcome.ErrorLines);
         return outcome.ExitCode;
     }

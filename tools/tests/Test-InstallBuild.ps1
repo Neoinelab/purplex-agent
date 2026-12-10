@@ -407,9 +407,6 @@ try
 		Feature           = @('Id', 'Level')
 		ComponentGroupRef = @('Id')
 		ServiceInstall    = @('Name', 'DisplayName', 'Type', 'Start', 'ErrorControl', 'Account', 'Vital')
-		ServiceConfig     = @('DelayedAutoStart', 'OnInstall', 'OnReinstall')
-		ServiceConfigFailureActions = @('OnInstall', 'OnReinstall', 'ResetPeriod')
-		Failure           = @('Action', 'Delay')
 		ServiceControl    = @('Id', 'Name', 'Start', 'Stop', 'Remove', 'Wait')
 		RemoveFile        = @('Id', 'Name', 'On')
 		CustomAction      = @('Id', 'FileRef', 'Execute', 'Impersonate', 'Return', 'HideTarget', 'ExeCommand', 'Directory')
@@ -445,7 +442,7 @@ try
 	}
 	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
 	# 기대값 변경(INS-005 승인): Property 12개 -> 18개, StandardDirectory 2개 -> 3개.
-	Assert-True (@(Get-DefNodes 'Property').Count -eq 19 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4) 'S-36 Property 19개, StandardDirectory 3개, Directory 4개(INS-005 4.4절)'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 20 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4) 'S-36 Property 20개, StandardDirectory 3개, Directory 4개(INS-005 4.4절)'
 	Assert-SameLines @('CommonAppDataFolder', 'ProgramFiles64Folder', 'System64Folder') @(Get-DefNodes 'StandardDirectory' | ForEach-Object { $_.GetAttribute('Id') } | Sort-Object) 'S-36 StandardDirectory Id 셋'
 	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
 	$features = @(Get-Nodes $pkg 'Feature')
@@ -754,10 +751,10 @@ try
 	# Scenario: INS-002/S-27 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
 	# 기대값 변경(INS-005 승인): 지난번 값을 읽는 PX_LAST_* 6개가 더해져 18개다.
 	$lastValueNames = @('PX_LAST_PORTAL_URL', 'PX_LAST_PROFILE', 'PX_LAST_AGENT_ID', 'PX_LAST_PORTAL_TLS', 'PX_LAST_GRPC_TLS', 'PX_LAST_CERT_DIR')
-	$allPropertyNames = @($installNames + 'KEEP_DATA', 'TOKEN_ONLY', 'REBOOT', 'MSIRESTARTMANAGERCONTROL' + $lastValueNames)
+	$allPropertyNames = @($installNames + 'KEEP_DATA', 'TOKEN_ONLY', 'CLEAN_INSTALL', 'REBOOT', 'MSIRESTARTMANAGERCONTROL' + $lastValueNames)
 	$properties = @(Get-DefNodes 'Property')
 	$propertyIds = @($properties | ForEach-Object { $_.GetAttribute('Id') })
-	Assert-True ($properties.Count -eq 19) 'S-27 Property는 19개' "개수 $($properties.Count)"
+	Assert-True ($properties.Count -eq 20) 'S-27 Property는 20개' "개수 $($properties.Count)"
 	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_* 6개'
 	$secureNames = $installNames + 'KEEP_DATA', 'TOKEN_ONLY'
 	$notSecure = @($secureNames | Where-Object { $name = $_; @($properties | Where-Object { $_.GetAttribute('Id') -ceq $name -and $_.GetAttribute('Secure') -ceq 'yes' }).Count -ne 1 })
@@ -776,7 +773,7 @@ try
 	$setupActions = @(Get-ById 'CustomAction' 'Id' 'RunAgentSetup')
 	$action = $setupActions | Select-Object -First 1
 	# 기대값 변경(INS-005 승인): 화면 파일의 PxStartOldRemoval이 더해져 5개다.
-	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 6 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 6개이고 RunAgentSetup은 하나' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
+	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 9 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 9개이고 RunAgentSetup은 하나' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
 	$actionValues = [ordered]@{ Id = 'RunAgentSetup'; FileRef = 'AgentExe'; Execute = 'deferred'; Impersonate = 'no'; Return = 'check'; HideTarget = 'yes' }
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "S-28 CustomAction/@$attribute" "실제 '$(Get-Attr $action $attribute)'" }
 	$expectedCommand = 'setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]" "AGENT_PROFILE=[AGENT_PROFILE]" "AGENT_ID=[AGENT_ID]" "USE_TLS=[USE_TLS]" "GRPC_TLS=[GRPC_TLS]" "TLS_CERT_DIR=[TLS_CERT_DIR]" "RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]" "PORTAL_TOKEN=[PORTAL_TOKEN]"'
@@ -798,13 +795,17 @@ try
 	Assert-True ($null -ne $service -and -not $service.HasAttribute('Arguments') -and -not $service.HasAttribute('Password')) 'S-29 Arguments와 Password 속성이 없음'
 
 	# Scenario: INS-002/S-30 서비스는 지연 시작하고 세 번 모두 5초 뒤 재시작하며 하루 뒤 실패 횟수를 지운다
-	$configs = @(if ($service) { @($service.SelectNodes("*[local-name()='ServiceConfig']")) } else { @() })
-	Assert-True ($configs.Count -eq 1 -and (Get-Attr $configs[0] 'DelayedAutoStart') -ceq 'yes' -and (Get-Attr $configs[0] 'OnInstall') -ceq 'yes' -and (Get-Attr $configs[0] 'OnReinstall') -ceq 'yes') 'S-30 ServiceConfig는 하나이고 DelayedAutoStart·OnInstall·OnReinstall이 yes'
-	$failureActions = @(if ($service) { @($service.SelectNodes("*[local-name()='ServiceConfigFailureActions']")) } else { @() })
-	$failureNode = $failureActions | Select-Object -First 1
-	Assert-True ($failureActions.Count -eq 1 -and (Get-Attr $failureNode 'OnInstall') -ceq 'yes' -and (Get-Attr $failureNode 'OnReinstall') -ceq 'yes' -and (Get-Attr $failureNode 'ResetPeriod') -ceq '86400') 'S-30 ServiceConfigFailureActions는 하나이고 OnInstall·OnReinstall yes, ResetPeriod 86400'
-	$failures = @(if ($failureNode) { @($failureNode.SelectNodes("*[local-name()='Failure']")) } else { @() })
-	Assert-True ($failures.Count -eq 3 -and @($failures | Where-Object { (Get-Attr $_ 'Action') -cne 'restartService' -or (Get-Attr $_ 'Delay') -cne '5000' }).Count -eq 0) 'S-30 Failure는 셋이고 모두 restartService, 5000'
+	Assert-True (@(Get-DefNodes 'ServiceConfig').Count -eq 0 -and @(Get-DefNodes 'ServiceConfigFailureActions').Count -eq 0) 'S-30 내장 서비스 설정 요소가 없음(설치 오류 1939)'
+	$sc = [ordered]@{
+		SetAgentDelayedStart = '"[System64Folder]sc.exe" config PurplexAgent start= delayed-auto'
+		SetAgentRecovery     = '"[System64Folder]sc.exe" failure PurplexAgent reset= 86400 actions= restart/5000/restart/5000/restart/5000'
+	}
+	foreach ($name in $sc.Keys) {
+		$node = @(Get-ById 'CustomAction' 'Id' $name) | Select-Object -First 1
+		Assert-True ((Get-Attr $node 'ExeCommand') -ceq $sc[$name] -and (Get-Attr $node 'Directory') -ceq 'System64Folder' -and (Get-Attr $node 'Execute') -ceq 'deferred' -and (Get-Attr $node 'Impersonate') -ceq 'no' -and (Get-Attr $node 'Return') -ceq 'check') "S-30 $name"
+		$step = @(Get-ById 'Custom' 'Action' $name) | Select-Object -First 1
+		Assert-True ((Get-Attr $step 'Condition') -ceq 'NOT REMOVE~="ALL"') "S-30 $name 의 조건"
+	}
 
 	# Scenario: INS-002/S-31 서비스는 설치 때 기다리지 않고 시작하고, 설치·제거 때 멈추기를 기다리며, 제거 때 지워진다
 	$controls = @(Get-Nodes $pkg 'ServiceControl')
@@ -851,7 +852,7 @@ try
 	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 재부팅 요소가 없으며 예시 원본이 저장소에 있다
 	# 기대값 변경(INS-005 승인): 개수와 금지 요소는 INS-005 4.4절을 따르고 두 정의 파일을 합쳐 본다.
 	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절, INS-003·INS-005 4.4절의 변경 반영) 밖의 요소·속성이 없음'
-	Assert-True (@(Get-DefNodes 'Property').Count -eq 19 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4 -and @(Get-DefNodes 'Component').Count -eq 30 -and @(Get-DefNodes 'CustomAction').Count -eq 6) 'S-35 Property 19, StandardDirectory 3, Directory 4, Component 30, CustomAction 6'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 20 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4 -and @(Get-DefNodes 'Component').Count -eq 30 -and @(Get-DefNodes 'CustomAction').Count -eq 9) 'S-35 Property 20, StandardDirectory 3, Directory 4, Component 30, CustomAction 9'
 	$stillForbidden = @($forbidden | Where-Object { @(Get-DefNodes $_).Count -gt 0 })
 	Assert-SameLines @() $stillForbidden 'S-35 Binary·RegistryKey·RegistryValue·ScheduleReboot·ForceReboot·Environment 요소가 없음'
 	$foreign = @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens))
@@ -876,7 +877,7 @@ try
 
 	# Scenario: INS-003/S-35 속성은 19개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
 	# 기대값 변경(INS-005 승인): Property Id 12개 -> 18개.
-	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 19개'
+	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 20개'
 	foreach ($name in 'AGENT_PROFILE', 'KEEP_DATA')
 	{
 		$node = @(Get-ById 'Property' 'Id' $name) | Select-Object -First 1
@@ -889,7 +890,7 @@ try
 
 	# Scenario: INS-003/S-36 제거 Custom Action 셋은 SYSTEM으로 돌고 결과를 무시한다
 	# 기대값 변경(INS-005 승인): CustomAction 4개 -> 5개.
-	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 6) 'INS-003 S-36 CustomAction은 6개' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
+	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 9) 'INS-003 S-36 CustomAction은 9개' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "INS-003 S-36 RunAgentSetup/@$attribute 는 INS-002 값 그대로" "실제 '$(Get-Attr $action $attribute)'" }
 	Assert-True ((Get-Attr $action 'ExeCommand') -ceq $expectedCommand) 'INS-003 S-36 RunAgentSetup의 ExeCommand는 INS-002 값 그대로'
 	$removalExpected = [ordered]@{
@@ -1986,7 +1987,7 @@ try
 		Assert-SameLines @() @($outsideAllowed) 'INS-005 S-03 허용 목록 밖의 요소·속성이 없음'
 		Assert-SameLines @() @('Binary', 'RegistryKey', 'RegistryValue', 'ScheduleReboot', 'ForceReboot', 'Environment' | Where-Object { @(Get-DefNodes $_).Count -gt 0 }) 'INS-005 S-03 금지 요소가 없음'
 		$counts = [ordered]@{
-			Property = 19; CustomAction = 6; SetProperty = 11; Dialog = 4; StandardDirectory = 3; Component = 30
+			Property = 20; CustomAction = 9; SetProperty = 11; Dialog = 4; StandardDirectory = 3; Component = 30
 			RegistrySearch = 6; ComponentSearch = 0; CreateFolder = 0; PermissionEx = 0; WixUI = 1; UIRef = 1; Fragment = 1; UI = 1; ComboBox = 1; ListItem = 3
 		}
 		foreach ($name in $counts.Keys)
@@ -2044,6 +2045,14 @@ try
 		Assert-True ((Get-Attr $change 'ExeCommand') -ceq 'set-token "PORTAL_TOKEN=[PORTAL_TOKEN]"' -and (Get-Attr $change 'HideTarget') -ceq 'yes' -and (Get-Attr $change 'Execute') -ceq 'deferred') 'INS-002 S-51 RunAgentTokenChange'
 		$step = @(Get-ById 'Custom' 'Action' 'RunAgentTokenChange') | Select-Object -First 1
 		Assert-True ((Get-Attr $step 'Condition') -ceq 'Installed AND TOKEN_ONLY="1" AND NOT REMOVE~="ALL"') 'INS-002 S-51 실행 조건'
+	}
+
+	# Scenario: INS-002/S-54 Reinstall은 CLEAN_INSTALL을 켜고 clean-data는 setup 앞에서 돈다
+	Invoke-Case 'INS-002 S-54' {
+		$clean = @(Get-ById 'CustomAction' 'Id' 'CleanAgentData') | Select-Object -First 1
+		Assert-True ((Get-Attr $clean 'ExeCommand') -ceq 'clean-data' -and (Get-Attr $clean 'Execute') -ceq 'deferred' -and (Get-Attr $clean 'Impersonate') -ceq 'no') 'INS-002 S-54 CleanAgentData'
+		$step = @(Get-ById 'Custom' 'Action' 'CleanAgentData') | Select-Object -First 1
+		Assert-True ((Get-Attr $step 'Before') -ceq 'RunAgentSetup' -and (Get-Attr $step 'Condition') -ceq 'CLEAN_INSTALL="1" AND NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"') 'INS-002 S-54 순서와 조건'
 	}
 
 	# Scenario: INS-005/S-04 지난번 값은 별도 속성으로만 읽는다
@@ -2359,7 +2368,7 @@ try
 
 	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
 	# 기존 설치 화면의 글자(BR-19)와, 상황에 따라 바뀌는 Uninstall 설명(BR-6). 숨김은 HideCondition으로만 할 수 있다.
-	$sameDescription = 'Stops the service and removes the agent. Data is removed unless KEEP_DATA=1 is given on the command line.'
+	$sameDescription = 'Removes the agent and its whole data folder, unless KEEP_DATA=1 is given on the command line.'
 	$otherDescription = 'Opens the removal of the installed version in a new window and closes this setup.'
 	foreach ($row in @(@{ Label = '같은 MSI'; State = $sameProduct; Shown = $sameDescription; Hidden = $otherDescription }, @{ Label = '다른 판'; State = $otherVersion; Shown = $otherDescription; Hidden = $sameDescription }))
 	{
@@ -2369,7 +2378,7 @@ try
 			$session = New-Session $row.State
 			$visible = @(Get-DialogControls 'PurplexExistingDlg' | Where-Object { -not $_.HasAttribute('HideCondition') -or -not (Test-MsiCondition $_.GetAttribute('HideCondition') $session) } | ForEach-Object { $_.GetAttribute('Text') -replace '^\{\\[^}]*\}', '' })
 			$required = @('[ProductName] is already installed', 'Reinstall the agent with new settings, or remove it completely.', '&Reinstall',
-				'Reinstalls all agent files. You can review and change the settings.', '&Uninstall', $row.Shown,
+				'Deletes all agent files and data (rules, logs, certificates), then installs again.', '&Uninstall', $row.Shown,
 				'Windows is never restarted automatically. Files in use by LSASS are replaced at the next restart.', 'Cancel')
 			Assert-SameLines @() @($required | Where-Object { $visible -cnotcontains $_ }) "$tag 보여야 하는 글자가 모두 있음"
 			Assert-True ($visible.Count -gt 0 -and $visible -cnotcontains $row.Hidden) "$tag 다른 상황의 설명은 숨김"

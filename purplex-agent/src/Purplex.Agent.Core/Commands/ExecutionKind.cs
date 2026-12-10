@@ -16,4 +16,5 @@ public enum ExecutionKind
     Setup,
     Uninstall,
     SetToken,
+    CleanData,
 }

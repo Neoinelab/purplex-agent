@@ -150,10 +150,11 @@
 
         <!-- 단추를 위아래로 두고 설명을 오른쪽에 둔다. -->
         <Control Id="Reinstall" Type="PushButton" X="20" Y="64" Width="88" Height="22" Default="yes" Text="&amp;Reinstall">
-          <Publish Event="NewDialog" Value="PurplexConnectionDlg" Order="1" />
+          <Publish Property="CLEAN_INSTALL" Value="1" Order="1" />
+          <Publish Event="NewDialog" Value="PurplexConnectionDlg" Order="2" />
         </Control>
         <Control Id="ReinstallNote" Type="Text" X="120" Y="64" Width="236" Height="34"
-                 Text="Reinstalls all agent files. You can review and change the settings." />
+                 Text="Deletes all agent files and data (rules, logs, certificates), then installs again." />
 
         <!-- 제품 코드가 둘 이상이면 msiexec 한 번으로 지울 수 없어 누르지 못하게 한다(BR-6). -->
         <Control Id="Uninstall" Type="PushButton" X="20" Y="116" Width="88" Height="22" Text="&amp;Uninstall"
@@ -164,7 +165,7 @@
           <Publish Event="EndDialog" Value="Exit" Order="4" Condition="NOT Installed" />
         </Control>
         <Control Id="UninstallNote" Type="Text" X="120" Y="116" Width="236" Height="34" HideCondition="NOT Installed"
-                 Text="Stops the service and removes the agent. Data is removed unless KEEP_DATA=1 is given on the command line." />
+                 Text="Removes the agent and its whole data folder, unless KEEP_DATA=1 is given on the command line." />
         <Control Id="OldRemovalNote" Type="Text" X="120" Y="116" Width="236" Height="34" HideCondition="Installed"
                  Text="Opens the removal of the installed version in a new window and closes this setup." />
 

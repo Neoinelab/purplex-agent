@@ -42,7 +42,7 @@ internal sealed class UninstallCleanup
         lines.AddRange(DataCleanup(service.Stopped, keep.KeepsData));
         lines.AddRange(Guarded(UninstallStepNames.InstallSettings, () => steps.InstallSettings(keep.KeepsData)));
         lines.AddRange(Guarded(UninstallStepNames.EventSource, steps.EventSource));
-        return Finish(lines);
+        return Finish(lines, keep.KeepsData);
     }
 
     // 포트가 던진 예외 메시지에는 무엇이 실릴지 알 수 없어 형식 이름만 남긴다.
@@ -79,26 +79,33 @@ internal sealed class UninstallCleanup
             return SetupStepResult.Warning(UninstallStepNames.Data, "서비스가 멈추지 않아 건너뜁니다").Lines;
         }
 
-        var step = new DataCleanupStep(_paths, _ports.Data, _ports.Machine.Settings);
+        var step = new DataCleanupStep(_paths, _ports.Data);
         return Guarded(UninstallStepNames.Data, () => step.Run(keepsData));
     }
 
-    private UninstallOutcome Finish(List<string> lines)
+    // 문제없이 데이터를 지웠으면 폴더까지 없앤다. 경고가 있으면 원인을 볼 수 있게 제거 기록을 남긴다(INS-003 BR-21).
+    private UninstallOutcome Finish(List<string> lines, bool keepsData)
     {
         var code = lines.Any(line => line.StartsWith(WarningPrefix, StringComparison.Ordinal)) ? WarningCode : 0;
         lines.Add($"종료 코드 {code}");
-        TryWriteLog(lines);
+        TryWriteLog(lines, removesFolder: !keepsData && code == 0);
         return new UninstallOutcome(code, lines, []);
     }
 
     // 믿을 수 없는 폴더에는 기록도 쓰지 않는다. 못 써도 결과는 바뀌지 않는다(표준 출력에 같은 줄이 있다).
-    private void TryWriteLog(List<string> lines)
+    private void TryWriteLog(List<string> lines, bool removesFolder)
     {
         try
         {
             var state = _ports.Data.Security.Inspect(_paths.ProgramDataDirectory);
             if (state.Kind != SetupFolderKind.Directory || SetupFolderRefusal.ReasonFor(state) is not null)
             {
+                return;
+            }
+
+            if (removesFolder && _ports.Data.Entries.Entries(_paths.ProgramDataDirectory).Count == 0)
+            {
+                _ports.Data.Entries.DeleteDirectory(_paths.ProgramDataDirectory);
                 return;
             }
 

@@ -29,6 +29,7 @@ internal static class UninstallWiring
         services.AddSingleton<IEventSourceRegistry, WindowsEventSourceRegistry>();
         AddPortGroups(services);
         services.AddSingleton<UninstallRunner>();
+        services.AddSingleton<CleanInstallRunner>();
     }
 
     /// <summary>서비스 모드의 "제거 중" 입력과 남은 표시 파일 지우기. 호출하는 쪽이 환경과 IAgentLog를 등록한다.</summary>

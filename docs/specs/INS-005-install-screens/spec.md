@@ -203,9 +203,9 @@
   | 기존 설치 | 제목 | `[ProductName] is already installed` |
   | 기존 설치 | 설명 | `Reinstall the agent with new settings, or remove it completely.` |
   | 기존 설치 | 단추 1 | `&Reinstall` |
-  | 기존 설치 | 단추 1 설명 | `Reinstalls all agent files. You can review and change the settings.` |
+  | 기존 설치 | 단추 1 설명 | `Deletes all agent files and data (rules, logs, certificates), then installs again.` |
   | 기존 설치 | 단추 2 | `&Uninstall` |
-  | 기존 설치 | 단추 2 설명(`Installed` 참) | `Stops the service and removes the agent. Data is removed unless KEEP_DATA=1 is given on the command line.` |
+  | 기존 설치 | 단추 2 설명(`Installed` 참) | `Removes the agent and its whole data folder, unless KEEP_DATA=1 is given on the command line.` |
   | 기존 설치 | 단추 2 설명(다른 판 감지) | `Opens the removal of the installed version in a new window and closes this setup.` |
   | 기존 설치 | 아래 안내문 | `Windows is never restarted automatically. Files in use by LSASS are replaced at the next restart.` |
   | 입력 알림 | 창 제목 | `[ProductName] Setup` |
@@ -483,3 +483,4 @@ C# 코드(`purplex-agent/`)와 네이티브 모듈은 바뀌지 않습니다(cor
 | 2026-12-10 | 토큰 안내 문구를 `Leave blank to use the built-in token.`으로 바꿈 | INS-002 BR-25 변경(빈칸이면 내장 토큰 저장) |
 | 2026-12-10 | 서버 연결 화면의 토큰 입력란과 안내·입력 알림(토큰)을 빼고 아래 컨트롤을 위로 올림. S-06, S-08, S-11, S-13, S-14, S-19 기대값 변경 | 사용자 지시("입력란 빼줘"). 원본 제품도 토큰을 묻지 않음 |
 | 2026-12-10 | S-03: `Property` 19, `CustomAction` 6, `RunAgentSetup` 조건에 `TOKEN_ONLY` 제외, 허용 요소에 `Launch` 추가 | INS-002 BR-62 |
+| 2026-12-10 | 기존 설치 화면 설명 두 줄 변경, Reinstall이 `CLEAN_INSTALL=1`을 둠(INS-002 BR-64) | 사용자 지시 |
