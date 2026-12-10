@@ -44,7 +44,7 @@ public sealed class RpcReinjectionWiringFeature
         rig.Send(PortalRuleSamples.Pull("rpc"));
         Assert.True(rig.WaitForResponses(Pull, 1));
         var payload = PortalProbe.Payload(rig.Sent(Pull)[0]);
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         return Assert.Single(
             payload.GetProperty("notInjectedReason").EnumerateArray().ToList(),
             item => item.GetProperty("processId").ValueKind == JsonValueKind.Number && item.GetProperty("processId").GetInt32() == processId);

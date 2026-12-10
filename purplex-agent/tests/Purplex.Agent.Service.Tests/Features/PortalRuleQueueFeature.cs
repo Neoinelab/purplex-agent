@@ -73,29 +73,19 @@ public sealed class PortalRuleQueueFeature
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
     }
 
-    // Scenario: PORTAL-002/S-31 같은 종류의 배포 둘은 받은 순서대로 하나씩 끝까지 처리된다
+    // Scenario: PORTAL-002/S-31 같은 종류의 배포 둘은 받은 순서대로 처리된다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-31")]
     public async Task Push_TwoSameKind_RunOneAfterAnotherInOrder()
     {
         // Given
         using var rig = await ConnectedStartAsync(DllReply.Updated);
-        rig.Dll.Delay = TimeSpan.FromSeconds(2);
         // When
         rig.PushLdap(PortalRuleSamples.Distinct("A"));
         rig.PushLdap(PortalRuleSamples.Distinct("B"));
         // Then
-        Assert.True(PortalRig.WaitUntil(() => Deployed(rig) == 1));
-        Thread.Sleep(100);
-        rig.Advance(1.9);
-        Assert.Equal(1, Deployed(rig));
-        Assert.Empty(rig.Sent(Push));
-        rig.Advance(0.1);
-        Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.True(PortalRig.WaitUntil(() => Deployed(rig) == 2));
-        Thread.Sleep(100);
-        rig.Advance(2);
         Assert.True(rig.WaitForResponses(Push, 2));
+        Assert.Equal(2, Deployed(rig));
         Assert.All(rig.Sent(Push), text => Assert.Equal(M1, PortalProbe.Payload(text).GetProperty("header").GetProperty("message").GetString()));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.Distinct("B")), rig.LdapBytes());
     }
@@ -109,6 +99,7 @@ public sealed class PortalRuleQueueFeature
         using var rig = await ConnectedStartAsync(DllReply.Silent);
         rig.PushLdap(PortalRuleSamples.L1);
         Assert.True(PortalRig.WaitUntil(() => Deployed(rig) == 1));
+        Assert.True(rig.WaitForResponses(Push, 1));
         // When
         rig.Send("""{"messageType":"health"}""");
         rig.Send(PortalSamples.Fixture("ldap-config-pull.portal.json"));
@@ -117,8 +108,8 @@ public sealed class PortalRuleQueueFeature
         Assert.True(rig.WaitForResponses("ldap_config_pull", 1));
         var pull = PortalProbe.Payload(rig.Sent("ldap_config_pull")[0]);
         Assert.Equal(PortalRuleSamples.L1, pull.GetProperty("document").GetString());
-        Assert.False(pull.GetProperty("dllUpdated").GetBoolean());
-        Assert.Empty(rig.Sent(Push));
+        Assert.False(pull.GetProperty("ruleUpdated").GetBoolean());
+        Assert.Single(rig.Sent(Push));
     }
 
     // Scenario: PORTAL-002/S-33 다른 종류의 배포는 서로 기다리지 않는다
@@ -130,38 +121,35 @@ public sealed class PortalRuleQueueFeature
         using var rig = await ConnectedStartAsync(DllReply.Silent);
         rig.PushLdap(PortalRuleSamples.L1);
         Assert.True(PortalRig.WaitUntil(() => Deployed(rig) == 1));
+        Assert.True(rig.WaitForResponses(Push, 1));
         // When
         rig.Send(PortalSamples.Fixture("rpc-config-push.portal.json"));
         // Then
         Assert.True(rig.WaitForResponses("rpc_config_push", 1));
         Assert.Equal("RPC rules updated successfully", rig.MessageOf("rpc_config_push"));
-        Assert.Empty(rig.Sent(Push));
+        Assert.Single(rig.Sent(Push));
     }
 
-    // Scenario: PORTAL-002/S-34 배포 처리 중에 온 파일 변경은 배포가 끝난 뒤 처리된다
+    // Scenario: PORTAL-002/S-34 DLL 보고를 기다리는 중에 온 파일 변경도 처리된다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-34")]
-    public async Task Watch_ChangeDuringPush_RunsAfterPushFinishes()
+    public async Task Watch_ChangeWhileDllPending_IsProcessed()
     {
         // Given
         using var rig = await ConnectedStartAsync(DllReply.Silent);
         rig.PushLdap(PortalRuleSamples.L1);
-        Assert.True(PortalRig.WaitUntil(() => Deployed(rig) == 1));
+        Assert.True(rig.WaitForResponses(Push, 1));
+        // When
         File.WriteAllText(rig.LdapPath, PortalRuleSamples.L2);
         rig.Portal.Host.LdapWatch.Notify();
-        rig.Advance(0.5);
-        Assert.DoesNotContain(rig.Published, p => p.Origin == ApplyOrigin.OperatorEdit);
-        // When
-        rig.Dll.ConfirmPending();
+        rig.Advance(0.6);
         // Then
-        Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.Equal(M1, rig.MessageOf(Push));
-        rig.Advance(0.3);
         Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.OperatorEdit)));
+        Assert.Equal(M1, rig.MessageOf(Push));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L2), rig.LdapBytes());
     }
 
-    // Scenario: PORTAL-002/S-35 처리 중에 포털 연결이 끊기면 처리를 끝내고 응답은 다시 보내지 않는다
+    // Scenario: PORTAL-002/S-35 답한 뒤 포털 연결이 끊겨도 DLL 확인은 이어지고 응답은 다시 보내지 않는다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-35")]
     public async Task Push_PortalDisconnectsWhileWaiting_FinishesWithoutResendingAnswer()
@@ -170,6 +158,7 @@ public sealed class PortalRuleQueueFeature
         using var rig = await ConnectedStartAsync(DllReply.Silent);
         rig.PushLdap(PortalRuleSamples.L1);
         Assert.True(PortalRig.WaitUntil(() => Deployed(rig) == 1));
+        Assert.True(rig.WaitForResponses(Push, 1));
         var first = rig.Portal.Portal.Latest!;
         first.InjectClose(1001);
         Assert.True(PortalRig.WaitUntil(() => first.IsDisposed));
@@ -180,7 +169,7 @@ public sealed class PortalRuleQueueFeature
         Assert.True(rig.Portal.WaitForConnection(2));
         var hash = rig.Published.Last(p => p.Origin == ApplyOrigin.PortalDeploy).Document.RulesetHash;
         Assert.True(PortalRig.WaitUntil(() => rig.Get<RuleApplyHistoryStore>().IsAppliedByDll(hash)));
-        Assert.Empty(rig.Sent(Push));
+        Assert.Single(rig.Sent(Push));
         Assert.Equal(1, rig.Portal.Log.CountOf("INF", $"포털 규칙 배포를 마쳤습니다: LDAP: {M1}"));
     }
 

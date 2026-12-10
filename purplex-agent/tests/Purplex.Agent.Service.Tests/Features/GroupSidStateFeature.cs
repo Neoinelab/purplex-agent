@@ -135,7 +135,7 @@ public sealed class GroupSidStateFeature
         rig.Dll.Reply = DllReply.Rejected;
         rig.PushLdap(GroupRules("v2", Helpdesk));
         Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.False(rig.SuccessOf(Push));
+        Assert.True(rig.SuccessOf(Push));
         rig.Dll.Reply = DllReply.Silent;
         rig.WaitForWrites(3);
         Assert.True(PortalRig.WaitUntil(() => rig.Get<ApplyTracker>().Pending?.Sequence == 3));

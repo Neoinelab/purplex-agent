@@ -700,7 +700,7 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
       | last  | source      | file          | memory                          |
       | 없음  | 시작        | 그대로        | 없음                            |
       | 문서A | 운영자 편집 | 그대로        | 문서A를 일련번호 9, 출처 되돌림 |
-      | 문서A | 포털 배포   | .bak으로 복원 | 문서A를 일련번호 9, 출처 되돌림 |
+      | 문서A | 포털 배포   | 그대로 | 문서A를 일련번호 9, 출처 되돌림 |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-48 @unit @csharp
@@ -713,10 +713,10 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
 
     Examples:
       | last  | source      | elapsed | memory                                              | file          | warn                                      |
-      | 문서A | 포털 배포   | 9       | 없음                                                | 없음          | 없음                                      |
-      | 문서A | 포털 배포   | 10      | 문서B 일련번호 9                                     | 없음          | LDAP rule config not updated: waiting     |
-      | 문서A | 포털 배포   | 39      | 문서B 일련번호 9, 10, 11                             | 없음          | LDAP rule config not updated: waiting     |
-      | 문서A | 포털 배포   | 40      | 문서B 9, 10, 11과 문서A 일련번호 12(출처 되돌림)         | .bak으로 복원 | LDAP rule config not updated: no_response |
+      | 문서A | 포털 배포   | 9       | 없음                                                | 그대로 | 없음                                      |
+      | 문서A | 포털 배포   | 10      | 문서B 일련번호 9                                     | 그대로 | LDAP rule config not updated: waiting     |
+      | 문서A | 포털 배포   | 39      | 문서B 일련번호 9, 10, 11                             | 그대로 | LDAP rule config not updated: waiting     |
+      | 문서A | 포털 배포   | 40      | 문서B 9, 10, 11과 문서A 일련번호 12(출처 되돌림)         | 그대로 | LDAP rule config not updated: no_response |
       | 문서A | 운영자 편집 | 40      | 문서B 9, 10, 11과 문서A 일련번호 12(출처 되돌림)         | 그대로        | LDAP rule config not updated: no_response |
       | 없음  | 시작        | 40      | 문서B 일련번호 9, 10, 11                             | 그대로        | LDAP rule config not updated: no_response |
 
@@ -740,11 +740,10 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-50 @unit @csharp
-  Scenario: 포털 배포인데 .bak이 없으면 파일을 두고 그 사실을 알린다
-    Given 마지막 적용 문서 문서A, .bak이 없는 출처 포털 배포의 문서B
+  Scenario: 포털 배포가 거부돼도 파일은 두고 공유 메모리만 되돌린다
+    Given 마지막 적용 문서 문서A, 출처 포털 배포의 문서B
     When config_rejected를 받는다
     Then 규칙 파일은 그대로이다
-    And 결과에 "파일을 되돌리지 못함"이 있다
     And 공유 메모리에는 문서A가 새 일련번호로 쓰인다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
@@ -812,8 +811,8 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-56 @unit @csharp
-  Scenario: 되돌린 파일은 운영자 편집으로 다시 처리하지 않는다
-    Given 포털 배포 되돌림으로 규칙 파일을 .bak 내용으로 복원했다
+  Scenario: 거부된 포털 배포 파일은 운영자 편집으로 다시 처리하지 않는다
+    Given 포털 배포로 저장한 문서를 DLL이 거부했고 규칙 파일은 그대로이다
     When 그 파일의 변경 알림이 오고 500ms 지난다
     Then 문서 쓰기는 일어나지 않는다
     And 대기 문서는 바뀌지 않는다
@@ -886,7 +885,7 @@ Feature: 에이전트는 DLL이 실제로 적용했는지 확인하고 아니면
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-59 @unit @csharp
-  Scenario Outline: dllUpdated는 규칙 묶음 해시로 판단한다
+  Scenario Outline: ruleUpdated는 규칙 묶음 해시로 판단한다
     Given 현재 파일의 규칙 묶음 해시 <current>, 이력 맨 앞의 rulesetHash <applied>
     When 적용 여부를 묻는다
     Then 답은 <answer>이다

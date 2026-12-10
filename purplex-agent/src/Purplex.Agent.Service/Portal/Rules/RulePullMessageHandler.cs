@@ -22,7 +22,7 @@ public sealed class RulePullMessageHandler : IPortalHandler
         var response = _reader.Read();
         if (response.Success)
         {
-            _replies.Log.Debug(PortalRuleLogText.PullAnswered(messageType, response.Pull?.DllUpdated ?? false));
+            _replies.Log.Debug(PortalRuleLogText.PullAnswered(messageType, response.Pull?.RuleUpdated ?? false));
         }
         else
         {

@@ -23,7 +23,7 @@ public sealed class ApplyTrackerRollbackTests
     [Trait("Scenario", "LDAP-001/S-47")]
     [InlineData(false, ApplyOrigin.Startup, 0, 0)]
     [InlineData(true, ApplyOrigin.OperatorEdit, 0, 1)]
-    [InlineData(true, ApplyOrigin.PortalDeploy, 1, 1)]
+    [InlineData(true, ApplyOrigin.PortalDeploy, 0, 1)]
     public void HandleReport_Rejected_HandlesFileAndMemoryBySource(bool lastIsA, ApplyOrigin source, int restoreCalls, int rollbackWrites)
     {
         var rig = RigWithPendingB(lastIsA, source);
@@ -63,7 +63,7 @@ public sealed class ApplyTrackerRollbackTests
     [InlineData(true, ApplyOrigin.PortalDeploy, 9, "", 0, null)]
     [InlineData(true, ApplyOrigin.PortalDeploy, 10, "B9", 0, TrackerRig.Waiting)]
     [InlineData(true, ApplyOrigin.PortalDeploy, 39, "B9 B10 B11", 0, TrackerRig.Waiting)]
-    [InlineData(true, ApplyOrigin.PortalDeploy, 40, "B9 B10 B11 A12", 1, TrackerRig.NoResponse)]
+    [InlineData(true, ApplyOrigin.PortalDeploy, 40, "B9 B10 B11 A12", 0, TrackerRig.NoResponse)]
     [InlineData(true, ApplyOrigin.OperatorEdit, 40, "B9 B10 B11 A12", 0, TrackerRig.NoResponse)]
     [InlineData(false, ApplyOrigin.Startup, 40, "B9 B10 B11", 0, TrackerRig.NoResponse)]
     public void CheckTimeout_ByElapsedTime_RewritesThenHandlesFileAndMemoryBySource(
@@ -81,17 +81,17 @@ public sealed class ApplyTrackerRollbackTests
         Assert.Null(rig.Reason);
     }
 
-    // Scenario: LDAP-001/S-50 포털 배포인데 .bak이 없으면 파일을 두고 그 사실을 알린다
+    // Scenario: LDAP-001/S-50 포털 배포가 거부돼도 파일은 두고 공유 메모리만 되돌린다
     [Fact]
     [Trait("Scenario", "LDAP-001/S-50")]
-    public void HandleReport_PortalRejectionWithoutBackup_ReportsFileNotRestoredAndRewritesMemory()
+    public void HandleReport_PortalRejection_KeepsFileAndRewritesMemory()
     {
         var rig = RigWithPendingB(lastIsA: true, ApplyOrigin.PortalDeploy);
-        rig.Effects.BackupBytes = null;
 
         var outcome = rig.Reject(Documents.B, 8);
 
-        Assert.Contains("파일을 되돌리지 못함", outcome.Notes);
+        Assert.Empty(outcome.Notes);
+        Assert.Equal(0, rig.Effects.RestoreCalls);
         Assert.Equal((Documents.A, 9UL), rig.Effects.Writes[^1]);
     }
 

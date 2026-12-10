@@ -5,7 +5,7 @@ using Purplex.Agent.Core.Rules;
 
 namespace Purplex.Agent.Core.Tests.Portal.Rules;
 
-/// <summary>조회 응답의 내용과 RPC dllUpdated 판단(PORTAL-002 BR-31·BR-34).</summary>
+/// <summary>조회 응답의 내용과 RPC ruleUpdated 판단(PORTAL-002 BR-31·BR-34).</summary>
 public sealed class RulePullTests
 {
     private static readonly RpcProcess Lsass = new("lsass.exe", 712);
@@ -54,7 +54,7 @@ public sealed class RulePullTests
         { "현재 문서 없음", 0, 0, 0, false },
     };
 
-    // Scenario: PORTAL-002/S-40 RPC dllUpdated는 세 조건이 모두 맞을 때만 참이다
+    // Scenario: PORTAL-002/S-40 RPC ruleUpdated는 세 조건이 모두 맞을 때만 참이다
     [Theory]
     [MemberData(nameof(Judgements))]
     [Trait("Scenario", "PORTAL-002/S-40")]
@@ -67,6 +67,6 @@ public sealed class RulePullTests
             Rejected: rejected == 1 ? [Svchost] : [],
             Mismatched: mismatched == 1 ? [Svchost] : []);
 
-        Assert.Equal(expected, RpcDllUpdated.Judge(state));
+        Assert.Equal(expected, RpcRuleUpdated.Judge(state));
     }
 }

@@ -7,7 +7,7 @@ using Purplex.Agent.Service.Tests.Support;
 
 namespace Purplex.Agent.Service.Tests.Features;
 
-/// <summary>Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 답한다(PORTAL-002 BR-31~BR-34).</summary>
+/// <summary>Feature: 에이전트는 조회에 디스크 파일 그대로와 ruleUpdated를 답한다(PORTAL-002 BR-31~BR-34).</summary>
 public sealed class PortalRulePullFeature
 {
     private const string Pull = "ldap_config_pull";
@@ -37,7 +37,7 @@ public sealed class PortalRulePullFeature
         Assert.True(rig.WaitForResponses(Pull, 1));
         var payload = PortalProbe.Payload(rig.Sent(Pull)[0]);
         Assert.Equal(
-            ["header", "document", "version", "updatedAt", "dllUpdated", "notInjectedReason"],
+            ["header", "document", "version", "updatedAt", "ruleUpdated", "notInjectedReason"],
             payload.EnumerateObject().Select(p => p.Name).ToArray());
         Assert.Equal(PortalRuleSamples.LdapIndented, payload.GetProperty("document").GetString());
         Assert.Equal("9", payload.GetProperty("version").GetString());
@@ -45,13 +45,13 @@ public sealed class PortalRulePullFeature
         Assert.Equal("""{"success":true,"message":""}""", payload.GetProperty("header").GetRawText());
     }
 
-    // Scenario: PORTAL-002/S-39 LDAP dllUpdated는 적용 이력 맨 앞의 규칙 묶음 해시로 판단한다
+    // Scenario: PORTAL-002/S-39 LDAP ruleUpdated는 적용 이력 맨 앞의 규칙 묶음 해시로 판단한다
     [Theory]
     [Trait("Scenario", "PORTAL-002/S-39")]
     [InlineData("current", true)]
     [InlineData("older", false)]
     [InlineData("empty", false)]
-    public async Task Pull_History_DecidesDllUpdated(string history, bool expected)
+    public async Task Pull_History_DecidesRuleUpdated(string history, bool expected)
     {
         // Given
         using var rig = await StartedAsync(new PortalRulesOptions { LdapFile = PortalRuleSamples.L1, ConfirmStartup = history != "empty" });
@@ -65,7 +65,7 @@ public sealed class PortalRulePullFeature
         rig.Send(PullRequest());
         // Then
         Assert.True(rig.WaitForResponses(Pull, 1));
-        Assert.Equal(expected, PortalProbe.Payload(rig.Sent(Pull)[0]).GetProperty("dllUpdated").GetBoolean());
+        Assert.Equal(expected, PortalProbe.Payload(rig.Sent(Pull)[0]).GetProperty("ruleUpdated").GetBoolean());
     }
 
     // Scenario: PORTAL-002/S-41 규칙 파일이 없거나 읽히지 않으면 실패로 답한다
@@ -110,8 +110,8 @@ public sealed class PortalRulePullFeature
         Assert.Equal(PortalRuleSamples.LdapUnknownKey, payload.GetProperty("document").GetString());
         Assert.Equal(JsonValueKindNull, payload.GetProperty("version").ValueKind);
         Assert.Equal("2026-11-19T01:02:03Z", payload.GetProperty("updatedAt").GetString());
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
-        Assert.Equal(["header", "document", "version", "updatedAt", "dllUpdated", "notInjectedReason"], payload.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
+        Assert.Equal(["header", "document", "version", "updatedAt", "ruleUpdated", "notInjectedReason"], payload.EnumerateObject().Select(p => p.Name).ToArray());
         Assert.Equal(System.Text.Json.JsonValueKind.Array, payload.GetProperty("notInjectedReason").ValueKind);
     }
 

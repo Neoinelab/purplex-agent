@@ -237,7 +237,7 @@ WHERE event_type = 'RPC_CALL' AND action = 'block'</code></pre>
   <tr><td>1</td><td>규칙을 새 문서 형식으로 만들기(저장된 규칙 변환 포함)</td><td>배포 실패</td></tr>
   <tr><td>2</td><td>배포를 <code>data.document</code> 문자열로 보내기</td><td>배포 실패</td></tr>
   <tr><td>3</td><td>조회 응답의 <code>rules</code> 대신 <code>document</code>를 읽기</td><td>규칙 화면이 비어 보임</td></tr>
-  <tr><td>4</td><td>LDAP 배포 응답을 40초보다 오래 기다리기</td><td>성공한 배포를 시간 초과로 표시</td></tr>
+  <tr><td>4</td><td>배포 성공 뒤 조회의 <code>ruleUpdated</code>로 적용 확인하기</td><td>적용되지 않은 규칙을 적용됐다고 표시</td></tr>
   <tr><td>5</td><td>시작 때 규칙 받기 API가 새 문서를 돌려주기</td><td>에이전트가 규칙을 거부하고 디스크 규칙을 씀</td></tr>
   <tr><td>6</td><td>상태 <code>warn</code>, 바뀐 사유 글자, 옛 메시지 이름 정리</td><td>상태 표시 오류, 응답 없는 요청</td></tr>
 </table></div>
@@ -309,7 +309,7 @@ socket.send(JSON.stringify({
 <p>새 에이전트는 모르는 키가 있으면 문서 전체를 거부합니다. 조건 없는 allow 규칙도 거부합니다.</p>
 
 <h4>배포 응답</h4>
-<p>LDAP 배포는 DLL이 적용했다고 알릴 때까지 최대 약 40초 뒤에 답합니다. 거부되거나 응답이 없으면 에이전트가 이전 규칙으로 되돌리고 실패를 보냅니다. RPC 배포는 DLL의 보고를 기다리지 않고 답합니다.</p>
+<p>LDAP·RPC 배포 모두 에이전트가 규칙 파일을 저장하면 바로 성공을 보냅니다. <strong>성공은 "저장했다"는 뜻이고 "DLL에 적용했다"는 뜻이 아닙니다.</strong> 적용 여부는 2.3의 조회에서 <code>ruleUpdated</code>로 확인하세요. 값은 <code>true</code>·<code>false</code> 둘뿐입니다. RPC는 Windows 내장 필터가 적용되지 않았을 때도 <code>false</code>입니다. 응답 직후에는 아직 <code>false</code>일 수 있으니 몇 초 간격으로 다시 조회하고, LDAP은 약 40초가 지나도 <code>false</code>면 <code>notInjectedReason</code>을 보여 주세요.</p>
 <p>성공(LDAP 문구는 기존과 같고, RPC 문구는 <code>RPC rules updated successfully</code>로 바뀜):</p>
 <pre><code class="json">{"messageType":"rpc_config_push","agentId":"DC01","agentIp":"10.0.70.5",
  "payload":{"header":{"success":true,"message":"RPC rules updated successfully"}}}</code></pre>
@@ -330,7 +330,7 @@ socket.send(JSON.stringify({
 <pre><code>{ "header": { "success": true, "message": "" },
   "document": "{\"apiVersion\":\"purplex/v1\",\"kind\":\"LdapRuleSet\", … }",
   "version": "2026.11.02-1", "updatedAt": "2026-11-02T09:00:00Z",
-  "dllUpdated": false,
+  "ruleUpdated": false,
   "notInjectedReason": [
     { "protection": "ldap", "reason": "rejected", "processId": 712, "processName": "lsass.exe",
       "attempts": 1, "detail": "LDAP DLL이 규칙을 거부했습니다 …", "occurredAt": "2026-12-08T09:00:00Z" }
@@ -342,7 +342,7 @@ const debug = ruleDocument.settings?.debug ?? false;  // payload.debug는 더 �
   <tr><th>항목</th><th>내용</th></tr>
   <tr><td><code>updatedAt</code></td><td>문서의 <code>metadata.updatedAt</code>과 규칙 파일 수정 시각 중 늦은 것. 서버에서 파일을 직접 고치면 고친 시각이 옴</td></tr>
   <tr><td><code>version</code></td><td>없으면 키를 빼지 않고 <code>null</code></td></tr>
-  <tr><td><code>dllUpdated</code></td><td>LDAP·RPC 조회 모두에 있음(기존 RPC 조회에는 없었음)</td></tr>
+  <tr><td><code>ruleUpdated</code></td><td>기존 <code>dllUpdated</code>의 이름을 바꾼 것. LDAP·RPC 조회 모두에 있음(기존 RPC 조회에는 없었음)</td></tr>
   <tr><td><code>notInjectedReason</code></td><td>적용하지 못한 대상 목록. 비어 있을 수 있음</td></tr>
   <tr><td><code>reason</code> 값</td><td><code>waiting</code>, <code>fail</code>, <code>time_over</code>, <code>no_response</code>, <code>rejected</code>, <code>skipped</code></td></tr>
   <tr><td><code>processId</code>, <code>processName</code></td><td><code>null</code>일 수 있음</td></tr>
@@ -416,7 +416,7 @@ Content-Type: application/json
 <ul class="check">
   <li>저장된 LDAP·RPC 규칙을 새 형식으로 변환해 배포 성공 확인</li>
   <li>잘못된 규칙을 보내 <code>validation_errors</code>가 화면에 보이는지 확인</li>
-  <li>LDAP 배포를 40초 이상 기다리는지 확인</li>
+  <li>배포 성공 뒤 조회로 <code>ruleUpdated</code>가 <code>true</code>가 되는지 확인</li>
   <li>조회 화면이 <code>document</code>와 <code>notInjectedReason</code>을 보여 주는지 확인</li>
   <li><code>kind</code>별 규칙 받기 API 응답 확인</li>
   <li>상태 <code>warn</code> 표시 확인</li>

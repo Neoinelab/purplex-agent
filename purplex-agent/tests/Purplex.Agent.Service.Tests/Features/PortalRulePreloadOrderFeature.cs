@@ -69,10 +69,10 @@ public sealed class PortalRulePreloadOrderFeature
         Assert.Empty(rig.Portal.Portal.Handshakes);
     }
 
-    // Scenario: PORTAL-002/S-55 선적재 문서를 LDAP DLL이 거부하면 포털 배포처럼 되돌리고 로그로만 남긴다
+    // Scenario: PORTAL-002/S-55 선적재 문서를 LDAP DLL이 거부해도 파일은 두고 공유 메모리만 되돌린다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-55")]
-    public async Task Preload_DllRejects_RestoresAndOnlyLogs()
+    public async Task Preload_DllRejects_KeepsFileAndRestoresMemory()
     {
         // Given
         using var rig = new PortalRulesRig(new PortalRulesOptions { LdapFile = PortalRuleSamples.L0, DllConnected = false });
@@ -82,8 +82,9 @@ public sealed class PortalRulePreloadOrderFeature
         await rig.StartForPreloadAsync(DllReply.Updated, DllReply.Rejected);
         // Then
         rig.WaitForPortal();
-        Assert.True(PortalRig.WaitUntil(() => rig.Portal.Log.Warnings.Any(w => w.StartsWith("포털에서 미리 받은 규칙을 적용하지 못했습니다: LDAP: LDAP DLL이 규칙을 거부했습니다", StringComparison.Ordinal))));
-        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
+        Assert.True(PortalRig.WaitUntil(() => rig.Ldap.Writes.Count == 3));
+        Assert.Equal(rig.Ldap.Writes[0].Bytes, rig.Ldap.Writes[^1].Bytes);
+        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
         Assert.Empty(rig.Sent("ldap_config_push"));
     }
 

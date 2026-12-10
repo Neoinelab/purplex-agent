@@ -5,12 +5,11 @@ using Purplex.Agent.Service.Tests.Support;
 
 namespace Purplex.Agent.Service.Tests.Features;
 
-/// <summary>Feature: 에이전트는 LDAP 배포를 저장하고 DLL의 적용을 확인한 뒤 답한다(PORTAL-002 BR-5~BR-9, BR-12~BR-15).</summary>
+/// <summary>Feature: 에이전트는 LDAP 배포를 저장하면 바로 답하고 DLL 적용은 뒤에서 확인한다(PORTAL-002 BR-5~BR-9, BR-12~BR-15).</summary>
 public sealed class PortalRuleLdapDeployFeature
 {
     private const string Push = "ldap_config_push";
-    private const string Restored = "규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다";
-    private const string NoResponse = "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림)";
+    private const string Success = "Configuration updated successfully";
 
     private static PortalRulesOptions WithL0() => new() { LdapFile = PortalRuleSamples.L0 };
 
@@ -22,7 +21,7 @@ public sealed class PortalRuleLdapDeployFeature
         return rig;
     }
 
-    // Scenario: PORTAL-002/S-08 정상 LDAP 배포는 저장과 공유 메모리 쓰기 뒤 DLL 확인을 받고 성공으로 답한다
+    // Scenario: PORTAL-002/S-08 정상 LDAP 배포는 저장과 공유 메모리 쓰기 뒤 성공으로 답한다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-08")]
     public async Task Push_ValidDocumentConfirmedByDll_SavesWritesAndAnswersM1()
@@ -63,89 +62,49 @@ public sealed class PortalRuleLdapDeployFeature
         Assert.Equal(writes, rig.Ldap.Writes.Count);
     }
 
-    // Scenario: PORTAL-002/S-10 LDAP DLL이 거부하면 되돌리고 거부와 되돌린 사실을 답한다
+    // Scenario: PORTAL-002/S-10 LDAP DLL이 거부해도 성공으로 답하고 파일은 새 문서로, 공유 메모리는 이전 문서로 둔다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-10")]
-    public async Task Push_DllRejects_RestoresFileAndMemoryAndAnswersM14()
+    public async Task Push_DllRejects_AnswersSuccessKeepsFileAndRestoresMemory()
     {
         // Given
         using var rig = await StartedAsync(WithL0(), DllReply.Rejected);
-        rig.Dll.RejectReason = "rule parse failed";
         // When
         rig.PushLdap(PortalRuleSamples.L1);
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
-        var writes = rig.Ldap.Writes;
-        Assert.Equal(writes[0].Bytes, writes[^1].Bytes);
-        Assert.Equal(ApplyOrigin.Rollback, rig.Get<ApplyTracker>().Pending!.Origin);
-        Assert.False(rig.SuccessOf(Push));
-        Assert.Equal($"LDAP DLL이 규칙을 거부했습니다: rule parse failed ({Restored})", rig.MessageOf(Push));
+        Assert.True(rig.SuccessOf(Push));
+        Assert.Equal(Success, rig.MessageOf(Push));
+        Assert.True(PortalRig.WaitUntil(() => rig.Ldap.Writes.Count == 3));
+        Assert.Equal(rig.Ldap.Writes[0].Bytes, rig.Ldap.Writes[^1].Bytes);
+        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
     }
 
-    // Scenario: PORTAL-002/S-11 LDAP 보고가 없으면 같은 규칙을 3번 다시 쓴 뒤 되돌리고 응답 없음으로 답한다
+    // Scenario: PORTAL-002/S-11 LDAP 보고를 기다리지 않고 바로 답하며 보고가 없어도 파일은 새 문서로 남는다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-11")]
-    public async Task Push_NoReportWithinFourTimeouts_RewritesRestoresAndAnswersM15()
+    public async Task Push_NoReport_AnswersAtOnceAndKeepsFile()
     {
         // Given
         using var rig = await StartedAsync(WithL0(), DllReply.Silent);
         // When
         rig.PushLdap(PortalRuleSamples.L1);
-        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy) && rig.Ldap.Writes.Count == 2));
-        rig.AdvanceThroughRewrites(3);
-        rig.Advance(9.9);
-        Assert.Empty(rig.Sent(Push));
-        rig.Advance(0.1);
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
-        var deployed = rig.Ldap.Writes.Skip(1).Take(4).ToList();
-        Assert.All(deployed, write => Assert.Equal(deployed[0].Bytes, write.Bytes));
-        Assert.Equal([2UL, 3UL, 4UL, 5UL], deployed.Select(write => write.Sequence));
-        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
-        Assert.Equal($"{NoResponse} ({Restored})", rig.MessageOf(Push));
-    }
-
-    // Scenario: PORTAL-002/S-12 .bak이 없는 첫 배포에 응답이 없으면 파일을 되돌리지 못한 사실을 밝힌다
-    [Fact]
-    [Trait("Scenario", "PORTAL-002/S-12")]
-    public async Task Push_FirstDeployNoResponse_SaysFileAndMemoryNotRestored()
-    {
-        // Given
-        using var rig = await StartedAsync(new PortalRulesOptions { ConfirmStartup = false }, DllReply.Silent);
-        // When
-        rig.PushLdap(PortalRuleSamples.L1);
-        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy) && rig.Ldap.Writes.Count == 2));
+        Assert.Equal(Success, rig.MessageOf(Push));
+        Assert.True(PortalRig.WaitUntil(() => rig.Ldap.Writes.Count == 2));
         rig.AdvanceThroughRewrites(3);
         rig.Advance(10);
-        // Then
-        Assert.True(rig.WaitForResponses(Push, 1));
+        Assert.True(PortalRig.WaitUntil(() => rig.Ldap.Writes.Count == 6));
+        Assert.Equal(rig.Ldap.Writes[0].Bytes, rig.Ldap.Writes[^1].Bytes);
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
-        Assert.Equal($"{NoResponse} (규칙 파일과 공유 메모리를 되돌리지 못했습니다)", rig.MessageOf(Push));
+        Assert.Equal(1, rig.SettledCount(Push));
     }
 
-    // Scenario: PORTAL-002/S-13 해시가 다른 보고는 되돌리지 않고 불일치로 답한다
-    [Fact]
-    [Trait("Scenario", "PORTAL-002/S-13")]
-    public async Task Push_ReportWithOtherHash_KeepsNewDocumentAndAnswersM16()
-    {
-        // Given
-        using var rig = await StartedAsync(WithL0(), DllReply.Mismatch);
-        // When
-        rig.PushLdap(PortalRuleSamples.L1);
-        // Then
-        Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
-        Assert.Equal(2, rig.Ldap.Writes.Count);
-        Assert.NotEqual(rig.Ldap.Writes[0].Bytes, rig.Ldap.Writes[1].Bytes);
-        Assert.False(rig.SuccessOf(Push));
-        Assert.Equal("LDAP DLL이 보고한 해시가 에이전트와 다릅니다 (DLL은 이 규칙을 적용했고 되돌리지 않았습니다)", rig.MessageOf(Push));
-    }
-
-    // Scenario: PORTAL-002/S-14 LDAP DLL이 연결돼 있지 않으면 기다리지 않고 M3으로 답한다
+    // Scenario: PORTAL-002/S-14 LDAP DLL이 연결돼 있지 않아도 저장하면 성공으로 답한다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-14")]
-    public async Task Push_DllNotConnected_AnswersM3WithoutWaiting()
+    public async Task Push_DllNotConnected_AnswersSuccess()
     {
         // Given
         using var rig = await StartedAsync(new PortalRulesOptions { DllConnected = false }, DllReply.Silent);
@@ -154,27 +113,56 @@ public sealed class PortalRuleLdapDeployFeature
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
         Assert.True(rig.SuccessOf(Push));
-        Assert.Equal("Configuration updated successfully (LDAP DLL이 연결되어 있지 않아 적용은 DLL이 연결된 뒤 확인합니다)", rig.MessageOf(Push));
+        Assert.Equal(Success, rig.MessageOf(Push));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
         Assert.Single(rig.Published, p => p.Origin == ApplyOrigin.PortalDeploy);
     }
 
-    // Scenario: PORTAL-002/S-15 보고를 기다리는 중 DLL 연결이 끊기면 바로 M3으로 답한다
+    // Scenario: PORTAL-002/S-12 첫 배포에 DLL 보고가 없어도 성공으로 답하고 파일은 남는다
+    [Fact]
+    [Trait("Scenario", "PORTAL-002/S-12")]
+    public async Task Push_FirstDeployNoReport_AnswersSuccessAndKeepsFile()
+    {
+        // Given
+        using var rig = await StartedAsync(new PortalRulesOptions { ConfirmStartup = false }, DllReply.Silent);
+        // When
+        rig.PushLdap(PortalRuleSamples.L1);
+        // Then
+        Assert.True(rig.WaitForResponses(Push, 1));
+        Assert.Equal(Success, rig.MessageOf(Push));
+        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
+    }
+
+    // Scenario: PORTAL-002/S-13 해시가 다른 보고가 와도 성공으로 답하고 되돌리지 않는다
+    [Fact]
+    [Trait("Scenario", "PORTAL-002/S-13")]
+    public async Task Push_ReportWithOtherHash_AnswersSuccessAndKeepsNewDocument()
+    {
+        // Given
+        using var rig = await StartedAsync(WithL0(), DllReply.Mismatch);
+        // When
+        rig.PushLdap(PortalRuleSamples.L1);
+        // Then
+        Assert.True(rig.WaitForResponses(Push, 1));
+        Assert.True(rig.SuccessOf(Push));
+        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
+        Assert.Equal(2, rig.Ldap.Writes.Count);
+        Assert.NotEqual(rig.Ldap.Writes[0].Bytes, rig.Ldap.Writes[1].Bytes);
+    }
+
+    // Scenario: PORTAL-002/S-15 답한 뒤에 DLL 연결이 끊겨도 다시 답하지 않는다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-15")]
-    public async Task Push_DllDisconnectsWhileWaiting_AnswersM3()
+    public async Task Push_DllDisconnectsAfterAnswer_DoesNotAnswerAgain()
     {
         // Given
         using var rig = await StartedAsync(WithL0(), DllReply.Silent);
         rig.PushLdap(PortalRuleSamples.L1);
-        Assert.True(PortalRig.WaitUntil(() => rig.Published.Any(p => p.Origin == ApplyOrigin.PortalDeploy)));
-        Assert.Equal(0, rig.SettledCount(Push));
+        Assert.True(rig.WaitForResponses(Push, 1));
         // When
         rig.Dll.Disconnect();
         // Then
-        Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.True(rig.SuccessOf(Push));
-        Assert.StartsWith("Configuration updated successfully (LDAP DLL이 연결되어 있지 않아", rig.MessageOf(Push), StringComparison.Ordinal);
+        Assert.Equal(1, rig.SettledCount(Push));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
     }
 }

@@ -10,7 +10,6 @@ namespace Purplex.Agent.Service.Tests.Features;
 public sealed class PortalRuleRpcDeployFeature
 {
     private const string Push = "rpc_config_push";
-    private const string FilterPrefix = "RPC 규칙은 적용했지만 Windows 내장 RPC 필터를 적용하지 못했습니다: ";
 
     private static async Task<PortalRulesRig> StartedAsync(string? rpcFile = null)
     {
@@ -43,14 +42,14 @@ public sealed class PortalRuleRpcDeployFeature
             PortalProbe.Payload(rig.Sent(Push)[0]).GetRawText());
     }
 
-    // Scenario: PORTAL-002/S-21 내장 필터가 적용되지 않으면 M13으로 답하고 RPC 규칙은 새 문서로 둔다
+    // Scenario: PORTAL-002/S-21 내장 필터가 적용되지 않아도 파일을 저장했으면 성공으로 답한다
     [Theory]
     [Trait("Scenario", "PORTAL-002/S-21")]
     [InlineData(PlatformFilterReprocessKind.FileUnreadable, "RPC platform filters not applied: 파일을 읽지 못했습니다 (IOException)")]
     [InlineData(PlatformFilterReprocessKind.ValidationFailed, "RPC platform filters not applied: 파일 검증 실패 (오류 1개)")]
     [InlineData(PlatformFilterReprocessKind.ApplyFailed, "RPC platform filters not applied: 필터 추가 실패 (0x80320009)")]
     [InlineData(PlatformFilterReprocessKind.ClearFailed, "RPC platform filters not applied: 이전 필터 지우기 실패 (0x80070005)")]
-    public async Task Push_FilterNotApplied_AnswersM13AndKeepsNewRpcRules(PlatformFilterReprocessKind kind, string reason)
+    public async Task Push_FilterNotApplied_AnswersSuccessAndKeepsNewRpcRules(PlatformFilterReprocessKind kind, string reason)
     {
         // Given
         using var rig = await StartedAsync();
@@ -62,8 +61,8 @@ public sealed class PortalRuleRpcDeployFeature
         Assert.True(rig.WaitForResponses(Push, 1));
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.R1), rig.RpcBytes());
         Assert.Equal(writesBefore + 1, rig.RpcMemory.Documents.Count);
-        Assert.False(rig.SuccessOf(Push));
-        Assert.Equal(FilterPrefix + reason, rig.MessageOf(Push));
+        Assert.True(rig.SuccessOf(Push));
+        Assert.Equal("RPC rules updated successfully", rig.MessageOf(Push));
     }
 
     // Scenario: PORTAL-002/S-22 내장 필터가 일부만 적용되거나 지워져도 배포는 성공이다
@@ -104,10 +103,10 @@ public sealed class PortalRuleRpcDeployFeature
         Assert.Equal(1, rig.SettledCount(Push));
     }
 
-    // Scenario: PORTAL-002/S-24 RPC 공유 메모리 쓰기가 실패하면 파일을 되돌리고 내장 필터를 처리하지 않는다
+    // Scenario: PORTAL-002/S-24 RPC 공유 메모리 쓰기가 실패해도 파일은 새 문서로 두고 성공으로 답한다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-24")]
-    public async Task Push_MemoryWriteFails_RestoresFileAndSkipsFilters()
+    public async Task Push_MemoryWriteFails_AnswersSuccessKeepsFileAndSkipsFilters()
     {
         // Given
         using var rig = await StartedAsync(PortalRuleSamples.R0);
@@ -116,11 +115,9 @@ public sealed class PortalRuleRpcDeployFeature
         rig.Send(FixturePush());
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.R0), rig.RpcBytes());
+        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.R1), rig.RpcBytes());
         Assert.Equal(0, rig.Filters.Calls);
-        Assert.Equal(
-            """공유 메모리에 쓰지 못했습니다: 객체 권한이 기대와 다릅니다 (Global\PurplexRpcRules) (규칙 파일을 이전 파일로 되돌렸습니다)""",
-            rig.MessageOf(Push));
+        Assert.Equal("RPC rules updated successfully", rig.MessageOf(Push));
     }
 
     // Scenario: PORTAL-002/S-25 검증에 실패한 RPC 배포는 내장 필터를 처리하지 않는다
@@ -138,5 +135,30 @@ public sealed class PortalRuleRpcDeployFeature
         Assert.StartsWith("rules[0].match.opnum", rig.ValidationErrorsOf(Push)[0], StringComparison.Ordinal);
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.R0), rig.RpcBytes());
         Assert.Equal(0, rig.Filters.Calls);
+    }
+
+    // Scenario: PORTAL-002/S-66 Windows 내장 필터 적용에 실패하면 RPC 조회의 ruleUpdated는 거짓이다
+    [Theory]
+    [Trait("Scenario", "PORTAL-002/S-66")]
+    [InlineData(null, true)]
+    [InlineData("RPC platform filters partially applied: 규칙 1개를 만들지 않았습니다 (a)", true)]
+    [InlineData("RPC platform filters not applied: Windows 필터 등록에 실패해 이전 필터를 유지합니다 (오류 0x80320009)", false)]
+    public async Task Pull_FilterState_DecidesRuleUpdated(string? filterReason, bool expected)
+    {
+        // Given
+        using var rig = await StartedAsync();
+        rig.Send(FixturePush());
+        Assert.True(rig.WaitForResponses(Push, 1));
+        rig.Dll.RpcUpdated(new RpcProcess("spoolsv.exe", 2048));
+        if (filterReason is not null)
+        {
+            rig.Get<StatusReasons>().Set(StatusReasonSlot.PlatformFilters, filterReason);
+        }
+
+        // When
+        rig.Send(PortalRuleSamples.Pull("rpc"));
+        // Then
+        Assert.True(rig.WaitForResponses("rpc_config_pull", 1));
+        Assert.Equal(expected, PortalProbe.Payload(rig.Sent("rpc_config_pull")[0]).GetProperty("ruleUpdated").GetBoolean());
     }
 }

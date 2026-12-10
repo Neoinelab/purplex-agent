@@ -2,7 +2,7 @@
 
 상태: implemented
 
-**쉽게 말하면**: 지금 포털은 규칙 조회 응답의 `dllUpdated`(참/거짓) 하나만 보고 "새 규칙이 적용됐는지"를 압니다. 거짓일 때 왜 그런지, 어느 프로세스가 문제인지는 알 수 없습니다. 이 스펙은 조회 응답에 이유 목록 `notInjectedReason`을 더하고, LDAP DLL이 응답하지 않을 때 바로 되돌리지 않고 같은 규칙을 새 일련번호로 3번 더 써 본 뒤 되돌리며(상태는 새 값 `warn`), DLL이 들어가지 못한 RPC 프로세스에는 주입을 3번까지 시도하게 합니다. 원래 주입할 수 없는 RPC 프로세스(보호 프로세스, 32비트, 정보를 읽지 못한 프로세스)는 실패로 세지 않고 경고 로그에만 남깁니다.
+**쉽게 말하면**: 지금 포털은 규칙 조회 응답의 `ruleUpdated`(참/거짓) 하나만 보고 "새 규칙이 적용됐는지"를 압니다. 거짓일 때 왜 그런지, 어느 프로세스가 문제인지는 알 수 없습니다. 이 스펙은 조회 응답에 이유 목록 `notInjectedReason`을 더하고, LDAP DLL이 응답하지 않을 때 바로 되돌리지 않고 같은 규칙을 새 일련번호로 3번 더 써 본 뒤 되돌리며(상태는 새 값 `warn`), DLL이 들어가지 못한 RPC 프로세스에는 주입을 3번까지 시도하게 합니다. 원래 주입할 수 없는 RPC 프로세스(보호 프로세스, 32비트, 정보를 읽지 못한 프로세스)는 실패로 세지 않고 경고 로그에만 남깁니다.
 
 - 배경: PRD 16.2절 Phase 8b 행과 16.5절(주입 실패 사유와 대응)입니다. 사용자가 2026-12-08에 정한 결정 여섯 가지와, 메인 세션이 위임받아 정한 결정이 기획 입력 `artifacts/00-input.md`와 변경 이력에 있습니다.
 - 관련 기준 문서: PRD FR-RULE-32·32a·32b·32c, FR-PORTAL-05·08·09·09a와 "`notInjectedReason` 형식" 절, FR-RPC-01·01a·09, FR-HEALTH-01·02, FR-LDAP-04·05·06·08, 5.11절 실패 표, 16.5절, D-30·D-32·D-36·D-37·D-38·D-52·D-53, Q-3·Q-8.
@@ -14,7 +14,7 @@
 
 1. LDAP DLL이 새 규칙에 응답하지 않을 때 같은 규칙을 새 일련번호로 3번 더 쓰고(처음까지 4번), 그래도 없으면 되돌리는 방법과 시간을 정합니다(FR-RULE-32c).
 2. 상태 값 `warn`과 경고 사유를 더하고, heartbeat·health·상태 파일·`status` 명령·지표에 어떻게 보이는지 정합니다(FR-HEALTH-01).
-3. 규칙 조회 응답에 `notInjectedReason` 배열을 더하고, `dllUpdated`가 참이 되는 조건을 고칩니다(FR-PORTAL-09·09a, D-52).
+3. 규칙 조회 응답에 `notInjectedReason` 배열을 더하고, `ruleUpdated`가 참이 되는 조건을 고칩니다(FR-PORTAL-09·09a, D-52).
 4. LDAP·RPC의 각 상황을 이유 값(`waiting`, `fail`, `time_over`, `no_response`, `rejected`, `skipped`)으로 바꾸는 표를 정합니다(PRD 16.5절).
 5. 되돌린 뒤의 `rejected`·`no_response` 항목을 저장해 에이전트를 다시 시작해도 남게 합니다.
 6. 원래 주입할 수 없는 RPC 프로세스를 항목에서 빼고 경고 로그를 한 번만 남기는 방법을 정합니다.
@@ -134,9 +134,7 @@
 
 ### 3.3 배포 응답과 배포 차례
 
-- BR-17: LDAP 배포는 결과가 정해질 때까지 최대 `4 × T`초를 기다린 뒤 답합니다. 응답 없음의 응답은 바뀐 M15입니다(4.4절).
-  - 예(`T`=10, 되돌림 성공): `LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)`
-  - 다시 쓰기 중에 확인·거부·불일치가 오면 지금처럼 M1·M14·M16으로 답합니다. 연결이 끊기면 지금처럼 바로 M3으로 답합니다(PORTAL-002 BR-13).
+- BR-17: LDAP 배포는 DLL의 결과를 기다리지 않고 바로 답합니다(PORTAL-002 BR-12, 2026-12-10). 다시 쓰기와 40초 뒤 응답 없음 판정은 배포 응답과 상관없이 뒤에서 합니다. 응답 없음의 M15는 더 보내지 않습니다.
 - BR-18: 배포 차례 규칙(PORTAL-002 BR-22~BR-27)은 바꾸지 않습니다(Q1).
   - LDAP 배포가 최대 40초를 기다리는 동안에도 `health`, 조회, RPC 배포에는 바로 답합니다(PORTAL-002 BR-22·BR-27).
   - 차례를 기다리는 60초(PORTAL-002 BR-24)에는 앞 배포의 처리 시간이 들어가므로, 응답이 없는 DLL 앞에 LDAP 배포가 여럿 몰리면 뒤의 것은 M7로 거부될 수 있습니다.
@@ -146,9 +144,9 @@
 
 ### 3.4 조회 응답의 `notInjectedReason`
 
-- BR-20: 에이전트는 `dllUpdated`를 싣는 조회 응답(PORTAL-002 BR-31, BR-32의 "검증·정규화 실패" 행)에 `notInjectedReason`을 `dllUpdated` 바로 뒤에 더합니다. 실패 응답(M5, M19, M20)에는 싣지 않습니다.
+- BR-20: 에이전트는 `ruleUpdated`를 싣는 조회 응답(PORTAL-002 BR-31, BR-32의 "검증·정규화 실패" 행)에 `notInjectedReason`을 `ruleUpdated` 바로 뒤에 더합니다. 실패 응답(M5, M19, M20)에는 싣지 않습니다.
 
-  `{"header":{…},"document":"…","version":…,"updatedAt":"…","dllUpdated":<true|false>,"notInjectedReason":[<항목>,…]}`
+  `{"header":{…},"document":"…","version":…,"updatedAt":"…","ruleUpdated":<true|false>,"notInjectedReason":[<항목>,…]}`
 
 - BR-21: 항목 하나는 아래 키를 이 순서로 가진 JSON 객체입니다. JSON 표기는 PORTAL-001 BR-27을 따릅니다.
 
@@ -164,11 +162,11 @@
 
   - `detail`에 DLL이 보낸 글자(거부 이유, 해제 사유)나 프로세스 이름이 들어가면 RPC-001 BR-67의 방법으로 다듬습니다. 제어 문자는 `\uXXXX`(대문자 16진수)로 바꾸고, 256 코드 단위를 넘으면 잘라 `…`를 붙입니다.
 - BR-22: 항목은 조회한 종류의 것만 담습니다. 대상 하나에 항목은 하나입니다. 항목은 `processId` 오름차순이고 `null`이 맨 앞입니다. 101번째부터는 담지 않습니다.
-- BR-23: `dllUpdated`는 아래 조건이 모두 맞을 때만 `true`입니다(D-52).
+- BR-23: `ruleUpdated`는 아래 조건이 모두 맞을 때만 `true`입니다(D-52).
   1. 지금의 조건: LDAP은 LDAP-001 BR-78(규칙 파일의 규칙 묶음 해시가 적용 이력 맨 앞 항목과 같음), RPC는 PORTAL-002 BR-34의 세 조건입니다.
   2. 그 종류의 미적용 항목이 하나도 없습니다(101번째 이후로 빠진 것까지 셈).
   3. LDAP은 지금 LSASS의 DLL이 에이전트의 이벤트 파이프에 연결돼 있습니다. 적용 이력은 파일에 남은 과거의 기록이라, 연결이 없으면 DLL이 지금 LSASS에 있는지 알 수 없기 때문입니다.
-- BR-24: 아래 경우는 `dllUpdated`가 `false`인데 항목이 없을 수 있습니다. 대상을 하나로 정할 수 없는 경우라 항목을 만들지 않습니다(Q15).
+- BR-24: 아래 경우는 `ruleUpdated`가 `false`인데 항목이 없을 수 있습니다. 대상을 하나로 정할 수 없는 경우라 항목을 만들지 않습니다(Q15).
   - 규칙 파일이 검증을 통과하지 못함(PORTAL-002 BR-32, 메시지 M18이 이유를 알림)
   - LDAP 적용 이력이 비었거나 맨 앞 항목이 지금 파일과 다른데, DLL이 연결돼 있고 진행 중인 갱신과 실패 기록이 없음(예: 서비스가 꺼진 동안 운영자가 파일을 고쳤고, 다시 시작한 뒤 아직 시작 문서를 쓰지 않음)
   - LDAP DLL이 이벤트 파이프에 연결돼 있지 않고 BR-27의 어느 줄에도 맞지 않음(예: 서비스 시작 직후, 주입을 아직 정하지 않았을 때). 적용 이력이 지금 파일과 같아도 `false`입니다.
@@ -198,14 +196,14 @@
   - 1~6줄은 DLL이 LSASS에 없는 상황이고, 7~11줄은 DLL이 있는 상황입니다. DLL이 없는 이유가 더 근본이라 먼저 봅니다.
   - 진행 중인 갱신의 출처가 되돌림이고 마지막 실패(거부·응답 없음)가 있으면 7·8줄을 건너뛰고 9~11줄을 씁니다. 되돌리는 동안에도 새 규칙이 거부됐다는 이유가 보여야 하기 때문입니다. 되돌림 문서를 DLL이 확인하지 못하거나 연결이 끊겨도 같습니다. 출처가 되돌림이 아닌 새 갱신이 진행 중이면 지금처럼 7·8줄입니다.
   - 9~11줄의 "마지막 실패"는 다음 새 문서가 확인되면 사라집니다(LDAP-001 BR-74와 같은 때). 저장한 기록을 지우는 때는 BR-30입니다.
-  - 예: 포털 배포가 거부되어 되돌렸고 DLL은 연결돼 있습니다. 조회는 `dllUpdated` `false`와 항목 `{"protection":"ldap","reason":"rejected","processId":712,"processName":"lsass.exe","attempts":1,"detail":"LDAP DLL이 규칙을 거부했습니다 (일련번호 8, 해시 00c1a2b3d4e5f607): rule parse failed","occurredAt":"2026-12-08T09:00:01Z"}`를 담습니다. 파일과 적용 이력 맨 앞이 이전 문서로 같아도 `false`입니다.
+  - 예: 포털 배포가 거부되어 되돌렸고 DLL은 연결돼 있습니다. 조회는 `ruleUpdated` `false`와 항목 `{"protection":"ldap","reason":"rejected","processId":712,"processName":"lsass.exe","attempts":1,"detail":"LDAP DLL이 규칙을 거부했습니다 (일련번호 8, 해시 00c1a2b3d4e5f607): rule parse failed","occurredAt":"2026-12-08T09:00:01Z"}`를 담습니다. 파일과 적용 이력 맨 앞이 이전 문서로 같아도 `false`입니다.
 - BR-28: `occurredAt`은 그 줄의 상황이 시작된 시각입니다. 1·2줄은 시작 경로가 그렇게 정한 때, 3줄은 첫 주입 시도를 시작한 때, 4·5·6줄은 실패·초과·해제 보고를 받은 때, 7·8줄은 갱신의 처음 쓰기 때, 9~11줄은 보고를 받거나 응답 없음으로 정한 때입니다.
 
 ### 3.6 남겨 두는 미적용 기록
 
 - BR-29: 에이전트는 거부나 응답 없음 때문에 되돌림(LDAP-001 BR-69의 포털 배포·운영자 편집 행)을 했으면, 그 항목을 `<ProgramData>\rule-apply-history.json`의 최상위 키 `notApplied`에 저장합니다(4.3절, Q6). 출처가 시작인 문서의 실패는 되돌리지 않으므로 저장하지 않고 메모리에만 둡니다(Q16).
 - BR-30: 에이전트는 출처가 포털 배포(선적재 포함)나 운영자 편집인 문서가 확인되면 `notApplied`를 지웁니다. 출처가 시작이나 되돌림인 문서의 확인으로는 지우지 않습니다. 새 거부·응답 없음이 생기면 새 기록으로 바꿉니다(Q12).
-  - 예: 배포 X가 거부되어 W로 되돌렸습니다. 서비스를 다시 시작하면 시작 문서 W가 확인되지만 기록은 남고, 조회는 `rejected` 항목과 `dllUpdated` `false`를 답합니다. 그 뒤 배포 Y가 확인되면 기록이 지워지고 `dllUpdated`는 `true`가 됩니다.
+  - 예: 배포 X가 거부되어 W로 되돌렸습니다. 서비스를 다시 시작하면 시작 문서 W가 확인되지만 기록은 남고, 조회는 `rejected` 항목과 `ruleUpdated` `false`를 답합니다. 그 뒤 배포 Y가 확인되면 기록이 지워지고 `ruleUpdated`는 `true`가 됩니다.
   - 까닭: 시작 문서의 확인으로 지우면 "다시 시작해도 남긴다"는 결정(위임 결정 2)이 뜻을 잃습니다.
 - BR-31: 에이전트는 서비스를 시작할 때 `notApplied`를 읽어 BR-27의 9·10줄 재료로 씁니다. 키가 없거나 `null`이면 기록이 없습니다. 형이 다르거나 필드가 빠졌으면 기록이 없는 것으로 보고 경고 L3(4.5절)를 한 번 남깁니다. 이 경우에도 `history`는 지금처럼 읽습니다. 파일 전체가 깨졌으면 지금처럼 빈 이력으로 시작하고(LDAP-001 BR-77) 기록도 없습니다.
 - BR-32: 에이전트가 적용 이력에 항목을 더할 때는 `notApplied`를 그대로 두고, `notApplied`를 바꿀 때는 `history`를 그대로 둡니다. `schemaVersion`은 1 그대로입니다. 예전 에이전트는 이 키를 읽지 않고 무시하지만, 예전 에이전트가 이력을 쓰면 키가 사라집니다(낮은 버전으로 되돌릴 때만 생기는 일).
@@ -246,12 +244,12 @@
   - 시도 기록에서 마지막 시도가 성공이 아닌 프로세스, DLL이 스스로 빠졌다고 보고한 프로세스, 크래시 방지 표시 때문에 건너뛴 LSASS를 2·4~7줄의 규칙으로 담습니다. 현재 문서를 적용했다고 보고한 프로세스는 담지 않습니다.
   - 조사를 끈 경우에는 다시 시도하지 않으므로(BR-48) 4줄 대신 5~7줄의 이유(`fail`, `time_over`)를 씁니다.
   - 3·10·11줄은 만들지 않습니다. 1·8·9줄은 지금처럼 만듭니다.
-  - 한계: 조사를 끈 서버에서는 실패한 프로세스가 끝나도 에이전트가 알 수 없어, 서비스를 다시 시작할 때까지 항목이 남고 `dllUpdated`는 `false`입니다. 빠진 보호를 숨기는 것보다 낫다고 보고 이 방향을 고릅니다.
+  - 한계: 조사를 끈 서버에서는 실패한 프로세스가 끝나도 에이전트가 알 수 없어, 서비스를 다시 시작할 때까지 항목이 남고 `ruleUpdated`는 `false`입니다. 빠진 보호를 숨기는 것보다 낫다고 보고 이 방향을 고릅니다.
 - BR-40: 조사 캐시는 마지막 조사의 결과이므로, 그 뒤에 끝난 프로세스의 항목이 다음 조사까지(기본 최대 60초) 남을 수 있습니다. 조회는 프로세스를 다시 확인하지 않습니다(BR-25).
 
 ### 3.8 주입할 수 없는 RPC 프로세스의 경고 로그
 
-- BR-41: 주입 조사가 protected, wow64, unreadable로 나눈 프로세스는 미적용 항목에 넣지 않고 `dllUpdated`에 영향을 주지 않습니다(사용자 결정 2, 위임 결정 1).
+- BR-41: 주입 조사가 protected, wow64, unreadable로 나눈 프로세스는 미적용 항목에 넣지 않고 `ruleUpdated`에 영향을 주지 않습니다(사용자 결정 2, 위임 결정 1).
 - BR-42: 에이전트는 이런 프로세스마다 경고 로그를 한 번 남깁니다. 보호 프로세스는 W1, 32비트는 W2, 정보를 읽지 못함은 W3입니다(4.5절).
   - 로그를 남기는 곳은 둘입니다. 정기 조사가 성공했을 때 그 결과의 세 목록과, 주입 후보를 처리하다 보호·32비트·모르는 값 때문에 주입하지 않기로 했을 때입니다.
   - 조사를 끄면 두 번째 곳에서만 남깁니다.
@@ -308,7 +306,7 @@
 
 | 계약 | 쓰는 쪽 | 읽는 쪽 | 변경 |
 | --- | --- | --- | --- |
-| 조회 응답 `notInjectedReason`, 바뀐 `dllUpdated` | 에이전트 Core의 조회 응답 만들기(`purplex-agent/src/Purplex.Agent.Core/Portal/Rules/`)와 Service의 조회 처리(`purplex-agent/src/Purplex.Agent.Service/Portal/Rules/RulePullReader.cs`) | 포털. 예시는 `contracts/portal-ws/`를 `Purplex.Agent.Core.Tests`가 읽음 | 필드 추가(안전, FR-PORTAL-14). 포털 확인 Q-3 |
+| 조회 응답 `notInjectedReason`, 바뀐 `ruleUpdated` | 에이전트 Core의 조회 응답 만들기(`purplex-agent/src/Purplex.Agent.Core/Portal/Rules/`)와 Service의 조회 처리(`purplex-agent/src/Purplex.Agent.Service/Portal/Rules/RulePullReader.cs`) | 포털. 예시는 `contracts/portal-ws/`를 `Purplex.Agent.Core.Tests`가 읽음 | 필드 추가(안전, FR-PORTAL-14). 포털 확인 Q-3 |
 | 배포 응답 M15 글자 | 에이전트 Core 응답 문구 | 포털 | 글자 바뀜(4.4절) |
 | heartbeat·health `status` 값 `warn` | 에이전트 Core(`Portal/PortalStatus.cs`, `Portal/PortalMessages.cs`) | 포털 | 값 추가. 포털 확인 Q-3 |
 | 상태 파일 `status` 값 `warn` | 에이전트 서비스의 판정(`Core/Health/`) | 같은 `purplex-agent.exe`의 `status` 명령(`Core/Health/StatusCommandOutput.cs`) | 값 추가, `formatVersion` 1 그대로(BR-15) |
@@ -325,10 +323,10 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
 
 | 파일 | 내용 |
 | --- | --- |
-| `contracts/portal-ws/ldap-config-pull.agent.json`(고침) | 지금 내용의 `"dllUpdated":true` 뒤에 `,"notInjectedReason":[]` |
-| `contracts/portal-ws/rpc-config-pull-noversion.agent.json`(고침) | 지금 내용의 `"dllUpdated":false` 뒤에 `,"notInjectedReason":[]`(BR-24의 "보고한 프로세스 없음") |
-| `contracts/portal-ws/ldap-config-pull-rejected.agent.json`(새 파일) | `ldap-config-pull.agent.json`과 같은 `document`·`version`·`updatedAt`, `"dllUpdated":false`, 항목 하나 `{"protection":"ldap","reason":"rejected","processId":712,"processName":"lsass.exe","attempts":1,"detail":"LDAP DLL이 규칙을 거부했습니다 (일련번호 8, 해시 00c1a2b3d4e5f607): rule parse failed","occurredAt":"2026-12-08T09:00:01Z"}` |
-| `contracts/portal-ws/rpc-config-pull-items.agent.json`(새 파일) | `rpc-config-pull-noversion.agent.json`과 같은 `document`·`version`·`updatedAt`, `"dllUpdated":false`, 항목 둘: `{"protection":"rpc","reason":"waiting","processId":null,"processName":null,"attempts":0,"detail":"규칙 통로가 준비되지 않았습니다","occurredAt":"2026-12-08T08:59:00Z"}`, `{"protection":"rpc","reason":"fail","processId":1234,"processName":"spoolsv.exe","attempts":3,"detail":"주입 실패 (단계 대상 열기, 오류 5)","occurredAt":"2026-12-08T09:00:00Z"}` |
+| `contracts/portal-ws/ldap-config-pull.agent.json`(고침) | 지금 내용의 `"ruleUpdated":true` 뒤에 `,"notInjectedReason":[]` |
+| `contracts/portal-ws/rpc-config-pull-noversion.agent.json`(고침) | 지금 내용의 `"ruleUpdated":false` 뒤에 `,"notInjectedReason":[]`(BR-24의 "보고한 프로세스 없음") |
+| `contracts/portal-ws/ldap-config-pull-rejected.agent.json`(새 파일) | `ldap-config-pull.agent.json`과 같은 `document`·`version`·`updatedAt`, `"ruleUpdated":false`, 항목 하나 `{"protection":"ldap","reason":"rejected","processId":712,"processName":"lsass.exe","attempts":1,"detail":"LDAP DLL이 규칙을 거부했습니다 (일련번호 8, 해시 00c1a2b3d4e5f607): rule parse failed","occurredAt":"2026-12-08T09:00:01Z"}` |
+| `contracts/portal-ws/rpc-config-pull-items.agent.json`(새 파일) | `rpc-config-pull-noversion.agent.json`과 같은 `document`·`version`·`updatedAt`, `"ruleUpdated":false`, 항목 둘: `{"protection":"rpc","reason":"waiting","processId":null,"processName":null,"attempts":0,"detail":"규칙 통로가 준비되지 않았습니다","occurredAt":"2026-12-08T08:59:00Z"}`, `{"protection":"rpc","reason":"fail","processId":1234,"processName":"spoolsv.exe","attempts":3,"detail":"주입 실패 (단계 대상 열기, 오류 5)","occurredAt":"2026-12-08T09:00:00Z"}` |
 | `contracts/portal-ws/ldap-config-push-noresponse.agent.json`(새 파일) | `{"messageType":"ldap_config_push","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":false,"message":"LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"}}}` |
 | `contracts/portal-ws/heartbeat-warn.agent.json`(새 파일) | `heartbeat-running.agent.json`과 같은 숫자에 `"status":"warn"`, `"message":"LDAP rule config not updated: no_response"` |
 | `contracts/agent-health/agent-status-warn.json`(새 파일) | `agent-status-running.json`과 같은 값에 `"status":"warn"`, `"message":"LDAP rule config not updated: no_response"`, `"reasons":["LDAP rule config not updated: no_response"]` |
@@ -397,7 +395,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
   - 다시 쓰기마다 LSASS 안의 DLL이 같은 규칙으로 정책을 다시 바꿉니다(BR-9). 정책 바꾸기는 지금도 하는 일이고 10초 간격이라 부담은 작지만, 진행 중인 요청이 많으면 이전 정책 보관 상한에 걸려 DLL이 거부할 수 있습니다. 이때 결과는 거부이고 되돌립니다.
   - 응답 없음의 상태가 `fail`에서 `warn`으로 낮아집니다(BR-12). `fail`만 보고 알림을 거는 모니터링은 이 상황을 놓칩니다. `status` 명령의 종료 코드는 1 그대로라 스크립트는 놓치지 않습니다(BR-14).
   - RPC 주입을 3번까지 다시 시도합니다(BR-45, D-38을 바꿈). 원격 스레드가 더 만들어져 백신이 공격으로 볼 수 있고, 주입이 한 번에 하나라 다른 프로세스의 첫 주입이 늦어질 수 있습니다. 시간 초과와 LSASS는 다시 시도하지 않습니다.
-  - `dllUpdated`가 더 엄격해집니다(BR-23). RPC는 조사 캐시의 injected 프로세스가 모두 보고해야 참이라, 지금보다 `false`가 자주, 길게(최대 한 조사 주기) 보입니다.
+  - `ruleUpdated`가 더 엄격해집니다(BR-23). RPC는 조사 캐시의 injected 프로세스가 모두 보고해야 참이라, 지금보다 `false`가 자주, 길게(최대 한 조사 주기) 보입니다.
   - 보호 프로세스·32비트·정보를 읽지 못한 RPC 프로세스의 보호 공백은 포털에 보이지 않고 로그와 `injection` 명령으로만 보입니다(BR-41, D-52 결과).
 - **비밀**: 항목·로그·응답에 토큰, 규칙 내용, 예외 메시지가 없습니다(BR-53). DLL이 보낸 글자는 다듬습니다(BR-21).
 - **성능**: 조회는 메모리 상태와 조사 캐시만 읽고 프로세스를 열지 않습니다(BR-25). 다시 쓰기는 응답이 없을 때만 갱신마다 많아야 3번(1MiB 이하 문서) 일어납니다. 미적용 기록 쓰기는 되돌림과 확인 때만 파일 한 번입니다.
@@ -413,12 +411,12 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
 - AC-4: 상태는 실패 사유가 있으면 `fail`, 경고 사유만 있으면 `warn`, 없으면 `running`이고 메시지는 모든 사유를 자리 순서로 잇습니다. 자리는 20개입니다(AGT-002 반영) → S-10, S-11
 - AC-5: `warn`이 heartbeat·상태 파일·`status` 명령에 BR-14대로 보이고 지표는 바뀌지 않습니다 → S-12, S-13, S-14
 - AC-6: LDAP 응답 없음 배포는 바뀐 M15로 답하고, 응답 없는 배포를 기다리는 동안에도 다른 메시지에 답하며, 뒤에 몰린 배포는 차례 규칙대로 처리됩니다 → S-15, S-16, S-17
-- AC-7: 조회 응답에 `notInjectedReason`이 `dllUpdated` 뒤에 BR-21 형식으로 실리고 예시 파일과 바이트까지 같습니다 → S-18, S-19
-- AC-8: `dllUpdated`는 지금 조건과 "항목 없음"이 모두 맞을 때만 참이고, LDAP 거부·응답 없음으로 되돌린 상태는 거짓입니다 → S-20, S-21, S-48, S-49
+- AC-7: 조회 응답에 `notInjectedReason`이 `ruleUpdated` 뒤에 BR-21 형식으로 실리고 예시 파일과 바이트까지 같습니다 → S-18, S-19
+- AC-8: `ruleUpdated`는 지금 조건과 "항목 없음"이 모두 맞을 때만 참이고, LDAP 거부·응답 없음으로 되돌린 상태는 거짓입니다 → S-20, S-21, S-48, S-49
 - AC-9: LDAP 상황이 BR-27 표대로 이유·쓴 수·글자로 바뀝니다 → S-22, S-23, S-50, S-51, S-52, S-53
 - AC-10: 되돌린 뒤의 거부·응답 없음 기록이 적용 이력 파일에 저장되어 다시 시작해도 남고, BR-30의 출처로만 지워지며, 기록이 깨지면 무시하고 이력은 그대로 읽습니다 → S-24, S-25, S-26, S-27
 - AC-11: RPC 상황이 BR-37 표대로 항목이 되고, 조사 캐시가 없어도 BR-39대로 아는 실패를 담으며, 정렬·100개 상한·대상당 하나를 지킵니다 → S-28, S-29, S-30, S-54, S-55, S-56
-- AC-12: 보호·32비트·정보를 읽지 못한 RPC 프로세스는 항목이 없고 `dllUpdated`에 영향이 없으며, 경고 로그는 프로세스(PID와 생성 시각)마다 한 번입니다 → S-31, S-32
+- AC-12: 보호·32비트·정보를 읽지 못한 RPC 프로세스는 항목이 없고 `ruleUpdated`에 영향이 없으며, 경고 로그는 프로세스(PID와 생성 시각)마다 한 번입니다 → S-31, S-32
 - AC-13: RPC 다시 시도는 확실한 실패와 DLL이 스스로 빠진 경우에만, 정기 조사 후보로만, 조사 한 번에 한 번, 모두 3번까지 하고, 시간 초과·결과 모름·예외·LSASS·조사 끔은 다시 시도하지 않습니다 → S-33, S-34, S-35, S-36, S-37
 - AC-14: 확정 공백 사유는 시도 수를 덧붙이고 다시 시도를 기다리지 않고 켜집니다 → S-38
 - AC-15: 해제 사유 글자 두 개만 `time_over`이고 나머지는 `fail`이며, 두 글자는 네이티브와 에이전트가 같은 예시 파일로 확인합니다 → S-39, S-40
@@ -432,7 +430,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
 | 경계 | 담당 | 테스트 프로젝트 |
 | --- | --- | --- |
 | Core: 다시 쓰기 계획, 갱신의 일련번호 목록과 보고 받기, 실패한 일련번호 기억(BR-1~BR-9), 경고 자리와 상태 결정(BR-10~BR-13), M15 문구 | core-engineer | `Purplex.Agent.Core.Tests`(`Applying/`, `Health/`, `Portal/`) |
-| Core: LDAP 항목(BR-26~BR-28), RPC 항목(BR-36~BR-40), `dllUpdated`(BR-23), 항목 JSON(BR-21·BR-22), 해제 사유 나누기(BR-51) | core-engineer | `Purplex.Agent.Core.Tests`(`Portal/Rules/`, 예시 파일 읽기) |
+| Core: LDAP 항목(BR-26~BR-28), RPC 항목(BR-36~BR-40), `ruleUpdated`(BR-23), 항목 JSON(BR-21·BR-22), 해제 사유 나누기(BR-51) | core-engineer | `Purplex.Agent.Core.Tests`(`Portal/Rules/`, 예시 파일 읽기) |
 | Core: RPC 다시 시도 판단과 시도 기록(BR-45~BR-50), 경고 로그 한 번 기억(BR-42~BR-44), 조사 결과의 생성 시각(BR-44) | core-engineer | `Purplex.Agent.Core.Tests`(`Features/RpcInjectionFeature.cs`, `Probing/`) |
 | Infrastructure: 적용 이력 파일의 `notApplied` 읽기·쓰기(BR-29~BR-33) | adapter-engineer | `Purplex.Agent.Core.Tests`(임시 폴더) |
 | Communication: 공유 메모리 쓰기(바뀌지 않음. 같은 문서를 새 일련번호로 쓰는 호출이 늘 뿐) | adapter-engineer | 기존 시험 그대로 |
@@ -473,7 +471,7 @@ Q3은 메인 세션이 결정을 전달했습니다(변경 이력). 나머지는
 - **Q12. 저장한 기록은 무엇으로 지우나요?** PRD는 "다음 규칙 갱신이 성공할 때까지"입니다. 권장: 출처가 포털 배포(선적재 포함)·운영자 편집인 문서의 확인(BR-30). 시작 문서의 확인으로 지우면 다시 시작할 때마다 기록이 사라집니다. 서비스가 꺼진 동안 운영자가 파일을 고친 경우에는 다음 배포·편집까지 기록이 남는 한계가 있습니다. 대안: 확인된 문서의 해시가 기록할 때의 이전 문서와 다르면 출처와 관계없이 지웁니다.
 - **Q13. `warn`일 때 heartbeat의 `message`를 채우나요?** PRD FR-PORTAL-05는 "message는 status가 fail/off일 때만 채웁니다"입니다. 권장: `warn`도 채웁니다(BR-13·BR-14). 비우면 포털이 경고 이유를 알 수 없습니다. PRD 문구를 고칩니다(11절).
 - **Q14. 확정 공백 사유에 시도 횟수를 어떻게 덧붙이나요?** PRD는 "시도 횟수를 덧붙이고"만 적었습니다. 권장: 시도 기록이 있는 프로세스만 `이름(PID, 시도 <n>번)`(BR-49). 시도 기록이 없는 기존 시험의 기대값은 그대로입니다. 대안: 사유 끝에 ` (시도 <n>번)`을 한 번 붙입니다. 프로세스가 여럿이면 누구의 수인지 알 수 없습니다.
-- **Q15. `dllUpdated`가 `false`인데 항목이 없는 경우를 허용하나요?** 권장: 허용하고 BR-24에 경우를 적습니다. 대상이 없는 상황에 가짜 대상을 만들지 않습니다. 대안: `processId` `null`인 일반 항목(`waiting`, `적용 확인 전입니다`)을 늘 넣습니다.
+- **Q15. `ruleUpdated`가 `false`인데 항목이 없는 경우를 허용하나요?** 권장: 허용하고 BR-24에 경우를 적습니다. 대상이 없는 상황에 가짜 대상을 만들지 않습니다. 대안: `processId` `null`인 일반 항목(`waiting`, `적용 확인 전입니다`)을 늘 넣습니다.
 - **Q16. 시작 문서가 응답 없음이면 어떻게 하나요?** 시작 문서는 되돌릴 이전 문서가 없습니다(LDAP-001 BR-69). 권장: 다시 쓰기 3번 뒤 되돌리지 않고 경고 `no_response`를 켜며, 항목은 메모리에만 두고 저장하지 않습니다(BR-29). 대안: 시작 문서는 다시 쓰기 없이 지금처럼 한 번 기다립니다.
 
 ## 10. 바뀌는 기존 규칙·시나리오 (test-engineer 작업 목록)
@@ -487,8 +485,8 @@ Q3은 메인 세션이 결정을 전달했습니다(변경 이력). 나머지는
 | PORTAL-002 | S-11 | 가짜 시계 10초에 되돌림과 10초 문구, 9.9초에는 응답 없음 | 10·20·30초에 문서 L1을 일련번호를 하나씩 올려 다시 씀, 40초에 되돌림과 바뀐 M15, 39.9초에는 응답 없음 | `purplex-agent/tests/Purplex.Agent.Service.Tests/Features/PortalRuleLdapDeployFeature.cs` |
 | PORTAL-002 | S-12 | 10초에 `…10초 안에 오지 않았습니다 (규칙 파일과 공유 메모리를 되돌리지 못했습니다)` | 40초에 `LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 되돌리지 못했습니다)` | 같은 파일 |
 | PORTAL-002 | S-08·S-10·S-13 | 가짜 공유 메모리에 포털 배포 문서가 한 번 쓰임 | 보고가 10초 안에 오는 준비라 기대값 그대로. 가짜 시계를 10초 넘게 돌리는 시험이면 다시 쓰기가 더해짐을 확인 | `purplex-agent/tests/Purplex.Agent.Service.Tests/Features/PortalRuleLdapDeployFeature.cs` |
-| PORTAL-002 | BR-31 payload, S-37 | 키 순서 header, document, version, updatedAt, dllUpdated | 키 순서 끝에 notInjectedReason | `purplex-agent/tests/Purplex.Agent.Service.Tests/Features/PortalRulePullFeature.cs` |
-| PORTAL-002 | BR-32 "검증·정규화 실패" 행, S-42 | `dllUpdated` `false`로 끝남 | 뒤에 `notInjectedReason`(그 순간의 항목) | 같은 파일 |
+| PORTAL-002 | BR-31 payload, S-37 | 키 순서 header, document, version, updatedAt, ruleUpdated | 키 순서 끝에 notInjectedReason | `purplex-agent/tests/Purplex.Agent.Service.Tests/Features/PortalRulePullFeature.cs` |
+| PORTAL-002 | BR-32 "검증·정규화 실패" 행, S-42 | `ruleUpdated` `false`로 끝남 | 뒤에 `notInjectedReason`(그 순간의 항목) | 같은 파일 |
 | PORTAL-002 | S-03 조회 두 행 | `ldap-config-pull.agent.json`·`rpc-config-pull-noversion.agent.json` 지금 바이트 | 4.2절대로 `"notInjectedReason":[]`를 더한 바이트 | `purplex-agent/tests/Purplex.Agent.Core.Tests/Portal/Rules/RuleResponseFixtureTests.cs` |
 | PORTAL-002 | BR-33·BR-34, S-39·S-40 | 이력·세 조건만으로 판단 | BR-23의 "항목 없음"이 더해짐. 두 시나리오의 기대값은 그대로(항목이 없는 준비) | `purplex-agent/tests/Purplex.Agent.Service.Tests/Features/PortalRulePullFeature.cs`, `purplex-agent/tests/Purplex.Agent.Core.Tests/Portal/Rules/RulePullTests.cs` |
 | PORTAL-002 | 5절 안전 방향, BR-24 | 시간 제한 `T`초 | `4 × T`초, 뒤에 몰린 LDAP 배포의 M7 가능성(BR-18) | — |
@@ -549,3 +547,5 @@ Q3은 메인 세션이 결정을 전달했습니다(변경 이력). 나머지는
 | 2026-12-08 | 리뷰 Major 3건의 시나리오를 더함: S-48~S-56(15절 신설, 테스트 DC 절은 16절). S-30의 기대를 BR-39에 맞춰 "스스로 보고한 프로세스와 시도 기록의 실패"로 고침. AC-8·AC-9·AC-11에 새 시나리오를 적음 | `artifacts/final/review-report.md` Major 1~3, test-engineer |
 | 2026-12-09 | 상태를 `implemented`로 바꿈. 게이트 `-All` 34/34와 재리뷰(Blocker·Major 0) 뒤 11절의 기준 문서(PRD, `docs/operations.md`, `docs/glossary.md`, `AGENTS.md` 계약 표)를 고침. 테스트 DC 시험(S-42~S-44)은 남음 | 구현 완료. 증거는 `artifacts/final/summary.md` |
 | 2026-12-09 | 상태 사유 자리 20개로 고침(AGT-002 BR-19의 `LDAP group SID not resolved` 경고 자리) | AGT-002 승인 |
+| 2026-12-10 | 사용자 지시: 배포 응답은 저장 직후에 보냄. BR-17 새로 씀. BR-18의 40초 대기 예와 M15 응답은 쓰지 않음. 응답 없음 때 파일은 되돌리지 않고 공유 메모리만 되돌림. S-02, S-17의 기대값을 바꿈 |
+| 2026-12-10 | 사용자 지시(PORTAL-002): 조회 응답 키 `dllUpdated`를 `ruleUpdated`로 바꿈 |

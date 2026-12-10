@@ -79,8 +79,8 @@ Feature: 에이전트는 배포 메시지에서 document 문자열을 꺼내고 
       | ldap-config-push-kind.portal.json의 검증 결과 | ldap-config-push-kind.agent.json |
       | 오류 두 줄의 검증 결과 | ldap-config-push-invalid.agent.json |
       | ProtectionMode Ldap에서 RPC 배포 | rpc-config-push-off.agent.json |
-      | PRD B.5 조회 결과(dllUpdated true) | ldap-config-pull.agent.json |
-      | version 없는 RPC 조회 결과(dllUpdated false) | rpc-config-pull-noversion.agent.json |
+      | PRD B.5 조회 결과(ruleUpdated true) | ldap-config-pull.agent.json |
+      | version 없는 RPC 조회 결과(ruleUpdated false) | rpc-config-pull-noversion.agent.json |
 ```
 
 ## 2. 원인 나누기와 응답 문구
@@ -157,15 +157,11 @@ Feature: 에이전트는 LDAP 배포를 저장하고 DLL의 적용을 확인한 
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-08 @feature @csharp
-  Scenario: 정상 LDAP 배포는 저장과 공유 메모리 쓰기 뒤 DLL 확인을 받고 성공으로 답한다
-    Given 서비스 호스트, 디스크의 ldap-rules.json은 문서 L0
-    And 가짜 DLL 보고 공급자는 쓴 문서에 같은 네 값의 config_updated를 보낸다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보낸다
-    Then ldap-rules.json의 바이트는 문서 L1 글자의 UTF-8 바이트 그대로이다
-    And ldap-rules.json.bak의 바이트는 문서 L0이다
-    And 가짜 공유 메모리에 출처 "포털 배포"의 문서가 한 번 쓰였다
-    And 응답은 ldap_config_push, payload {"header":{"success":true,"message":"Configuration updated successfully"}} 하나이다
-    And 로그에 D1과 D2가 한 번씩 있다
+  Scenario: 정상 LDAP 배포는 저장과 공유 메모리 쓰기 뒤 성공으로 답한다
+    Given 서비스 호스트, ldap-rules.json은 L0이고 가짜 DLL은 적용을 보고한다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then ldap-rules.json은 L1, .bak은 L0이다
+    And 응답은 header.success true, message "Configuration updated successfully"이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-09 @feature @csharp
@@ -176,60 +172,51 @@ Feature: 에이전트는 LDAP 배포를 저장하고 DLL의 적용을 확인한 
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-10 @feature @csharp
-  Scenario: LDAP DLL이 거부하면 되돌리고 거부와 되돌린 사실을 답한다
-    Given 서비스 호스트, 디스크는 문서 L0이고 L0이 마지막 적용 문서이다
-    And 가짜 DLL 보고 공급자는 새 문서에 이유 "rule parse failed"의 config_rejected를 보낸다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보낸다
-    Then ldap-rules.json의 바이트는 문서 L0이다
-    And 가짜 공유 메모리에 마지막으로 쓰인 문서는 L0의 문서이고 출처는 "되돌림"이다
-    And 응답 메시지는 "LDAP DLL이 규칙을 거부했습니다: rule parse failed (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"이고 success는 false이다
+  Scenario: LDAP DLL이 거부해도 성공으로 답하고 파일은 새 문서로, 공유 메모리는 이전 문서로 둔다
+    Given 가짜 DLL이 L1을 거부한다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 응답은 header.success true, message "Configuration updated successfully"이다
+    And ldap-rules.json은 L1이다
+    And 공유 메모리는 L0으로 다시 쓰인다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-11 @feature @csharp
-  Scenario: LDAP 보고가 없으면 같은 규칙을 3번 다시 쓴 뒤 되돌리고 응답 없음으로 답한다
-    Given 서비스 호스트, 디스크는 문서 L0이고 L0이 마지막 적용 문서이다
-    And 가짜 DLL 보고 공급자는 연결돼 있지만 보고를 보내지 않는다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 40초 지난다
-    Then 10초, 20초, 30초에 문서 L1이 일련번호를 하나씩 올려 다시 쓰인다
-    And ldap-rules.json의 바이트는 문서 L0이다
-    And 응답 메시지는 "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"이다
-    And 가짜 시계가 39.9초일 때는 아직 응답이 없었다
+  Scenario: LDAP 보고를 기다리지 않고 바로 답하며 보고가 없어도 파일은 새 문서로 남는다
+    Given 가짜 DLL이 보고하지 않는다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 가짜 시계를 옮기기 전에 응답은 header.success true, message "Configuration updated successfully"이다
+    And 40초 뒤 공유 메모리는 L0으로 다시 쓰이고 ldap-rules.json은 L1이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-12 @feature @csharp
-  Scenario: .bak이 없는 첫 배포에 응답이 없으면 파일을 되돌리지 못한 사실을 밝힌다
-    Given 서비스 호스트, ldap-rules.json과 .bak이 없고 확인된 문서가 없다
-    And 가짜 DLL 보고 공급자는 연결돼 있지만 보고를 보내지 않는다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 40초 지난다
-    Then ldap-rules.json의 바이트는 문서 L1이다
-    And 응답 메시지는 "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 되돌리지 못했습니다)"이다
+  Scenario: 첫 배포에 DLL 보고가 없어도 성공으로 답하고 파일은 남는다
+    Given 규칙 파일이 없고 가짜 DLL이 보고하지 않는다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 응답은 header.success true, message "Configuration updated successfully"이다
+    And ldap-rules.json은 L1이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-13 @feature @csharp
-  Scenario: 해시가 다른 보고는 되돌리지 않고 불일치로 답한다
-    Given 서비스 호스트, 디스크는 문서 L0
-    And 가짜 DLL 보고 공급자는 새 문서와 일련번호는 같고 RulesetHash가 다른 config_updated를 보낸다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보낸다
-    Then ldap-rules.json의 바이트는 문서 L1이다
-    And 가짜 공유 메모리에 되돌림 쓰기가 없다
-    And 응답 메시지는 M16의 글자이고 success는 false이다
+  Scenario: 해시가 다른 보고가 와도 성공으로 답하고 되돌리지 않는다
+    Given 가짜 DLL이 다른 해시를 보고한다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 응답은 header.success true, message "Configuration updated successfully"이다
+    And ldap-rules.json은 L1이고 공유 메모리를 다시 쓰지 않는다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-14 @feature @csharp
-  Scenario: LDAP DLL이 연결돼 있지 않으면 기다리지 않고 M3으로 답한다
-    Given 서비스 호스트, 가짜 DLL 보고 공급자의 LDAP 파이프는 연결돼 있지 않다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보낸다
-    Then 가짜 시계를 옮기지 않아도 응답이 하나 있다
-    And 응답 success는 true이고 message는 M3의 글자이다
-    And ldap-rules.json은 문서 L1이고 가짜 공유 메모리에 새 문서가 쓰였다
+  Scenario: LDAP DLL이 연결돼 있지 않아도 저장하면 성공으로 답한다
+    Given LDAP DLL이 연결돼 있지 않다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 응답은 header.success true, message "Configuration updated successfully"이다
+    And ldap-rules.json은 L1이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-15 @feature @csharp
-  Scenario: 보고를 기다리는 중 DLL 연결이 끊기면 바로 M3으로 답한다
-    Given 서비스 호스트, 문서 L1의 LDAP 배포가 DLL 보고를 기다리는 중이다
-    When 가짜 DLL 보고 공급자가 LDAP 파이프 연결을 끊는다
-    Then 응답 success는 true이고 message는 M3의 글자이다
-    And ldap-rules.json은 문서 L1 그대로이다
+  Scenario: 답한 뒤에 DLL 연결이 끊겨도 다시 답하지 않는다
+    Given 메모리 모의 포털이 LDAP 문서 L1을 배포한다. 응답을 받았고 DLL은 아직 보고하지 않았다
+    When DLL 연결이 끊긴다
+    Then 배포 응답은 하나뿐이고 ldap-rules.json은 L1이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-16 @feature @csharp
@@ -257,12 +244,11 @@ Feature: 에이전트는 LDAP 배포를 저장하고 DLL의 적용을 확인한 
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-18 @feature @csharp
-  Scenario: LDAP 공유 메모리 쓰기가 실패하면 저장한 파일을 되돌리고 M12로 답한다
-    Given 서비스 호스트, 디스크는 문서 L0이고 가짜 공유 메모리 쓰기는 "객체 권한이 기대와 다릅니다 (Global\PurplexLdapRules)"로 실패한다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보낸다
-    Then ldap-rules.json의 바이트는 문서 L0이다
-    And 응답 메시지는 "공유 메모리에 쓰지 못했습니다: 객체 권한이 기대와 다릅니다 (Global\PurplexLdapRules) (규칙 파일을 이전 파일로 되돌렸습니다)"이다
-    And 상태 사유 "LDAP rules not applied by hook: 객체 권한이 기대와 다릅니다 (Global\PurplexLdapRules)"가 켜져 있다
+  Scenario: LDAP 공유 메모리 쓰기가 실패해도 파일은 새 문서로 두고 성공으로 답한다
+    Given ldap-rules.json은 L0이고 공유 메모리 쓰기가 실패한다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 응답은 header.success true, message "Configuration updated successfully"이다
+    And ldap-rules.json은 L1이고 상태 사유에 쓰기 오류가 있다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-19 @feature @csharp
@@ -294,18 +280,11 @@ Feature: 에이전트는 RPC 배포 뒤 내장 필터를 다시 처리하고 결
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-21 @feature @csharp
-  Scenario Outline: 내장 필터가 적용되지 않으면 M13으로 답하고 RPC 규칙은 새 문서로 둔다
-    Given 서비스 호스트, 가짜 내장 필터 처리는 "<결과>"와 사유 "<사유>"를 돌려준다
-    When 메모리 모의 포털이 rpc-config-push.portal.json을 보낸다
-    Then rpc-rules.json은 문서 R1이고 가짜 공유 메모리(RPC)의 현재 문서도 R1이다
-    And 응답 success는 false이고 message는 "RPC 규칙은 적용했지만 Windows 내장 RPC 필터를 적용하지 못했습니다: <사유>"이다
-
-    Examples:
-      | 결과 | 사유 |
-      | 파일을 읽지 못함 | RPC platform filters not applied: 파일을 읽지 못했습니다 (IOException) |
-      | 검증·정규화 실패 | RPC platform filters not applied: 파일 검증 실패 (오류 1개) |
-      | Windows 적용 실패 | RPC platform filters not applied: 필터 추가 실패 (0x80320009) |
-      | Windows 지우기 실패 | RPC platform filters not applied: 이전 필터 지우기 실패 (0x80070005) |
+  Scenario: 내장 필터가 적용되지 않아도 파일을 저장했으면 성공으로 답한다
+    Given Windows 내장 RPC 필터 처리가 실패한다(파일 읽기, 검증, 추가, 지우기 실패 중 하나)
+    When 메모리 모의 포털이 RPC 문서 R1을 배포한다
+    Then 응답은 header.success true, message "RPC rules updated successfully"이다
+    And rpc-rules.json은 R1이고 공유 메모리에 쓰였다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-22 @feature @csharp
@@ -331,12 +310,11 @@ Feature: 에이전트는 RPC 배포 뒤 내장 필터를 다시 처리하고 결
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-24 @feature @csharp
-  Scenario: RPC 공유 메모리 쓰기가 실패하면 파일을 되돌리고 내장 필터를 처리하지 않는다
-    Given 서비스 호스트, 디스크의 rpc-rules.json은 이전 RPC 문서이고 가짜 공유 메모리(RPC) 쓰기는 "객체 권한이 기대와 다릅니다 (Global\PurplexRpcRules)"로 실패한다
-    When 메모리 모의 포털이 rpc-config-push.portal.json을 보낸다
-    Then rpc-rules.json의 바이트는 이전 RPC 문서이다
-    And 가짜 내장 필터 처리는 불리지 않았다
-    And 응답 메시지는 "공유 메모리에 쓰지 못했습니다: 객체 권한이 기대와 다릅니다 (Global\PurplexRpcRules) (규칙 파일을 이전 파일로 되돌렸습니다)"이다
+  Scenario: RPC 공유 메모리 쓰기가 실패해도 파일은 새 문서로 두고 성공으로 답한다
+    Given rpc-rules.json은 R0이고 RPC 공유 메모리 쓰기가 실패한다
+    When 메모리 모의 포털이 RPC 문서 R1을 배포한다
+    Then 응답은 header.success true이고 rpc-rules.json은 R1이다
+    And 내장 필터는 처리하지 않는다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-25 @feature @csharp
@@ -375,7 +353,7 @@ Feature: 에이전트는 보호가 꺼지거나 시작하지 못한 종류의 �
     Given 서비스 모드이지만 실행 계정이 SYSTEM이 아닌 서비스 호스트, 디스크의 ldap-rules.json은 문서 L0
     When 메모리 모의 포털이 문서 L1의 ldap_config_push와 ldap-config-pull.portal.json을 차례로 보낸다
     Then 첫 응답 메시지는 "LDAP 보호가 시작되지 않았습니다 (실행 계정이 SYSTEM이 아닙니다)"이다
-    And 둘째 응답은 success true, document는 문서 L0, dllUpdated는 false이다
+    And 둘째 응답은 success true, document는 문서 L0, ruleUpdated는 false이다
     And ldap-rules.json은 문서 L0 그대로이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
@@ -415,47 +393,38 @@ Feature: 에이전트는 배포를 종류별 차례로 하나씩 처리한다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-31 @feature @csharp
-  Scenario: 같은 종류의 배포 둘은 받은 순서대로 하나씩 끝까지 처리된다
-    Given 서비스 호스트, 가짜 DLL 보고 공급자는 쓴 문서마다 2초 뒤 config_updated를 보낸다
-    When 메모리 모의 포털이 LDAP 배포 A와 B를 연달아 보낸다
-    Then B의 공유 메모리 쓰기는 A의 config_updated 뒤에 있다
-    And 응답은 A의 M1, B의 M1 순서로 둘이다
-    And ldap-rules.json은 B의 문서이다
+  Scenario: 같은 종류의 배포 둘은 받은 순서대로 처리된다
+    Given 가짜 DLL이 적용을 보고한다
+    When LDAP 문서 A와 B를 이어서 배포한다
+    Then 두 배포 모두 성공이고 ldap-rules.json은 B이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-32 @feature @csharp
-  Scenario: LDAP 배포가 DLL 보고를 기다리는 동안 health와 조회에 바로 답한다
-    Given 서비스 호스트, 문서 L1의 LDAP 배포가 DLL 보고를 기다리는 중이다
-    When 메모리 모의 포털이 {"messageType":"health"}와 ldap-config-pull.portal.json을 보낸다
-    Then 가짜 시계를 옮기지 않아도 health 응답과 ldap_config_pull 응답이 있다
-    And ldap_config_pull 응답의 document는 문서 L1이고 dllUpdated는 false이다
-    And ldap_config_push 응답은 아직 없다
+  Scenario: LDAP DLL 보고를 기다리는 동안 health와 조회에 바로 답한다
+    Given LDAP 배포에 답했고 DLL은 아직 보고하지 않았다
+    When health와 ldap_config_pull을 보낸다
+    Then 둘 다 바로 답하고 조회의 ruleUpdated는 false이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-33 @feature @csharp
   Scenario: 다른 종류의 배포는 서로 기다리지 않는다
-    Given 서비스 호스트, 문서 L1의 LDAP 배포가 DLL 보고를 기다리는 중이다
-    When 메모리 모의 포털이 rpc-config-push.portal.json을 보낸다
-    Then 가짜 시계를 옮기지 않아도 rpc_config_push 응답 M2가 있다
+    Given LDAP 배포에 답했고 DLL은 아직 보고하지 않았다
+    When RPC 문서를 배포한다
+    Then RPC 배포에 바로 성공으로 답한다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-34 @feature @csharp
-  Scenario: 배포 처리 중에 온 파일 변경은 배포가 끝난 뒤 처리된다
-    Given 서비스 호스트, 문서 L1의 LDAP 배포가 DLL 보고를 기다리는 중이다
-    And 운영자가 ldap-rules.json을 문서 L2로 고쳐 변경 알림이 왔고 가짜 시계가 500ms 지났다
-    When 가짜 DLL 보고 공급자가 L1에 config_updated를 보낸다
-    Then 응답은 성공 M1이다
-    And 그 뒤 가짜 공유 메모리(LDAP)에 출처 "운영자 편집"의 문서 L2가 쓰였다
+  Scenario: DLL 보고를 기다리는 중에 온 파일 변경도 처리된다
+    Given LDAP 배포에 답했고 DLL은 아직 보고하지 않았다
+    When ldap-rules.json을 L2로 고치고 0.6초가 지난다
+    Then 출처 "운영자 편집"으로 L2를 쓴다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-35 @feature @csharp
-  Scenario: 처리 중에 포털 연결이 끊기면 처리를 끝내고 응답은 다시 보내지 않는다
-    Given 서비스 호스트, 문서 L1의 LDAP 배포가 DLL 보고를 기다리는 중이다
-    And 메모리 모의 포털이 연결을 끊었다
-    When 가짜 DLL 보고 공급자가 L1에 config_updated를 보내고, 에이전트가 다시 연결한다
-    Then L1은 적용 이력 맨 앞에 있다
-    And 다시 연결한 뒤 받은 메시지에 ldap_config_push 응답이 없다
-    And 로그에 D2가 한 번 있다
+  Scenario: 답한 뒤 포털 연결이 끊겨도 DLL 확인은 이어지고 응답은 다시 보내지 않는다
+    Given LDAP 배포에 답했고 DLL은 아직 보고하지 않았다
+    When 포털 연결이 끊긴 뒤 DLL이 적용을 보고한다
+    Then 적용 이력에 그 규칙이 남고 배포 응답은 하나뿐이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-36 @feature @csharp
@@ -467,19 +436,19 @@ Feature: 에이전트는 배포를 종류별 차례로 하나씩 처리한다
     And 메모리 모의 포털이 받은 ldap_config_push 응답이 없다
 ```
 
-## 7. 조회와 dllUpdated
+## 7. 조회와 ruleUpdated
 
-이 절은 조회 응답이 디스크 파일 그대로와 정규화한 값, `dllUpdated`를 담는지 확인합니다. 근거는 BR-31~BR-34입니다.
+이 절은 조회 응답이 디스크 파일 그대로와 정규화한 값, `ruleUpdated`를 담는지 확인합니다. 근거는 BR-31~BR-34입니다.
 
 ```gherkin
-Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 답한다
+Feature: 에이전트는 조회에 디스크 파일 그대로와 ruleUpdated를 답한다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-37 @feature @csharp
   Scenario: LDAP 조회는 파일 바이트 그대로(BOM 제외)와 정규화한 version·updatedAt을 답한다
     Given 서비스 호스트, ldap-rules.json은 UTF-8 BOM 뒤에 들여쓰기와 "*"가 있는 LDAP 문서이고 metadata.version "9", updatedAt "2026-11-02T18:00:00+09:00"이며 파일 수정 시각도 같은 때이다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
-    Then 응답 payload 키 순서는 header, document, version, updatedAt, dllUpdated, notInjectedReason이다
+    Then 응답 payload 키 순서는 header, document, version, updatedAt, ruleUpdated, notInjectedReason이다
     And document는 BOM을 뺀 파일 내용 글자와 같고 들여쓰기와 "*"가 그대로이다
     And version은 "9", updatedAt은 "2026-11-02T09:00:00Z"이다
     And header는 {"success":true,"message":""}이다
@@ -503,6 +472,18 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
       | 2026-11-20T00:00:00Z | 2026-11-20T00:00:00Z |
       | 2026-11-02T09:00:00Z | 2026-11-19T01:02:03Z |
 
+  # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
+  @PORTAL-002/S-66 @feature @csharp
+  Scenario Outline: Windows 내장 필터 적용에 실패하면 RPC 조회의 ruleUpdated는 거짓이다
+    Given RPC 배포 뒤 DLL이 적용을 보고했고 내장 필터 상태가 <필터>이다
+    When rpc_config_pull을 보낸다
+    Then ruleUpdated는 <값>이다
+    Examples:
+      | 필터           | 값    |
+      | 정상           | true  |
+      | 일부만 만듦    | true  |
+      | 적용 실패      | false |
+
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-002/S-65 @unit @csharp
   Scenario: 되돌린 파일은 이전 파일의 수정 시각을 그대로 가진다
@@ -512,11 +493,11 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-39 @feature @csharp
-  Scenario Outline: LDAP dllUpdated는 적용 이력 맨 앞의 규칙 묶음 해시로 판단한다
+  Scenario Outline: LDAP ruleUpdated는 적용 이력 맨 앞의 규칙 묶음 해시로 판단한다
     Given 서비스 호스트, ldap-rules.json은 문서 L1이고 적용 이력은 <이력>이다
     And LDAP DLL은 이벤트 파이프에 연결돼 있다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
-    Then 응답의 dllUpdated는 <값>이다
+    Then 응답의 ruleUpdated는 <값>이다
 
     Examples:
       | 이력 | 값 |
@@ -526,9 +507,9 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-002/S-40 @unit @csharp
-  Scenario Outline: RPC dllUpdated는 세 조건이 모두 맞을 때만 참이다
+  Scenario Outline: RPC ruleUpdated는 세 조건이 모두 맞을 때만 참이다
     Given 파일 문서 해시와 현재 RPC 문서 해시가 <해시>, 적용 프로세스 <적용>, 거부 프로세스 <거부>, 불일치 프로세스 <불일치>
-    When 에이전트가 RPC dllUpdated를 판단한다
+    When 에이전트가 RPC ruleUpdated를 판단한다
     Then 결과는 <값>이다
 
     Examples:
@@ -559,8 +540,8 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
     Given 서비스 호스트, ldap-rules.json은 모르는 키 하나가 있는 LDAP 문서이고 수정 시각은 2026-11-19T01:02:03.456Z이다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
     Then 응답 header는 {"success":true,"message":"규칙 파일이 검증을 통과하지 못했습니다 (오류 1개)"}이다
-    And document는 파일 내용 그대로, version은 null, updatedAt은 "2026-11-19T01:02:03Z", dllUpdated는 false이다
-    And dllUpdated 바로 뒤에 notInjectedReason 배열이 있다
+    And document는 파일 내용 그대로, version은 null, updatedAt은 "2026-11-19T01:02:03Z", ruleUpdated는 false이다
+    And ruleUpdated 바로 뒤에 notInjectedReason 배열이 있다
 ```
 
 ## 8. 시작 때 REST로 미리 받기
@@ -698,13 +679,10 @@ Feature: 에이전트는 시작할 때 포털 REST로 LDAP·RPC 규칙을 미리
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-55 @feature @csharp
-  Scenario: 선적재 문서를 LDAP DLL이 거부하면 포털 배포처럼 되돌리고 로그로만 남긴다
-    Given 서비스 호스트, 디스크는 문서 L0이고 L0이 마지막 적용 문서이다
-    And 메모리 REST 원천은 LDAP 요청에 200과 문서 L1을, 가짜 DLL 보고 공급자는 L1에 config_rejected를 돌려준다
+  Scenario: 선적재 문서를 LDAP DLL이 거부해도 파일은 두고 공유 메모리만 되돌린다
+    Given ldap-rules.json은 L0이고 포털의 선적재 문서는 L1이며 가짜 DLL이 L1을 거부한다
     When 서비스가 시작한다
-    Then ldap-rules.json은 문서 L0이다
-    And 로그에 "LDAP DLL이 규칙을 거부했습니다"가 든 D11이 있다
-    And 메모리 모의 포털이 받은 메시지에 ldap_config_push가 없다
+    Then ldap-rules.json은 L1이고 공유 메모리는 L0으로 다시 쓰인다
 ```
 
 ## 9. 로그와 비밀
@@ -727,7 +705,7 @@ Feature: 에이전트는 정해진 로그 문구만 남기고 비밀을 적지 �
       | D6, LDAP, HTTP 503, 시도 2 | 포털에서 규칙을 미리 받지 못했습니다: LDAP: HTTP 503 (시도 2/3, 5초 뒤 다시 시도) |
       | D7, LDAP, 시간 초과 | 포털에서 규칙을 미리 받지 못해 디스크 규칙으로 진행합니다: LDAP: 시간 초과 (10000ms) |
       | D12, RPC | 보호가 꺼져 있거나 시작하지 않아 포털에서 규칙을 미리 받지 않습니다: RPC |
-      | D13, rpc_config_pull, true | 포털 규칙 조회에 응답했습니다: rpc_config_pull (dllUpdated true) |
+      | D13, rpc_config_pull, true | 포털 규칙 조회에 응답했습니다: rpc_config_pull (ruleUpdated true) |
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-57 @feature @csharp
@@ -771,12 +749,12 @@ Feature: 실제 포털 연결 위에서 규칙 배포·조회·선적재가 동�
 
   # 위치: docs/e2e-test-scenario.md / 등급: 사람(테스트 DC)
   @PORTAL-002/S-61 @manual @csharp
-  Scenario: 테스트 DC에서 포털 LDAP 배포가 차단에 반영되고 dllUpdated가 참이 된다
+  Scenario: 테스트 DC에서 포털 LDAP 배포가 차단에 반영되고 ruleUpdated가 참이 된다
     Given 에이전트가 설치되어 실제 포털에 연결된 테스트 DC
     When 관리자가 포털에서 ms-Mcs-AdmPwd 검색 차단 LDAP 규칙을 배포한다
     Then 포털이 성공 응답 "Configuration updated successfully"를 보여 준다
     And 다른 PC에서 ms-Mcs-AdmPwd 검색이 막힌다
-    And 포털 조회의 dllUpdated가 true이고 document가 배포한 글자와 같다
+    And 포털 조회의 ruleUpdated가 true이고 document가 배포한 글자와 같다
 
   # 위치: docs/e2e-test-scenario.md / 등급: 사람(테스트 DC)
   @PORTAL-002/S-62 @manual @csharp
@@ -785,7 +763,7 @@ Feature: 실제 포털 연결 위에서 규칙 배포·조회·선적재가 동�
     When 관리자가 포털에서 RPC 규칙을 배포한다
     Then 포털이 성공 응답 "RPC rules updated successfully"를 보여 준다
     And purplex-agent.exe filters가 rpc-platform-filters.json의 규칙을 다시 보여 준다
-    And 포털 조회의 dllUpdated가 RPC 프로세스의 적용 보고 뒤 true가 된다
+    And 포털 조회의 ruleUpdated가 RPC 프로세스의 적용 보고 뒤 true가 된다
 
   # 위치: docs/e2e-test-scenario.md / 등급: 사람(테스트 DC)
   @PORTAL-002/S-63 @manual @csharp

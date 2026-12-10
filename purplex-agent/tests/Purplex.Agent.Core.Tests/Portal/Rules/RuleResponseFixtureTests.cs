@@ -17,8 +17,8 @@ public sealed class RuleResponseFixtureTests
             PortalSamples.Utf8(PortalSamples.Fixture(fixtureName)),
             PortalSamples.Utf8(PortalMessages.Response(Identity, messageType, response.Payload)));
 
-    private static RulePullInput PullInput(string document, RuleSummary summary, bool dllUpdated) =>
-        new(PortalSamples.Utf8(document), summary.UpdatedAt ?? new DateTimeOffset(2026, 11, 19, 1, 2, 3, TimeSpan.Zero), summary, dllUpdated);
+    private static RulePullInput PullInput(string document, RuleSummary summary, bool ruleUpdated) =>
+        new(PortalSamples.Utf8(document), summary.UpdatedAt ?? new DateTimeOffset(2026, 11, 19, 1, 2, 3, TimeSpan.Zero), summary, ruleUpdated);
 
     public static TheoryData<string, string, string> Cases => new()
     {
@@ -48,11 +48,11 @@ public sealed class RuleResponseFixtureTests
             "pull" => RuleResponses.Pulled(PullInput(
                 PortalSamples.Fixture("rule-export-ldap.portal.json"),
                 new RuleSummary(RuleKind.LdapRuleSet, "2026.11.02-1", 1) { UpdatedAt = new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero) },
-                dllUpdated: true)),
+                ruleUpdated: true)),
             _ => RuleResponses.Pulled(PullInput(
                 """{"apiVersion":"purplex/v1","kind":"RpcRuleSet","rules":[]}""",
                 new RuleSummary(RuleKind.RpcRuleSet, null, 0),
-                dllUpdated: false)),
+                ruleUpdated: false)),
         };
 
         AssertSameBytes(fixtureName, messageType, response);

@@ -9,7 +9,7 @@ public sealed record RuleDeployJob(RuleDeployKind Kind, byte[] Document, DateTim
 /// <summary>검증과 저장을 마친 문서를 DLL 쪽으로 내보내고 결과를 응답으로 바꾸는 일. 서비스가 멈추면 null이다(응답하지 않음).</summary>
 public interface IRuleDelivery
 {
-    Task<RuleResponse?> DeliverAsync(RuleFileContent file, CancellationToken cancellationToken);
+    void Deliver(RuleFileContent file, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -29,7 +29,9 @@ public sealed class RuleDeployPipeline
         _delivery = delivery;
     }
 
-    public async Task<RuleResponse?> RunAsync(RuleDeployJob job, CancellationToken stop)
+    public Task<RuleResponse?> RunAsync(RuleDeployJob job, CancellationToken stop) => Task.FromResult(Run(job, stop));
+
+    private RuleResponse? Run(RuleDeployJob job, CancellationToken stop)
     {
         var file = new RuleFileContent(job.Document, WholeSecond(job.Received));
         var checkResult = _check.Check(file);
@@ -54,7 +56,9 @@ public sealed class RuleDeployPipeline
             return RuleResponses.SaveFailed(saved.ExceptionType ?? nameof(IOException));
         }
 
-        return await _delivery.DeliverAsync(file, stop).ConfigureAwait(false);
+        // 응답은 저장 결과만 알린다. DLL 적용 여부는 포털이 조회의 ruleUpdated로 확인한다(BR-12).
+        _delivery.Deliver(file, stop);
+        return RuleResponses.Applied(job.Kind);
     }
 
     /// <summary>기본 갱신 시각은 받은 시각의 초 아래를 버린 값이다(BR-9).</summary>

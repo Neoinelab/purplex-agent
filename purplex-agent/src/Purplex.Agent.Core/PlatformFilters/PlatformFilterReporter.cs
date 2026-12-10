@@ -9,6 +9,15 @@ namespace Purplex.Agent.Core.PlatformFilters;
 /// </summary>
 public sealed class PlatformFilterReporter
 {
+    private const string NotAppliedPrefix = "RPC platform filters not applied";
+
+    /// <summary>내장 필터가 적용되지 않은 상태인가. 일부 규칙만 만든 경우는 아니다.</summary>
+    public static bool NotApplied(StatusReasons reasons)
+    {
+        ArgumentNullException.ThrowIfNull(reasons);
+        return reasons.Get(StatusReasonSlot.PlatformFilters)?.StartsWith(NotAppliedPrefix, StringComparison.Ordinal) == true;
+    }
+
     private const int ListedNames = 5;
 
     private readonly IAgentLog _log;
@@ -42,7 +51,7 @@ public sealed class PlatformFilterReporter
     {
         var code = PlatformFilterStepNames.Code(failure.ErrorCode);
         _log.Error($"Windows 내장 RPC 필터를 적용하지 못해 이전 필터를 유지합니다 ({PlatformFilterStepNames.Of(failure.Step)}, 오류 {code})");
-        _reasons.Set(StatusReasonSlot.PlatformFilters, $"RPC platform filters not applied: Windows 필터 등록에 실패해 이전 필터를 유지합니다 (오류 {code})");
+        _reasons.Set(StatusReasonSlot.PlatformFilters, $"{NotAppliedPrefix}: Windows 필터 등록에 실패해 이전 필터를 유지합니다 (오류 {code})");
     }
 
     public void Cleared(string cause, EngineCounts removed)
@@ -55,13 +64,13 @@ public sealed class PlatformFilterReporter
     {
         var code = PlatformFilterStepNames.Code(failure.ErrorCode);
         _log.Error($"Windows 내장 RPC 필터를 지우지 못했습니다 ({PlatformFilterStepNames.Of(failure.Step)}, 오류 {code})");
-        _reasons.Set(StatusReasonSlot.PlatformFilters, $"RPC platform filters not applied: Windows 필터를 지우지 못했습니다 (오류 {code})");
+        _reasons.Set(StatusReasonSlot.PlatformFilters, $"{NotAppliedPrefix}: Windows 필터를 지우지 못했습니다 (오류 {code})");
     }
 
     public void Unreadable(string message)
     {
         _log.Warning($"Windows 내장 RPC 필터 파일을 읽지 못해 이전 필터를 유지합니다: {message}");
-        _reasons.Set(StatusReasonSlot.PlatformFilters, "RPC platform filters not applied: 파일을 읽지 못해 이전 필터를 유지합니다");
+        _reasons.Set(StatusReasonSlot.PlatformFilters, $"{NotAppliedPrefix}: 파일을 읽지 못해 이전 필터를 유지합니다");
     }
 
     public void Invalid(IReadOnlyList<string> errors)
@@ -72,7 +81,7 @@ public sealed class PlatformFilterReporter
         }
 
         var first = errors.Count > 0 ? errors[0] : string.Empty;
-        _reasons.Set(StatusReasonSlot.PlatformFilters, $"RPC platform filters not applied: 파일이 올바르지 않아 이전 필터를 유지합니다 ({first})");
+        _reasons.Set(StatusReasonSlot.PlatformFilters, $"{NotAppliedPrefix}: 파일이 올바르지 않아 이전 필터를 유지합니다 ({first})");
     }
 
     public void AuditPolicy(AuditPolicyReading reading)

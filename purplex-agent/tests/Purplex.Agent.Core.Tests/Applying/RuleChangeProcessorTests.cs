@@ -185,10 +185,10 @@ public sealed class RuleChangeProcessorTests : IDisposable
         Assert.Single(_log.Warnings);
     }
 
-    // Scenario: LDAP-001/S-56 되돌린 파일은 운영자 편집으로 다시 처리하지 않는다
+    // Scenario: LDAP-001/S-56 거부된 포털 배포 파일은 운영자 편집으로 다시 처리하지 않는다
     [Fact]
     [Trait("Scenario", "LDAP-001/S-56")]
-    public void Poll_FileRestoredByRollback_IsNotReprocessedAsOperatorEdit()
+    public void Poll_RejectedPortalDeployFile_IsNotReprocessedAsOperatorEdit()
     {
         var (processor, _, applier, path) = Build("EDITED");
         var rig = new TrackerRig(firstSequence: 7);
@@ -201,7 +201,7 @@ public sealed class RuleChangeProcessorTests : IDisposable
         tracker.HandleReport(LdapEvents.ConfigUpdated((long)first.Sequence, Documents.A.DocumentHash, Documents.A.RulesetHash, Documents.A.RuleCount));
         var second = tracker.Publish(Documents.B, ApplyOrigin.PortalDeploy);
         tracker.HandleReport(LdapEvents.ConfigRejected((long)second.Sequence, Documents.B.DocumentHash, "bad"));
-        File.WriteAllBytes(path, rig.Effects.BackupBytes!);
+        _baseline.Update(File.ReadAllBytes(path));
         var pendingBefore = tracker.Pending;
 
         processor.NotifyChanged();

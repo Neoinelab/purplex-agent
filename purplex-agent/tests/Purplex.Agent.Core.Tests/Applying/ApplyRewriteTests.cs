@@ -15,7 +15,7 @@ public sealed class ApplyRewriteTests
     [InlineData(ApplyOrigin.PortalDeploy, 9, "", 0, null)]
     [InlineData(ApplyOrigin.PortalDeploy, 10, "B9", 0, TrackerRig.Waiting)]
     [InlineData(ApplyOrigin.PortalDeploy, 39, "B9 B10 B11", 0, TrackerRig.Waiting)]
-    [InlineData(ApplyOrigin.PortalDeploy, 40, "B9 B10 B11 A12", 1, TrackerRig.NoResponse)]
+    [InlineData(ApplyOrigin.PortalDeploy, 40, "B9 B10 B11 A12", 0, TrackerRig.NoResponse)]
     [InlineData(ApplyOrigin.OperatorEdit, 40, "B9 B10 B11 A12", 0, TrackerRig.NoResponse)]
     [InlineData(ApplyOrigin.Startup, 40, "B9 B10 B11", 0, TrackerRig.NoResponse)]
     public void CheckTimeout_NoReport_RewritesEveryTenSecondsAndHandlesBySourceAtForty(
@@ -94,7 +94,7 @@ public sealed class ApplyRewriteTests
         Assert.Equal(ApplyResult.Rejected, outcome.Result);
         Assert.Null(rig.Warning);
         Assert.Equal(TrackerRig.RejectedText(9, Documents.B, "bad"), rig.Reason);
-        Assert.Equal(1, rig.Effects.RestoreCalls);
+        Assert.Equal(0, rig.Effects.RestoreCalls);
         Assert.Equal(Documents.A, rig.Effects.Writes[^1].Document);
     }
 

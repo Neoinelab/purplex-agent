@@ -31,11 +31,11 @@ public sealed class AbsentDllPullFeature
         var payload = PullPayload(rig);
         // Then
         Assert.Empty(rig.Ldap.Writes);
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         Assert.Equal("[]", payload.GetProperty("notInjectedReason").GetRawText());
         // 이력은 파일과 같으므로 DLL이 연결되면 참이다. 위의 거짓은 연결이 없어서다.
         rig.Dll.Connect();
-        Assert.True(PullPayload(rig).GetProperty("dllUpdated").GetBoolean());
+        Assert.True(PullPayload(rig).GetProperty("ruleUpdated").GetBoolean());
     }
 
     // Scenario: PORTAL-004/S-49 DLL 연결이 없는 서비스 호스트의 LDAP 조회는 적용 이력이 같아도 거짓이다
@@ -46,12 +46,12 @@ public sealed class AbsentDllPullFeature
         // Given
         using var rig = new PortalRulesRig(new PortalRulesOptions { LdapFile = PortalRuleSamples.L0 });
         await rig.StartAsync();
-        Assert.True(PullPayload(rig).GetProperty("dllUpdated").GetBoolean());
+        Assert.True(PullPayload(rig).GetProperty("ruleUpdated").GetBoolean());
         rig.Dll.Disconnect();
         // When
         var payload = PullPayload(rig);
         // Then
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         Assert.Equal("[]", payload.GetProperty("notInjectedReason").GetRawText());
     }
 
@@ -70,7 +70,7 @@ public sealed class AbsentDllPullFeature
         // When
         var payload = PullPayload(rig);
         // Then
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         var item = Assert.Single(payload.GetProperty("notInjectedReason").EnumerateArray());
         Assert.Equal(
             ("fail", 0, "시작 경로 오류 (InvalidOperationException)", "lsass.exe"),
@@ -79,7 +79,7 @@ public sealed class AbsentDllPullFeature
         rig.Dll.Connect();
         var connected = PullPayload(rig);
         Assert.Equal("[]", connected.GetProperty("notInjectedReason").GetRawText());
-        Assert.True(connected.GetProperty("dllUpdated").GetBoolean());
+        Assert.True(connected.GetProperty("ruleUpdated").GetBoolean());
     }
 
     // 정상으로 한 번 돈 호스트가 남긴 적용 이력(맨 앞이 L0)과 그때의 규칙 파일 시각을 돌려준다.

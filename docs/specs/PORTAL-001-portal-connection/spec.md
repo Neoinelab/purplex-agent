@@ -27,7 +27,7 @@
 
 | 항목 | 맡는 곳 | 이 스펙이 넘기는 것 |
 | --- | --- | --- |
-| `ldap_config_push`·`ldap_config_pull`·`rpc_config_push`·`rpc_config_pull` 처리, `validation_errors`, 원인별 실패 메시지, 저장·되돌림, `dllUpdated`(FR-PORTAL-07~10, FR-LDAP-09a) | PORTAL-002 | 메시지 나누기 표의 자리(BR-35), 같은 messageType 응답(BR-31), 봉투(BR-28) |
+| `ldap_config_push`·`ldap_config_pull`·`rpc_config_push`·`rpc_config_pull` 처리, `validation_errors`, 원인별 실패 메시지, 저장·되돌림, `ruleUpdated`(FR-PORTAL-07~10, FR-LDAP-09a) | PORTAL-002 | 메시지 나누기 표의 자리(BR-35), 같은 messageType 응답(BR-31), 봉투(BR-28) |
 | RPC 배포 때 Windows 내장 필터 다시 적용과 실패 응답(RPC-005 BR-28) | PORTAL-002 | 위와 같음 |
 | 시작할 때 REST로 LDAP·RPC 규칙 미리 받기(FR-PORTAL-12, 5초 간격 3번) | PORTAL-002 | 기준 주소·인증 헤더·TLS 규칙(BR-16), 시작 순서의 자리(BR-62) |
 | 규칙 배포가 시작 때의 규칙 적용과 겹칠 때의 순서 | PORTAL-002 | 받은 메시지는 받은 순서대로 하나씩 처리됨(BR-40). 오래 걸리는 처리를 어떻게 나눌지는 PORTAL-002가 정함 |

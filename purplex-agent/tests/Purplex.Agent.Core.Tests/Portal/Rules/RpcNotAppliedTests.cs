@@ -176,7 +176,7 @@ public sealed class RpcNotAppliedTests
             items.Select(item => (item.ProcessId, item.Reason, item.Attempts)));
     }
 
-    // Scenario: PORTAL-004/S-31 보호·32비트·모름 프로세스가 있어도 나머지가 적용하면 dllUpdated는 참이다
+    // Scenario: PORTAL-004/S-31 보호·32비트·모름 프로세스가 있어도 나머지가 적용하면 ruleUpdated는 참이다
     [Fact]
     [Trait("Scenario", "PORTAL-004/S-31")]
     public void Pulled_OnlyUninjectableProcessesRemain_IsUpdatedWithNoItems()
@@ -194,13 +194,13 @@ public sealed class RpcNotAppliedTests
             Found(ProcessClass.Protected, new RpcProcess("csrss.exe", 600)),
             Found(ProcessClass.Wow64, new RpcProcess("app32.exe", 3000)),
             Found(ProcessClass.Unreadable, new RpcProcess("Registry", 100)));
-        var condition = RpcDllUpdated.Judge(new RpcDllState(
+        var condition = RpcRuleUpdated.Judge(new RpcDllState(
             Document.Hash, _tracker.Current?.Hash, _tracker.Applied, _tracker.Rejected, _tracker.Mismatched));
         var file = PortalSamples.Utf8("""{"apiVersion":"purplex/v1","kind":"RpcRuleSet","rules":[]}""");
 
         var response = RuleResponses.Pulled(new RulePullInput(file, _clock.GetUtcNow(), null, condition) { NotInjected = Build(probe) });
 
-        Assert.EndsWith("\"dllUpdated\":true,\"notInjectedReason\":[]}", response.Payload, StringComparison.Ordinal);
+        Assert.EndsWith("\"ruleUpdated\":true,\"notInjectedReason\":[]}", response.Payload, StringComparison.Ordinal);
     }
 
     private void Arrange(string situation)

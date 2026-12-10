@@ -41,7 +41,7 @@
 | 테스트 DC 시험(2022, 2016), `symsrv.dll` 복사 | 2c | 사용자 결정 10, 11 |
 | 후킹 경로의 힙 할당이 5절의 "잠금을 쓰지 않습니다"에 드는지 판단 | 2c | 이벤트 큐 자체는 잠금이 없습니다. 하지만 큐 넣기와 줄 만들기가 쓰는 힙의 내부 잠금까지 없다고 말할 수는 없습니다. 후킹 코드를 쓰기 전에 정합니다 |
 | AD 정보 보강(FR-PIPE-05의 ⑤), WAL, 실제 gRPC 전송 | Phase 6 | 사용자 결정 6, D-34 |
-| 포털 배포 입구, 포털 알림, `dllUpdated`를 응답에 싣기 | Phase 5 | 판단 코드만 이 스펙이 만듭니다(BR-75, Q13) |
+| 포털 배포 입구, 포털 알림, `ruleUpdated`를 응답에 싣기 | Phase 5 | 판단 코드만 이 스펙이 만듭니다(BR-75, Q13) |
 | RPC 공유 메모리, RPC 파이프, `rpc-rules.json` 감시 | Phase 3 | 어댑터는 이름과 권한을 인자로 받아 재사용할 수 있게 둡니다(BR-14) |
 | Windows 이벤트 로그 출력(FR-PIPE-13) | Phase 6 | 처리 단계 ⑥의 일부지만 `WriteToEventLog`와 함께 다룹니다 |
 | functional 등급 테스트 | Collector·포털이 생긴 뒤 | 사용자 지시. 이 스펙에는 `@functional` 시나리오가 없습니다 |
@@ -338,7 +338,7 @@
 
 - BR-76: 에이전트는 문서가 확인될 때마다 `<ProgramData>\rule-apply-history.json`에 기록합니다. 형식은 4.6절입니다. 항목은 최근 100개까지 두고, 새 항목이 맨 앞입니다. 저장은 임시 파일에 쓰고 이름을 바꿉니다.
 - BR-77: 파일이 깨졌으면 빈 이력으로 시작하고 경고 로그를 남깁니다. 쓰기가 실패하면 경고 로그만 남기고 다음 처리를 계속합니다.
-- BR-78: "DLL이 이 문서를 적용했는가"(`dllUpdated`)는 현재 규칙 파일로 만든 규칙 묶음 해시가 이력 맨 앞 항목의 `rulesetHash`와 같은가로 판단합니다. 이 판단을 응답에 싣는 일은 Phase 5입니다.
+- BR-78: "DLL이 이 문서를 적용했는가"(`ruleUpdated`)는 현재 규칙 파일로 만든 규칙 묶음 해시가 이력 맨 앞 항목의 `rulesetHash`와 같은가로 판단합니다. 이 판단을 응답에 싣는 일은 Phase 5입니다.
 
 ### 3.16 이벤트 경로 (producer / consumer)
 
@@ -455,7 +455,7 @@
 | 적용 보고(4.4절) | `purplex-ldap/core/event_line.*` | Core의 적용 추적 | 신설 |
 | 이벤트 큐·재시도 | `purplex-hostkit/core`(쓰는 쪽·읽는 쪽 모두 DLL 안) | 2c의 `purplex-ldap/host/` | 신설 |
 | 전송 창구 | Core의 consumer | Core 인터페이스, Phase 6의 Collector 어댑터 | 신설 |
-| `rule-apply-history.json`(4.6절) | Infrastructure | Infrastructure, Phase 5의 `dllUpdated` | 신설 |
+| `rule-apply-history.json`(4.6절) | Infrastructure | Infrastructure, Phase 5의 `ruleUpdated` | 신설 |
 | `recent-events.jsonl` | Infrastructure | 운영자 | 신설 |
 | 설정 키 6개 | `appsettings.json`, 운영자 | `AgentSettings`, `SettingValueReader` | 추가 |
 | `purplex-rules.dll` C ABI | `purplex-rules/core` | `PurplexRulesNativeMethods`, 2c의 `purplex-ldap/host/` | 함수 8개, 상수 1개 추가. ABI 버전 1 유지 |
@@ -676,7 +676,7 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 - AC-24: 거부와 시간 초과를 출처별 표대로 되돌리고, 되돌림을 운영자 편집으로 다시 처리하지 않습니다 → S-47, S-48, S-50, S-51, S-56
 - AC-25: DLL 연결이 없으면 시간 초과로 보지 않고, 새 문서가 대기 문서를 대체합니다 → S-49, S-52
 - AC-26: 늦은 보고에 되돌린 문서를 다시 쓰고, 되돌린 문서가 실패해도 더 되돌리지 않으며, fail 사유가 BR-74대로 유지됩니다 → S-53, S-54, S-55
-- AC-27: 적용 이력은 100개까지 남고, 깨지거나 쓰기가 실패해도 처리가 멈추지 않으며, `dllUpdated` 판단이 맞습니다 → S-57, S-58, S-59
+- AC-27: 적용 이력은 100개까지 남고, 깨지거나 쓰기가 실패해도 처리가 멈추지 않으며, `ruleUpdated` 판단이 맞습니다 → S-57, S-58, S-59
 - AC-28: 파이프 이벤트가 메모리 큐를 거쳐 전송 창구까지 순서대로 가고, 전송 실패가 흐름을 막지 않으며, 종료 요청에 consumer가 끝납니다 → S-60, S-62, S-63, S-90
 - AC-29: 수신 버퍼가 가득 차면 버리고 `Queue full`이 켜졌다가 90% 아래에서 꺼집니다 → S-61
 - AC-30: 정규화, 처리량 제한, 해시 확인이 BR-82·83·86대로 동작합니다 → S-64, S-65, S-69
@@ -802,3 +802,4 @@ size_t purplex_rules_hook_config_rule_set_length(const PurplexRulesHookConfig* c
 | 2026-11-30 | 4.4절 일반 이벤트 키에서 16번 `MatchedRuleJson`을 지우고 뒤 키 번호를 하나씩 당김(키 21개 → 20개), 표 아래에 예전 DLL 줄 처리 문장을 더함. BR-88을 전송 결과 세 가지와 "실패마다 경고하지 않음"으로 고침. S-19의 시나리오 글자는 그대로이고, 예시 `search-blocked`·`add-allowed`·`modifydn`·`extended`·`escape`의 기대 바이트에서 `,"MatchedRuleJson":""`가 빠짐(`contracts/ldap-event/`, test-engineer). 상태는 implemented 그대로 | COLL-001 승인(2026-11-30, 사용자 지시 "match_rule_json은 더 이상 만들지 않는다", PRD D-47). 경계 계약과 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |
 | 2026-11-30 | PIPE-001 승인 반영: BR-88("다시 보낼 수 있음"과 예외는 WAL 쓰기 대기열로, "보낼 수 없음"만 실패, PIPE-001 BR-7·BR-8), BR-89(보강 값이 있을 때만 `objectType`·`childCount` 키, PIPE-001 4.5절)에 "PIPE-001로 바뀜"을 적음. 테스트 기대값 변경: S-63의 Examples를 결과 셋(보낼 수 없음 → 실패 1, 다시 보낼 수 있음·예외 → 실패 0과 쓰기 대기열 1개)으로 나눔. 상태는 implemented 그대로 | PIPE-001 10절, 8절 승인 지점 4 |
 | 2026-12-08 | PORTAL-004 승인 반영: BR-65(갱신의 일련번호 목록), BR-66(3번 다시 쓰기, 끊기면 수를 0으로), BR-67·BR-68(갱신이 쓴 어느 일련번호든), BR-69·BR-72·BR-74(시간 초과를 응답 없음과 경고 `warn`으로), BR-73(갱신의 일련번호 전체), BR-74(다시 쓰기의 쓰기 실패는 사유 없음), 4.6절 `notApplied`를 고침. 시나리오 S-48·S-49·S-53·S-54·S-98을 고침 | PORTAL-004 10절(바뀌는 기존 규칙·시나리오) |
+| 2026-12-10 | 사용자 지시(PORTAL-002 BR-12): 포털 배포가 DLL에서 거부되거나 보고가 없어도 규칙 파일은 되돌리지 않고 공유 메모리만 되돌림. S-47, S-48, S-50, S-56의 기대값을 바꿈 |

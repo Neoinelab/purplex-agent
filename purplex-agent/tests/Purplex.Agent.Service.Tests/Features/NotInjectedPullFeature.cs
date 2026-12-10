@@ -21,7 +21,7 @@ public sealed class NotInjectedPullFeature
         return rig;
     }
 
-    // L0이 적용 이력 맨 앞인 상태에서 L1을 배포해 거부당하고, 되돌린 L0을 DLL이 확인한 호스트를 만든다.
+    // L0이 적용 이력 맨 앞인 상태에서 L1을 배포해 거부당하고, 공유 메모리에 다시 쓴 L0을 DLL이 확인한 호스트를 만든다.
     private static async Task<PortalRulesRig> RolledBackAfterRejectionAsync()
     {
         var rig = await StartedAsync(new PortalRulesOptions { LdapFile = PortalRuleSamples.L0 });
@@ -29,7 +29,7 @@ public sealed class NotInjectedPullFeature
         rig.Dll.RejectReason = "rule parse failed";
         rig.PushLdap(PortalRuleSamples.L1);
         Assert.True(rig.WaitForResponses("ldap_config_push", 1));
-        Assert.StartsWith("LDAP DLL이 규칙을 거부했습니다: rule parse failed", rig.MessageOf("ldap_config_push"), StringComparison.Ordinal);
+        Assert.True(rig.SuccessOf("ldap_config_push"));
         Assert.True(PortalRig.WaitUntil(() => rig.Get<ApplyTracker>().Pending?.Origin == ApplyOrigin.Rollback));
         rig.Dll.ConfirmPending();
         rig.Dll.Reply = DllReply.Silent;
@@ -46,7 +46,7 @@ public sealed class NotInjectedPullFeature
 
     private static void AssertRejectedItem(JsonElement payload)
     {
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         var item = Assert.Single(payload.GetProperty("notInjectedReason").EnumerateArray());
         Assert.Equal("rejected", item.GetProperty("reason").GetString());
         Assert.Equal("lsass.exe", item.GetProperty("processName").GetString());
@@ -56,7 +56,7 @@ public sealed class NotInjectedPullFeature
         Assert.EndsWith(": rule parse failed", detail, StringComparison.Ordinal);
     }
 
-    // Scenario: PORTAL-004/S-21 LDAP 배포가 거부되어 되돌린 뒤의 조회는 거짓과 rejected 항목을 답한다
+    // Scenario: PORTAL-004/S-21 LDAP 배포가 거부된 뒤의 조회는 거짓과 rejected 항목을 답한다
     [Fact]
     [Trait("Scenario", "PORTAL-004/S-21")]
     public async Task Pull_AfterRejectedDeployRolledBack_IsNotUpdatedWithRejectedItem()
@@ -66,7 +66,7 @@ public sealed class NotInjectedPullFeature
         // When
         var payload = PullPayload(rig);
         // Then
-        Assert.Equal(PortalRuleSamples.L0, payload.GetProperty("document").GetString());
+        Assert.Equal(PortalRuleSamples.L1, payload.GetProperty("document").GetString());
         AssertRejectedItem(payload);
     }
 
@@ -108,7 +108,7 @@ public sealed class NotInjectedPullFeature
         // When
         var payload = PullPayload(rig);
         // Then
-        Assert.True(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.True(payload.GetProperty("ruleUpdated").GetBoolean());
         Assert.Equal("[]", payload.GetProperty("notInjectedReason").GetRawText());
         Assert.DoesNotContain("notApplied", File.ReadAllText(Path.Combine(rig.Portal.Host.ProgramData, HistoryFileName)), StringComparison.Ordinal);
     }
@@ -129,7 +129,7 @@ public sealed class NotInjectedPullFeature
         // When
         var payload = PullPayload(rig);
         // Then
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         var item = Assert.Single(payload.GetProperty("notInjectedReason").EnumerateArray());
         Assert.Equal(
             (reason, 1, detail, 1234),
@@ -147,7 +147,7 @@ public sealed class NotInjectedPullFeature
         // When
         var payload = PullPayload(rig);
         // Then
-        Assert.False(payload.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.GetProperty("ruleUpdated").GetBoolean());
         var item = Assert.Single(payload.GetProperty("notInjectedReason").EnumerateArray());
         Assert.Equal(
             ("skipped", 0, "실행 계정이 SYSTEM이 아닙니다"),

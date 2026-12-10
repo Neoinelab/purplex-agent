@@ -1,15 +1,19 @@
 using System.Globalization;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Portal.Rules;
+using Purplex.Agent.Core.PlatformFilters;
 using Purplex.Agent.Core.Rules;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Infrastructure.Rules;
 
 namespace Purplex.Agent.Service.Portal.Rules;
 
+/// <summary>RPC 조회의 적용 판단 재료: 적용 추적기(보호 부품이 없는 호스트에서는 null)와 내장 필터 상태가 있는 상태 사유.</summary>
+public sealed record RpcPullState(RpcApplyTracker? Tracker, StatusReasons Reasons);
+
 /// <summary>
 /// 조회가 보는 종류별 사실: 규칙 파일(없으면 null, 읽지 못하면 IO 예외), 그 경로, 문서 종류, DLL이 지금 규칙을 적용했는지.
-/// LDAP의 dllUpdated는 적용 이력 맨 앞 항목의 규칙 묶음 해시와 같고(PORTAL-002 BR-33) DLL이 연결돼 있을 때 참이고(PORTAL-004 BR-23),
+/// LDAP의 ruleUpdated는 적용 이력 맨 앞 항목의 규칙 묶음 해시와 같고(PORTAL-002 BR-33) DLL이 연결돼 있을 때 참이고(PORTAL-004 BR-23),
 /// RPC는 현재 문서가 파일과 같고 적용 보고가 있고 거부·불일치 보고가 없을 때만 참이다(BR-34). fileHash는 16자리 소문자 16진수이다.
 /// </summary>
 public sealed record RulePullSource
@@ -22,7 +26,7 @@ public sealed record RulePullSource
 
     public required Func<RuleFileContent?> Read { get; init; }
 
-    public required Func<string, bool> DllUpdated { get; init; }
+    public required Func<string, bool> RuleUpdated { get; init; }
 
     /// <summary>그 순간의 미적용 항목. 보호 부품이 없는 종류는 비어 있다(PORTAL-004 BR-25).</summary>
     public Func<IReadOnlyList<NotInjectedItem>> NotInjected { get; init; } = static () => [];
@@ -33,25 +37,26 @@ public sealed record RulePullSource
         DocumentKind = RuleKind.LdapRuleSet,
         Path = settings.LdapRulesPath,
         Read = store.ReadRulesFile,
-        DllUpdated = state.DllUpdated,
+        RuleUpdated = state.RuleUpdated,
         NotInjected = state.NotInjected,
     };
 
-    /// <summary>RPC 보호 부품이 조립되지 않은 호스트에서는 추적기가 없어 dllUpdated는 늘 false이다.</summary>
-    public static RulePullSource ForRpc(RuleFileStore store, RpcApplyTracker? tracker, AgentSettings settings) => new()
+    /// <summary>Windows 내장 필터를 적용하지 못한 동안과, RPC 보호 부품이 조립되지 않은 호스트에서는 추적기가 없는 호스트에서는 ruleUpdated가 false이다.</summary>
+    public static RulePullSource ForRpc(RuleFileStore store, RpcPullState state, AgentSettings settings) => new()
     {
         Kind = RuleDeployKind.Rpc,
         DocumentKind = RuleKind.RpcRuleSet,
         Path = settings.RpcRulesPath,
         Read = store.ReadRulesFile,
-        DllUpdated = fileHash => tracker is not null
-            && RpcDllUpdated.Judge(new RpcDllState(fileHash, tracker.Current?.Hash, tracker.Applied, tracker.Rejected, tracker.Mismatched)),
+        RuleUpdated = fileHash => state.Tracker is { } tracker
+            && !PlatformFilterReporter.NotApplied(state.Reasons)
+            && RpcRuleUpdated.Judge(new RpcDllState(fileHash, tracker.Current?.Hash, tracker.Applied, tracker.Rejected, tracker.Mismatched)),
     };
 }
 
 /// <summary>
 /// 조회 응답을 만든다(PORTAL-002 BR-31·BR-32). 배포 차례를 기다리지 않고 그 순간의 디스크 파일을 읽는다(BR-27).
-/// 보호가 꺼진 종류만 거절하고, 시작하지 못한 종류도 파일과 dllUpdated false를 돌려준다.
+/// 보호가 꺼진 종류만 거절하고, 시작하지 못한 종류도 파일과 ruleUpdated false를 돌려준다.
 /// </summary>
 public sealed class RulePullReader
 {
@@ -99,7 +104,7 @@ public sealed class RulePullReader
             }
 
             var hash = normalized.Hash.ToString("x16", CultureInfo.InvariantCulture);
-            var input = new RulePullInput(file.Bytes, file.Modified, normalized.Summary, _source.DllUpdated(hash))
+            var input = new RulePullInput(file.Bytes, file.Modified, normalized.Summary, _source.RuleUpdated(hash))
             {
                 NotInjected = _source.NotInjected(),
             };

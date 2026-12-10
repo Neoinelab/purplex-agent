@@ -64,10 +64,10 @@ public sealed class PortalRuleLdapFailureFeature
         Assert.Equal("규칙 파일을 저장하지 못해 이전 규칙을 유지합니다: IOException", rig.MessageOf(Push));
     }
 
-    // Scenario: PORTAL-002/S-18 LDAP 공유 메모리 쓰기가 실패하면 저장한 파일을 되돌리고 M12로 답한다
+    // Scenario: PORTAL-002/S-18 LDAP 공유 메모리 쓰기가 실패해도 파일은 새 문서로 두고 성공으로 답한다
     [Fact]
     [Trait("Scenario", "PORTAL-002/S-18")]
-    public async Task Push_MemoryWriteFails_RestoresFileAndAnswersM12()
+    public async Task Push_MemoryWriteFails_AnswersSuccessAndKeepsFile()
     {
         // Given
         using var rig = await StartedAsync(new PortalRulesOptions { LdapFile = PortalRuleSamples.L0 });
@@ -76,10 +76,8 @@ public sealed class PortalRuleLdapFailureFeature
         rig.PushLdap(PortalRuleSamples.L1);
         // Then
         Assert.True(rig.WaitForResponses(Push, 1));
-        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
-        Assert.Equal(
-            """공유 메모리에 쓰지 못했습니다: 객체 권한이 기대와 다릅니다 (Global\PurplexLdapRules) (규칙 파일을 이전 파일로 되돌렸습니다)""",
-            rig.MessageOf(Push));
+        Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L1), rig.LdapBytes());
+        Assert.Equal("Configuration updated successfully", rig.MessageOf(Push));
         Assert.Contains("""LDAP rules not applied by hook: 객체 권한이 기대와 다릅니다 (Global\PurplexLdapRules)""", rig.Portal.Reasons);
     }
 

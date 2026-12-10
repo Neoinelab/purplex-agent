@@ -25,7 +25,7 @@ public sealed class LdapPullState
 
     private LdapApplySnapshot Apply => _tracker?.Snapshot ?? new LdapApplySnapshot();
 
-    public bool DllUpdated(string rulesetHash) => LdapDllUpdated.Judge(_history.IsAppliedByDll(rulesetHash), Apply);
+    public bool RuleUpdated(string rulesetHash) => LdapRuleUpdated.Judge(_history.IsAppliedByDll(rulesetHash), Apply);
 
     public IReadOnlyList<NotInjectedItem> NotInjected() => LsassNotAppliedItems.Build(_journal.Latest, Apply);
 }

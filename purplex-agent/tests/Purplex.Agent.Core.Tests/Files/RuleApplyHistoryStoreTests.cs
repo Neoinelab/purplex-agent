@@ -84,7 +84,7 @@ public sealed class RuleApplyHistoryStoreTests : IDisposable
         Assert.Equal("일반 파일", File.ReadAllText(blocker));
     }
 
-    // Scenario: LDAP-001/S-59 dllUpdated는 규칙 묶음 해시로 판단한다
+    // Scenario: LDAP-001/S-59 ruleUpdated는 규칙 묶음 해시로 판단한다
     [Theory]
     [Trait("Scenario", "LDAP-001/S-59")]
     [InlineData("h1", "h1", true)]

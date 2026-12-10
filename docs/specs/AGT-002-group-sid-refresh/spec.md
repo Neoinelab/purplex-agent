@@ -23,7 +23,7 @@
 | --- | --- |
 | RPC 규칙의 `sid` | SID 글자와 SDDL 별칭만 씁니다. 지금 동작 그대로입니다(바꾸지 못하면 문서 거부) |
 | 요청자의 사용자·그룹 SID | DLL이 요청 때마다 구합니다. 사용자가 새 그룹을 받으려면 Windows 규칙대로 다시 로그온해야 합니다 |
-| 포털의 `dllUpdated`·`notInjectedReason` 의미 | 이 스펙의 경고는 두 값을 바꾸지 않습니다(PRD FR-RULE-34b) |
+| 포털의 `ruleUpdated`·`notInjectedReason` 의미 | 이 스펙의 경고는 두 값을 바꾸지 않습니다(PRD FR-RULE-34b) |
 | 성공한 SID의 파일 저장 | 에이전트가 실행되는 동안만 기억합니다(PRD FR-RULE-34a) |
 
 ## 2. 용어

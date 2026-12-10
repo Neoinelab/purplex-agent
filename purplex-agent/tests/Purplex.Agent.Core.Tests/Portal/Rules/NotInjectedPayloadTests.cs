@@ -8,7 +8,7 @@ using Purplex.Agent.Core.Tests.Fakes;
 namespace Purplex.Agent.Core.Tests.Portal.Rules;
 
 /// <summary>
-/// 조회 응답의 <c>notInjectedReason</c> 형식과 <c>dllUpdated</c>(PORTAL-004 BR-20~BR-23), 바뀐 M15(BR-17).
+/// 조회 응답의 <c>notInjectedReason</c> 형식과 <c>ruleUpdated</c>(PORTAL-004 BR-20~BR-23), 바뀐 M15(BR-17).
 /// 계약(Core.Portal.Rules): <c>NotInjectedItem</c>, <c>RulePullInput.NotInjected</c>, <c>RuleResponses.DllNoResponse(writes, waitSeconds, notes)</c>.
 /// </summary>
 public sealed class NotInjectedPayloadTests
@@ -31,17 +31,17 @@ public sealed class NotInjectedPayloadTests
         OccurredAt = new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero),
     };
 
-    private static RulePullInput LdapPull(bool dllUpdated) => new(
+    private static RulePullInput LdapPull(bool ruleUpdated) => new(
         PortalSamples.Utf8(PortalSamples.Fixture("rule-export-ldap.portal.json")),
         new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero),
         new RuleSummary(RuleKind.LdapRuleSet, "2026.11.02-1", 1) { UpdatedAt = new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero) },
-        dllUpdated);
+        ruleUpdated);
 
-    private static RulePullInput RpcPull(bool dllUpdated) => new(
+    private static RulePullInput RpcPull(bool ruleUpdated) => new(
         PortalSamples.Utf8("""{"apiVersion":"purplex/v1","kind":"RpcRuleSet","rules":[]}"""),
         new DateTimeOffset(2026, 11, 19, 1, 2, 3, TimeSpan.Zero),
         new RuleSummary(RuleKind.RpcRuleSet, null, 0),
-        dllUpdated);
+        ruleUpdated);
 
     // Scenario: PORTAL-004/S-15 응답 없음 배포 응답의 바이트가 계약 예시와 같다
     [Fact]
@@ -140,7 +140,7 @@ public sealed class NotInjectedPayloadTests
         Assert.All(written, item => Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", item.GetProperty("occurredAt").GetString()));
     }
 
-    // Scenario: PORTAL-004/S-20 dllUpdated는 지금 조건과 항목 없음이 모두 맞을 때만 참이다
+    // Scenario: PORTAL-004/S-20 ruleUpdated는 지금 조건과 항목 없음이 모두 맞을 때만 참이다
     [Theory]
     [Trait("Scenario", "PORTAL-004/S-20")]
     [InlineData("ldap", true, 0, true)]
@@ -149,7 +149,7 @@ public sealed class NotInjectedPayloadTests
     [InlineData("rpc", true, 0, true)]
     [InlineData("rpc", true, 150, false)]
     [InlineData("rpc", false, 0, false)]
-    public void Pulled_ConditionAndItemCount_DecidesDllUpdated(string kind, bool condition, int count, bool expected)
+    public void Pulled_ConditionAndItemCount_DecidesRuleUpdated(string kind, bool condition, int count, bool expected)
     {
         var items = Enumerable.Range(1, count).Select(number => Item(kind, "waiting", number)).ToList();
         var input = (kind == "ldap" ? LdapPull(condition) : RpcPull(condition)) with { NotInjected = items };
@@ -157,23 +157,23 @@ public sealed class NotInjectedPayloadTests
         var response = RuleResponses.Pulled(input);
 
         using var payload = JsonDocument.Parse(response.Payload);
-        Assert.Equal(expected, payload.RootElement.GetProperty("dllUpdated").GetBoolean());
-        Assert.Equal(expected, response.Pull!.DllUpdated);
+        Assert.Equal(expected, payload.RootElement.GetProperty("ruleUpdated").GetBoolean());
+        Assert.Equal(expected, response.Pull!.RuleUpdated);
         Assert.Equal(Math.Min(count, 100), payload.RootElement.GetProperty("notInjectedReason").GetArrayLength());
     }
 
-    // Scenario: PORTAL-004/S-20 dllUpdated는 지금 조건과 항목 없음이 모두 맞을 때만 참이다
+    // Scenario: PORTAL-004/S-20 ruleUpdated는 지금 조건과 항목 없음이 모두 맞을 때만 참이다
     [Fact]
     [Trait("Scenario", "PORTAL-004/S-20")]
-    public void PullInvalid_WithItems_CarriesThemAfterFalseDllUpdated()
+    public void PullInvalid_WithItems_CarriesThemAfterFalseRuleUpdated()
     {
         var response = RuleResponses.PullInvalid(RpcPull(true) with { NotInjected = [Item("rpc", "waiting", 7)] }, 1);
 
         using var payload = JsonDocument.Parse(response.Payload);
         Assert.Equal(
-            ["header", "document", "version", "updatedAt", "dllUpdated", "notInjectedReason"],
+            ["header", "document", "version", "updatedAt", "ruleUpdated", "notInjectedReason"],
             payload.RootElement.EnumerateObject().Select(property => property.Name));
-        Assert.False(payload.RootElement.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(payload.RootElement.GetProperty("ruleUpdated").GetBoolean());
         Assert.Equal(1, payload.RootElement.GetProperty("notInjectedReason").GetArrayLength());
     }
 }

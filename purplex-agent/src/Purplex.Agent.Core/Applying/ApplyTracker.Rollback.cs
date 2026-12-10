@@ -20,31 +20,14 @@ public sealed partial class ApplyTracker
 
     private List<string> RollBack(ApplyOrigin origin)
     {
+        // 포털 배포는 저장에 성공했다고 이미 답했으므로 규칙 파일은 되돌리지 않는다. DLL이 쓰던 문서만 다시 쓴다.
         var notes = new List<string>();
-        if (origin == ApplyOrigin.PortalDeploy)
-        {
-            RestoreFile(notes);
-        }
-
         if (origin is ApplyOrigin.PortalDeploy or ApplyOrigin.OperatorEdit or ApplyOrigin.SidRefresh)
         {
             RestoreMemory(notes);
         }
 
         return notes;
-    }
-
-    private void RestoreFile(List<string> notes)
-    {
-        var restored = _effects.RestoreRulesFile();
-        if (restored.Restored)
-        {
-            _options.Baseline.Update(restored.Bytes);
-        }
-        else
-        {
-            notes.Add(ApplyOutcome.FileNotRestored);
-        }
     }
 
     private void RestoreMemory(List<string> notes)

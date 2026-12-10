@@ -163,8 +163,8 @@ RPC-002/S-79는 설치 전 스냅샷이 있는 WS2022·WS2016 테스트 DC에서
 
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| PORTAL-002/S-61 | LDAP 규칙 배포와 조회 | 1) 포털에서 `ms-Mcs-AdmPwd` 속성 검색을 막는 LDAP 규칙을 배포합니다. 2) 다른 PC에서 `ms-Mcs-AdmPwd` 속성을 검색합니다. 3) 포털에서 이 에이전트의 LDAP 규칙을 조회합니다 | 포털이 성공 응답 `Configuration updated successfully`를 보여 줍니다. 다른 PC의 검색이 막힙니다. 조회 결과의 `dllUpdated`가 `true`이고 `document`가 배포한 글자와 같습니다 |
-| PORTAL-002/S-62 | RPC 배포가 내장 필터를 다시 적용 | 1) `purplex-agent.exe filters remove`로 우리 필터를 지우고, `rpc-platform-filters.json`에 규칙이 있는지 확인합니다. 2) 포털에서 RPC 규칙을 배포합니다. 3) `purplex-agent.exe filters`를 실행합니다. 4) 포털에서 RPC 규칙을 조회합니다 | 포털이 성공 응답 `RPC rules updated successfully`를 보여 줍니다. `filters` 출력에 `rpc-platform-filters.json`의 규칙이 다시 보입니다. 조회 결과의 `dllUpdated`는 RPC 프로세스가 적용을 보고한 뒤 `true`가 됩니다 |
+| PORTAL-002/S-61 | LDAP 규칙 배포와 조회 | 1) 포털에서 `ms-Mcs-AdmPwd` 속성 검색을 막는 LDAP 규칙을 배포합니다. 2) 다른 PC에서 `ms-Mcs-AdmPwd` 속성을 검색합니다. 3) 포털에서 이 에이전트의 LDAP 규칙을 조회합니다 | 포털이 성공 응답 `Configuration updated successfully`를 보여 줍니다. 다른 PC의 검색이 막힙니다. 조회 결과의 `ruleUpdated`가 `true`이고 `document`가 배포한 글자와 같습니다 |
+| PORTAL-002/S-62 | RPC 배포가 내장 필터를 다시 적용 | 1) `purplex-agent.exe filters remove`로 우리 필터를 지우고, `rpc-platform-filters.json`에 규칙이 있는지 확인합니다. 2) 포털에서 RPC 규칙을 배포합니다. 3) `purplex-agent.exe filters`를 실행합니다. 4) 포털에서 RPC 규칙을 조회합니다 | 포털이 성공 응답 `RPC rules updated successfully`를 보여 줍니다. `filters` 출력에 `rpc-platform-filters.json`의 규칙이 다시 보입니다. 조회 결과의 `ruleUpdated`는 RPC 프로세스가 적용을 보고한 뒤 `true`가 됩니다 |
 | PORTAL-002/S-63 | 서비스가 꺼진 동안 바뀐 규칙 | 1) PurplexAgent 서비스를 멈춥니다. 2) 포털에서 LDAP·RPC 규칙을 바꿉니다. 3) 서비스를 시작합니다. 4) 에이전트 로그와 두 규칙 파일을 봅니다 | 로그에 LDAP·RPC 모두 `포털에서 규칙을 미리 받습니다`와 `포털에서 미리 받은 규칙을 적용했습니다`가 남습니다. 두 규칙 파일이 포털의 새 문서와 같습니다. 그 뒤에 포털 연결 로그가 남습니다 |
 
 ### PORTAL-003 포털 로그 제어와 Collector 목록
@@ -302,8 +302,8 @@ S-10~S-12는 개발 PC에서 설치 없이, S-13~S-20과 S-22는 설치 전 스�
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
 | PORTAL-004/S-42 | LDAP DLL 응답 없음 (테스트 DC, LSASS에 DLL이 있고 디버거를 붙일 수 있는 상태) | 1) 디버거로 LSASS 안의 규칙 수신 스레드를 멈춥니다. 2) 포털에서 LDAP 규칙을 배포합니다. 3) heartbeat, `purplex-agent status`, 조회(`ldap_config_pull`)를 확인합니다. 4) 서비스를 다시 시작하고 다시 조회합니다. 5) 스레드를 풀고 다음 규칙을 배포합니다. 6) 첫 후킹 설정 문서를 25초 넘게 받지 못하는 상태도 만들어 `protection_removed`의 사유를 확인합니다 | 로그에 L1이 세 번 있고, 40초 무렵 배포 응답이 M15(`no_response`)이며 규칙 파일이 이전 문서로 돌아갑니다. 상태는 `warn`이고 `status` 종료 코드는 1입니다. 조회에 `no_response` 항목이 있고 다시 시작해도 남습니다. 스레드를 풀면 DLL이 되돌린 문서를 적용하고, 다음 배포가 확인되면 항목이 사라집니다. 해제 사유는 `첫 후킹 설정 문서 대기 시간 초과 (25초)`와 글자가 같습니다 |
-| PORTAL-004/S-43 | RPC 다시 시도 (테스트 DC, 백신이나 코드 무결성 정책으로 `spoolsv.exe`의 `purplex-rpc.dll` 로드를 막은 상태) | 1) 서비스를 시작합니다. 2) 정기 조사를 세 주기 넘게 기다립니다. 3) 에이전트 로그와 `rpc_config_pull` 응답을 확인합니다 | `spoolsv.exe` 주입 시도가 3번이고 R2 경고가 한 번 있습니다. 조회의 `spoolsv.exe` 항목은 `reason` `fail`, `attempts` 3이고 `dllUpdated`는 `false`입니다. `lsass.exe`에는 다시 시도가 없습니다 |
-| PORTAL-004/S-44 | 보호 프로세스 경고 (테스트 DC, 다른 RPC 대상은 모두 주입되어 현재 문서를 적용한 상태) | 정기 조사가 여러 번 돈 뒤 `rpc_config_pull`을 보내고 에이전트 로그를 확인합니다 | `csrss.exe` 같은 보호 프로세스의 W1 경고가 프로세스마다 한 번씩만 있습니다. `dllUpdated`는 `true`이고 `notInjectedReason`은 `[]`입니다 |
+| PORTAL-004/S-43 | RPC 다시 시도 (테스트 DC, 백신이나 코드 무결성 정책으로 `spoolsv.exe`의 `purplex-rpc.dll` 로드를 막은 상태) | 1) 서비스를 시작합니다. 2) 정기 조사를 세 주기 넘게 기다립니다. 3) 에이전트 로그와 `rpc_config_pull` 응답을 확인합니다 | `spoolsv.exe` 주입 시도가 3번이고 R2 경고가 한 번 있습니다. 조회의 `spoolsv.exe` 항목은 `reason` `fail`, `attempts` 3이고 `ruleUpdated`는 `false`입니다. `lsass.exe`에는 다시 시도가 없습니다 |
+| PORTAL-004/S-44 | 보호 프로세스 경고 (테스트 DC, 다른 RPC 대상은 모두 주입되어 현재 문서를 적용한 상태) | 정기 조사가 여러 번 돈 뒤 `rpc_config_pull`을 보내고 에이전트 로그를 확인합니다 | `csrss.exe` 같은 보호 프로세스의 W1 경고가 프로세스마다 한 번씩만 있습니다. `ruleUpdated`는 `true`이고 `notInjectedReason`은 `[]`입니다 |
 | AGT-002/S-20 | 그룹 다시 만들기 (테스트 DC, 그룹 조건 block 규칙이 적용된 상태) | 1) 규칙의 그룹을 지우고 같은 이름으로 다시 만든 뒤 시험 사용자를 넣습니다. 2) `SidRefreshIntervalSec`(기본 600초)와 AD 복제 시간을 기다립니다. 3) 시험 사용자가 새로 로그온해 규칙 대상 요청을 보냅니다 | 서비스를 다시 시작하지 않아도 요청이 차단되고, 에이전트 로그에 옛 SID와 새 SID가 적힌 줄이 있습니다 |
 | AGT-002/S-22 | AD 준비 전 조회 (테스트 DC, 그룹 조건 규칙이 있는 상태) | 1) 서버를 재부팅합니다(필요하면 AD 서비스 시작을 늦춥니다). 2) 에이전트 로그의 조회 실패 줄에서 원인 글자를 확인합니다. 3) AD가 준비된 뒤 상태와 판정을 확인합니다 | 원인이 `일시 실패`이고(`이름 없음`이면 스펙 AGT-002의 5절을 다시 봅니다), AD가 준비된 뒤 SID가 반영되며 상태 경고가 풀립니다 |
 

@@ -41,8 +41,8 @@ public static class PortalRuleLogText
     public static string PreloadSkipped(RuleDeployKind kind) =>
         $"보호가 꺼져 있거나 시작하지 않아 포털에서 규칙을 미리 받지 않습니다: {RuleKindText.Label(kind)}";
 
-    public static string PullAnswered(string messageType, bool dllUpdated) =>
-        $"포털 규칙 조회에 응답했습니다: {RpcInputText.Tidy(messageType)} (dllUpdated {(dllUpdated ? "true" : "false")})";
+    public static string PullAnswered(string messageType, bool ruleUpdated) =>
+        $"포털 규칙 조회에 응답했습니다: {RpcInputText.Tidy(messageType)} (ruleUpdated {(ruleUpdated ? "true" : "false")})";
 
     public static string PullFailed(string messageType, string message) =>
         $"포털 규칙 조회에 실패로 응답했습니다: {RpcInputText.Tidy(messageType)}: {message}";

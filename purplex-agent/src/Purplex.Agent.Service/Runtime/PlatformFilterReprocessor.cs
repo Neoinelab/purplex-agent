@@ -10,8 +10,6 @@ namespace Purplex.Agent.Service.Runtime;
 /// </summary>
 public sealed class PlatformFilterReprocessor : IPlatformFilterReprocessor
 {
-    private const string NotAppliedPrefix = "RPC platform filters not applied";
-
     private readonly PlatformFilterChangeProcessor _processor;
     private readonly StatusReasons _reasons;
 
@@ -31,7 +29,7 @@ public sealed class PlatformFilterReprocessor : IPlatformFilterReprocessor
         }
 
         // 일부만 만든 경우(R5)는 성공이다. 모든 규칙을 만들지 못한 것은 포털에 알릴 실패가 아니다.
-        return reason.StartsWith(NotAppliedPrefix, StringComparison.Ordinal)
+        return PlatformFilterReporter.NotApplied(_reasons)
             ? new PlatformFilterReprocessResult(PlatformFilterReprocessKind.ApplyFailed, reason)
             : new PlatformFilterReprocessResult(PlatformFilterReprocessKind.PartiallyCreated, null);
     }

@@ -32,13 +32,11 @@ Feature: 에이전트는 응답하지 않는 LDAP DLL에 같은 규칙을 새 �
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-004/S-02 @feature @csharp
-  Scenario: 응답하지 않는 DLL에 보낸 LDAP 배포는 40초에 되돌리고 바뀐 M15로 답한다
-    Given 서비스 호스트, 디스크는 문서 L0이고 L0이 마지막 적용 문서이다
-    And 가짜 DLL 보고 공급자는 연결돼 있지만 보고를 보내지 않는다
-    When 메모리 모의 포털이 문서 L1을 담은 ldap_config_push를 보내고 가짜 시계가 40초 지난다
-    Then ldap-rules.json의 바이트는 문서 L0이다
-    And 응답 메시지는 "LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"이고 success는 false이다
-    And 가짜 시계가 39.9초일 때는 아직 응답이 없었다
+  Scenario: 응답하지 않는 DLL에 보낸 LDAP 배포는 바로 성공으로 답하고 40초에 공유 메모리를 되돌린다
+    Given 가짜 DLL이 보고하지 않는다
+    When 메모리 모의 포털이 LDAP 문서 L1을 배포한다
+    Then 응답은 header.success true, message "Configuration updated successfully"이다
+    And 40초 뒤 공유 메모리는 이전 문서로 다시 쓰이고 ldap-rules.json은 L1이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-03 @unit @csharp
@@ -261,21 +259,20 @@ Feature: 응답하지 않는 LDAP DLL을 기다리는 동안에도 포털 메시
     And 메모리 모의 포털이 ldap_config_push를 보냈고 가짜 시계가 25초 지났다
     When 메모리 모의 포털이 health와 ldap_config_pull을 보낸다
     Then 두 응답이 배포 응답보다 먼저 온다
-    And 조회 응답의 dllUpdated는 false이고 notInjectedReason에 reason "waiting", attempts 3인 LDAP 항목이 있다
+    And 조회 응답의 ruleUpdated는 false이고 notInjectedReason에 reason "waiting", attempts 3인 LDAP 항목이 있다
     And health 응답의 status는 "warn"이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-004/S-17 @feature @csharp
-  Scenario: 응답 없는 DLL 앞에 몰린 세 번째 LDAP 배포는 차례를 얻지 못한다
-    Given 서비스 호스트, 가짜 DLL 보고 공급자는 연결돼 있지만 보고를 보내지 않는다
-    When 메모리 모의 포털이 LDAP 배포 A, B, C를 0초, 1초, 2초에 보내고 가짜 시계가 90초까지 지난다
-    Then A의 응답은 40초에, B의 응답은 80초 무렵에 바뀐 M15로 온다
-    And C의 응답은 62초에 "LDAP 규칙 처리 차례를 60초 안에 얻지 못해 배포하지 않았습니다"로 온다
+  Scenario: 응답 없는 DLL에 몰린 LDAP 배포 셋은 기다리지 않고 모두 성공으로 답한다
+    Given 가짜 DLL이 보고하지 않는다
+    When LDAP 배포 셋을 이어서 보낸다
+    Then 셋 다 바로 성공이고 ldap-rules.json은 마지막 문서이다
 ```
 
-## 7. 조회 응답의 형식과 `dllUpdated`
+## 7. 조회 응답의 형식과 `ruleUpdated`
 
-이 절은 `notInjectedReason`의 자리·키·글자와 `dllUpdated`의 새 조건을 확인합니다. 근거는 BR-20~BR-25입니다.
+이 절은 `notInjectedReason`의 자리·키·글자와 `ruleUpdated`의 새 조건을 확인합니다. 근거는 BR-20~BR-25입니다.
 
 ```gherkin
 Feature: 포털은 조회 응답에서 적용되지 않은 대상과 이유를 본다
@@ -289,7 +286,7 @@ Feature: 포털은 조회 응답에서 적용되지 않은 대상과 이유를 �
 
     Examples:
       | 입력                                          | 파일                                      |
-      | PRD B.5 조회 결과, 항목 없음, dllUpdated true    | ldap-config-pull.agent.json               |
+      | PRD B.5 조회 결과, 항목 없음, ruleUpdated true    | ldap-config-pull.agent.json               |
       | version 없는 RPC 조회, 항목 없음                 | rpc-config-pull-noversion.agent.json      |
       | LDAP 거부 기록 하나                             | ldap-config-pull-rejected.agent.json      |
       | RPC 통로 준비 안 됨과 spoolsv.exe(1234) 3번 실패  | rpc-config-pull-items.agent.json          |
@@ -306,9 +303,9 @@ Feature: 포털은 조회 응답에서 적용되지 않은 대상과 이유를 �
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-20 @unit @csharp
-  Scenario Outline: dllUpdated는 지금 조건과 항목 없음이 모두 맞을 때만 참이다
+  Scenario Outline: ruleUpdated는 지금 조건과 항목 없음이 모두 맞을 때만 참이다
     Given <종류>의 지금 조건은 <조건>이고 항목 수는 <항목>이다
-    When 에이전트가 dllUpdated를 판단한다
+    When 에이전트가 ruleUpdated를 판단한다
     Then 결과는 <값>이다
 
     Examples:
@@ -322,13 +319,13 @@ Feature: 포털은 조회 응답에서 적용되지 않은 대상과 이유를 �
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-004/S-21 @feature @csharp
-  Scenario: LDAP 배포가 거부되어 되돌린 뒤의 조회는 거짓과 rejected 항목을 답한다
+  Scenario: LDAP 배포가 거부된 뒤의 조회는 거짓과 rejected 항목을 답한다
     Given 서비스 호스트, 디스크는 문서 L0이고 L0이 적용 이력 맨 앞이다
     And 가짜 DLL 보고 공급자는 새 문서에 이유 "rule parse failed"의 config_rejected를 보내고 되돌린 문서에는 일치하는 config_updated를 보낸다
     And 메모리 모의 포털이 문서 L1의 ldap_config_push를 보내 M14 응답을 받았다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
     Then document는 문서 L0이다
-    And dllUpdated는 false이다
+    And ruleUpdated는 false이다
     And notInjectedReason은 reason "rejected", processName "lsass.exe", detail이 "LDAP DLL이 규칙을 거부했습니다 (일련번호"로 시작하고 ": rule parse failed"로 끝나는 항목 하나이다
 ```
 
@@ -389,7 +386,7 @@ Feature: 되돌린 규칙의 실패 이유는 에이전트를 다시 시작해�
     Given S-21처럼 문서 L1이 거부되어 L0으로 되돌린 서비스 호스트를 멈췄다
     And 같은 임시 폴더로 서비스 호스트를 다시 시작했고 시작 문서 L0이 확인됐다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
-    Then dllUpdated는 false이고 notInjectedReason에 reason "rejected" 항목이 하나 있다
+    Then ruleUpdated는 false이고 notInjectedReason에 reason "rejected" 항목이 하나 있다
     And 상태 사유에는 LDAP 규칙 적용 실패 사유와 경고 사유가 없다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
@@ -413,7 +410,7 @@ Feature: 되돌린 규칙의 실패 이유는 에이전트를 다시 시작해�
     Given rule-apply-history.json의 history는 정상이고 notApplied는 <value>이다
     When 에이전트가 파일을 읽는다
     Then 미적용 기록은 없다
-    And history의 맨 앞 항목으로 dllUpdated를 판단한다
+    And history의 맨 앞 항목으로 ruleUpdated를 판단한다
     And 경고 로그는 <log>이다
 
     Examples:
@@ -482,18 +479,18 @@ Feature: 에이전트는 RPC 프로세스마다 적용되지 않은 이유를 �
 
 ## 11. 주입할 수 없는 RPC 프로세스
 
-이 절은 보호·32비트·정보를 읽지 못한 프로세스가 `dllUpdated`를 바꾸지 않고 경고 로그를 한 번만 남기는지 확인합니다. 근거는 BR-41~BR-44입니다.
+이 절은 보호·32비트·정보를 읽지 못한 프로세스가 `ruleUpdated`를 바꾸지 않고 경고 로그를 한 번만 남기는지 확인합니다. 근거는 BR-41~BR-44입니다.
 
 ```gherkin
 Feature: 원래 주입할 수 없는 RPC 프로세스는 경고 로그에만 남는다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-31 @unit @csharp
-  Scenario: 보호·32비트·모름 프로세스가 있어도 나머지가 적용하면 dllUpdated는 참이다
+  Scenario: 보호·32비트·모름 프로세스가 있어도 나머지가 적용하면 ruleUpdated는 참이다
     Given 파일과 현재 RPC 문서의 해시가 같고, injected인 lsass.exe(712)와 spoolsv.exe(2048)가 현재 문서를 적용했다
     And 마지막 조사에서 csrss.exe(600)은 protected, app32.exe(3000)은 wow64, Registry(100)은 unreadable이다
     When 에이전트가 rpc_config_pull의 응답 payload를 만든다
-    Then dllUpdated는 true이고 notInjectedReason은 []이다
+    Then ruleUpdated는 true이고 notInjectedReason은 []이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-32 @unit @csharp
@@ -643,10 +640,10 @@ Feature: 에이전트는 DLL이 있는지 알 수 없으면 적용됐다고 답�
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-48 @unit @csharp
-  Scenario Outline: LDAP dllUpdated는 DLL이 연결돼 있지 않으면 거짓이고 가짜 항목을 만들지 않는다
+  Scenario Outline: LDAP ruleUpdated는 DLL이 연결돼 있지 않으면 거짓이고 가짜 항목을 만들지 않는다
     Given 적용 이력 맨 앞은 지금 파일과 <이력>이고 DLL은 이벤트 파이프에 <연결>이며, 주입 상황·진행 중인 갱신·실패 기록이 없다
     When 에이전트가 ldap_config_pull의 응답 payload를 만든다
-    Then dllUpdated는 <값>이고 notInjectedReason은 []이다
+    Then ruleUpdated는 <값>이고 notInjectedReason은 []이다
 
     Examples:
       | 이력 | 연결        | 값    |
@@ -659,8 +656,8 @@ Feature: 에이전트는 DLL이 있는지 알 수 없으면 적용됐다고 답�
   Scenario Outline: DLL 연결이 없는 서비스 호스트의 LDAP 조회는 적용 이력이 같아도 거짓이다
     Given 적용 이력 맨 앞이 규칙 파일과 같은 서비스 호스트가 <상황>이다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
-    Then dllUpdated는 false이고 notInjectedReason은 []이다
-    And 주입을 정하기 전의 상황에서 DLL이 연결되면 dllUpdated는 true이다
+    Then ruleUpdated는 false이고 notInjectedReason은 []이다
+    And 주입을 정하기 전의 상황에서 DLL이 연결되면 ruleUpdated는 true이다
 
     Examples:
       | 상황                                                       |
@@ -686,8 +683,8 @@ Feature: 에이전트는 DLL이 있는지 알 수 없으면 적용됐다고 답�
   Scenario: 시작 경로가 실패한 서비스 호스트의 LDAP 조회는 fail 항목을 답하고 DLL이 연결되면 그 항목이 없다
     Given 적용 이력 맨 앞이 규칙 파일과 같고, 다시 시작한 서비스 호스트의 LDAP 시작 경로가 InvalidOperationException으로 끝났다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
-    Then dllUpdated는 false이고 항목은 reason "fail", attempts 0, detail "시작 경로 오류 (InvalidOperationException)" 하나이다
-    And DLL이 연결된 뒤의 조회는 항목이 없고 dllUpdated는 true이다
+    Then ruleUpdated는 false이고 항목은 reason "fail", attempts 0, detail "시작 경로 오류 (InvalidOperationException)" 하나이다
+    And DLL이 연결된 뒤의 조회는 항목이 없고 ruleUpdated는 true이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-52 @unit @csharp
@@ -758,7 +755,7 @@ Feature: 에이전트는 DLL이 있는지 알 수 없으면 적용됐다고 답�
   Scenario: 조사를 끈 서비스 호스트의 RPC 조회는 실패한 프로세스를 fail 항목으로 답한다
     Given RpcInjectionProbeIntervalSec이 0이고, svc101.exe(101)의 주입이 한 번 실패했으며, 다른 프로세스는 현재 문서를 적용했다
     When 메모리 모의 포털이 rpc_config_pull을 보낸다
-    Then dllUpdated는 false이고 svc101.exe(101) 항목은 reason "fail", attempts 1이다
+    Then ruleUpdated는 false이고 svc101.exe(101) 항목은 reason "fail", attempts 1이다
 ```
 
 ## 16. 테스트 DC 확인
@@ -783,13 +780,13 @@ Feature: 테스트 DC에서 적용 상태 보고가 실제로 동작한다
     Given 테스트 DC에서 백신이나 코드 무결성 정책이 spoolsv.exe에 purplex-rpc.dll 로드를 막는다
     When 서비스를 시작하고 정기 조사를 세 주기 넘게 기다린다
     Then 에이전트 로그에 spoolsv.exe의 주입 시도가 3번이고 R2 경고가 한 번 있다
-    And 조회 응답의 spoolsv.exe 항목은 reason "fail", attempts 3이고 dllUpdated는 false이다
+    And 조회 응답의 spoolsv.exe 항목은 reason "fail", attempts 3이고 ruleUpdated는 false이다
     And lsass.exe에는 다시 시도가 없다
 
   @PORTAL-004/S-44 @manual @csharp
-  Scenario: 보호 프로세스는 경고 로그만 남기고 dllUpdated를 막지 않는다
+  Scenario: 보호 프로세스는 경고 로그만 남기고 ruleUpdated를 막지 않는다
     Given 테스트 DC에서 다른 RPC 대상은 모두 주입되어 현재 문서를 적용했다
     When 정기 조사가 여러 번 돈 뒤 rpc_config_pull을 보낸다
     Then 에이전트 로그에 csrss.exe 같은 보호 프로세스의 W1이 프로세스마다 한 번씩만 있다
-    And dllUpdated는 true이고 notInjectedReason은 []이다
+    And ruleUpdated는 true이고 notInjectedReason은 []이다
 ```

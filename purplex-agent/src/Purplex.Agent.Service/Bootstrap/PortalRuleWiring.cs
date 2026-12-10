@@ -77,7 +77,7 @@ internal static class PortalRuleWiring
     private static RulePullSource RpcPull(IServiceProvider provider, AgentSettings settings, bool assembled)
     {
         var tracker = assembled ? provider.GetRequiredService<RpcApplyTracker>() : null;
-        var source = RulePullSource.ForRpc(provider.GetRequiredKeyedService<RuleFileStore>(RpcKey), tracker, settings);
+        var source = RulePullSource.ForRpc(provider.GetRequiredKeyedService<RuleFileStore>(RpcKey), new RpcPullState(tracker, provider.GetRequiredService<StatusReasons>()), settings);
         return assembled && provider.GetService<RpcNotInjectedReader>() is { } items ? source with { NotInjected = items.Read } : source;
     }
 
@@ -144,12 +144,11 @@ internal static class PortalRuleWiring
     private static RuleKindDeploy CreateLdap(IServiceProvider provider)
     {
         var factory = provider.GetRequiredService<HookDocumentFactory>();
-        var relay = provider.GetRequiredService<ApplyOutcomeRelay>();
         var memory = provider.GetRequiredService<GroupSidMemory>();
 
         var saver = new RuleDocumentSaver(provider.GetRequiredService<RuleFileStore>(), provider.GetRequiredService<RuleFileBaseline>());
-        var wait = new LdapApplyWait(provider.GetRequiredService<IHookDocumentSink>(), relay);
-        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, memory, file)), saver, new LdapRuleDelivery(factory, wait, saver));
+        var sink = provider.GetRequiredService<IHookDocumentSink>();
+        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, memory, file)), saver, new LdapRuleDelivery(factory, sink));
         return new RuleKindDeploy(pipeline, saver);
     }
 
@@ -160,7 +159,7 @@ internal static class PortalRuleWiring
         var filters = provider.GetRequiredService<IPlatformFilterReprocessor>();
 
         var saver = new RuleDocumentSaver(provider.GetRequiredKeyedService<RuleFileStore>(RpcKey), provider.GetRequiredKeyedService<RuleFileBaseline>(RpcKey));
-        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => RpcCheck(factory, file)), saver, new RpcRuleDelivery(applier, filters, saver));
+        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => RpcCheck(factory, file)), saver, new RpcRuleDelivery(applier, filters));
         return new RuleKindDeploy(pipeline, saver);
     }
 }

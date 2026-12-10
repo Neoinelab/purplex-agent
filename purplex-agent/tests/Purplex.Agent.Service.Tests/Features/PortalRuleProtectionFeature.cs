@@ -63,7 +63,7 @@ public sealed class PortalRuleProtectionFeature
         var pull = PortalProbe.Payload(rig.Sent("ldap_config_pull")[0]);
         Assert.True(pull.GetProperty("header").GetProperty("success").GetBoolean());
         Assert.Equal(PortalRuleSamples.L0, pull.GetProperty("document").GetString());
-        Assert.False(pull.GetProperty("dllUpdated").GetBoolean());
+        Assert.False(pull.GetProperty("ruleUpdated").GetBoolean());
         Assert.Equal(PortalRulesRig.Utf8(PortalRuleSamples.L0), rig.LdapBytes());
     }
 
