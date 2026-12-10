@@ -20,6 +20,8 @@ public sealed record PortalOptions
 
     public required bool InsecureSkipVerify { get; init; }
 
+    public PortalClientCertificateFiles? ClientCertificate { get; init; }
+
     public required TimeSpan HeartbeatInterval { get; init; }
 
     public string Host => PortalAddress.Host(Url);
@@ -36,6 +38,9 @@ public sealed record PortalOptions
             UsesTls = usesTls,
             TlsSetting = settings.PortalTls,
             InsecureSkipVerify = usesTls && settings.PortalInsecureSkipVerify,
+            ClientCertificate = settings.TlsCertPath.Length > 0 && settings.TlsKeyPath.Length > 0
+                ? new PortalClientCertificateFiles(settings.TlsCertPath, settings.TlsKeyPath)
+                : null,
             HeartbeatInterval = TimeSpan.FromSeconds(settings.HeartbeatIntervalSec),
         };
     }

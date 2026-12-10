@@ -25,7 +25,8 @@ public sealed class CollectorCertificateTests
     [Trait("Scenario", "PORTAL-003/S-52")]
     [InlineData(true, false, "self", true)]
     [InlineData(false, true, "company", true)]
-    [InlineData(false, true, "other", false)]
+    [InlineData(false, true, "other", true)]
+    [InlineData(false, true, "unknown-ca", false)]
     [InlineData(false, false, "self", false)]
     public void Callbacks_SameCertificate_AgreeOnAcceptOrReject(bool skipVerify, bool hasCompanyCa, string certificate, bool expected)
     {
@@ -33,6 +34,7 @@ public sealed class CollectorCertificateTests
         {
             "self" => (SelfSigned, SslPolicyErrors.RemoteCertificateChainErrors),
             "company" => (SignedByCompany, SslPolicyErrors.RemoteCertificateChainErrors),
+            "unknown-ca" => (SelfSigned, SslPolicyErrors.RemoteCertificateChainErrors),
             _ => (SignedForOtherHost, SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch),
         };
         var ca = hasCompanyCa ? CompanyCa : null;

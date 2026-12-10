@@ -11,7 +11,12 @@ public sealed record PortalConnectRequest
 
     /// <summary>사설 CA 인증서 바이트(공개 부분). 파일은 시도마다 읽는다(BR-14).</summary>
     public byte[]? PrivateCaCertificate { get; init; }
+
+    public PortalClientCertificateFiles? ClientCertificate { get; init; }
 }
+
+/// <summary>WebSocket에 내밀 클라이언트 인증서와 개인키 PEM 파일(PORTAL-001 BR-15).</summary>
+public sealed record PortalClientCertificateFiles(string CertPath, string KeyPath);
 
 public enum PortalFragmentKind
 {

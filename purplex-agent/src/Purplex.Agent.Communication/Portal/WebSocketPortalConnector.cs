@@ -41,10 +41,21 @@ public sealed class WebSocketPortalConnector : IPortalConnector
             socket.Options.SetRequestHeader(AuthorizationHeader, authorization);
         }
 
+        if (request.ClientCertificate is { } files)
+        {
+            socket.Options.ClientCertificates.Add(ReadClientCertificate(files));
+        }
+
         if (PortalCertificateCallback.Create(request, privateCa) is { } callback)
         {
             socket.Options.RemoteCertificateValidationCallback = callback;
         }
+    }
+
+    private static X509Certificate2 ReadClientCertificate(PortalClientCertificateFiles files)
+    {
+        using var pem = X509Certificate2.CreateFromPemFile(files.CertPath, files.KeyPath);
+        return new X509Certificate2(pem.Export(X509ContentType.Pkcs12));
     }
 
     private static bool IsRejected(ClientWebSocket socket) => (int)socket.HttpStatusCode is > 0 and not 101;

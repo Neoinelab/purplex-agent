@@ -45,13 +45,13 @@ internal sealed class CollectorLinkPool : IDisposable
     private readonly object _gate = new();
     private readonly Dictionary<string, CollectorLinkLease> _links = new(StringComparer.Ordinal);
     private readonly ICollectorLinkFactory _factory;
-    private readonly CollectorTlsSettings _tls;
+    private readonly CollectorCredentialFiles _credentials;
     private readonly TimeProvider _clock;
 
-    public CollectorLinkPool(ICollectorLinkFactory factory, CollectorTlsSettings tls, TimeProvider clock)
+    public CollectorLinkPool(ICollectorLinkFactory factory, CollectorCredentialFiles credentials, TimeProvider clock)
     {
         _factory = factory;
-        _tls = tls;
+        _credentials = credentials;
         _clock = clock;
     }
 
@@ -67,13 +67,7 @@ internal sealed class CollectorLinkPool : IDisposable
             }
         }
 
-        var preparation = CollectorCredentialFiles.Prepare(address, _tls);
-        if (preparation.Request is null)
-        {
-            return new CollectorLinkAttempt(null, preparation.Failure);
-        }
-
-        var created = CollectorLinkCreation.Create(_factory, preparation.Request);
+        var created = CollectorLinkCreation.Create(_factory, _credentials.Prepare(address));
         if (created.Link is not { } link)
         {
             return new CollectorLinkAttempt(null, created.Failure);

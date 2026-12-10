@@ -71,7 +71,7 @@
   | `ServerPortalUrl` | `https://mgmt-server:443` | `http:// 또는 https://로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL` | 포털 주소 |
   | `WebSocketPath` | `/ws/agent` | `/로 시작하고 ?와 #이 없는 경로` | 포털 WebSocket 경로 |
   | `PortalTls` | `true` | `true, false` | 포털 암호화 사용 여부. 실제 암호화는 주소 방식이 정합니다(BR-12) |
-  | `PortalInsecureSkipVerify` | `false` | `true, false` | 포털 인증서 검증을 끔(운영에서 금지) |
+  | `PortalInsecureSkipVerify` | `true` | `true, false` | 포털 인증서 검증을 끔. 기본값은 원본 제품과 같음(2026-12-10) |
   | `TlsCaCertPath` | `""` | `빈 값 또는 절대 경로` | 포털 인증서를 검증할 사설 CA 인증서 파일 |
   | `HeartbeatIntervalSec` | `30` | `1~3600` | heartbeat를 보내는 주기(초) |
   | `ReconnectInitialDelaySec` | `1` | `1~3600` | 재연결 기준 대기의 시작값(초) |
@@ -138,13 +138,13 @@
   | 설정 | 수락하는 인증서 |
   | --- | --- |
   | `PortalInsecureSkipVerify`가 `true` | 모든 인증서. 시작할 때 경고 L11을 한 번 남깁니다 |
-  | 위가 아니고 `TlsCaCertPath`가 비어 있지 않음 | Windows 기본 검증을 통과한 인증서. 또는 Windows 기본 검증에서 이름 불일치 오류가 없고, `TlsCaCertPath`의 CA를 유일한 신뢰 뿌리로 삼아 체인을 만들 수 있는 인증서(폐기 확인은 하지 않음) |
+  | 위가 아니고 `TlsCaCertPath`가 비어 있지 않음 | Windows 기본 검증을 통과한 인증서. 또는 `TlsCaCertPath`의 CA를 유일한 신뢰 뿌리로 삼아 체인을 만들 수 있는 인증서(이름은 보지 않음, 폐기 확인은 하지 않음) |
   | 둘 다 아님 | Windows 기본 검증을 통과한 인증서 |
 
-  - 인증서의 이름이 연결 주소의 호스트 이름과 다르면, 사설 CA가 서명했더라도 거부합니다. 원본 제품은 이 경우를 수락했습니다. 같은 사설 CA가 서명한 다른 서버가 포털 행세를 하지 못하게 하려는 것입니다(Q9).
-  - 예: `TlsCaCertPath`가 사내 CA이고 포털 인증서가 그 CA의 서명, 이름 `mgmt-server`이면 `wss://mgmt-server:443/ws/agent` 연결은 수락하고, 같은 인증서로 `wss://10.0.0.9/ws/agent`에 연결하면 거부합니다.
+  - 사설 CA를 지정하면 그 CA가 서명한 인증서는 이름이 연결 주소와 달라도 수락합니다. 원본 제품과 같게 한 것입니다(2026-12-10 사용자 지시).
+  - 예: `TlsCaCertPath`가 사내 CA이고 포털 인증서가 그 CA의 서명, 이름 `mgmt-server`이면 `wss://mgmt-server:443/ws/agent`와 `wss://10.0.0.9/ws/agent` 연결을 모두 수락합니다.
 - BR-14: 에이전트는 `TlsCaCertPath` 파일을 연결을 시도할 때마다 읽습니다. 그래서 운영자가 파일을 고치면 서비스를 다시 시작하지 않아도 다음 시도부터 반영됩니다. 읽지 못하면 그 시도는 핸드셰이크를 보내지 않고 실패하며, L3의 원인은 `포털 CA 인증서를 읽지 못했습니다: <경로> (<예외 형식>)`입니다.
-- BR-15: 주소가 `ws://`이면 `PortalInsecureSkipVerify`와 `TlsCaCertPath`를 쓰지 않습니다. 포털 연결에는 클라이언트 인증서(상호 TLS)를 쓰지 않습니다.
+- BR-15: 주소가 `ws://`이면 인증서 설정을 쓰지 않습니다. `wss://`이고 `PortalTls`가 `true`일 때 `TlsCertPath`·`TlsKeyPath`(PEM)가 둘 다 있으면 WebSocket 연결에 클라이언트 인증서를 내밉니다. 읽지 못하면 그 시도는 실패합니다. REST 호출에는 클라이언트 인증서를 쓰지 않습니다. `PortalTls`가 `false`면 WebSocket은 Windows 기본 검증만 합니다(원본 제품과 같음).
 - BR-16: 포털 REST 호출(PORTAL-002의 규칙 미리 받기, PORTAL-003의 Collector 목록)은 이 절과 같은 규칙을 씁니다. 기준 주소는 `ServerPortalUrl`에서 끝의 `/`를 지운 글자이고, 인증 헤더는 BR-9, 인증서 검증은 BR-13·BR-14입니다. REST를 실제로 부르는 코드는 PORTAL-002가 처음 만듭니다.
 
 ### 3.4 연결과 재연결
@@ -637,3 +637,4 @@ L4의 `<원인>`은 아래 중 하나입니다.
 | 2026-11-30 | PIPE-001 승인 반영: BR-52 5번(WAL에 들어간 이벤트는 세지 않고 잃은 이벤트만 셈, PIPE-001 BR-40)과 BR-53(`pendingQueueCount` = 메모리 큐 + 쓰기 대기열 + WAL 못 보낸 수, PIPE-001 BR-39)에 "PIPE-001로 바뀜"을 적음. 테스트 입력 변경: S-56의 "전송 창구 예외 1건"을 "전송 창구가 보낼 수 없음을 돌려줘 1건"으로 바꿈(예외는 이제 WAL로 가서 유실이 아님). 기대값 7은 그대로. S-57은 WAL이 비어 있는 경우라 기대값 그대로 | PIPE-001 10절 |
 | 2026-12-05 | INS-003 승인 반영: 1.2절 범위 밖 행, BR-58, Q15에 "제거 중" 입력의 출처가 `<ProgramData>\uninstall-pending.flag`임을 적음(INS-003 BR-7). 보내기 동작과 이 스펙의 시나리오 기대값은 그대로 | INS-003 10절 |
 | 2026-12-08 | PORTAL-004 승인 반영: BR-47에 상태 `warn`을 더함. 시나리오 기대값은 바뀌지 않음 | PORTAL-004 10절(바뀌는 기존 규칙·시나리오) |
+| 2026-12-10 | 사용자 지시("TLS 관련 통신 로직이 다른 점이 있으면 원본소스와 동일하도록")로 BR-1 `PortalInsecureSkipVerify` 기본값 `true`, BR-13 사설 CA의 이름 불일치 수락, BR-15 클라이언트 인증서와 `PortalTls` 동작을 원본과 같게 바꿈. Q9·Q10과 5절의 해당 결정을 대체함. 인증서 검증이 약해지므로 사람 확인 권장 |

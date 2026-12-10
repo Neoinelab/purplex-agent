@@ -728,7 +728,8 @@ Feature: 에이전트는 포털 REST로 실행 중인 Collector 목록을 묻는
       | 설정 | 인증서 | 결과 |
       | PortalInsecureSkipVerify true | 자체 서명, 이름 mgmt-server | 수락 |
       | TlsCaCertPath가 사내 CA | 사내 CA 서명, 이름 mgmt-server | 수락 |
-      | TlsCaCertPath가 사내 CA | 사내 CA 서명, 이름 other-host | 거부 |
+      | TlsCaCertPath가 사내 CA | 사내 CA 서명, 이름 other-host | 수락 |
+      | TlsCaCertPath가 사내 CA | 다른 CA 서명, 이름 mgmt-server | 거부 |
       | 둘 다 기본값 | 자체 서명, 이름 mgmt-server | 거부 |
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit

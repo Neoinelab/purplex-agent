@@ -33,6 +33,8 @@ public static class SettingKeys
     public const string PortalTls = "PortalTls";
     public const string PortalInsecureSkipVerify = "PortalInsecureSkipVerify";
     public const string TlsCaCertPath = "TlsCaCertPath";
+    public const string TlsCertPath = "TlsCertPath";
+    public const string TlsKeyPath = "TlsKeyPath";
     public const string HeartbeatIntervalSec = "HeartbeatIntervalSec";
     public const string ReconnectInitialDelaySec = "ReconnectInitialDelaySec";
     public const string ReconnectMaxDelaySec = "ReconnectMaxDelaySec";
@@ -98,6 +100,8 @@ public static class SettingKeys
         PortalTls,
         PortalInsecureSkipVerify,
         TlsCaCertPath,
+        TlsCertPath,
+        TlsKeyPath,
         HeartbeatIntervalSec,
         ReconnectInitialDelaySec,
         ReconnectMaxDelaySec,

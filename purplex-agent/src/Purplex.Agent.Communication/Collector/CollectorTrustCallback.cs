@@ -1,6 +1,6 @@
-using System.Net.Security;
+﻿using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
-using Purplex.Agent.Core.Portal;
+using Purplex.Agent.Core.Collector;
 
 namespace Purplex.Agent.Communication.Collector;
 
@@ -10,8 +10,7 @@ public static class CollectorTrustCallback
     public static RemoteCertificateValidationCallback Create(CollectorServerTrust trust)
     {
         ArgumentNullException.ThrowIfNull(trust);
-        var policy = new PortalCertificatePolicy(trust.InsecureSkipVerify, trust.PrivateCa);
-        return (sender, certificate, _, errors) =>
+        return (_, certificate, chain, errors) =>
         {
             if (certificate is null)
             {
@@ -19,8 +18,8 @@ public static class CollectorTrustCallback
             }
 
             using var server = new X509Certificate2(certificate);
-            var host = sender is SslStream stream ? stream.TargetHostName : string.Empty;
-            return PortalCertificateJudge.Accepts(policy, new PortalCertificateCheck(server, host, errors));
+            X509Certificate2[] intermediates = chain is null ? [] : [.. chain.ChainElements.Select(element => element.Certificate)];
+            return CollectorCertificateJudge.Accepts(trust.InsecureSkipVerify, trust.PrivateCa, new CollectorCertificateCheck(server, intermediates, errors));
         };
     }
 }

@@ -15,15 +15,18 @@ public sealed record CollectorTlsSettings
 
     public bool InsecureSkipVerify { get; init; }
 
+    /// <summary>gRPC 전용 경로가 비면 포털과 함께 쓰는 공용 경로를 쓴다.</summary>
+    public static string Pick(string grpcPath, string commonPath) => string.IsNullOrEmpty(grpcPath) ? commonPath : grpcPath;
+
     public static CollectorTlsSettings From(AgentSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         return new CollectorTlsSettings
         {
             Enabled = settings.GrpcTls,
-            CertPath = settings.GrpcTlsCertPath,
-            KeyPath = settings.GrpcTlsKeyPath,
-            CaCertPath = settings.GrpcTlsCaCertPath,
+            CertPath = Pick(settings.GrpcTlsCertPath, settings.TlsCertPath),
+            KeyPath = Pick(settings.GrpcTlsKeyPath, settings.TlsKeyPath),
+            CaCertPath = Pick(settings.GrpcTlsCaCertPath, settings.TlsCaCertPath),
             InsecureSkipVerify = settings.GrpcInsecureSkipVerify,
         };
     }

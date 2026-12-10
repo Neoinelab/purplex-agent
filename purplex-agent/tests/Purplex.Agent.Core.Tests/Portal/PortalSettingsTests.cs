@@ -32,7 +32,7 @@ public sealed class PortalSettingsTests
         Assert.Equal("https://mgmt-server:443", settings.ServerPortalUrl);
         Assert.Equal("/ws/agent", settings.WebSocketPath);
         Assert.True(settings.PortalTls);
-        Assert.False(settings.PortalInsecureSkipVerify);
+        Assert.True(settings.PortalInsecureSkipVerify);
         Assert.Equal(string.Empty, settings.TlsCaCertPath);
         Assert.Equal(30, settings.HeartbeatIntervalSec);
         Assert.Equal(1, settings.ReconnectInitialDelaySec);

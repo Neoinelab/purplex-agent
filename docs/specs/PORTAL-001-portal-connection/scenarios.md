@@ -25,11 +25,11 @@
 
 | 수준 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 33 | S-01~S-04, S-08, S-11, S-14, S-16, S-17, S-20~S-23, S-31~S-33, S-36~S-40, S-42, S-45~S-48, S-50, S-52~S-55, S-63, S-76 |
+| `@unit @csharp` | unit | 34 | S-01~S-04, S-08, S-11, S-14, S-16, S-17, S-20~S-23, S-31~S-33, S-36~S-40, S-42, S-45~S-48, S-50, S-52~S-55, S-63, S-76, S-78 |
 | `@feature @csharp` | unit | 33 | S-05~S-07, S-09, S-10, S-15, S-18, S-19, S-24~S-30, S-34, S-35, S-41, S-43, S-44, S-49, S-51, S-56~S-62, S-64~S-66, S-77 |
 | `@integration @csharp` | integration | 7 | S-12, S-13, S-67~S-71 |
 | `@manual @csharp` | 등급 밖(사람) | 4 | S-72~S-75 |
-| 합계 | | 77 | |
+| 합계 | | 78 | |
 
 ## 1. 설정 키
 
@@ -45,7 +45,7 @@ Feature: 에이전트는 포털 설정 키를 읽고 잘못된 값이면 시작�
     When 에이전트가 설정을 만든다
     Then 오류가 없다
     And ServerPortalUrl은 "https://mgmt-server:443", WebSocketPath는 "/ws/agent"이다
-    And PortalTls는 true, PortalInsecureSkipVerify는 false, TlsCaCertPath는 ""이다
+    And PortalTls는 true, PortalInsecureSkipVerify는 true, TlsCaCertPath는 ""이다
     And HeartbeatIntervalSec은 30, ReconnectInitialDelaySec은 1, ReconnectMaxDelaySec은 60이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
@@ -255,12 +255,23 @@ Feature: 에이전트는 설정에서 연결 주소를 만들고 포털 인증�
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-001/S-17 @unit @csharp
-  Scenario: 사설 CA가 서명했어도 이름이 다르면 거부한다
+  Scenario: 사설 CA가 서명했으면 이름이 달라도 수락한다
     Given 사설 CA "CA1"과 이름이 mgmt-server인 서버 인증서 "S1"(CA1이 서명)
     And PortalInsecureSkipVerify가 false이고 TlsCaCertPath가 CA1이다
     And Windows 기본 검증 결과가 체인 오류와 이름 불일치이다
     When 에이전트가 호스트 10.0.0.9로 받은 S1을 판단한다
-    Then 결과는 거부이다
+    Then 결과는 수락이다
+
+  # 위치: Purplex.Agent.Service.Tests/Portal / 등급: unit
+  @PORTAL-001/S-78 @unit @csharp
+  Scenario Outline: PortalTls에 따라 WebSocket의 검증 설정과 클라이언트 인증서를 정한다
+    Given ServerPortalUrl이 https://mgmt-server:443이고 PortalTls가 <PortalTls>이며 TlsCertPath와 TlsKeyPath가 있다
+    When 핸드셰이크 요청을 만든다
+    Then 검증 생략은 <생략>이고 클라이언트 인증서 경로는 <인증서>이다
+    Examples:
+      | PortalTls | 생략  | 인증서 |
+      | true      | true  | 담김   |
+      | false     | false | 비어 있음 |
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-001/S-18 @feature @csharp
@@ -925,11 +936,11 @@ Feature: 에이전트의 WebSocket 어댑터는 실제 소켓과 실제 포털�
 
   # 위치: docs/e2e-test-scenario.md / 등급: manual
   @PORTAL-001/S-75 @manual @csharp
-  Scenario: 사설 CA가 서명했어도 이름이 다른 주소로는 연결하지 않는다
+  Scenario: 사설 CA가 서명했으면 이름이 다른 주소로도 연결한다
     Given S-72의 상태에서 ServerPortalUrl을 포털 인증서에 없는 IP 주소로 바꾸고 서비스를 다시 시작한다
     When 에이전트가 포털에 연결을 시도한다
-    Then L3가 남고 연결되지 않는다
-    And ServerPortalUrl을 인증서의 이름으로 되돌리고 다시 시작하면 연결된다
+    Then 연결된다
+    And L3는 남지 않는다
 ```
 
 ## 11. 계약 예시와 startedAt

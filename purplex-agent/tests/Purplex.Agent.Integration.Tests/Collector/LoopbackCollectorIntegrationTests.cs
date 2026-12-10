@@ -154,9 +154,9 @@ public sealed class LoopbackCollectorIntegrationTests : IDisposable
         await using var x = await LoopbackCollector.StartAsync(xRecord);
         var found = new FoundCollectors();
         var discovery = new CollectorDiscovery(
-            new CollectorDiscoverySources(new FakePortalCollectorSource(), new GrpcCollectorMemberSource(new GrpcCollectorLinkFactory(), new CollectorTlsSettings())),
+            new CollectorDiscoverySources(new FakePortalCollectorSource(), new GrpcCollectorMemberSource(new GrpcCollectorLinkFactory(), new CollectorCredentialFiles(new CollectorTlsSettings(), new Purplex.Agent.Core.Tests.Fakes.ListAgentLog()))),
             new CollectorDiscoveryOptions(new CollectorFallbacks([x.Address], []), Tls: false),
-            new CollectorDiscoveryRuntime(found, TimeProvider.System, new ListAgentLog()));
+            new CollectorDiscoveryRuntime(found, TimeProvider.System, new Purplex.Agent.Core.Tests.Fakes.ListAgentLog()));
 
         using var cancel = new CancellationTokenSource(Limit);
         await discovery.RefreshAsync(cancel.Token);

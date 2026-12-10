@@ -36,16 +36,16 @@ public sealed class PortalCertificateTests
         Assert.Equal(expected, accepted);
     }
 
-    // Scenario: PORTAL-001/S-17 사설 CA가 서명했어도 이름이 다르면 거부한다
+    // Scenario: PORTAL-001/S-17 사설 CA가 서명했으면 이름이 달라도 수락한다
     [Fact]
     [Trait("Scenario", "PORTAL-001/S-17")]
-    public void Accepts_PrivateCaButNameMismatch_Rejects()
+    public void Accepts_PrivateCaWithNameMismatch_Accepts()
     {
         var policy = new PortalCertificatePolicy(false, Ca1);
         var windowsResult = SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch;
 
         var accepted = PortalCertificateJudge.Accepts(policy, new PortalCertificateCheck(Server, "10.0.0.9", windowsResult));
 
-        Assert.False(accepted);
+        Assert.True(accepted);
     }
 }

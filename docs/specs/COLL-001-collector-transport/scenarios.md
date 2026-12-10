@@ -14,11 +14,11 @@
 | --- | --- | --- | --- |
 | `@contract @native @csharp` | unit | 1 | S-01 |
 | `@unit @native` | unit | 2 | S-02, S-03 |
-| `@unit @csharp` | unit | 54 | S-04~S-22, S-24~S-26, S-28, S-30~S-44, S-46~S-52, S-54~S-60, S-75, S-76 |
+| `@unit @csharp` | unit | 55 | S-04~S-22, S-24~S-26, S-28, S-30~S-44, S-46~S-52, S-54~S-60, S-75, S-76, S-78 |
 | `@feature @csharp` | unit | 9 | S-23, S-27, S-29, S-45, S-53, S-61, S-62, S-73, S-74 |
 | `@integration @csharp` | integration | 6 | S-63~S-68 |
 | `@manual` | 등급 밖 | 4 | S-69~S-72 |
-| 합계 | | 76 | |
+| 합계 | | 77 | |
 
 ## 1. 맞은 규칙 JSON 없애기
 
@@ -593,9 +593,9 @@ Feature: 인증서가 없으면 암호화 없이 보내지 않는다
   Scenario Outline: 인증서나 개인키 경로가 비면 연결하지 않는다
     Given GrpcTls true, GrpcTlsCertPath "<cert>", GrpcTlsKeyPath "<key>", LDAP 전송 대상 [https://A]
     When LDAP 이벤트 하나를 넘긴다
-    Then 결과는 "다시 보낼 수 있음"이고 원인은 "<원인>"이다
-    And A에 연결 시도가 기록되지 않고 http:// 연결도 없다
-    And LDAP 연속 실패 수는 1이다
+    Then 클라이언트 인증서 없이 https://A에 연결해 결과는 "보냄"이다
+    And 오류 로그에 "<원인>"이 남고 http:// 연결은 없다
+    And LDAP 연속 실패 수는 0이다
     Examples:
       | cert                       | key                        | 원인                                                                    |
       |                            | C:\t\client.key            | mTLS 클라이언트 인증서가 설정되지 않았습니다 (GrpcTlsCertPath가 비어 있음) |
@@ -605,8 +605,8 @@ Feature: 인증서가 없으면 암호화 없이 보내지 않는다
   @COLL-001/S-47 @unit @csharp
   Scenario: 인증서 파일을 고치면 다시 시작하지 않아도 다음 연결부터 쓴다
     Given GrpcTls true, 임시 폴더의 client.crt가 PEM이 아닌 글자, client.key는 정상
-    When LDAP 이벤트를 넘기고, client.crt를 짝이 맞는 인증서로 바꾼 뒤, 쉬는 시간이 지나 이벤트를 하나 더 넘긴다
-    Then 첫 결과의 원인은 "mTLS 클라이언트 인증서를 읽지 못했습니다: <임시 폴더>\client.crt (CryptographicException)"이다
+    When LDAP 이벤트를 넘기고, client.crt를 짝이 맞는 인증서로 바꾼 뒤, 연결을 놓고 이벤트를 하나 더 넘긴다
+    Then 첫 연결은 인증서 없이 열리고 오류 로그에 "mTLS 클라이언트 인증서를 읽지 못했습니다: <임시 폴더>\client.crt (CryptographicException)"이 남는다
     And 두 번째 연결은 바뀐 인증서를 내밀었고 결과는 "보냄"이다
     And 로그와 원인 어디에도 인증서·개인키 내용이 없다
 
@@ -620,17 +620,25 @@ Feature: 인증서가 없으면 암호화 없이 보내지 않는다
       | skip  | ca         | 서버 인증서                                   | 결과 |
       | true  | 빈 값      | 아무 CA도 서명하지 않은 인증서                 | 수락 |
       | false | 사설 CA P  | P가 서명하고 IP 10.0.80.11이 들어 있는 인증서 | 수락 |
-      | false | 사설 CA P  | P가 서명하고 IP 10.0.80.99만 들어 있는 인증서 | 거부 |
+      | false | 사설 CA P  | P가 서명하고 IP 10.0.80.99만 들어 있는 인증서 | 수락 |
       | false | 사설 CA P  | 다른 사설 CA Q가 서명한 인증서                | 거부 |
       | false | 빈 값      | P가 서명한 인증서(Windows가 P를 모름)         | 거부 |
+      | false | 사설 CA P  | Windows는 신뢰하지만 P로 이어지지 않는 인증서  | 거부 |
 
   # 위치: Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-49 @unit @csharp
-  Scenario: CA 파일을 읽지 못하면 연결하지 않는다
+  Scenario: CA 파일을 읽지 못하면 서버 인증서를 검증하지 않고 연결한다
     Given GrpcTls true, 인증서·개인키 정상, GrpcTlsCaCertPath가 없는 파일 C:\t\missing-ca.crt
     When LDAP 이벤트 하나를 넘긴다
-    Then 결과의 원인은 "Collector CA 인증서를 읽지 못했습니다: C:\t\missing-ca.crt (FileNotFoundException)"이다
-    And 연결 시도가 기록되지 않는다
+    Then 검증 생략으로 연결해 결과는 "보냄"이다
+    And 오류 로그에 "Collector CA 인증서를 읽지 못했습니다: C:\t\missing-ca.crt (FileNotFoundException)"이 남는다
+
+  # 위치: Purplex.Agent.Core.Tests/Collector
+  @COLL-001/S-78 @unit @csharp
+  Scenario: gRPC 인증서 경로가 비면 Tls 경로를 대신 쓴다
+    Given TlsCertPath, TlsKeyPath, TlsCaCertPath만 설정하고 GrpcTls*Path는 비어 있다
+    When Collector TLS 설정을 만든다
+    Then 세 경로는 Tls 값이고, GrpcTls*Path를 설정하면 그 값이 우선한다
 
   # 위치: Purplex.Agent.Service.Tests(Bootstrap/)
   @COLL-001/S-50 @unit @csharp

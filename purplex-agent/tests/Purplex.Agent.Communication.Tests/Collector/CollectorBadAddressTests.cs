@@ -81,7 +81,7 @@ public sealed class CollectorBadAddressTests
     [Trait("Scenario", "COLL-001/S-73")]
     public async Task AskAsync_AddressCannotBuildLink_ReturnsC8FailureInsteadOfThrowing()
     {
-        var source = new GrpcCollectorMemberSource(new MemoryCollectorLinks(new ManualTimeProvider()), new CollectorTlsSettings());
+        var source = new GrpcCollectorMemberSource(new MemoryCollectorLinks(new ManualTimeProvider()), new CollectorCredentialFiles(new CollectorTlsSettings(), new Purplex.Agent.Core.Tests.Fakes.ListAgentLog()));
         CollectorMemberAnswer? answer = null;
 
         var thrown = await Record.ExceptionAsync(async () => answer = await source.AskAsync(Bad, CancellationToken.None));

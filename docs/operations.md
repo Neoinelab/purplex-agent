@@ -38,7 +38,7 @@
 | `SymbolSearchPath` | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 공백만이 아닌 글자 | 서비스 시작 때 함수 위치 계산에 사용 |
 | `ServerPortalUrl` | `https://mgmt-server:443` | `http://` 또는 `https://`로 시작하는 절대 URL(사용자 정보·쿼리·조각 없음) | 포털 연결(아래 "포털 연결") |
 | `WebSocketPath` | `/ws/agent` | `/`로 시작하고 `?`와 `#`이 없는 경로 | 포털 연결 |
-| `PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath` | `true`, `false`, `""` | `true, false` / `true, false` / 빈 값 또는 절대 경로 | 포털 인증서 검증 |
+| `PortalTls`, `PortalInsecureSkipVerify`, `TlsCaCertPath` | `true`, `true`, `""` | `true, false` / `true, false` / 빈 값 또는 절대 경로 | 포털 인증서 검증 |
 | `HeartbeatIntervalSec`, `ReconnectInitialDelaySec`, `ReconnectMaxDelaySec` | `30`, `1`, `60` | `1~3600` (최대값은 시작값 이상) | heartbeat 주기, 다시 연결 대기 |
 | `LogRetentionDays` | `30` | `1~3650` | 이 날 수보다 오래된 로그를 지웁니다(아래 "로그 보관과 정리") |
 | `LogCompressAfterDays` | `7` | `1~3650` | 이 날 수보다 오래된 로그를 gzip으로 압축합니다 |
@@ -506,7 +506,7 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 | `ServerPortalUrl` | `https://mgmt-server:443` | `http://` 또는 `https://`로 시작하고 사용자 정보·쿼리·조각이 없는 절대 URL | 포털 주소. 주소에 비밀번호를 넣는 길을 막으려고 사용자 정보는 거부합니다 |
 | `WebSocketPath` | `/ws/agent` | `/`로 시작하고 `?`와 `#`이 없는 경로 | 포털 WebSocket 경로 |
 | `PortalTls` | `true` | `true, false` | 실제 암호화는 주소 방식이 정합니다. 주소와 어긋나면 경고만 남기고 주소를 따릅니다 |
-| `PortalInsecureSkipVerify` | `false` | `true, false` | 포털 인증서 검증을 끕니다. 운영에서는 쓰지 않습니다 |
+| `PortalInsecureSkipVerify` | `true` | `true, false` | 포털 인증서 검증을 끕니다. 인증서를 검증하려면 `false`로 바꿉니다 |
 | `TlsCaCertPath` | `""` | 빈 값 또는 절대 경로 | 포털 인증서를 검증할 사설 CA 파일 |
 | `HeartbeatIntervalSec` | `30` | `1~3600` | heartbeat(살아 있다는 신호)를 보내는 주기(초) |
 | `ReconnectInitialDelaySec` | `1` | `1~3600` | 다시 연결할 때 기다리는 시간의 시작값(초) |
@@ -528,10 +528,10 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 | 설정 | 받아들이는 인증서 |
 | --- | --- |
 | `PortalInsecureSkipVerify`가 `true` | 모든 인증서. 시작할 때 경고를 한 번 남깁니다 |
-| 위가 아니고 `TlsCaCertPath`가 있음 | Windows 기본 검증을 통과한 인증서, 또는 이름이 맞고 그 CA로 체인을 만들 수 있는 인증서 |
+| 위가 아니고 `TlsCaCertPath`가 있음 | Windows 기본 검증을 통과한 인증서, 또는 그 CA로 체인을 만들 수 있는 인증서(이름은 보지 않음) |
 | 둘 다 아님 | Windows 기본 검증을 통과한 인증서 |
 
-- 인증서의 이름이 연결 주소의 호스트 이름과 다르면 사설 CA가 서명했어도 거부합니다. 같은 CA가 서명한 다른 서버가 포털 행세를 하지 못하게 하려는 것입니다.
+- 기본값이 `true`이므로 설정을 바꾸지 않으면 포털 인증서를 검증하지 않습니다(원본 제품과 같음). `TlsCertPath`·`TlsKeyPath`가 둘 다 있으면 WebSocket 연결에 클라이언트 인증서를 내밉니다. `PortalTls`가 `false`면 WebSocket은 Windows 기본 검증만 합니다.
 - CA 파일은 연결을 시도할 때마다 읽습니다. 파일을 고치면 서비스를 다시 시작하지 않아도 다음 시도부터 반영됩니다.
 
 ### 포털 토큰 파일
@@ -680,9 +680,9 @@ Collector 전송은 서비스 모드에서 보호가 하나라도 켜졌을 때�
 
 - `GrpcTls`가 `false`면 `http://` 주소로 암호화 없이 보냅니다. 인증서 키는 쓰지 않습니다.
 - `GrpcTls`가 `true`면 `https://` 주소로 TLS를 쓰고 클라이언트 인증서를 내밉니다. 인증서·개인키·CA 파일은 새 연결을 맺을 때마다 다시 읽으므로, 파일을 바꾸면 서비스를 다시 시작하지 않아도 다음 연결부터 반영됩니다. 파일은 PEM 형식이고 개인키는 암호가 없는 PKCS#8, PKCS#1(RSA), SEC1(EC) 중 하나입니다.
-- 인증서나 개인키가 없거나 읽히지 않으면 에이전트는 연결하지 않고 그 노드를 실패로 셉니다. **암호화 없이 보내거나 검증을 건너뛰는 식으로 우회하지 않습니다.** 원인은 C1~C4입니다.
-- Collector 인증서는 포털과 같은 세 갈래로 검증합니다: `GrpcInsecureSkipVerify`가 `true`면 모두 받음(시작할 때 경고 L409), 아니고 `GrpcTlsCaCertPath`가 있으면 Windows 기본 검증 또는 그 CA로 체인을 만들 수 있는 인증서, 둘 다 아니면 Windows 기본 검증.
-- **Collector 인증서에는 노드의 IP가 들어 있어야 합니다.** 인증서 이름이 주소의 호스트와 다르면 거부하는데, 포털이 알려 주는 주소는 IP이기 때문입니다. 인증서에 호스트 이름만 있으면 연결되지 않습니다.
+- 인증서나 개인키가 없거나 읽히지 않으면 원인(C1~C3)을 오류 로그에 남기고 클라이언트 인증서 없이 TLS로 연결합니다. 암호화 없이 보내지는 않습니다. `GrpcTls*` 경로가 비어 있으면 `TlsCertPath`·`TlsKeyPath`·`TlsCaCertPath`를 대신 씁니다.
+- Collector 인증서 검증: `GrpcInsecureSkipVerify`가 `true`면 모두 받음(시작할 때 경고 L409). 아니고 CA 경로가 있으면 그 CA로 체인을 만들 수 있는 인증서만 받고 이름은 보지 않음. 둘 다 아니면 Windows 기본 검증(이름도 확인).
+- CA 파일을 읽지 못하면 원인 C4를 오류 로그에 남기고 **서버 인증서를 검증하지 않고** 연결합니다(원본 제품과 같음). 운영 중에는 이 오류가 없는지 확인하세요.
 - 인증서, 개인키, CA의 내용은 어떤 로그·원인 글자·상태 사유에도 넣지 않습니다. 경로와 예외 형식만 남깁니다.
 
 ### 로그와 원인

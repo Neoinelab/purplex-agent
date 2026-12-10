@@ -62,6 +62,10 @@ public sealed record AgentSettings
     /// <summary>빈 글자면 사설 CA를 쓰지 않는다.</summary>
     public required string TlsCaCertPath { get; init; }
 
+    public required string TlsCertPath { get; init; }
+
+    public required string TlsKeyPath { get; init; }
+
     public required int HeartbeatIntervalSec { get; init; }
 
     public required int ReconnectInitialDelaySec { get; init; }

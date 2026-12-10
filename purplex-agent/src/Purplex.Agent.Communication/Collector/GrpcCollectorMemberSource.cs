@@ -11,23 +11,17 @@ namespace Purplex.Agent.Communication.Collector;
 public sealed class GrpcCollectorMemberSource : ICollectorMemberSource
 {
     private readonly ICollectorLinkFactory _links;
-    private readonly CollectorTlsSettings _tls;
+    private readonly CollectorCredentialFiles _credentials;
 
-    public GrpcCollectorMemberSource(ICollectorLinkFactory links, CollectorTlsSettings tls)
+    public GrpcCollectorMemberSource(ICollectorLinkFactory links, CollectorCredentialFiles credentials)
     {
         _links = links;
-        _tls = tls;
+        _credentials = credentials;
     }
 
     public async Task<CollectorMemberAnswer> AskAsync(string address, CancellationToken cancellationToken)
     {
-        var preparation = CollectorCredentialFiles.Prepare(address, _tls);
-        if (preparation.Request is null)
-        {
-            return new CollectorMemberAnswer(null, preparation.Failure);
-        }
-
-        var created = CollectorLinkCreation.Create(_links, preparation.Request);
+        var created = CollectorLinkCreation.Create(_links, _credentials.Prepare(address));
         if (created.Link is null)
         {
             return new CollectorMemberAnswer(null, created.Failure);

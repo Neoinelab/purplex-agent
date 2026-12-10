@@ -54,6 +54,8 @@ public static class AgentSettingsFactory
             PortalTls = reader.Boolean(SettingKeys.PortalTls, defaults.PortalTls),
             PortalInsecureSkipVerify = reader.Boolean(SettingKeys.PortalInsecureSkipVerify, defaults.PortalInsecureSkipVerify),
             TlsCaCertPath = reader.OptionalFullPath(SettingKeys.TlsCaCertPath, defaults.TlsCaCertPath),
+            TlsCertPath = reader.OptionalFullPath(SettingKeys.TlsCertPath, defaults.TlsCertPath),
+            TlsKeyPath = reader.OptionalFullPath(SettingKeys.TlsKeyPath, defaults.TlsKeyPath),
             HeartbeatIntervalSec = reader.IntInRange(SettingKeys.HeartbeatIntervalSec, defaults.HeartbeatIntervalSec, PortalSettingRanges.Seconds),
             ReconnectInitialDelaySec = reconnectInitial,
             ReconnectMaxDelaySec = reader.ReconnectMax(defaults.ReconnectMaxDelaySec, reconnectInitial),

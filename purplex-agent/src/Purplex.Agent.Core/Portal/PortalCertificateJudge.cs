@@ -21,8 +21,8 @@ public static class PortalCertificateJudge
         }
 
         // 사설 CA를 믿는 것은 체인 오류 하나뿐이다. 이름 불일치가 섞이면 같은 CA의 다른 서버가 포털 행세를 할 수 있어 거부한다.
-        var onlyChainErrors = check.DefaultErrors == SslPolicyErrors.RemoteCertificateChainErrors;
-        return onlyChainErrors && policy.PrivateCa is not null && ChainsToPrivateCa(check.Server, policy.PrivateCa);
+        // 사설 CA를 지정하면 이름 불일치는 보지 않는다(PORTAL-001 BR-13).
+        return policy.PrivateCa is not null && ChainsToPrivateCa(check.Server, policy.PrivateCa);
     }
 
     private static bool ChainsToPrivateCa(X509Certificate2 server, X509Certificate2 privateCa)

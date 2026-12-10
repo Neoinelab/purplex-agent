@@ -45,7 +45,7 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
         var fixedIp = settings.AgentIp;
         _builder = new CollectorMessageMaker(settings.OutputMode, ports.AgentIp ?? (() => fixedIp));
         _limits = CollectorStreamLimits.From(settings);
-        _links = new CollectorLinkPool(ports.Links, settings.Tls, ports.Clock);
+        _links = new CollectorLinkPool(ports.Links, new CollectorCredentialFiles(settings.Tls, ports.Log), ports.Clock);
         _streams = new CollectorStreamSet(ports.Clock, ports.Log);
         foreach (var channel in Enum.GetValues<CollectorChannel>())
         {

@@ -50,18 +50,18 @@ public sealed class CollectorTlsTests : IDisposable
     [Trait("Scenario", "COLL-001/S-46")]
     [InlineData("", @"C:\t\client.key", "mTLS 클라이언트 인증서가 설정되지 않았습니다 (GrpcTlsCertPath가 비어 있음)")]
     [InlineData(@"C:\t\client.crt", "", "mTLS 클라이언트 개인키가 설정되지 않았습니다 (GrpcTlsKeyPath가 비어 있음)")]
-    public async Task SendAsync_CertificateOrKeyPathEmpty_FailsWithoutAnyConnection(string cert, string key, string cause)
+    public async Task SendAsync_CertificateOrKeyPathEmpty_ConnectsWithoutClientCertificate(string cert, string key, string cause)
     {
         await using var rig = new TransportRig(Tls(cert, key));
         rig.Targets(CollectorChannel.Ldap, Secure);
 
         var result = await rig.SendAsync(Ldap(0));
 
-        Assert.Equal(new SendResult(SendResultKind.Retryable, cause), result);
-        Assert.Empty(rig.Links.Requests);
-        Assert.Equal(0, rig.Links.Node(Secure).ConnectAttempts);
+        Assert.Equal(SendResultKind.Sent, result.Kind);
+        Assert.Null(Assert.Single(rig.Links.Requests).ClientCertificate);
+        Assert.Contains(rig.Log.All, line => line.Contains(cause, StringComparison.Ordinal));
         Assert.Equal(0, rig.Links.Node("http://10.0.80.11:3030").ConnectAttempts);
-        Assert.Equal(1, rig.Transport.ConsecutiveFailures(CollectorChannel.Ldap));
+        Assert.Equal(0, rig.Transport.ConsecutiveFailures(CollectorChannel.Ldap));
     }
 
     // Scenario: COLL-001/S-47 인증서 파일을 고치면 다시 시작하지 않아도 다음 연결부터 쓴다
@@ -77,16 +77,19 @@ public sealed class CollectorTlsTests : IDisposable
 
         var first = await rig.SendAsync(Ldap(0));
         _folder.Write("client.crt", pair.CertificatePem);
-        rig.Clock.Advance(TimeSpan.FromMilliseconds(1000));
+        rig.Targets(CollectorChannel.Ldap);
+        rig.Targets(CollectorChannel.Ldap, Secure);
         var second = await rig.SendAsync(Ldap(1));
 
-        Assert.Equal(new SendResult(SendResultKind.Retryable, $"mTLS 클라이언트 인증서를 읽지 못했습니다: {certPath} (CryptographicException)"), first);
+        var cause = $"mTLS 클라이언트 인증서를 읽지 못했습니다: {certPath} (CryptographicException)";
+        Assert.Equal(SendResultKind.Sent, first.Kind);
+        Assert.Null(rig.Links.Requests[0].ClientCertificate);
+        Assert.Contains(rig.Log.All, line => line.Contains(cause, StringComparison.Ordinal));
         Assert.Equal(SendResultKind.Sent, second.Kind);
-        Assert.Equal(pair.Thumbprint, Assert.Single(rig.Links.Requests).ClientCertificate!.Thumbprint);
+        Assert.Equal(pair.Thumbprint, rig.Links.Requests[^1].ClientCertificate!.Thumbprint);
         var keyBody = pair.KeyPem.Split('\n')[1];
         var certBody = pair.CertificatePem.Split('\n')[1];
         Assert.DoesNotContain(rig.Log.All, line => line.Contains(keyBody, StringComparison.Ordinal) || line.Contains(certBody, StringComparison.Ordinal));
-        Assert.DoesNotContain(keyBody, first.Cause!, StringComparison.Ordinal);
     }
 
     // Scenario: COLL-001/S-48 서버 인증서 검증 세 갈래
@@ -94,9 +97,10 @@ public sealed class CollectorTlsTests : IDisposable
     [Trait("Scenario", "COLL-001/S-48")]
     [InlineData(true, false, "unsigned", true)]
     [InlineData(false, true, "p-right-ip", true)]
-    [InlineData(false, true, "p-other-ip", false)]
+    [InlineData(false, true, "p-other-ip", true)]
     [InlineData(false, true, "q", false)]
     [InlineData(false, false, "p-right-ip", false)]
+    [InlineData(false, true, "trusted-not-p", false)]
     public void Callback_ServerCertificate_FollowsThreeWayRule(bool skip, bool hasPrivateCa, string server, bool accepted)
     {
         using var privateCa = PortalCertificates.CreateCa("PrivateCA-P");
@@ -106,6 +110,7 @@ public sealed class CollectorTlsTests : IDisposable
             "unsigned" => (PortalCertificates.CreateCa("10.0.80.11"), SslPolicyErrors.RemoteCertificateChainErrors),
             "p-right-ip" => (ServerWithIp(privateCa, "10.0.80.11"), SslPolicyErrors.RemoteCertificateChainErrors),
             "p-other-ip" => (ServerWithIp(privateCa, "10.0.80.99"), SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch),
+            "trusted-not-p" => (ServerWithIp(otherCa, "10.0.80.11"), SslPolicyErrors.None),
             _ => (ServerWithIp(otherCa, "10.0.80.11"), SslPolicyErrors.RemoteCertificateChainErrors),
         };
         var callback = CollectorTrustCallback.Create(new CollectorServerTrust(skip, hasPrivateCa ? privateCa : null));
@@ -116,10 +121,10 @@ public sealed class CollectorTlsTests : IDisposable
         certificate.Dispose();
     }
 
-    // Scenario: COLL-001/S-49 CA 파일을 읽지 못하면 연결하지 않는다
+    // Scenario: COLL-001/S-49 CA 파일을 읽지 못하면 서버 인증서를 검증하지 않고 연결한다
     [Fact]
     [Trait("Scenario", "COLL-001/S-49")]
-    public async Task SendAsync_CaFileMissing_FailsWithoutConnection()
+    public async Task SendAsync_CaFileMissing_ConnectsWithoutVerification()
     {
         var pair = ClientPair();
         var certPath = _folder.Write("client.crt", pair.CertificatePem);
@@ -130,8 +135,9 @@ public sealed class CollectorTlsTests : IDisposable
 
         var result = await rig.SendAsync(Ldap(0));
 
-        Assert.Equal(new SendResult(SendResultKind.Retryable, $"Collector CA 인증서를 읽지 못했습니다: {caPath} (FileNotFoundException)"), result);
-        Assert.Empty(rig.Links.Requests);
+        Assert.Equal(SendResultKind.Sent, result.Kind);
+        Assert.True(Assert.Single(rig.Links.Requests).Trust.InsecureSkipVerify);
+        Assert.Contains(rig.Log.All, line => line.Contains($"Collector CA 인증서를 읽지 못했습니다: {caPath} (FileNotFoundException)", StringComparison.Ordinal));
     }
 
     public void Dispose() => _folder.Dispose();

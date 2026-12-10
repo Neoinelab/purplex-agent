@@ -155,7 +155,7 @@ RPC-002/S-79는 설치 전 스냅샷이 있는 WS2022·WS2016 테스트 DC에서
 | PORTAL-001/S-72 | 포털 연결과 상태 | 1) `ServerPortalUrl`이 https로 시작하는 실제 포털을 가리키게 하고 서비스를 시작합니다. 2) 포털 화면에서 이 에이전트의 `health`를 요청합니다. 3) 작업 관리자의 CPU·디스크·메모리 값과 `health` 결과를 견줍니다. 4) 에이전트 로그 파일에서 토큰 값을 검색합니다 | 포털 화면에 에이전트가 `running`과 서비스 시작 시각으로 보입니다. 사용률이 작업 관리자 값과 크게 다르지 않습니다. 로그 파일에 토큰 값이 없습니다 |
 | PORTAL-001/S-73 | 멈출 때 종료 상태 | S-72의 상태에서 서비스 관리자로 서비스를 멈춥니다 | 포털 화면의 상태가 `off`(`graceful shutdown`)로 바뀝니다. 서비스 멈춤이 정상 종료로 끝납니다 |
 | PORTAL-001/S-74 | 포털이 꺼졌다 돌아옴 | S-72의 상태에서 포털 서버를 5분 멈췄다 다시 켭니다. 그동안 에이전트 로그와 LDAP·RPC 차단을 봅니다 | 로그의 `포털에 연결하지 못했습니다` 줄의 대기 값이 늘다가 90초 미만에서 멈춥니다. 포털이 돌아온 뒤 90초 안에 `포털에 연결했고 register를 보냈습니다`가 남고 상태 사유 `Collector disconnected: WebSocket`이 풀립니다. 그동안 LDAP·RPC 차단이 계속 동작합니다 |
-| PORTAL-001/S-75 | 인증서 이름 검사 | S-72의 상태에서 `ServerPortalUrl`을 포털 인증서에 없는 IP 주소로 바꾸고 서비스를 다시 시작합니다. 연결이 안 되는 것을 본 뒤 인증서의 이름으로 되돌려 다시 시작합니다 | 첫 시작은 `포털에 연결하지 못했습니다` 경고가 남고 연결되지 않습니다. 인증서의 이름으로 되돌린 뒤에는 연결됩니다 |
+| PORTAL-001/S-75 | 인증서 이름 검사 | S-72의 상태(`PortalInsecureSkipVerify`는 `false`)에서 `ServerPortalUrl`을 포털 인증서에 없는 IP 주소로 바꾸고 서비스를 다시 시작합니다 | 사내 CA가 서명한 인증서이므로 이름이 달라도 연결됩니다 |
 
 ### PORTAL-002 포털 규칙 배포·조회·시작 때 미리 받기
 
@@ -184,7 +184,7 @@ RPC-002/S-79는 설치 전 스냅샷이 있는 WS2022·WS2016 테스트 DC에서
 
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| COLL-001/S-69 | Collector mTLS | 1) `GrpcTls`를 `true`로, 인증서 경로를 `<ProgramData>\certs\client.crt`·`client.key`·`collector-ca.crt`로 두고, Collector 인증서에 노드 IP가 들어 있는지 확인합니다. 2) 서비스를 시작하고 LDAP 검색을 일으킵니다. 3) `client.crt`의 이름을 바꾸고 Collector 노드를 다시 시작해 연결을 끊은 뒤, 다시 검색을 일으키면서 패킷을 캡처합니다. 4) 이름을 되돌리고 다시 검색을 일으킵니다 | 처음 검색 이벤트가 Collector에 도착합니다. 이름을 바꾼 뒤에는 에이전트 로그의 `Collector로 보내지 못했습니다` 줄(L403)에 `mTLS 클라이언트 인증서를 읽지 못했습니다` 원인(C3)이 남고, 패킷 캡처에 암호화 없는 gRPC 연결이 없습니다. 이름을 되돌리면 서비스를 다시 시작하지 않아도 전송이 돌아옵니다 |
+| COLL-001/S-69 | Collector mTLS | 1) `GrpcTls`를 `true`로, 인증서 경로를 `<ProgramData>\certs\client.crt`·`client.key`·`collector-ca.crt`로 두고, Collector 인증서가 `collector-ca.crt`의 CA로 서명됐는지 확인합니다. 2) 서비스를 시작하고 LDAP 검색을 일으킵니다. 3) `client.crt`의 이름을 바꾸고 Collector 노드를 다시 시작해 연결을 끊은 뒤, 다시 검색을 일으키면서 패킷을 캡처합니다. 4) 이름을 되돌리고 다시 검색을 일으킵니다 | 처음 검색 이벤트가 Collector에 도착합니다. 이름을 바꾼 뒤에는 에이전트 로그에 `mTLS 클라이언트 인증서를 읽지 못했습니다` 원인(C3)이 남고(Collector가 클라이언트 인증서를 요구하면 전송 실패 줄 L403도 남음), 패킷 캡처에 암호화 없는 gRPC 연결이 없습니다. 이름을 되돌리면 서비스를 다시 시작하지 않아도 전송이 돌아옵니다 |
 | COLL-001/S-70 | 다른 노드로 넘기기와 상태 | 1) 실행 중인 Collector 노드 셋을 확인합니다. 2) 노드 하나의 프로세스를 죽입니다. 3) 다른 노드 하나는 방화벽으로 응답을 막습니다. 4) 마지막 노드까지 멈춥니다. 5) 모든 노드를 다시 살립니다. 단계마다 LDAP 검색을 일으키고 포털 상태를 봅니다 | 노드 하나·둘이 멈춘 동안 이벤트는 남은 노드에 도착하고 포털 상태는 `running`입니다. 모두 멈추면 포털 상태가 `fail`이고 사유는 `Collector disconnected after 3 consecutive attempts: LDAP gRPC - …`입니다. 노드가 돌아오면 사람이 손대지 않아도 `running`으로 돌아옵니다 |
 | COLL-001/S-71 | Collector 호환 | 새 서비스 경로와 규격 파일을 반영한 Collector에서 LDAP 차단 검색, LDAP 허용 검색, RPC 차단 호출, 규칙 배포(`config_updated`), 규칙 거부(`config_rejected`)를 일으킵니다. 재부팅 전 LSASS에 예전 LDAP DLL이 남은 상태에서도 한 번 합니다 | Collector가 모든 이벤트를 저장합니다. event_type `CONFIG_REJECTED`·`RPC_CALL`, 인증 이름 글자(`PKT_PRIVACY` 등), `Scope` 글자를 받아들입니다. LDAP 이벤트에 `matched_rule_name`이 있고 맞은 규칙 JSON은 어디에도 없습니다. 예전 LDAP DLL이 보낸 이벤트도 Collector에 도착합니다 |
 | COLL-001/S-72 | 보낸 이벤트 기록 | 1) `SentEventLogEnabled`를 `true`로 두고 서비스를 시작합니다. 2) LDAP 검색과 RPC 호출을 일으킵니다. 3) `C:\ProgramData\PurpleXAgent\sent-logs\`의 파일을 Collector 쪽 저장 내역과 견줍니다 | `ldap-sent-<오늘>.log`와 `rpc-sent-<오늘>.log`가 있고, 줄의 `message_id`가 Collector 저장 내역에 있습니다. 줄에는 사용자·DN·검색 조건 같은 이벤트 내용이 없습니다 |

@@ -8,6 +8,10 @@ public static class CollectorLogText
     /// <summary>L409. 조립할 때 한 번 남긴다.</summary>
     public const string SkipVerify = "Collector 인증서 검증을 생략합니다 (GrpcInsecureSkipVerify=true). 운영 환경에서는 쓰지 마세요";
 
+    public static string WithoutClientCertificate(string cause) => $"{cause}: 클라이언트 인증서 없이 연결합니다";
+
+    public static string WithoutVerification(string cause) => $"{cause}: 서버 인증서를 검증하지 않고 연결합니다";
+
     public static string TargetsChanged(CollectorChannel channel, IReadOnlyList<string> addresses) =>
         $"Collector 전송 대상을 바꿨습니다: {CollectorChannelName.Of(channel)} {Count(addresses.Count)}개 ({string.Join(", ", addresses)})";
 

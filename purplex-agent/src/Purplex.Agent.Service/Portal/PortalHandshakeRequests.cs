@@ -25,13 +25,22 @@ public sealed class PortalHandshakeRequests
             return new PortalRequestBuild(null, security.Failure);
         }
 
-        var request = new PortalConnectRequest
+        return new PortalRequestBuild(Compose(_options, security), null);
+    }
+
+    /// <summary>PortalTls가 false면 WebSocket은 Windows 기본 검증만 한다. REST에는 이 조건이 없다(PORTAL-001 BR-15).</summary>
+    public static PortalConnectRequest Compose(PortalOptions options, RestSecurity security)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(security);
+        var custom = options.TlsSetting;
+        return new PortalConnectRequest
         {
-            Url = _options.Url,
+            Url = options.Url,
             Authorization = security.Authorization,
-            InsecureSkipVerify = security.InsecureSkipVerify,
-            PrivateCaCertificate = security.PrivateCa,
+            InsecureSkipVerify = custom && security.InsecureSkipVerify,
+            PrivateCaCertificate = custom ? security.PrivateCa : null,
+            ClientCertificate = custom && options.UsesTls ? options.ClientCertificate : null,
         };
-        return new PortalRequestBuild(request, null);
     }
 }

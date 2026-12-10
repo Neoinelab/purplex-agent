@@ -27,7 +27,9 @@ public static class CollectorWiring
         services.AddSingleton(provider => new CollectorLogBatch(provider.GetRequiredService<IAgentLog>()));
         services.AddSingleton<IPortalCollectorSource>(provider => provider.GetRequiredService<CollectorListTask>());
         services.AddSingleton<ICollectorMemberSource>(provider =>
-            new GrpcCollectorMemberSource(provider.GetRequiredService<ICollectorLinkFactory>(), CollectorTlsSettings.From(settings)));
+            new GrpcCollectorMemberSource(
+                provider.GetRequiredService<ICollectorLinkFactory>(),
+                new CollectorCredentialFiles(CollectorTlsSettings.From(settings), provider.GetRequiredService<IAgentLog>())));
         services.AddSingleton(provider => new CollectorDiscovery(
             new CollectorDiscoverySources(provider.GetRequiredService<IPortalCollectorSource>(), provider.GetRequiredService<ICollectorMemberSource>()),
             new CollectorDiscoveryOptions(FallbacksOf(settings), settings.GrpcTls),

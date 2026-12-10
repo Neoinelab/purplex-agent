@@ -24,6 +24,8 @@ public sealed class GrpcCollectorLinkFactory : ICollectorLinkFactory
         if (request.ClientCertificate is { } certificate)
         {
             handler.SslOptions.ClientCertificates = new X509CertificateCollection { certificate };
+            // 서버의 허용 발급자 목록에 없어도 설정한 인증서를 내민다.
+            handler.SslOptions.LocalCertificateSelectionCallback = (_, _, _, _, _) => certificate;
         }
 
         try
