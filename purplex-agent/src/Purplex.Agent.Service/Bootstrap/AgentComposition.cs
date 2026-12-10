@@ -23,6 +23,7 @@ public sealed class AgentComposition : IAsyncDisposable
         Offsets = provider.GetRequiredService<OffsetsCommand>();
         Host = provider.GetRequiredService<HostRunner>();
         Setup = provider.GetRequiredService<SetupRunner>();
+        TokenChange = provider.GetRequiredService<TokenChangeRunner>();
         Uninstall = provider.GetRequiredService<UninstallRunner>();
     }
 
@@ -37,6 +38,8 @@ public sealed class AgentComposition : IAsyncDisposable
     public HostRunner Host { get; }
 
     public SetupRunner Setup { get; }
+
+    public TokenChangeRunner TokenChange { get; }
 
     public UninstallRunner Uninstall { get; }
 

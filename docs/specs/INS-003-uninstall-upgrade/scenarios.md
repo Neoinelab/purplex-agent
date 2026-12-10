@@ -480,7 +480,7 @@ Feature: 패키지 정의는 제거 정리를 진짜 제거에서만 부르고 �
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (wxs 읽기)
   @INS-003/S-35 @unit @powershell
-  Scenario: 속성은 18개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
+  Scenario: 속성은 19개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
     Given install/PurplexAgent.wxs
     When Property 요소를 읽는다
     Then Id 목록은 설치 속성 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_PORTAL_URL, PX_LAST_PROFILE, PX_LAST_AGENT_ID, PX_LAST_PORTAL_TLS, PX_LAST_GRPC_TLS, PX_LAST_CERT_DIR다(INS-005 4.1절)
@@ -511,7 +511,7 @@ Feature: 패키지 정의는 제거 정리를 진짜 제거에서만 부르고 �
   Scenario: setup은 서비스 등록 뒤에 돌고 MSI는 서비스 환경 값을 쓰지 않는다
     Given install/PurplexAgent.wxs
     When RunAgentSetup의 Custom 요소와 RegistryValue 요소를 읽는다
-    Then RunAgentSetup은 After="InstallServices"이고 Condition을 XML로 읽은 글자는 NOT REMOVE~="ALL"이다
+    Then RunAgentSetup은 After="InstallServices"이고 Condition을 XML로 읽은 글자는 NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"이다
     And RegistryValue 요소가 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (wxs 읽기)

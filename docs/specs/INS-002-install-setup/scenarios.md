@@ -255,11 +255,11 @@ Feature: setup은 단계를 정해진 순서로 실행하고 결과를 한 줄�
 
   # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (단계 실행 가짜)
   @INS-002/S-16 @unit @csharp
-  Scenario: 토큰을 주지 않으면 토큰 파일을 건드리지 않고 경고만 남긴다
+  Scenario: 토큰을 주지 않으면 내장 기본 토큰을 저장한다
     Given 기본 속성 묶음 그대로인 인수
     When setup을 실행한다
-    Then 토큰 암호화와 토큰 파일 쓰기 호출이 없다
-    And 기록에 "경고: 포털 토큰 (속성이 비어 있어 기존 파일을 그대로 둡니다)"가 있다
+    Then 내장 기본 토큰이 암호화되어 토큰 파일에 쓰인다
+    And 기록에 "완료: 포털 토큰 (내장 값)"이 있고 토큰 글자는 없다
     And 종료 코드는 0이다
 ```
 
@@ -397,7 +397,7 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   Scenario: 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
     Given install/PurplexAgent.wxs
     When Property 요소를 모두 읽는다
-    Then Property는 18개이고 Id는 BR-1의 9개, KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_PORTAL_URL, PX_LAST_PROFILE, PX_LAST_AGENT_ID, PX_LAST_PORTAL_TLS, PX_LAST_GRPC_TLS, PX_LAST_CERT_DIR다
+    Then Property는 19개이고 Id는 BR-1의 9개, KEEP_DATA, TOKEN_ONLY, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_PORTAL_URL, PX_LAST_PROFILE, PX_LAST_AGENT_ID, PX_LAST_PORTAL_TLS, PX_LAST_GRPC_TLS, PX_LAST_CERT_DIR다
     And BR-1의 9개와 KEEP_DATA는 모두 Secure="yes"이고 PX_LAST_ 6개에는 Value와 Secure가 없다(INS-005 4.1절)
     And Value가 있는 것은 RUN_OFFSET_EXTRACTION=0, REBOOT=ReallySuppress, MSIRESTARTMANAGERCONTROL=Disable 셋뿐이다
     And Hidden="yes"는 PORTAL_TOKEN 하나뿐이다
@@ -407,9 +407,9 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
   Scenario: setup Custom Action은 정해진 속성과 명령줄로 서비스 등록 뒤에 제거가 아닐 때만 돈다
     Given install/PurplexAgent.wxs와 install/PurplexAgentScreens.wxs
     When CustomAction과 InstallExecuteSequence의 Custom을 읽는다
-    Then CustomAction은 5개이고(제거용 셋은 INS-003 S-36, PxStartOldRemoval은 INS-005 S-09), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
+    Then CustomAction은 6개이고(RunAgentTokenChange 포함, 제거용 셋은 INS-003 S-36, PxStartOldRemoval은 INS-005 S-09), 그중 Id=RunAgentSetup인 것은 FileRef=AgentExe, Execute=deferred, Impersonate=no, Return=check, HideTarget=yes다
     And ExeCommand는 spec 4.3절의 글자와 같다
-    And Action=RunAgentSetup인 Custom은 하나이고 After=InstallServices, Condition은 NOT REMOVE~="ALL"이다
+    And Action=RunAgentSetup인 Custom은 하나이고 After=InstallServices, Condition은 NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"이다
     And File Id=AgentExe의 Source는 publish\purplex-agent.exe다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
@@ -470,7 +470,7 @@ Feature: MSI 패키지 정의는 설치 옵션, setup 호출, 서비스 등록�
     Given install/PurplexAgent.wxs, install/PurplexAgentScreens.wxs와 저장소의 contracts/rules/appendix-b
     When 모든 요소와 속성을 읽는다
     Then 요소와 속성은 INS-001 4.5절과 INS-002 4.4절(INS-003 4.4절과 INS-005 4.4절의 변경을 반영)을 합친 목록 밖의 것이 없다
-    And Property 18개, StandardDirectory 3개, Directory 4개, Component 30개, CustomAction 5개다
+    And Property 19개, StandardDirectory 3개, Directory 4개, Component 30개, CustomAction 6개다
     And Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없고, 이름공간 선언은 WiX 기본과 ui(http://wixtoolset.org/schemas/v4/wxs/ui) 둘뿐이다
     And RuleSamples의 19개 이름이 모두 저장소 contracts/rules/appendix-b에 있고, b1-10.json과 b4로 시작하는 이름이 없다
 
@@ -581,11 +581,11 @@ Feature: 운영자는 화면 없는 설치 한 번으로 보호를 시작한다
 
   # 위치: docs/e2e-test-scenario.md (테스트 VM)
   @INS-002/S-43 @manual @powershell
-  Scenario: 다시 설치할 때 토큰을 주지 않으면 기존 토큰 파일이 그대로다
+  Scenario: 다시 설치할 때 토큰을 주지 않으면 내장 기본 토큰으로 다시 쓴다
     Given S-39로 설치된 VM에서 .portal-token의 해시를 기록했다
     When 같은 MSI를 msiexec /fa PurplexAgent-<버전>.msi /qn으로 PORTAL_TOKEN 없이 다시 설치한다
     Then .portal-token의 해시가 같다
-    And install-setup.log에 "경고: 포털 토큰 (속성이 비어 있어 기존 파일을 그대로 둡니다)"가 있다
+    And install-setup.log에 "완료: 포털 토큰 (내장 값)"이 있다
     And 다른 속성도 다시 주지 않았지만 setup이 저장한 이전 입력값을 써서 appsettings.override.json의 ServerPortalUrl과 ProtectionMode가 S-39에서 준 값 그대로다(INS-003 BR-39)
 
   # 위치: docs/e2e-test-scenario.md (테스트 VM, 인터넷 차단, C:\Symbols 비어 있음)
@@ -615,6 +615,63 @@ Feature: 운영자는 화면 없는 설치 한 번으로 보호를 시작한다
     And 재부팅 뒤 C:\Program Files\PurpleXAgent가 없다
     And C:\ProgramData\PurpleXAgent\rules\samples\가 없다
     And C:\ProgramData\PurpleXAgent\rules\ldap-rules.json과 .portal-token이 없다(KEEP_DATA 없이 제거하면 데이터를 지우고 토큰은 늘 지움, INS-003 BR-32·BR-33)
+```
+
+## 토큰만 바꾸기
+
+```gherkin
+Feature: 운영자는 설치한 서버에서 토큰만 바꾼다
+
+  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/
+  @INS-002/S-47 @unit @csharp
+  Scenario: 새 토큰을 저장하고 돌고 있는 서비스를 다시 시작한다
+    Given 서비스가 돌고 있는 서버
+    When set-token "PORTAL_TOKEN=T"를 실행한다
+    Then 토큰 파일만 새로 쓰이고 서비스를 한 번 다시 시작하며 종료 코드는 0이다
+    And 출력과 token-change.log에 T가 없다
+
+  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/
+  @INS-002/S-48 @unit @csharp
+  Scenario Outline: 틀린 인수는 아무것도 바꾸지 않는다
+    Given 서비스가 돌고 있는 서버
+    When set-token <arguments>를 실행한다
+    Then 종료 코드는 <code>이고 토큰 파일 쓰기와 다시 시작이 없다
+    Examples:
+      | arguments            | code |
+      | (없음)               | 2    |
+      | "TOKEN=T"            | 2    |
+      | "PORTAL_TOKEN=T" "x" | 2    |
+      | "PORTAL_TOKEN="      | 1    |
+      | "PORTAL_TOKEN=a b"   | 1    |
+
+  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/
+  @INS-002/S-49 @unit @csharp
+  Scenario: 멈춰 있는 서비스는 시작하지 않는다
+    Given 멈춰 있는 서비스
+    When set-token "PORTAL_TOKEN=T"를 실행한다
+    Then 토큰은 저장되고 종료 코드는 0이며 다시 시작했다는 줄이 없다
+
+  # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/
+  @INS-002/S-50 @unit @csharp
+  Scenario: 다시 시작에 실패하면 종료 코드 3이다
+    Given 다시 시작이 실패하는 서버
+    When set-token "PORTAL_TOKEN=T"를 실행한다
+    Then 종료 코드는 3이고 실패 줄에 T가 없다
+
+  # 위치: tools/tests/Test-InstallBuild.ps1
+  @INS-002/S-51 @unit @powershell
+  Scenario: MSI의 TOKEN_ONLY는 설치된 같은 패키지에서만 토큰을 바꾼다
+    Given install/PurplexAgent.wxs
+    When 속성, 실행 조건, Custom Action을 읽는다
+    Then TOKEN_ONLY는 Secure이고 Launch 조건 둘이 미설치와 빈 PORTAL_TOKEN을 거부한다
+    And RunAgentTokenChange는 HideTarget="yes"로 set-token을 부르고 RunAgentSetup은 이때 돌지 않는다
+
+  # 위치: docs/e2e-test-scenario.md (테스트 VM)
+  @INS-002/S-52 @manual @powershell
+  Scenario: 설치한 서버에서 MSI로 토큰만 바꾼다
+    Given 제품을 설치한 테스트 VM과 설치에 쓴 MSI
+    When msiexec /i <MSI> /qn TOKEN_ONLY=1 PORTAL_TOKEN=T /l*v token.log를 실행한다
+    Then 종료 코드는 0이고 .portal-token이 바뀌고 서비스가 다시 시작되며 appsettings.override.json은 그대로이고 token.log에 T가 없다
 ```
 
 ## 변경 이력

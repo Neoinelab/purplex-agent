@@ -34,6 +34,8 @@ internal static class SetupWiring
             ServiceEnvironment = provider.GetRequiredService<IServiceEnvironment>(),
         });
         services.AddSingleton<SetupRunner>();
+        services.AddSingleton<IAgentServiceRestarter>(_ => new WindowsAgentServiceRestarter(AgentHostFactory.WindowsServiceName));
+        services.AddSingleton<TokenChangeRunner>();
     }
 
     public static SetupPaths ToPaths(ExecutionEnvironment environment) => new()

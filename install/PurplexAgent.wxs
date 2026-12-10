@@ -24,6 +24,10 @@
     <Property Id="TLS_CERT_DIR" Secure="yes" />
     <Property Id="RUN_OFFSET_EXTRACTION" Value="0" Secure="yes" />
     <Property Id="PORTAL_TOKEN" Secure="yes" Hidden="yes" />
+    <!-- 토큰만 바꾸기(INS-002 BR-62). 같은 패키지가 설치돼 있고 토큰을 준 때에만 받는다. -->
+    <Property Id="TOKEN_ONLY" Secure="yes" />
+    <Launch Condition="Installed OR NOT TOKEN_ONLY" Message="TOKEN_ONLY=1 works only with the package that is already installed." />
+    <Launch Condition="NOT TOKEN_ONLY OR PORTAL_TOKEN" Message="TOKEN_ONLY=1 needs PORTAL_TOKEN." />
     <!-- 제거 때 데이터를 남길지(INS-003 BR-17). 설치 입력값의 기본값은 setup이 정하므로 AGENT_PROFILE에는 값을 두지 않는다(BR-39). -->
     <Property Id="KEEP_DATA" Secure="yes" />
 
@@ -32,6 +36,9 @@
     <Property Id="PX_LAST_PORTAL_URL">
       <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="SERVER_PORTAL_URL" Type="raw" Bitness="always64" />
     </Property>
+    <!-- 처음 설치의 포털 주소 기본값(INS-005 BR-29). 무인 설치에도 필요해 두 순서 모두에 둔다. -->
+    <SetProperty Id="SERVER_PORTAL_URL" Action="PxDefaultPortalUrl" Value="https://172.22.9.12:8443" Sequence="both" After="AppSearch"
+                 Condition="NOT SERVER_PORTAL_URL AND NOT PX_LAST_PORTAL_URL AND NOT Installed" />
     <Property Id="PX_LAST_PROFILE">
       <RegistrySearch Root="HKLM" Key="Software\PurpleXAgent\Settings" Name="AGENT_PROFILE" Type="raw" Bitness="always64" />
     </Property>
@@ -127,6 +134,8 @@
     <!-- 서비스 등록 뒤, 시작 전에 setup을 한 번 돌린다. 서비스 키에 환경 값을 써야 하기 때문이다(INS-003 BR-46). 명령줄은 MSI 기록에 남지 않는다. -->
     <CustomAction Id="RunAgentSetup" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
                   ExeCommand="setup &quot;SERVER_PORTAL_URL=[SERVER_PORTAL_URL]&quot; &quot;PROTECTION_MODE=[PROTECTION_MODE]&quot; &quot;AGENT_PROFILE=[AGENT_PROFILE]&quot; &quot;AGENT_ID=[AGENT_ID]&quot; &quot;USE_TLS=[USE_TLS]&quot; &quot;GRPC_TLS=[GRPC_TLS]&quot; &quot;TLS_CERT_DIR=[TLS_CERT_DIR]&quot; &quot;RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]&quot; &quot;PORTAL_TOKEN=[PORTAL_TOKEN]&quot;" />
+    <CustomAction Id="RunAgentTokenChange" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
+                  ExeCommand="set-token &quot;PORTAL_TOKEN=[PORTAL_TOKEN]&quot;" />
     <!-- 제거 정리(INS-003 4.3절). 결과를 무시해 정리 실패가 제거를 막지 않는다(BR-3). UnmarkAgentRemoval은 제거가 되돌려질 때만 돈다. -->
     <CustomAction Id="MarkAgentRemoval" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
                   ExeCommand="uninstall prepare" />
@@ -136,7 +145,8 @@
                   ExeCommand="uninstall cleanup &quot;KEEP_DATA=[KEEP_DATA]&quot;" />
     <!-- 업그레이드가 옛 제품을 지울 때는 정리하지 않아 LDAP 보호와 데이터가 이어진다(INS-003 BR-29). -->
     <InstallExecuteSequence>
-      <Custom Action="RunAgentSetup" After="InstallServices" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="RunAgentSetup" After="InstallServices" Condition="NOT REMOVE~=&quot;ALL&quot; AND NOT TOKEN_ONLY=&quot;1&quot;" />
+      <Custom Action="RunAgentTokenChange" After="RunAgentSetup" Condition="Installed AND TOKEN_ONLY=&quot;1&quot; AND NOT REMOVE~=&quot;ALL&quot;" />
       <Custom Action="UnmarkAgentRemoval" Before="MarkAgentRemoval" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="MarkAgentRemoval" Before="StopServices" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RunAgentCleanup" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />

@@ -246,21 +246,20 @@ public sealed class SetupRunnerTests
         Assert.Empty(outcome.ErrorLines);
     }
 
-    // Scenario: INS-002/S-16 토큰을 주지 않으면 토큰 파일을 건드리지 않고 경고만 남긴다
+    // Scenario: INS-002/S-16 토큰을 주지 않으면 내장 기본 토큰을 저장한다
     [Fact]
     [Trait("Scenario", "INS-002/S-16")]
-    public async Task Run_WithoutToken_LeavesTokenFileAloneAndWarns()
+    public async Task Run_WithoutToken_SavesTheDefaultToken()
     {
         // Given
         var arguments = SetupSamples.Defaults();
         // When
         var outcome = await Run(arguments);
         // Then
-        Assert.Empty(_protector.Calls);
-        Assert.DoesNotContain(_files.Files.Keys, path => path.EndsWith(".portal-token", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(_files.ProtectedWrites);
-        Assert.Contains("경고: 포털 토큰 (속성이 비어 있어 기존 파일을 그대로 둡니다)", outcome.Lines);
+        Assert.Equal(Encoding.UTF8.GetBytes(DefaultPortalToken.Value), Assert.Single(_protector.Calls).Data);
+        Assert.Contains(_files.Files.Keys, path => path.EndsWith(".portal-token", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("완료: 포털 토큰 (내장 값)", outcome.Lines);
+        Assert.DoesNotContain(outcome.Lines, line => line.Contains(DefaultPortalToken.Value, StringComparison.Ordinal));
         Assert.Equal(0, outcome.ExitCode);
-        Assert.Contains("종료 코드 0", Encoding.UTF8.GetString(_files.Files[Log]), StringComparison.Ordinal);
     }
 }

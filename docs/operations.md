@@ -536,7 +536,7 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 
 ### 포털 토큰 파일
 
-토큰은 포털이 이 에이전트를 믿을지 정하는 비밀입니다. 파일은 `C:\ProgramData\PurpleXAgent\.portal-token`이고 설치 프로그램의 `setup` 명령이 `PORTAL_TOKEN` 속성으로 받은 값으로 만듭니다. 내용 전체가 DPAPI(이 컴퓨터에서만 풀 수 있는 Windows 암호화)로 암호화한 바이트이고, 보조 엔트로피는 글자 `Purplex.Agent.PortalToken.v1`입니다. 에이전트는 서비스를 시작할 때 한 번 읽어 포털과 REST 호출의 `Authorization: Bearer <토큰>` 헤더에 붙입니다. 토큰 값은 어떤 로그에도 남기지 않습니다. 어느 경우에도 에이전트는 멈추지 않고 연결을 시도합니다.
+토큰은 포털이 이 에이전트를 믿을지 정하는 비밀입니다. 파일은 `C:\ProgramData\PurpleXAgent\.portal-token`이고 설치 프로그램의 `setup` 명령이 `PORTAL_TOKEN` 속성으로 받은 값(없으면 제품에 들어 있는 기본 토큰)으로 만듭니다. 내용 전체가 DPAPI(이 컴퓨터에서만 풀 수 있는 Windows 암호화)로 암호화한 바이트이고, 보조 엔트로피는 글자 `Purplex.Agent.PortalToken.v1`입니다. 에이전트는 서비스를 시작할 때 한 번 읽어 포털과 REST 호출의 `Authorization: Bearer <토큰>` 헤더에 붙입니다. 토큰 값은 어떤 로그에도 남기지 않습니다. 어느 경우에도 에이전트는 멈추지 않고 연결을 시도합니다.
 
 | 파일 상태 | 인증 헤더 | 로그 |
 | --- | --- | --- |
@@ -1253,7 +1253,7 @@ Get-AuthenticodeSignature .\PurplexAgent-<버전>.msi
 
 | 속성 | 기본값 | 허용하는 값 | 설정 키 |
 | --- | --- | --- | --- |
-| `SERVER_PORTAL_URL` | 없음 | `http://` 또는 `https://`로 시작하고 사용자 정보·쿼리·조각이 없는 절대 주소 | `ServerPortalUrl` |
+| `SERVER_PORTAL_URL` | 처음 설치 `https://172.22.9.12:8443`, 그 뒤에는 저장된 값 | `http://` 또는 `https://`로 시작하고 사용자 정보·쿼리·조각이 없는 절대 주소 | `ServerPortalUrl` |
 | `PROTECTION_MODE` | 없음 | `Ldap`, `Rpc`, `Both` | `ProtectionMode` |
 | `AGENT_PROFILE` | `Production`(이전 값이 없을 때) | `Local`, `Dev`, `Production`. 비어 있으면 이전 값, 이전 값도 없으면 `Production` | 서비스 환경 값 `PURPLEX_PROFILE` |
 | `AGENT_ID` | 없음 | `auto` 또는 비어 있지 않은 이름 | `AgentId` |
@@ -1261,7 +1261,7 @@ Get-AuthenticodeSignature .\PurplexAgent-<버전>.msi
 | `GRPC_TLS` | 없음 | `1`, `0`, `true`, `false` | `GrpcTls` |
 | `TLS_CERT_DIR` | `<ProgramData>\certs` | 드라이브부터 쓴 절대 경로 | `GrpcTlsCertPath`·`GrpcTlsKeyPath`·`GrpcTlsCaCertPath` |
 | `RUN_OFFSET_EXTRACTION` | `0` | `0`, `1` | 없음(설치 기록에만 남김) |
-| `PORTAL_TOKEN` | 없음 | 공백·제어 문자가 없는 글자(숨김 속성) | 토큰 파일 `.portal-token` |
+| `PORTAL_TOKEN` | 제품에 들어 있는 기본 토큰 | 공백·제어 문자가 없는 글자(숨김 속성) | 토큰 파일 `.portal-token` |
 
 - 기본값이 "없음"인 속성을 주지 않았고 저장된 이전 값도 없으면(아래 "이전 입력값") 설정 덮어쓰기 파일에 그 키가 들어가지 않고, 에이전트가 자기 기본값을 씁니다.
 - MSI 파일을 두 번 눌러 설치하면 설치 화면이 나옵니다(아래 "설치 화면"). `/qn`·`/qb`·`/passive` 설치는 화면 없이 속성 → 이전 입력값 → 기본값 순서로 값을 정합니다.
@@ -1285,8 +1285,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 
 | 화면 | 항목 | 속성 | 명령줄·이전 값이 없을 때 |
 | --- | --- | --- | --- |
-| 서버 연결 | Management portal URL(포털 주소) | `SERVER_PORTAL_URL` | 빈칸 |
-| 서버 연결 | Portal token(포털 토큰, 글자가 `*`로 가려짐) | `PORTAL_TOKEN` | 빈칸 |
+| 서버 연결 | Management portal URL(포털 주소) | `SERVER_PORTAL_URL` | `https://172.22.9.12:8443` |
 | 서버 연결 | Agent profile(`Local`, `Dev`, `Production` 중에서 고름) | `AGENT_PROFILE` | `Production` |
 | 서버 연결 | Agent ID(`auto`는 컴퓨터 이름) | `AGENT_ID` | `auto` |
 | TLS·고급 | 포털 TLS 인증서 검사(체크 상자) | `USE_TLS` | 켜짐 |
@@ -1303,7 +1302,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 업그레이드나 다시 설치 때 화면은 지난번 입력값을 채워 보여 줍니다. 우선순위는 **명령줄 속성 > 지난번 값 > 화면 기본값**입니다.
 
 - 예: 저장된 프로필이 `Dev`여도 `msiexec /i <MSI> AGENT_PROFILE=Local`로 열면 목록에는 `Local`이 나옵니다.
-- 토큰과 함수 위치 확인은 저장하지 않으므로 미리 채우지 않습니다. 토큰 칸을 비운 채 설치하면 기존 토큰 파일이 그대로 남습니다.
+- 함수 위치 확인은 저장하지 않으므로 미리 채우지 않습니다. 화면에는 토큰 칸이 없습니다. 명령줄 `PORTAL_TOKEN`이 없으면 제품에 들어 있는 기본 토큰이 저장됩니다.
 - 칸을 비워도 저장된 값은 지워지지 않습니다. 빈칸은 "이전 값을 씀"이라는 뜻입니다.
 - 화면 설치는 화면 기본값(`Production`, `auto`, 체크 상자의 `1`/`0`)도 레지스트리에 저장합니다. 무인 설치는 기본값을 저장하지 않습니다. 에이전트가 쓰는 값은 두 경우가 같습니다.
 - **한계**: 에이전트 ID가 `#`으로 시작하면 화면에 `##...`처럼 `#`이 하나 더 붙어 미리 채워집니다. `#`으로 시작하는 에이전트 ID는 지원하지 않습니다.
@@ -1313,7 +1312,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 "Next"를 누를 때 아래 입력은 알림 창이 막습니다. 설치 명령줄이 깨지거나 흔히 틀리는 경우입니다.
 
 - 포털 주소를 적었는데 `http://`나 `https://`로 시작하지 않음
-- 토큰, 에이전트 ID, 인증서 폴더에 큰따옴표(`"`)가 있거나 역슬래시(`\`)로 끝남. 예: `D:\certs\`는 막고 `D:\certs`는 통과합니다.
+- 에이전트 ID, 인증서 폴더에 큰따옴표(`"`)가 있거나 역슬래시(`\`)로 끝남. 예: `D:\certs\`는 막고 `D:\certs`는 통과합니다.
 
 그 밖의 틀린 값은 `setup`이 거부합니다. 이때 설치는 종료 코드 1603으로 되돌려지고, 원인은 `C:\ProgramData\PurpleXAgent\install-setup.log`에 남습니다.
 
@@ -1349,7 +1348,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 - 빈 속성은 "이전 값을 씀"이라는 뜻이라서, 속성으로 이전 값을 지울 수 없습니다. 값을 없애려면 `KEEP_DATA` 없이 제거한 뒤 다시 설치합니다.
 - 설치 기록에는 `완료: 이전 입력값 (가져온 값 <n>개: <이름 목록>)`이 남고 값은 싣지 않습니다. 레지스트리를 읽지 못하면 `경고: 이전 입력값 (<예외 형식>)`, 손으로 바꾼 값이 허용 범위를 벗어나면 `경고: 이전 입력값 (<이름> 값이 올바르지 않아 쓰지 않습니다)`를 남기고 설치를 계속합니다.
 - 레지스트리 값은 비밀이 아니며 일반 사용자(Users)도 읽을 수 있습니다. 쓰기는 관리자만 할 수 있습니다.
-- `PORTAL_TOKEN`을 다시 주지 않으면 기존 토큰 파일이 그대로 남습니다. 운영자의 규칙 파일과 인증서도 그대로 남습니다.
+- `PORTAL_TOKEN`을 다시 주지 않으면 토큰 파일이 기본 토큰으로 다시 쓰입니다. 다른 토큰을 쓰는 서버는 업그레이드 때마다 다시 줘야 합니다. 운영자의 규칙 파일과 인증서도 그대로 남습니다.
 
 > **처음 업그레이드할 때 주의**: INS-002로 만든 MSI는 입력값을 레지스트리에 저장하지 않았습니다. 그 MSI에서 INS-003 MSI로 처음 업그레이드할 때는 레지스트리가 비어 있어 가져올 이전 값이 없으므로 **설치 속성을 한 번 더 줘야 합니다**. 주지 않으면 그 값은 "주지 않음"이 되고 `AGENT_PROFILE`은 `Production`으로 돌아갑니다(예: `Dev`로 설치한 VM도 `Production`이 됨). `TLS_CERT_DIR`로 `certs\`가 아닌 데이터 폴더 안의 폴더를 썼다면 반드시 다시 주세요. 주지 않으면 다음 기본 제거 때 그 폴더를 남길 대상으로 알지 못합니다. 다시 준 값은 이때부터 저장되어 다음 업그레이드부터는 다시 주지 않아도 됩니다.
 
@@ -1373,7 +1372,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 | - | 이전 입력값 | 레지스트리에 저장된 값을 읽습니다. 읽지 못해도 경고만 남기고 계속합니다 |
 | - | 속성 검증 | 속성과 이전 입력값을 합친 값을 모두 검사합니다. 틀리면 아래 단계를 하지 않습니다 |
 | 2 | 설정 덮어쓰기 파일 | 설치 폴더의 `appsettings.override.json`을 합친 값으로 새로 씁니다 |
-| 3 | 포털 토큰 | `PORTAL_TOKEN`이 있으면 DPAPI로 암호화해 `.portal-token`(숨김, 관리자 전용)에 씁니다. 없으면 기존 파일을 그대로 둡니다 |
+| 3 | 포털 토큰 | `PORTAL_TOKEN`(없으면 기본 토큰)을 DPAPI로 암호화해 `.portal-token`(숨김, 관리자 전용)에 씁니다 |
 | 4 | 빈 규칙 파일 | `rules\ldap-rules.json`·`rules\rpc-rules.json`이 없을 때만 규칙 0개짜리로 만듭니다 |
 | 5 | 인증서 폴더 | `TLS_CERT_DIR`이 비어 있으면 `certs\`를 만듭니다. 인증서 파일은 설치하지도 덮어쓰지도 않습니다 |
 | 6 | 서비스 환경 값 | 서비스 키의 `Environment` 값을 `PURPLEX_PROFILE=<합친 AGENT_PROFILE>`로 씁니다. 실패하면 설치가 실패합니다 |
@@ -1393,6 +1392,12 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 ### 설치 기록
 
 `setup`은 실행할 때마다 `C:\ProgramData\PurpleXAgent\install-setup.log`를 새로 씁니다(한 줄에 한 항목). 단계마다 `완료: <단계>`, `경고: <단계> (<이유>)`, `실패: <단계> (<이유>)` 줄이 있고 마지막 줄은 늘 `종료 코드 <n>`입니다. MSI는 `setup`의 출력을 버리므로 설치가 실패하면 이 파일을 읽으세요. 토큰 값은 이 파일에도 없습니다. 사용 오류(종료 코드 2)는 기록 파일을 만들지 않습니다.
+
+### 토큰만 바꾸기
+
+- 설치한 서버에서 `purplex-agent set-token PORTAL_TOKEN=<값>`을 관리자 권한으로 실행합니다. 토큰 파일만 새로 쓰고, 돌고 있는 서비스를 다시 시작합니다. 결과는 `token-change.log`에 남습니다.
+- MSI로는 `msiexec /i <설치에 쓴 MSI> /qn TOKEN_ONLY=1 PORTAL_TOKEN=<값>`입니다. 설치되지 않았거나 다시 빌드한 MSI이거나 `PORTAL_TOKEN`이 없으면 거부합니다.
+- 사용자용 안내는 `docs/agent-install-guide.html`에 있습니다.
 
 ### 서비스 등록값
 
@@ -1432,7 +1437,7 @@ MSI는 `MSIRESTARTMANAGERCONTROL=Disable`과 `REBOOT=ReallySuppress`를 두어, 
 | 서비스, 설치 폴더의 파일 | 지움(쓰고 있는 파일은 다음 부팅 때) | 같음 |
 | LSASS 안의 LDAP DLL | 빼기 신호를 켜 뺌 | 같음 |
 | Windows 내장 RPC 필터·하위 계층·공급자(우리 것) | 지움 | 같음 |
-| 포털 토큰 파일 `.portal-token` | 지움 | **지움**. 다시 설치할 때 `PORTAL_TOKEN`을 다시 줘야 함 |
+| 포털 토큰 파일 `.portal-token` | 지움 | **지움**. 다시 설치하면 기본 토큰이나 `PORTAL_TOKEN` 값으로 새로 만듭니다 |
 | 데이터 폴더의 규칙·로그·보낸 로그·큐·적용 이력·상태 파일 | 지움(데이터 정리를 건너뛰는 경우는 남음) | 남음(제거 표시 파일만 지움) |
 | 인증서 폴더(`certs\`, 데이터 폴더 안을 가리키는 `TLS_CERT_DIR`) | 파일이 하나 이상 있으면 남김, 비어 있으면 지움 | 남음 |
 | 데이터 폴더 자체와 `uninstall.log` | 남음 | 남음 |

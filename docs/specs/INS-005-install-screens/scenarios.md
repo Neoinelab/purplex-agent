@@ -56,7 +56,7 @@ Feature: 설치 화면을 더해도 패키지 정의는 정해진 모양만 갖�
     When 모든 요소·속성을 읽는다
     Then 허용 목록(INS-001 4.5절 + INS-002 4.4절 + INS-003 4.4절 + INS-005 4.4절) 밖의 요소·속성이 없다
     And Binary, RegistryKey, RegistryValue, ScheduleReboot, ForceReboot, Environment 요소가 없다
-    And Property 18개, CustomAction 5개, SetProperty 10개, Dialog 4개, StandardDirectory 3개, Component 30개이고, Component에는 속성이 없다
+    And Property 19개, CustomAction 6개, SetProperty 11개, Dialog 4개, StandardDirectory 3개, Component 30개이고, Component에는 속성이 없다
     And RunAgentSetup의 ExeCommand와 제거 Custom Action 셋의 값·순서·조건은 INS-002 4.3절, INS-003 4.3절 그대로다
     And AGENT_PROFILE에는 Value가 없고, RUN_OFFSET_EXTRACTION은 Value="0", PORTAL_TOKEN은 Hidden="yes" 하나뿐이다
 ```
@@ -96,6 +96,23 @@ Feature: 다시 설치할 때 화면에 지난번 값이 나오되 명령줄 값
     And PORTAL_TOKEN, PROTECTION_MODE, RUN_OFFSET_EXTRACTION에 값을 넣는 SetProperty가 없다
 ```
 
+```gherkin
+Feature: 처음 설치하는 운영자는 포털 주소가 채워진 채로 시작한다
+
+  # 위치: tools/tests/Test-InstallBuild.ps1 (소스 읽기와 조건 계산)
+  @INS-005/S-23 @unit @powershell
+  Scenario Outline: 포털 주소 기본값은 값이 없는 처음 설치에만 들어간다
+    Given install/PurplexAgent.wxs의 SetProperty PxDefaultPortalUrl (Sequence="both", After="AppSearch")
+    When 속성 <given>인 상태에서 조건을 계산한다
+    Then SERVER_PORTAL_URL은 <result>다
+    Examples:
+      | given                                    | result                   |
+      | (없음)                                   | https://172.22.9.12:8443 |
+      | SERVER_PORTAL_URL=https://cli.example    | https://cli.example      |
+      | PX_LAST_PORTAL_URL=https://old.example   | 빈칸                     |
+      | Installed=1                              | 빈칸                     |
+```
+
 ## 3. 화면, 체크 값, 흐름 (소스 읽기)
 
 이 절은 화면의 항목과 문구, 체크 상자 값의 명시 전달, 화면 이동과 제거 갈래가 스펙과 같은지 확인합니다.
@@ -113,7 +130,7 @@ Feature: 화면은 정해진 항목과 흐름으로 MSI 속성을 채운다
     And PROTECTION_MODE, KEEP_DATA에 이어진 Control이 없다
     Examples:
       | dialog               | controls                                                                                                                               |
-      | PurplexConnectionDlg | (Edit, SERVER_PORTAL_URL), (Edit Password="yes", PORTAL_TOKEN), (ComboBox ComboList="yes", AGENT_PROFILE: Local, Dev, Production), (Edit, AGENT_ID) |
+      | PurplexConnectionDlg | (Edit, SERVER_PORTAL_URL), (ComboBox ComboList="yes", AGENT_PROFILE: Local, Dev, Production), (Edit, AGENT_ID) |
       | PurplexTransportDlg  | (CheckBox CheckBoxValue="1", PxScreenPortalTls), (CheckBox CheckBoxValue="1", PxScreenGrpcTls), (Edit, TLS_CERT_DIR), (CheckBox CheckBoxValue="1", PxScreenOffsets) |
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (PurplexAgentScreens.wxs 읽기)
@@ -177,7 +194,7 @@ Feature: 만든 MSI가 스펙의 표 값을 갖는다
     Examples:
       | target                                | expected                                                                                                       |
       | Dialog 표                             | PurplexConnectionDlg, PurplexTransportDlg, PurplexExistingDlg, PurplexInputNoticeDlg가 있다                    |
-      | Control 표                            | PORTAL_TOKEN 입력란의 Attributes에 0x200000이 켜져 있고, Property가 PROTECTION_MODE·KEEP_DATA인 행이 없으며, 우리 대화 상자의 Text에 0x7F보다 큰 글자가 없다 |
+      | Control 표                            | Property가 PROTECTION_MODE·KEEP_DATA·PORTAL_TOKEN인 행이 없으며, 우리 대화 상자의 Text에 0x7F보다 큰 글자가 없다 |
       | ControlEvent 표                       | PurplexTransportDlg Next에 [USE_TLS]·[GRPC_TLS]·[RUN_OFFSET_EXTRACTION] 행이 값 1과 0으로 2개씩 있다           |
       | AppSearch·RegLocator·CompLocator 표   | RegLocator 6행은 Root=2, Type=18이고 CompLocator 표는 없거나 행이 없다                                          |
       | CustomAction 표                       | PxFill*·PxDefault*·PxShow* 9행과 PxFixFolder는 Type=51, PxStartOldRemoval은 Type=226, INS-003 4.3절의 4행은 그대로다 |
@@ -216,9 +233,9 @@ Feature: 운영자가 설치 화면으로 에이전트를 설치·다시 설치�
   @INS-005/S-13 @manual @powershell
   Scenario: 처음 화면 설치는 정해진 순서와 기본값으로 나오고 토큰이 기록에 없다
     Given 제품이 없는 VM
-    When MSI를 /l*v first.log로 시작해 포털 주소 <시험 포털>과 토큰 T를 넣고 나머지는 그대로 둔 채 설치한다
+    When MSI를 /l*v first.log로 시작해 포털 주소 <시험 포털>을 넣고 나머지는 그대로 둔 채 설치한다
     Then 화면은 환영, 서버 연결, TLS·고급, 설치 확인, 진행, 완료 순서로 나오고 설치 폴더 선택 화면과 라이선스 화면이 없다
-    And 서버 연결 화면의 기본값은 프로필 Production, 에이전트 ID auto이고 토큰 칸은 *로 가려진다
+    And 서버 연결 화면의 기본값은 프로필 Production, 에이전트 ID auto이고 토큰 칸이 없다
     And TLS·고급 화면은 포털 TLS 켜짐, gRPC TLS 꺼짐, 함수 위치 확인 꺼짐이고 문구가 spec.md BR-19 표와 같다
     And 종료 코드는 0 또는 3010이고 VM이 재부팅되지 않았으며 재부팅을 묻는 창이 없었다
     And 서비스가 RUNNING이고 lsass.exe가 C:\Program Files\PurpleXAgent\purplex-ldap.dll을 불러왔다
@@ -229,13 +246,13 @@ Feature: 운영자가 설치 화면으로 에이전트를 설치·다시 설치�
   @INS-005/S-14 @manual @powershell
   Scenario: 업그레이드 화면은 지난번 값을 채우고 끈 체크는 0으로 저장된다
     Given 업그레이드 전 .portal-token의 해시를 기록한 VM
-    When 새 MSI를 두 번 눌러 기존 설치 화면에서 Reinstall을 고르고, 토큰 칸은 비운 채 포털 TLS 체크만 끄고 설치한다
+    When 새 MSI를 두 번 눌러 기존 설치 화면에서 Reinstall을 고르고, 포털 TLS 체크만 끄고 설치한다
     Then 기존 설치 화면에 Reinstall·Uninstall 단추와 재부팅 안내문이 있다
     And 설치 폴더 선택 화면 없이 서버 연결 화면은 <시험 포털>·Dev·auto, TLS·고급 화면은 포털 TLS 켜짐으로 나온다
     And 업그레이드 뒤 purplex-agent.exe는 C:\Program Files\PurpleXAgent에 있다
     And 종료 코드는 0 또는 3010이고 재부팅을 묻는 창이 없다
     And appsettings.override.json의 PortalTls가 false이고 레지스트리 USE_TLS가 0이다
-    And .portal-token의 해시가 업그레이드 전과 같고 install-setup.log에 "경고: 포털 토큰 (속성이 비어 있어 기존 파일을 그대로 둡니다)"가 있다
+    And install-setup.log에 "완료: 포털 토큰 (내장 값)"이 있다
 
   # 위치: docs/e2e-test-scenario.md (테스트 VM, S-14 상태)
   @INS-005/S-15 @manual @powershell
@@ -283,7 +300,6 @@ Feature: 운영자가 설치 화면으로 에이전트를 설치·다시 설치�
       | screen   | field         | value          | message                                                                                               |
       | 서버 연결 | 포털 주소     | portal.example | The management portal URL must start with http:// or https://.                                         |
       | 서버 연결 | 포털 주소     | https://a"b    | The management portal URL must not contain a double quotation mark (") or end with a backslash (\).     |
-      | 서버 연결 | 포털 토큰     | ab"c           | The portal token must not contain a double quotation mark (") or end with a backslash (\).             |
       | 서버 연결 | 에이전트 ID   | dc01\          | The agent ID must not contain a double quotation mark (") or end with a backslash (\).                 |
       | TLS·고급  | 인증서 폴더   | D:\certs\      | The TLS certificate folder must not contain a double quotation mark (") or end with a backslash (\).   |
 

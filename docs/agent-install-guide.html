@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purplex Agent 설치 안내</title>
+<style>
+  :root { --bg:#fff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --code:#f4f6f8; --accent:#5b3cc4; --warn:#fff6e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15171a; --fg:#e6e8eb; --muted:#9aa4af; --line:#343a42; --code:#1f2328; --accent:#b3a0ff; --warn:#3a2f17; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 "Segoe UI","Malgun Gothic",sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:32px 20px 64px; }
+  h1,h2,h3 { line-height:1.3; } h2 { margin-top:40px; border-bottom:2px solid var(--line); padding-bottom:6px; }
+  a { color:var(--accent); }
+  code, pre { font-family:Consolas,monospace; background:var(--code); border-radius:6px; }
+  code { padding:1px 5px; font-size:.92em; }
+  pre { padding:14px 16px; overflow-x:auto; } pre code { padding:0; background:none; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.94em; }
+  th,td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--code); }
+  .note { background:var(--warn); border-radius:8px; padding:12px 16px; }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Purplex Agent 설치 안내</h1>
+<p>Purplex Agent는 도메인 컨트롤러(DC, Windows 계정을 관리하는 서버)에서 LDAP과 RPC 요청을 보호하는 프로그램입니다. 이 문서는 MSI(Windows 설치 파일)를 <b>화면으로</b> 또는 <b>명령줄로</b> 설치하는 방법과, 설치한 뒤 포털 토큰만 바꾸는 방법을 설명합니다.</p>
+<ul>
+  <li><a href="#before">1. 설치 전에 확인할 것</a></li>
+  <li><a href="#gui">2. 화면으로 설치</a></li>
+  <li><a href="#cli">3. 명령줄로 설치</a></li>
+  <li><a href="#params">4. 설치 파라미터</a></li>
+  <li><a href="#token">5. 토큰만 바꾸기</a></li>
+  <li><a href="#check">6. 설치 확인과 문제 해결</a></li>
+  <li><a href="#upgrade">7. 업그레이드와 제거</a></li>
+</ul>
+
+<h2 id="before">1. 설치 전에 확인할 것</h2>
+<ul>
+  <li>지원 서버: Windows Server 2016, 2019, 2022 DC(64비트).</li>
+  <li>관리자 권한으로 연 PowerShell 또는 명령 프롬프트가 필요합니다.</li>
+  <li>.NET을 따로 설치할 필요가 없습니다. 에이전트에 포함되어 있습니다.</li>
+  <li>포털 서버에 연결할 수 있어야 합니다.</li>
+</ul>
+<p class="note">운영 DC에는 <b>서명된 MSI만</b> 설치합니다. 서명 없는 MSI는 테스트용 가상 컴퓨터에서만 씁니다. 서명 여부는 <code>Get-AuthenticodeSignature .\PurplexAgent-&lt;버전&gt;.msi</code>의 <code>Status</code>가 <code>Valid</code>인지로 확인합니다.</p>
+
+<h2 id="gui">2. 화면으로 설치</h2>
+<p>MSI 파일을 두 번 누릅니다. 화면 글자는 영어이고 순서는 환영 → 서버 연결 → TLS·고급 → 설치 확인 → 진행 → 완료입니다.</p>
+<div class="scroll"><table>
+<tr><th>화면</th><th>항목</th><th>처음 설치 때 값</th></tr>
+<tr><td>서버 연결</td><td>Management portal URL(포털 주소)</td><td><code>https://172.22.9.12:8443</code></td></tr>
+<tr><td>서버 연결</td><td>Agent profile(실행 환경)</td><td><code>Production</code></td></tr>
+<tr><td>서버 연결</td><td>Agent ID(<code>auto</code>는 컴퓨터 이름)</td><td><code>auto</code></td></tr>
+<tr><td>TLS·고급</td><td>포털 TLS 인증서 검사</td><td>켜짐</td></tr>
+<tr><td>TLS·고급</td><td>Collector(이벤트를 받는 서버) 통신 TLS</td><td>꺼짐</td></tr>
+<tr><td>TLS·고급</td><td>인증서 폴더</td><td>비어 있음</td></tr>
+<tr><td>TLS·고급</td><td>설치 중 함수 위치 확인</td><td>꺼짐</td></tr>
+</table></div>
+<p>포털 토큰(포털이 이 에이전트를 믿는지 확인하는 비밀 값)은 화면에서 묻지 않습니다. 제품에 들어 있는 기본 토큰을 암호화해 저장합니다.</p>
+
+<h2 id="cli">3. 명령줄로 설치</h2>
+<p>설치에 필요한 값은 <code>이름=값</code> 형태의 파라미터로 줍니다. <code>/qn</code>은 화면 없이 설치한다는 뜻이고, <code>/l*v</code>는 자세한 설치 기록을 파일로 남깁니다.</p>
+<h3>가장 짧은 설치</h3>
+<pre><code>msiexec /i PurplexAgent-2.0.0.msi /qn /l*v install.log</code></pre>
+<p>모든 값이 기본값입니다. 포털 주소는 <code>https://172.22.9.12:8443</code>입니다.</p>
+<h3>값을 지정한 설치</h3>
+<pre><code>msiexec /i PurplexAgent-2.0.0.msi /qn /l*v install.log SERVER_PORTAL_URL=https://portal.example:8443 PROTECTION_MODE=Both AGENT_ID=dc01 AGENT_PROFILE=Production USE_TLS=1 GRPC_TLS=0</code></pre>
+<h3>PowerShell에서 끝날 때까지 기다리고 결과 확인</h3>
+<p><code>msiexec</code>는 바로 돌아오므로, 결과를 보려면 아래처럼 실행합니다.</p>
+<pre><code>$p = Start-Process msiexec -ArgumentList '/i PurplexAgent-2.0.0.msi /qn /l*v install.log PROTECTION_MODE=Both' -Wait -PassThru
+$p.ExitCode</code></pre>
+<div class="scroll"><table>
+<tr><th>종료 코드</th><th>뜻</th></tr>
+<tr><td><code>0</code></td><td>성공</td></tr>
+<tr><td><code>3010</code></td><td>성공. 일부 파일은 다음에 재부팅할 때 바뀝니다. 설치가 서버를 재부팅하지는 않습니다.</td></tr>
+<tr><td><code>1603</code></td><td>실패. <a href="#check">6절</a>의 설치 기록을 봅니다.</td></tr>
+</table></div>
+<p class="note">값이 <code>\</code>로 끝나거나 큰따옴표(<code>"</code>)가 들어 있으면 설치가 실패합니다. 폴더는 <code>D:\certs\</code>가 아니라 <code>D:\certs</code>로 씁니다.</p>
+
+<h2 id="params">4. 설치 파라미터</h2>
+<p>이름은 모두 대문자입니다. 전부 생략할 수 있습니다. 다시 설치하거나 업그레이드할 때 생략하면 지난번 값을 씁니다(토큰 제외).</p>
+<div class="scroll"><table>
+<tr><th>이름</th><th>뜻</th><th>쓸 수 있는 값</th><th>생략하면(처음 설치)</th></tr>
+<tr><td><code>SERVER_PORTAL_URL</code></td><td>포털 주소</td><td><code>http://</code> 또는 <code>https://</code> 주소</td><td><code>https://172.22.9.12:8443</code></td></tr>
+<tr><td><code>PROTECTION_MODE</code></td><td>보호 대상</td><td><code>Ldap</code>, <code>Rpc</code>, <code>Both</code></td><td>에이전트 기본값</td></tr>
+<tr><td><code>AGENT_PROFILE</code></td><td>실행 환경</td><td><code>Local</code>, <code>Dev</code>, <code>Production</code></td><td><code>Production</code></td></tr>
+<tr><td><code>AGENT_ID</code></td><td>포털에 보이는 에이전트 이름</td><td><code>auto</code> 또는 이름</td><td>에이전트 기본값</td></tr>
+<tr><td><code>USE_TLS</code></td><td>포털 인증서 검사</td><td><code>1</code>, <code>0</code>, <code>true</code>, <code>false</code></td><td>에이전트 기본값</td></tr>
+<tr><td><code>GRPC_TLS</code></td><td>Collector 통신 TLS</td><td><code>1</code>, <code>0</code>, <code>true</code>, <code>false</code></td><td>에이전트 기본값</td></tr>
+<tr><td><code>TLS_CERT_DIR</code></td><td>인증서 폴더</td><td>드라이브부터 쓴 전체 경로</td><td><code>C:\ProgramData\PurpleXAgent\certs</code></td></tr>
+<tr><td><code>RUN_OFFSET_EXTRACTION</code></td><td>설치 중 함수 위치 확인(최대 120초)</td><td><code>0</code>, <code>1</code></td><td><code>0</code></td></tr>
+<tr><td><code>PORTAL_TOKEN</code></td><td>포털 토큰</td><td>공백 없는 글자</td><td>제품에 들어 있는 기본 토큰</td></tr>
+</table></div>
+
+<h2 id="token">5. 토큰만 바꾸기</h2>
+<p>다른 설정은 그대로 두고 토큰만 바꿉니다. 새 토큰을 암호화해 저장한 뒤 서비스 <code>PurplexAgent</code>를 다시 시작합니다. 서비스가 멈춰 있었다면 시작하지 않습니다. <code>&lt;새 토큰&gt;</code> 자리에 실제 값을 넣습니다.</p>
+<h3>방법 A. MSI로 바꾸기</h3>
+<pre><code>msiexec /i PurplexAgent-2.0.0.msi /qn /l*v token.log TOKEN_ONLY=1 PORTAL_TOKEN=&lt;새 토큰&gt;</code></pre>
+<p><b>설치할 때 쓴 바로 그 MSI 파일</b>이어야 합니다. 다시 빌드한 MSI는 버전 숫자가 같아도 다른 파일로 봅니다. 이때나 설치되지 않은 서버에서는 아무것도 바꾸지 않고 설치가 거부됩니다.</p>
+<h3>방법 B. 설치된 프로그램으로 바꾸기</h3>
+<p>MSI 파일이 없어도 됩니다. 관리자 권한 PowerShell에서 실행합니다.</p>
+<pre><code>&amp; "C:\Program Files\PurpleXAgent\purplex-agent.exe" set-token PORTAL_TOKEN=&lt;새 토큰&gt;</code></pre>
+<div class="scroll"><table>
+<tr><th>종료 코드</th><th>뜻</th></tr>
+<tr><td><code>0</code></td><td>저장 성공</td></tr>
+<tr><td><code>1</code></td><td>토큰이 비어 있거나 공백이 들어 있음. 바뀐 것 없음</td></tr>
+<tr><td><code>2</code></td><td>명령 모양이 틀림. 바뀐 것 없음</td></tr>
+<tr><td><code>3</code></td><td>저장 또는 서비스 다시 시작에 실패</td></tr>
+</table></div>
+<p>결과는 <code>C:\ProgramData\PurpleXAgent\token-change.log</code>에 남고 토큰 값은 적지 않습니다.</p>
+<p class="note">직접 바꾼 토큰은 <b>업그레이드나 다시 설치 때 기본 토큰으로 덮어써집니다.</b> 계속 쓰려면 그때 <code>PORTAL_TOKEN=&lt;토큰&gt;</code>을 다시 주세요. 명령줄에 쓴 토큰은 명령이 도는 동안 같은 서버의 관리자에게 보일 수 있고, 명령 기록에 남을 수 있습니다.</p>
+
+<h2 id="check">6. 설치 확인과 문제 해결</h2>
+<pre><code>Get-Service PurplexAgent
+&amp; "C:\Program Files\PurpleXAgent\purplex-agent.exe" status</code></pre>
+<div class="scroll"><table>
+<tr><th>보고 싶은 것</th><th>파일</th></tr>
+<tr><td>설치 설정 단계의 성공·실패</td><td><code>C:\ProgramData\PurpleXAgent\install-setup.log</code></td></tr>
+<tr><td>MSI 전체 기록</td><td><code>/l*v</code>로 지정한 파일</td></tr>
+<tr><td>토큰 변경 결과</td><td><code>C:\ProgramData\PurpleXAgent\token-change.log</code></td></tr>
+</table></div>
+<ul>
+  <li>설치는 성공했는데 서비스가 돌지 않을 수 있습니다. <code>status</code> 명령으로 이유를 확인합니다.</li>
+  <li>포털이 401(인증 실패)을 돌려주면 토큰이 틀린 것입니다. <a href="#token">5절</a>로 바꿉니다.</li>
+</ul>
+
+<h2 id="upgrade">7. 업그레이드와 제거</h2>
+<p>업그레이드는 새 MSI를 같은 방법으로 설치합니다. 생략한 값은 지난번 값을 씁니다.</p>
+<pre><code>msiexec /x PurplexAgent-2.0.0.msi /qn</code></pre>
+<p>제거하면 규칙·로그 같은 데이터와 토큰을 지웁니다. 데이터를 남기려면 <code>KEEP_DATA=1</code>을 줍니다(토큰은 언제나 지웁니다).</p>
+<p class="muted">더 자세한 동작은 <code>docs/operations.md</code>를 보세요.</p>
+</main>
+</body>
+</html>

@@ -320,7 +320,7 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     Then 요소 이름과 속성 이름은 허용 목록(spec 4.5절 + INS-002 4.4절 + INS-003 4.4절 + INS-005 4.4절) 밖의 것이 없다
     And StandardDirectory의 Id는 "ProgramFiles64Folder", "CommonAppDataFolder", 자식 없는 "System64Folder"다
     And Feature의 Level은 "1"이고 ComponentGroup "AgentFiles"의 Directory는 "INSTALLFOLDER"다
-    And 요소별 개수와 값은 INS-002 4.4절 표와 INS-003 4.4절, INS-005 4.4절의 변경을 따른다(Property 18개, CustomAction 5개, SetProperty 10개, Dialog 4개, StandardDirectory 3개, Directory 4개, Component 30개 등)
+    And 요소별 개수와 값은 INS-002 4.4절 표와 INS-003 4.4절, INS-005 4.4절의 변경을 따른다(Property 19개, CustomAction 6개, SetProperty 10개, Dialog 4개, StandardDirectory 3개, Directory 4개, Component 30개 등)
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (패키지 정의 읽기)
   @INS-001/S-37 @unit @powershell
@@ -346,7 +346,7 @@ Feature: 패키지 정의 파일만 읽어도 MSI의 구성을 확인할 수 있
     When XML로 읽는다
     Then PropertyGroup의 자식은 PurplexVersion 하나이고 값은 "<숫자>.<숫자>.<숫자>" 형식이다
     And purplex-agent/Directory.Build.props는 version.props를 Import하고 Version 값이 "$(PurplexVersion)"이다
-    And install/PurplexAgent.wxs와 install/PurplexAgent.wixproj에 "<숫자>.<숫자>.<숫자>" 형식의 제품 버전이 적혀 있지 않다
+    And install/PurplexAgent.wxs와 install/PurplexAgent.wixproj에 "<숫자>.<숫자>.<숫자>" 형식의 제품 버전이 적혀 있지 않다(IP 주소처럼 점으로 나눈 네 자리 숫자는 빼고 본다)
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (임시 폴더의 버전 파일로 Get-ProductVersion 호출)
   @INS-001/S-41 @unit @powershell

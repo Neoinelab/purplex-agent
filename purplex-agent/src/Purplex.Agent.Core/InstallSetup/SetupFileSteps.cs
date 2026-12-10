@@ -29,15 +29,10 @@ internal sealed class SetupFileSteps
 
     public SetupStepResult Token(SetupOptions options)
     {
-        if (options.PortalToken is null)
-        {
-            return SetupStepResult.Warning(SetupStepNames.PortalToken, "속성이 비어 있어 기존 파일을 그대로 둡니다");
-        }
-
         try
         {
-            _tokenWriter.Write(Path.Combine(_paths.ProgramDataDirectory, ".portal-token"), options.PortalToken);
-            return SetupStepResult.Done(SetupStepNames.PortalToken);
+            _tokenWriter.Write(Path.Combine(_paths.ProgramDataDirectory, ".portal-token"), options.PortalToken ?? DefaultPortalToken.Value);
+            return SetupStepResult.Done(SetupStepNames.PortalToken, options.PortalToken is null ? "내장 값" : null);
         }
         catch (Exception exception) when (SetupFailure.IsReportable(exception))
         {

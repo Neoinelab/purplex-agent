@@ -15,4 +15,5 @@ public enum ExecutionKind
     Offsets,
     Setup,
     Uninstall,
+    SetToken,
 }

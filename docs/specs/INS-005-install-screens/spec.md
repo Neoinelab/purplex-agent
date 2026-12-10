@@ -14,7 +14,7 @@
 ### 1.1 목표
 
 1. **새 설치 화면 흐름**: MSI를 두 번 눌러 설치하면 환영 → 서버 연결 → TLS·고급 → 설치 확인 → 진행 → 완료 순서로 화면이 나옵니다. 설치 폴더 선택 화면과 라이선스 화면은 나오지 않습니다.
-2. **서버 연결 화면**: 포털 주소, 포털 토큰(가려지는 입력란), 프로필(Local/Dev/Production 목록), 에이전트 ID를 받습니다. Collector 주소 입력란은 없고 "Collector 목록은 시작할 때 포털에서 받는다"고 안내합니다.
+2. **서버 연결 화면**: 포털 주소, 프로필(Local/Dev/Production 목록), 에이전트 ID를 받습니다. Collector 주소 입력란은 없고 "Collector 목록은 시작할 때 포털에서 받는다"고 안내합니다.
 3. **TLS·고급 화면**: 포털 TLS 인증서 검사, Collector gRPC TLS(mTLS), 인증서 폴더, 설치 중 함수 위치 확인을 받습니다.
 4. **이미 설치된 경우**: 같은 MSI를 다시 실행하거나 다른 판(같은 버전의 다른 빌드 포함)이 이미 설치되어 있으면 "다시 설치 / 제거" 화면이 나옵니다. 제거는 반드시 우리 제거 정리(INS-003의 `uninstall prepare`·`cleanup`)를 거칩니다.
 5. **미리 채우기**: 다시 설치·업그레이드 때 화면에 지난번 입력값을 채웁니다. 우선순위는 명령줄 속성 > 지난번 값 > 화면 기본값입니다.
@@ -93,12 +93,11 @@
 
   | 순서 | 컨트롤 | 이어지는 속성 | 화면 기본값(명령줄·지난번 값이 없을 때) |
   | --- | --- | --- | --- |
-  | 1 | 입력란 "Management portal URL" | `SERVER_PORTAL_URL` | 빈칸 |
-  | 2 | 가려지는 입력란 "Portal token" | `PORTAL_TOKEN` | 빈칸(지난번 값을 채우지 않음) |
-  | 3 | 목록 상자 "Agent profile"(항목 `Local`, `Dev`, `Production`, 이 순서. 목록에서만 고름) | `AGENT_PROFILE` | `Production`(Q1) |
-  | 4 | 입력란 "Agent ID" | `AGENT_ID` | `auto`(Q1) |
+  | 1 | 입력란 "Management portal URL" | `SERVER_PORTAL_URL` | `https://172.22.9.12:8443`(BR-29) |
+  | 2 | 목록 상자 "Agent profile"(항목 `Local`, `Dev`, `Production`, 이 순서. 목록에서만 고름) | `AGENT_PROFILE` | `Production`(Q1) |
+  | 3 | 입력란 "Agent ID" | `AGENT_ID` | `auto`(Q1) |
 
-  - 포털 주소 기본값은 빈칸입니다. 참조 제품처럼 사내 주소를 넣어 두지 않습니다. 빈칸으로 설치하면 지금처럼 "주지 않음"이 되어 에이전트 기본값을 씁니다(INS-002 BR-14).
+  - BR-29: 포털 주소 기본값은 `https://172.22.9.12:8443`입니다(2026-12-10 사용자 지시). 패키지 파일 `PurplexAgent.wxs`의 `PxDefaultPortalUrl`이 넣습니다. 명령줄에 `SERVER_PORTAL_URL`이 없고, 저장된 지난번 값(`PX_LAST_PORTAL_URL`)이 없고, 설치된 제품의 유지 관리가 아닐 때만 넣습니다. 화면 설치와 무인 설치(`/qn`) 모두에 적용합니다(`Sequence="both"`). 그래서 처음 설치에서 입력란을 지워도 이 주소가 쓰입니다.
   - `auto`는 에이전트가 컴퓨터 이름으로 바꿔 쓰는 값입니다(INS-002 BR-14의 `AGENT_ID` 행).
 - BR-10: TLS·고급 화면 `PurplexTransportDlg`에는 아래 컨트롤이 위에서 아래 순서로 있습니다.
 
@@ -129,7 +128,7 @@
   | `TLS_CERT_DIR` | `PX_LAST_CERT_DIR` | `TLS_CERT_DIR` |
 
   - `PROTECTION_MODE`는 화면에 없으므로 읽지 않습니다. 화면에 없는 값은 지금처럼 `setup`이 레지스트리에서 가져옵니다.
-  - `PORTAL_TOKEN`과 `RUN_OFFSET_EXTRACTION`은 레지스트리에 없으므로(INS-003 BR-38) 미리 채우지 않습니다. 토큰 입력란은 늘 빈칸으로 시작합니다(명령줄로 줬으면 가려진 글자로 보입니다).
+  - `PORTAL_TOKEN`과 `RUN_OFFSET_EXTRACTION`은 레지스트리에 없으므로(INS-003 BR-38) 미리 채우지 않습니다. 토큰 입력란은 없고, `PORTAL_TOKEN`은 명령줄로만 줍니다(주지 않으면 내장 토큰, INS-002 BR-25).
   - 레지스트리는 일반 사용자도 읽을 수 있으므로(INS-003 BR-44), 관리자 권한을 얻기 전인 화면 단계에서도 읽힙니다.
 - BR-13: 화면 순서는 레지스트리를 읽은 바로 뒤, 화면을 띄우기 전에 아래 Custom Action을 표의 순서대로 실행합니다. 모두 속성 하나에 값을 넣는 일만 합니다(형식 51). 조건이 거짓이면 아무것도 하지 않습니다.
 
@@ -147,7 +146,7 @@
 
   - 예 1(명령줄이 이김): 레지스트리 `AGENT_PROFILE=Dev`, 명령줄 `msiexec /i <MSI> AGENT_PROFILE=Local` → 2·3번이 하지 않으므로 목록 상자는 `Local`입니다.
   - 예 2(지난번 값): 레지스트리 `USE_TLS=0`, 명령줄에 `USE_TLS` 없음 → 7번 조건이 거짓이라 포털 TLS 체크 상자가 꺼진 채 나옵니다.
-  - 예 3(기본값): 레지스트리 키가 없고 명령줄도 없음 → 프로필 `Production`, 에이전트 ID `auto`, 포털 TLS 켜짐, gRPC TLS 꺼짐, 함수 위치 확인 꺼짐, 포털 주소·인증서 폴더 빈칸입니다.
+  - 예 3(기본값): 레지스트리 키가 없고 명령줄도 없음 → 프로필 `Production`, 에이전트 ID `auto`, 포털 TLS 켜짐, gRPC TLS 꺼짐, 함수 위치 확인 꺼짐, 포털 주소는 `https://172.22.9.12:8443`(BR-29), 인증서 폴더는 빈칸입니다.
   - 예 4(틀린 명령줄 값): 명령줄 `USE_TLS=yes` → 7번 조건이 거짓이라 체크 상자가 꺼진 채 나오고, 그대로 진행하면 3.5절에 따라 `USE_TLS=0`이 넘어갑니다. 화면 설치에서는 사용자가 체크 상자로 값을 확인하므로 이렇게 바꿔 읽습니다. 무인 설치에서는 지금처럼 `setup`이 `yes`를 거부합니다.
 - BR-14: 13번 표의 Custom Action과 레지스트리 읽기 결과는 화면 순서에서만 쓰입니다. 실행 순서에는 이 Custom Action들이 없습니다. 그래서 `/qn`·`/qb`·`/passive` 설치는 미리 채우기를 하지 않고, 속성은 지금처럼 명령줄 값 그대로 `setup`에 가며, `setup`이 이전 입력값을 합칩니다(INS-003 BR-39).
   - 화면을 줄인 설치(`/qr`)는 화면 순서가 돌므로 미리 채우기와 화면 기본값(`Production`, `auto`)이 적용됩니다. TLS·고급 화면의 "Next"는 지나지 않으므로 체크 값 셋은 `1`/`0`으로 바뀌지 않습니다.
@@ -188,8 +187,6 @@
   | 서버 연결 | 설명 | `Enter how the agent connects to the management portal.` |
   | 서버 연결 | 이름표 1 | `Management portal URL:` |
   | 서버 연결 | 안내 1 | `Leave blank to use the agent default. The agent gets the Collector list from the portal at startup.` |
-  | 서버 연결 | 이름표 2 | `Portal token:` |
-  | 서버 연결 | 안내 2 | `Leave blank to keep the current token.` |
   | 서버 연결 | 이름표 3 | `Agent profile:` |
   | 서버 연결 | 안내 3 | `Choose Local, Dev, or Production.` |
   | 서버 연결 | 이름표 4 | `Agent ID:` |
@@ -206,7 +203,7 @@
   | 기존 설치 | 제목 | `[ProductName] is already installed` |
   | 기존 설치 | 설명 | `Reinstall the agent with new settings, or remove it completely.` |
   | 기존 설치 | 단추 1 | `&Reinstall` |
-  | 기존 설치 | 단추 1 설명 | `Reinstalls all agent files. You can review and change the settings and the portal token.` |
+  | 기존 설치 | 단추 1 설명 | `Reinstalls all agent files. You can review and change the settings.` |
   | 기존 설치 | 단추 2 | `&Uninstall` |
   | 기존 설치 | 단추 2 설명(`Installed` 참) | `Stops the service and removes the agent. Data is removed unless KEEP_DATA=1 is given on the command line.` |
   | 기존 설치 | 단추 2 설명(다른 판 감지) | `Opens the removal of the installed version in a new window and closes this setup.` |
@@ -225,12 +222,11 @@
   | --- | --- | --- | --- |
   | 서버 연결 | 포털 주소 | 비어 있지 않은데 `http://`·`https://`(대소문자 무시)로 시작하지 않음 | `The management portal URL must start with http:// or https://.` |
   | 서버 연결 | 포털 주소 | 큰따옴표(`"`)가 있거나 역슬래시(`\`)로 끝남 | `The management portal URL must not contain a double quotation mark (") or end with a backslash (\).` |
-  | 서버 연결 | 포털 토큰 | 큰따옴표(`"`)가 있거나 역슬래시(`\`)로 끝남 | `The portal token must not contain a double quotation mark (") or end with a backslash (\).` |
   | 서버 연결 | 에이전트 ID | 큰따옴표가 있거나 역슬래시로 끝남 | `The agent ID must not contain a double quotation mark (") or end with a backslash (\).` |
   | TLS·고급 | 인증서 폴더 | 큰따옴표가 있거나 역슬래시로 끝남 | `The TLS certificate folder must not contain a double quotation mark (") or end with a backslash (\).` |
 
   - 까닭: 큰따옴표와 끝 역슬래시는 `setup` 명령줄의 인수 경계를 깨뜨려 사용 오류(INS-002 BR-12)로 설치가 되돌려지는데, 그때 화면에는 원인 없이 "설치 중 오류"만 보입니다. 폴더 찾아보기 창이 끝 역슬래시를 붙이기 쉬워 흔히 걸립니다. 예: `D:\certs\`는 알림이 뜨고, `D:\certs`는 통과합니다.
-  - 알림 문구에는 사용자가 넣은 값을 싣지 않습니다(토큰을 화면에 다시 보이지 않기 위해). 문구는 화면 도움 속성 `PxNoticeText`에 넣어 알림 창이 보여 줍니다.
+  - 알림 문구에는 사용자가 넣은 값을 싣지 않습니다. 문구는 화면 도움 속성 `PxNoticeText`에 넣어 알림 창이 보여 줍니다.
 - BR-21: 화면이 통과시킨 값이 `setup`의 검사에서 틀리면(예: 포털 주소에 쿼리가 있음, 인증서 폴더가 상대 경로) 지금처럼 `setup`이 종료 코드 1로 끝나고 MSI가 1603으로 되돌립니다. 원인은 `<ProgramData>\install-setup.log`에 남습니다(INS-002 BR-41).
 
 ### 3.8 설치 폴더
@@ -261,7 +257,7 @@
 
 | 참조 제품 | 이 스펙 | 까닭 |
 | --- | --- | --- |
-| 포털 토큰이 소스에 고정되어 화면에 없음 | 가려지는 토큰 입력란, 비우면 기존 토큰 유지 | 토큰을 소스·MSI에 넣지 않음(PRD NFR-04, D-49) |
+| 포털 토큰이 소스에 고정되어 화면에 없음 | 화면에 없음. 명령줄 `PORTAL_TOKEN`이 없으면 내장 토큰 저장(INS-002 BR-25) | 2026-12-10 사용자 지시(PRD D-55) |
 | 포털 주소 기본값이 사내 주소 | 빈칸 | 고객 환경 주소를 제품에 넣지 않음 |
 | 프로필 기본값 `Dev`, 직접 입력 가능 | `Production`, 목록에서만 고름 | `setup` 기본값과 같게(Q1), 오타 방지 |
 | 두 TLS 체크 기본값 켜짐 | 포털 켜짐, gRPC 꺼짐 | 에이전트 설정 기본값(`PortalTls` true, `GrpcTls` false)과 같게(Q1) |
@@ -301,7 +297,7 @@
 | --- | --- |
 | `Fragment` 하나 안에 `UI` 하나 | `Id="PurplexScreenFlow"` |
 | `Dialog` 4개 | `PurplexConnectionDlg`, `PurplexTransportDlg`, `PurplexExistingDlg`, `PurplexInputNoticeDlg` |
-| 컨트롤과 속성 | BR-9·BR-10 표. 토큰 입력란은 `Type="Edit"`이고 `Password="yes"`. 프로필은 `Type="ComboBox"`, `ComboList="yes"`, 항목 셋. 체크 상자는 `CheckBoxValue="1"` |
+| 컨트롤과 속성 | BR-9·BR-10 표. 프로필은 `Type="ComboBox"`, `ComboList="yes"`, 항목 셋. 체크 상자는 `CheckBoxValue="1"` |
 | `Publish` | BR-2~BR-6의 화면 이동(설치 폴더 선택 화면 `InstallDirDlg`를 건너뜀), BR-18의 체크 값 바꾸기, BR-20의 알림, BR-4의 `ReinstallMode` `ecmus`·`Reinstall` `ALL`, BR-6의 `Remove` `ALL`·`DoAction` `PxStartOldRemoval` |
 | `SetProperty` 9개 | BR-13 표. 모두 `Sequence="ui"`, 1번은 `After="AppSearch"`, 나머지는 바로 앞 번호 뒤 |
 | `CustomAction` `PxStartOldRemoval` | `Directory="System64Folder"`, `ExeCommand="msiexec.exe /x [WIX_UPGRADE_DETECTED]"`, `Execute="immediate"`, `Return="asyncNoWait"` |
@@ -311,7 +307,7 @@
 | 표 | 기대 |
 | --- | --- |
 | `Dialog` | 우리 대화 상자 4개가 있음 |
-| `Control` | `PurplexConnectionDlg`의 `PORTAL_TOKEN` 입력란은 `Attributes`에 비밀번호 표시(0x200000)가 켜져 있음. `PROTECTION_MODE`·`KEEP_DATA`에 이어진 컨트롤이 없음 |
+| `Control` | `PROTECTION_MODE`·`KEEP_DATA`·`PORTAL_TOKEN`에 이어진 컨트롤이 없음 |
 | `ControlEvent` | `PurplexTransportDlg`의 `Next`에 `[USE_TLS]`·`[GRPC_TLS]`·`[RUN_OFFSET_EXTRACTION]` 행이 값 `1`(조건 도움 속성)과 `0`(조건 `NOT` 도움 속성)으로 2개씩 있음 |
 | `AppSearch`, `RegLocator` | `PX_LAST_*` 6개. `Root` 2(HKLM), `Type` 18(raw 2 + 64비트 16). `CompLocator` 행은 없음 |
 | `CustomAction` | `PxFill*`·`PxDefault*`·`PxShow*` 9개와 `PxFixFolder`는 `Type` 51, `PxStartOldRemoval`은 `Type` 226(폴더 기준 실행 파일 34 + 기다리지 않음 192). INS-003 4.3절의 넷은 그대로 |
@@ -354,7 +350,7 @@ INS-003 4.4절까지의 행은 그대로 두고 아래를 바꿉니다. 허용 �
 ## 5. 비기능·안전
 
 - **fail 방향·hook 경로**: 바뀌지 않습니다. 화면은 설치 옵션만 모으고, 요청 판정·주입·제거 정리는 INS-002·INS-003 그대로입니다.
-- **비밀(토큰)**: 토큰 입력란은 글자를 `*`로 가립니다. `PORTAL_TOKEN`은 `Hidden="yes"`라서(INS-002 BR-4) Windows Installer는 화면에서 값이 바뀔 때의 기록과 속성 목록에도 별표를 씁니다. `setup` 명령줄은 `HideTarget="yes"`로 기록에 남지 않습니다. 토큰은 레지스트리에 저장되지 않고 미리 채워지지 않으며, 입력 알림 문구에도 실리지 않습니다(BR-20). 테스트 VM에서 `/l*v` 기록에 토큰 글자가 없는지 확인합니다(S-13).
+- **비밀(토큰)**: 토큰 입력란은 없습니다. `PORTAL_TOKEN`은 `Hidden="yes"`라서(INS-002 BR-4) Windows Installer는 화면에서 값이 바뀔 때의 기록과 속성 목록에도 별표를 씁니다. `setup` 명령줄은 `HideTarget="yes"`로 기록에 남지 않습니다. 토큰은 레지스트리에 저장되지 않고 미리 채워지지 않으며, 입력 알림 문구에도 실리지 않습니다. 테스트 VM에서 `/l*v` 기록에 토큰 글자가 없는지 확인합니다(S-13).
 - **DC 안정성**: 화면 설치도 재부팅하지 않고 재부팅을 묻지도 않습니다(BR-8). 다시 설치는 `RunAgentSetup`을 다시 돌리고 서비스를 멈췄다 시작합니다(INS-003 BR-54).
 - **권한**: 화면 순서는 설치하는 사용자의 권한으로 돕니다. 화면 순서가 하는 일은 레지스트리 읽기, 속성 넣기, 옛 제품 제거 띄우기뿐입니다. 설치 폴더는 항상 `Program Files` 아래라서(BR-22) 일반 사용자가 파일을 만들 수 있는 위치에 설치되지 않습니다.
 - **레지스트리 읽기의 한계**: `Type="raw"`로 읽은 문자열 값이 `#`으로 시작하면 Windows Installer는 앞에 `#`을 하나 더 붙여 돌려줍니다. 포털 주소·프로필·인증서 폴더·체크 값은 `#`으로 시작할 수 없지만, 에이전트 ID가 `#`으로 시작하면 화면에 `##...`로 미리 채워집니다. 그런 이름은 지원하지 않는다고 운영 문서에 적습니다.
@@ -367,7 +363,7 @@ INS-003 4.4절까지의 행은 그대로 두고 아래를 바꿉니다. 허용 �
 - AC-2: 두 입력 화면의 컨트롤·이어지는 속성·문구·기본값이 BR-9·BR-10·BR-19와 같고, `PROTECTION_MODE`·`KEEP_DATA` 컨트롤이 없으며, 문구가 ASCII다 → S-06, S-11, S-13
 - AC-3: 미리 채우기는 명령줄 > 지난번 값 > 화면 기본값 순서이고, 토큰과 함수 위치 확인은 미리 채우지 않으며, 화면 순서에서만 돈다 → S-04, S-05, S-12, S-14, S-15
 - AC-4: TLS·고급 화면을 떠날 때 체크 값 셋이 늘 `1` 또는 `0`으로 넘어가 꺼진 체크가 지난번 값으로 되돌아가지 않는다 → S-07, S-11, S-14
-- AC-5: 토큰 입력란은 가려지고, 비우면 기존 토큰 파일이 그대로이며, MSI 기록·설치 기록 어디에도 토큰 글자가 없다 → S-06, S-11, S-13, S-14
+- AC-5: 화면에 토큰 입력란이 없고, MSI 기록·설치 기록 어디에도 토큰 글자가 없다 → S-06, S-11, S-13, S-14
 - AC-6: 기존 설치 화면의 다시 설치는 `setup`을 다시 돌리고, 제거는 같은 MSI든 다른 판이든 우리 제거 정리를 거친다 → S-08, S-09, S-11, S-16, S-17, S-18
 - AC-7: 명령줄을 깨뜨리는 입력과 `http(s)://`가 아닌 포털 주소는 화면이 알림 문구로 막고, 그 밖의 틀린 값은 `setup`이 거부한다 → S-08, S-19
 - AC-8: `/qn` 무인 설치의 `setup` 명령줄·속성 처리·제거 정리가 INS-002·INS-003 그대로다(명령줄 `INSTALLFOLDER`를 쓰지 않는 것만 다름) → S-03, S-05, S-09, S-11, S-20
@@ -483,3 +479,7 @@ C# 코드(`purplex-agent/`)와 네이티브 모듈은 바뀌지 않습니다(cor
 | 2026-12-07 | 지난번 설치 폴더 찾기를 `ComponentSearch Type="directory"`에서 `Type="file"`(`CompLocator` `Type` 1)로 바로잡음(4.1·4.2절, S-04·S-11 기대값). WiX UI 확장 때문에 "프로그램 추가/제거"의 "변경" 단추가 없어지는 것을 `docs/operations.md`에 적음 | 구현 확인: 기준 항목이 파일인 컴포넌트를 `directory`로 찾으면 Windows Installer가 빈 값을 돌려줘 BR-22(AC-10)가 동작하지 않음. 설치 없는 세션에서 두 값을 견줘 확인 |
 | 2026-12-07 | 리뷰 반영. BR-28 신설(고른 폴더 아래 `PurpleXAgent` 하위 폴더, AC-11, S-21·S-22), 포털 주소의 큰따옴표·끝 역슬래시 검사(BR-20), `INSTALLFOLDER` `Secure`(속성 19→20, `SetProperty` 10→12), `/qr` 동작(BR-14), BR-23 설명 바로잡음. 메인 세션이 위임(2026-11-04)으로 결정, 사람 확인 권장: BR-28 | 리뷰 Major: 이미 있는 폴더나 드라이브 루트를 고르면 그 폴더 전체의 권한이 바뀜. 권한 보호는 유지하면서 남의 폴더를 건드리지 않는 방법을 고름 |
 | 2026-12-07 | 사용자 결정: 설치 폴더 선택 화면을 빼고 항상 `C:\Program Files\PurpleXAgent`에 설치함. BR-22를 폴더 고정(`PxFixFolder`, 명령줄 `INSTALLFOLDER`도 쓰지 않음)으로 바꾸고 BR-23(폴더 권한)·BR-28(하위 폴더)은 삭제. 화면 순서(BR-1~BR-4), BR-13의 10번, 3.10·4~8장, AC-1·AC-8·AC-10·AC-11을 맞춤. `Property` 20→18, `SetProperty` 12→10, 컴포넌트 GUID 계약 삭제. Q4·Q5는 이 결정으로 대체 | 사용자 결정(2026-12-07, 선택지 중 "폴더 선택 화면 빼기"를 직접 고름). 배경은 재리뷰 Major(`artifacts/final/review-report.md`): 기본 위치 밖 폴더는 일반 사용자가 미리 만들어 DLL을 심을 수 있고, 권한을 다시 걸어도 소유자와 파일이 남음 |
+| 2026-12-10 | BR-29 추가: 처음 설치의 포털 주소 기본값 `https://172.22.9.12:8443`. BR-9 표, BR-13 예 3, S-03의 `SetProperty` 10→11, S-23 추가 | 사용자 지시("설치시 디폴트로 portal url을 https://172.22.9.12:8443로"). 저장된 값과 명령줄 값은 덮어쓰지 않게 메인 세션이 위임으로 결정 |
+| 2026-12-10 | 토큰 안내 문구를 `Leave blank to use the built-in token.`으로 바꿈 | INS-002 BR-25 변경(빈칸이면 내장 토큰 저장) |
+| 2026-12-10 | 서버 연결 화면의 토큰 입력란과 안내·입력 알림(토큰)을 빼고 아래 컨트롤을 위로 올림. S-06, S-08, S-11, S-13, S-14, S-19 기대값 변경 | 사용자 지시("입력란 빼줘"). 원본 제품도 토큰을 묻지 않음 |
+| 2026-12-10 | S-03: `Property` 19, `CustomAction` 6, `RunAgentSetup` 조건에 `TOKEN_ONLY` 제외, 허용 요소에 `Launch` 추가 | INS-002 BR-62 |

@@ -416,6 +416,7 @@ try
 		InstallExecuteSequence = @()
 		Custom            = @('Action', 'After', 'Before', 'Condition')
 		RegistrySearch    = @('Root', 'Key', 'Name', 'Type', 'Bitness')
+		Launch            = @('Condition', 'Message')
 		WixUI             = @('Id', 'InstallDirectory')
 		UIRef             = @('Id')
 		Fragment          = @()
@@ -444,7 +445,7 @@ try
 	}
 	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
 	# 기대값 변경(INS-005 승인): Property 12개 -> 18개, StandardDirectory 2개 -> 3개.
-	Assert-True (@(Get-DefNodes 'Property').Count -eq 18 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4) 'S-36 Property 18개, StandardDirectory 3개, Directory 4개(INS-005 4.4절)'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 19 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4) 'S-36 Property 19개, StandardDirectory 3개, Directory 4개(INS-005 4.4절)'
 	Assert-SameLines @('CommonAppDataFolder', 'ProgramFiles64Folder', 'System64Folder') @(Get-DefNodes 'StandardDirectory' | ForEach-Object { $_.GetAttribute('Id') } | Sort-Object) 'S-36 StandardDirectory Id 셋'
 	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
 	$features = @(Get-Nodes $pkg 'Feature')
@@ -489,7 +490,8 @@ try
 	Assert-True (@(Get-Nodes $agentProps 'Version' | Where-Object { $_.InnerText -ceq '$(PurplexVersion)' }).Count -eq 1) 'S-40 Directory.Build.props의 Version은 $(PurplexVersion)'
 	# wixproj의 Sdk 속성은 WiX 판이지 제품 버전이 아니므로 PropertyGroup 안만 본다.
 	$versionPattern = '[0-9]+\.[0-9]+\.[0-9]+'
-	Assert-True ([IO.File]::ReadAllText($wxsPath) -cnotmatch $versionPattern) 'S-40 .wxs에 제품 버전 숫자가 없음'
+	# 기본 포털 주소(INS-005 BR-29)의 IP 주소(네 자리)는 제품 버전이 아니므로 빼고 본다.
+	Assert-True (([IO.File]::ReadAllText($wxsPath) -creplace '(?<![0-9.])[0-9]{1,3}(\.[0-9]{1,3}){3}(?![0-9.])', '') -cnotmatch $versionPattern) 'S-40 .wxs에 제품 버전 숫자가 없음'
 	Assert-True ($propertyGroups.Count -ge 1 -and $propertyGroups[0].InnerXml -cnotmatch $versionPattern) 'S-40 .wixproj에 제품 버전 숫자가 없음'
 
 	# Scenario: INS-001/S-41 버전 값을 읽고 형식이 틀리면 멈춘다
@@ -752,12 +754,12 @@ try
 	# Scenario: INS-002/S-27 설치 속성 9개와 재부팅 관련 속성이 정해진 값이다
 	# 기대값 변경(INS-005 승인): 지난번 값을 읽는 PX_LAST_* 6개가 더해져 18개다.
 	$lastValueNames = @('PX_LAST_PORTAL_URL', 'PX_LAST_PROFILE', 'PX_LAST_AGENT_ID', 'PX_LAST_PORTAL_TLS', 'PX_LAST_GRPC_TLS', 'PX_LAST_CERT_DIR')
-	$allPropertyNames = @($installNames + 'KEEP_DATA', 'REBOOT', 'MSIRESTARTMANAGERCONTROL' + $lastValueNames)
+	$allPropertyNames = @($installNames + 'KEEP_DATA', 'TOKEN_ONLY', 'REBOOT', 'MSIRESTARTMANAGERCONTROL' + $lastValueNames)
 	$properties = @(Get-DefNodes 'Property')
 	$propertyIds = @($properties | ForEach-Object { $_.GetAttribute('Id') })
-	Assert-True ($properties.Count -eq 18) 'S-27 Property는 18개' "개수 $($properties.Count)"
+	Assert-True ($properties.Count -eq 19) 'S-27 Property는 19개' "개수 $($properties.Count)"
 	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'S-27 Property Id는 속성 9개와 KEEP_DATA, REBOOT, MSIRESTARTMANAGERCONTROL, PX_LAST_* 6개'
-	$secureNames = $installNames + 'KEEP_DATA'
+	$secureNames = $installNames + 'KEEP_DATA', 'TOKEN_ONLY'
 	$notSecure = @($secureNames | Where-Object { $name = $_; @($properties | Where-Object { $_.GetAttribute('Id') -ceq $name -and $_.GetAttribute('Secure') -ceq 'yes' }).Count -ne 1 })
 	Assert-True ($notSecure.Count -eq 0) 'S-27 속성 9개와 KEEP_DATA는 모두 Secure="yes"' "아닌 것: $($notSecure -join ',')"
 	$withValue = @($properties | Where-Object { $_.HasAttribute('Value') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Value'))" } | Sort-Object)
@@ -774,7 +776,7 @@ try
 	$setupActions = @(Get-ById 'CustomAction' 'Id' 'RunAgentSetup')
 	$action = $setupActions | Select-Object -First 1
 	# 기대값 변경(INS-005 승인): 화면 파일의 PxStartOldRemoval이 더해져 5개다.
-	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 5 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 5개이고 RunAgentSetup은 하나' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
+	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 6 -and $setupActions.Count -eq 1) 'S-28 CustomAction은 6개이고 RunAgentSetup은 하나' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
 	$actionValues = [ordered]@{ Id = 'RunAgentSetup'; FileRef = 'AgentExe'; Execute = 'deferred'; Impersonate = 'no'; Return = 'check'; HideTarget = 'yes' }
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "S-28 CustomAction/@$attribute" "실제 '$(Get-Attr $action $attribute)'" }
 	$expectedCommand = 'setup "SERVER_PORTAL_URL=[SERVER_PORTAL_URL]" "PROTECTION_MODE=[PROTECTION_MODE]" "AGENT_PROFILE=[AGENT_PROFILE]" "AGENT_ID=[AGENT_ID]" "USE_TLS=[USE_TLS]" "GRPC_TLS=[GRPC_TLS]" "TLS_CERT_DIR=[TLS_CERT_DIR]" "RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]" "PORTAL_TOKEN=[PORTAL_TOKEN]"'
@@ -783,7 +785,7 @@ try
 	$custom = $setupCustoms | Select-Object -First 1
 	Assert-True ($setupCustoms.Count -eq 1 -and @(Get-Nodes $pkg 'InstallExecuteSequence').Count -eq 1) 'S-28 RunAgentSetup의 Custom은 하나이고 InstallExecuteSequence 안에 있음'
 	Assert-True ((Get-Attr $custom 'Action') -ceq 'RunAgentSetup' -and (Get-Attr $custom 'After') -ceq 'InstallServices') 'S-28 Custom은 InstallServices 뒤의 RunAgentSetup' "실제 '$(Get-Attr $custom 'Action')' '$(Get-Attr $custom 'After')'"
-	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL"') 'S-28 Custom 조건은 NOT REMOVE~="ALL"' "실제 '$(Get-Attr $custom 'Condition')'"
+	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"') 'S-28 Custom 조건은 제거와 토큰만 바꾸기를 뺀다' "실제 '$(Get-Attr $custom 'Condition')'"
 	$agentExe = @(Get-Nodes $pkg 'File' | Where-Object { $_.GetAttribute('Id') -ceq 'AgentExe' }) | Select-Object -First 1
 	Assert-True ((Get-Attr $agentExe 'Source') -ceq 'publish\purplex-agent.exe') 'S-28 File AgentExe의 Source는 publish\purplex-agent.exe' "실제 '$(Get-Attr $agentExe 'Source')'"
 
@@ -849,7 +851,7 @@ try
 	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 재부팅 요소가 없으며 예시 원본이 저장소에 있다
 	# 기대값 변경(INS-005 승인): 개수와 금지 요소는 INS-005 4.4절을 따르고 두 정의 파일을 합쳐 본다.
 	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절, INS-003·INS-005 4.4절의 변경 반영) 밖의 요소·속성이 없음'
-	Assert-True (@(Get-DefNodes 'Property').Count -eq 18 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4 -and @(Get-DefNodes 'Component').Count -eq 30 -and @(Get-DefNodes 'CustomAction').Count -eq 5) 'S-35 Property 18, StandardDirectory 3, Directory 4, Component 30, CustomAction 5'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 19 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4 -and @(Get-DefNodes 'Component').Count -eq 30 -and @(Get-DefNodes 'CustomAction').Count -eq 6) 'S-35 Property 19, StandardDirectory 3, Directory 4, Component 30, CustomAction 6'
 	$stillForbidden = @($forbidden | Where-Object { @(Get-DefNodes $_).Count -gt 0 })
 	Assert-SameLines @() $stillForbidden 'S-35 Binary·RegistryKey·RegistryValue·ScheduleReboot·ForceReboot·Environment 요소가 없음'
 	$foreign = @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens))
@@ -872,9 +874,9 @@ try
 	$removalActions = @('MarkAgentRemoval', 'UnmarkAgentRemoval', 'RunAgentCleanup')
 	$removalCondition = 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
 
-	# Scenario: INS-003/S-35 속성은 18개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
+	# Scenario: INS-003/S-35 속성은 19개이고 AGENT_PROFILE에 값이 없으며 KEEP_DATA가 Secure다
 	# 기대값 변경(INS-005 승인): Property Id 12개 -> 18개.
-	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 18개'
+	Assert-SameLines ($allPropertyNames | Sort-Object) ($propertyIds | Sort-Object) 'INS-003 S-35 Property Id 19개'
 	foreach ($name in 'AGENT_PROFILE', 'KEEP_DATA')
 	{
 		$node = @(Get-ById 'Property' 'Id' $name) | Select-Object -First 1
@@ -887,7 +889,7 @@ try
 
 	# Scenario: INS-003/S-36 제거 Custom Action 셋은 SYSTEM으로 돌고 결과를 무시한다
 	# 기대값 변경(INS-005 승인): CustomAction 4개 -> 5개.
-	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 5) 'INS-003 S-36 CustomAction은 5개' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
+	Assert-True (@(Get-DefNodes 'CustomAction').Count -eq 6) 'INS-003 S-36 CustomAction은 6개' "개수 $(@(Get-DefNodes 'CustomAction').Count)"
 	foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $action $attribute) -ceq $actionValues[$attribute]) "INS-003 S-36 RunAgentSetup/@$attribute 는 INS-002 값 그대로" "실제 '$(Get-Attr $action $attribute)'" }
 	Assert-True ((Get-Attr $action 'ExeCommand') -ceq $expectedCommand) 'INS-003 S-36 RunAgentSetup의 ExeCommand는 INS-002 값 그대로'
 	$removalExpected = [ordered]@{
@@ -915,7 +917,7 @@ try
 
 	# Scenario: INS-003/S-38 setup은 서비스 등록 뒤에 돌고 MSI는 서비스 환경 값을 쓰지 않는다
 	Assert-True ((Get-Attr $custom 'After') -ceq 'InstallServices') 'INS-003 S-38 RunAgentSetup은 After=InstallServices' "실제 '$(Get-Attr $custom 'After')'"
-	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL"') 'INS-003 S-38 RunAgentSetup의 조건은 NOT REMOVE~="ALL"' "실제 '$(Get-Attr $custom 'Condition')'"
+	Assert-True ((Get-Attr $custom 'Condition') -ceq 'NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"') 'INS-003 S-38 RunAgentSetup의 조건' "실제 '$(Get-Attr $custom 'Condition')'"
 	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'RegistryValue').Count -eq 0) 'INS-003 S-38 RegistryValue 요소가 없음'
 
 	# Scenario: INS-003/S-39 서비스 제어는 기다리지 않는 시작과 기다리는 멈춤 둘이다
@@ -1984,7 +1986,7 @@ try
 		Assert-SameLines @() @($outsideAllowed) 'INS-005 S-03 허용 목록 밖의 요소·속성이 없음'
 		Assert-SameLines @() @('Binary', 'RegistryKey', 'RegistryValue', 'ScheduleReboot', 'ForceReboot', 'Environment' | Where-Object { @(Get-DefNodes $_).Count -gt 0 }) 'INS-005 S-03 금지 요소가 없음'
 		$counts = [ordered]@{
-			Property = 18; CustomAction = 5; SetProperty = 10; Dialog = 4; StandardDirectory = 3; Component = 30
+			Property = 19; CustomAction = 6; SetProperty = 11; Dialog = 4; StandardDirectory = 3; Component = 30
 			RegistrySearch = 6; ComponentSearch = 0; CreateFolder = 0; PermissionEx = 0; WixUI = 1; UIRef = 1; Fragment = 1; UI = 1; ComboBox = 1; ListItem = 3
 		}
 		foreach ($name in $counts.Keys)
@@ -1997,7 +1999,7 @@ try
 		Assert-True ((Get-Attr $setup 'ExeCommand') -ceq $expectedCommand) 'INS-005 S-03 RunAgentSetup의 ExeCommand는 그대로'
 		foreach ($attribute in $actionValues.Keys) { Assert-True ((Get-Attr $setup $attribute) -ceq $actionValues[$attribute]) "INS-005 S-03 RunAgentSetup/@$attribute 는 그대로" "실제 '$(Get-Attr $setup $attribute)'" }
 		$setupStep = @(Get-ById 'Custom' 'Action' 'RunAgentSetup') | Select-Object -First 1
-		Assert-True ((Format-Attributes $setupStep) -ceq 'Action=RunAgentSetup; After=InstallServices; Condition=NOT REMOVE~="ALL"') 'INS-005 S-03 RunAgentSetup의 순서와 조건은 그대로' (Format-Attributes $setupStep)
+		Assert-True ((Format-Attributes $setupStep) -ceq 'Action=RunAgentSetup; After=InstallServices; Condition=NOT REMOVE~="ALL" AND NOT TOKEN_ONLY="1"') 'INS-005 S-03 RunAgentSetup의 순서와 조건은 그대로' (Format-Attributes $setupStep)
 		foreach ($name in $removalActions)
 		{
 			$node = @(Get-ById 'CustomAction' 'Id' $name) | Select-Object -First 1
@@ -2010,6 +2012,38 @@ try
 		$offsets = @(Get-ById 'Property' 'Id' 'RUN_OFFSET_EXTRACTION') | Select-Object -First 1
 		Assert-True ((Get-Attr $offsets 'Value') -ceq '0') 'INS-005 S-03 RUN_OFFSET_EXTRACTION은 Value=0'
 		Assert-SameLines @('PORTAL_TOKEN=yes') @(Get-DefNodes 'Property' | Where-Object { $_.HasAttribute('Hidden') } | ForEach-Object { "$($_.GetAttribute('Id'))=$($_.GetAttribute('Hidden'))" }) 'INS-005 S-03 Hidden은 PORTAL_TOKEN 하나뿐'
+	}
+
+	# Scenario: INS-005/S-23 포털 주소 기본값은 값이 없는 처음 설치에만 들어간다
+	$urlRows = @(
+		@{ Given = @{}; Expect = 'https://172.22.9.12:8443' },
+		@{ Given = @{ SERVER_PORTAL_URL = 'https://cli.example' }; Expect = 'https://cli.example' },
+		@{ Given = @{ PX_LAST_PORTAL_URL = 'https://old.example' }; Expect = '' },
+		@{ Given = @{ Installed = '1' }; Expect = '' }
+	)
+	foreach ($row in $urlRows)
+	{
+		$label = (@($row.Given.Keys | Sort-Object | ForEach-Object { "$_=$($row.Given[$_])" })) -join ', '
+		Invoke-Case "INS-005 S-23 [$label]" {
+			$fills = @(Get-Nodes $pkg 'SetProperty' | Where-Object { $_.GetAttribute('Action') -ceq 'PxDefaultPortalUrl' })
+			$fill = $fills | Select-Object -First 1
+			Assert-True ($fills.Count -eq 1 -and $fill.GetAttribute('Id') -ceq 'SERVER_PORTAL_URL' -and $fill.GetAttribute('Sequence') -ceq 'both' -and $fill.GetAttribute('After') -ceq 'AppSearch') "INS-005 S-23 [$label] PxDefaultPortalUrl 하나"
+			if ($fills.Count -ne 1) { return }
+			$session = New-Session $row.Given
+			if (Test-MsiCondition $fill.GetAttribute('Condition') $session) { $session[$fill.GetAttribute('Id')] = Expand-MsiText $fill.GetAttribute('Value') $session }
+			Assert-True ([string]$session['SERVER_PORTAL_URL'] -ceq $row.Expect) "INS-005 S-23 [$label] SERVER_PORTAL_URL" "기대 '$($row.Expect)' 실제 '$($session['SERVER_PORTAL_URL'])'"
+		}
+	}
+
+	# Scenario: INS-002/S-51 MSI의 TOKEN_ONLY는 설치된 같은 패키지에서만 토큰을 바꾼다
+	Invoke-Case 'INS-002 S-51' {
+		$only = @(Get-ById 'Property' 'Id' 'TOKEN_ONLY') | Select-Object -First 1
+		Assert-True ((Format-Attributes $only) -ceq 'Id=TOKEN_ONLY; Secure=yes') 'INS-002 S-51 TOKEN_ONLY는 Secure'
+		Assert-SameLines @('Installed OR NOT TOKEN_ONLY', 'NOT TOKEN_ONLY OR PORTAL_TOKEN') @(Get-Nodes $pkg 'Launch' | ForEach-Object { $_.GetAttribute('Condition') }) 'INS-002 S-51 Launch 조건 둘'
+		$change = @(Get-ById 'CustomAction' 'Id' 'RunAgentTokenChange') | Select-Object -First 1
+		Assert-True ((Get-Attr $change 'ExeCommand') -ceq 'set-token "PORTAL_TOKEN=[PORTAL_TOKEN]"' -and (Get-Attr $change 'HideTarget') -ceq 'yes' -and (Get-Attr $change 'Execute') -ceq 'deferred') 'INS-002 S-51 RunAgentTokenChange'
+		$step = @(Get-ById 'Custom' 'Action' 'RunAgentTokenChange') | Select-Object -First 1
+		Assert-True ((Get-Attr $step 'Condition') -ceq 'Installed AND TOKEN_ONLY="1" AND NOT REMOVE~="ALL"') 'INS-002 S-51 실행 조건'
 	}
 
 	# Scenario: INS-005/S-04 지난번 값은 별도 속성으로만 읽는다
@@ -2100,11 +2134,10 @@ try
 	$screenRows = @(
 		@{
 			Dialog = 'PurplexConnectionDlg'; Window = '[ProductName] Setup - Portal Connection'; Title = 'Portal Connection'
-			Controls = @('Edit|SERVER_PORTAL_URL', 'Edit|PORTAL_TOKEN|Password=yes', 'ComboBox|AGENT_PROFILE|ComboList=yes', 'Edit|AGENT_ID')
+			Controls = @('Edit|SERVER_PORTAL_URL', 'ComboBox|AGENT_PROFILE|ComboList=yes', 'Edit|AGENT_ID')
 			Texts = @(
 				'Portal Connection', 'Enter how the agent connects to the management portal.',
 				'Management portal URL:', 'Leave blank to use the agent default. The agent gets the Collector list from the portal at startup.',
-				'Portal token:', 'Leave blank to keep the current token.',
 				'Agent profile:', 'Choose Local, Dev, or Production.',
 				'Agent ID:', 'auto = computer name',
 				'&Back', '&Next', 'Cancel')
@@ -2201,7 +2234,6 @@ try
 	# Scenario: INS-005/S-08 화면 이동과 제거 갈래가 정해진 대로다
 	$urlNotice = 'The management portal URL must start with http:// or https://.'
 	$urlQuoteNotice = 'The management portal URL must not contain a double quotation mark (") or end with a backslash (\).'
-	$tokenNotice = 'The portal token must not contain a double quotation mark (") or end with a backslash (\).'
 	$idNotice = 'The agent ID must not contain a double quotation mark (") or end with a backslash (\).'
 	$folderNotice = 'The TLS certificate folder must not contain a double quotation mark (") or end with a backslash (\).'
 	$moveRows = @(
@@ -2254,12 +2286,9 @@ try
 		@{ Url = 'HTTPS://portal.example'; Token = 'a\b'; Id = 'a\b'; Notice = '' },
 		@{ Url = 'portal.example'; Token = ''; Id = 'auto'; Notice = $urlNotice },
 		@{ Url = 'ftp://portal.example'; Token = ''; Id = 'auto'; Notice = $urlNotice },
-		@{ Url = ''; Token = 'ab"c'; Id = 'auto'; Notice = $tokenNotice },
-		@{ Url = ''; Token = 'abc\'; Id = 'auto'; Notice = $tokenNotice },
 		@{ Url = ''; Token = ''; Id = 'd"c'; Notice = $idNotice },
 		@{ Url = ''; Token = ''; Id = 'dc01\'; Notice = $idNotice },
 		@{ Url = 'portal.example'; Token = 'ab"c'; Id = 'dc01\'; Notice = $urlNotice },
-		@{ Url = 'https://portal.example'; Token = 'abc\'; Id = 'dc01\'; Notice = $tokenNotice },
 		@{ Url = 'https://portal.example/'; Token = ''; Id = 'auto'; Notice = '' },
 		@{ Url = 'https://a"b'; Token = ''; Id = 'auto'; Notice = $urlQuoteNotice },
 		@{ Url = 'https://portal.example\'; Token = ''; Id = 'auto'; Notice = $urlQuoteNotice },
@@ -2340,7 +2369,7 @@ try
 			$session = New-Session $row.State
 			$visible = @(Get-DialogControls 'PurplexExistingDlg' | Where-Object { -not $_.HasAttribute('HideCondition') -or -not (Test-MsiCondition $_.GetAttribute('HideCondition') $session) } | ForEach-Object { $_.GetAttribute('Text') -replace '^\{\\[^}]*\}', '' })
 			$required = @('[ProductName] is already installed', 'Reinstall the agent with new settings, or remove it completely.', '&Reinstall',
-				'Reinstalls all agent files. You can review and change the settings and the portal token.', '&Uninstall', $row.Shown,
+				'Reinstalls all agent files. You can review and change the settings.', '&Uninstall', $row.Shown,
 				'Windows is never restarted automatically. Files in use by LSASS are replaced at the next restart.', 'Cancel')
 			Assert-SameLines @() @($required | Where-Object { $visible -cnotcontains $_ }) "$tag 보여야 하는 글자가 모두 있음"
 			Assert-True ($visible.Count -gt 0 -and $visible -cnotcontains $row.Hidden) "$tag 다른 상황의 설명은 숨김"

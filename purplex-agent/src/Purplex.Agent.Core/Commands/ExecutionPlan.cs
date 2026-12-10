@@ -45,6 +45,9 @@ public sealed record ExecutionPlan
     public static ExecutionPlan Uninstall(IReadOnlyList<string> arguments) =>
         new() { Kind = ExecutionKind.Uninstall, UninstallArguments = arguments };
 
+    public static ExecutionPlan SetToken(IReadOnlyList<string> arguments) =>
+        new() { Kind = ExecutionKind.SetToken, SetupArguments = arguments };
+
     public static ExecutionPlan UsageError() => new() { Kind = ExecutionKind.UsageError };
 
     public static ExecutionPlan Unknown(string command) =>
