@@ -59,10 +59,6 @@ public sealed class LdapMessageTests
     [InlineData("modifydn", "LDAP_MODIFYDN_CALL")]
     [InlineData("compare", "LDAP_COMPARE_CALL")]
     [InlineData("extended", "LDAP_EXTENDED_CALL")]
-    [InlineData("config_updated", "CONFIG_UPDATED")]
-    [InlineData("config_rejected", "CONFIG_REJECTED")]
-    [InlineData("protection_added", "PROTECTION_ADDED")]
-    [InlineData("protection_removed", "PROTECTION_REMOVED")]
     public void Build_LdapOperation_MapsToEventType(string operation, string eventType)
     {
         var item = CollectorSamples.Normalize(Search(operation));
@@ -123,21 +119,5 @@ public sealed class LdapMessageTests
         Assert.Equal(verdict, message.Text(19));
         Assert.Equal(name, message.Text(31));
         Assert.DoesNotContain(CollectorSamples.FieldsOf(Proto), row => row.Name == "level");
-    }
-
-    // Scenario: COLL-001/S-18 LDAP 관리 이벤트는 공통 필드만 보낸다
-    [Fact]
-    [Trait("Scenario", "COLL-001/S-18")]
-    public void Build_ConfigUpdated_SendsCommonFieldsWithoutReportValues()
-    {
-        var item = CollectorSamples.Ldap("config-updated");
-
-        var message = Build(item);
-
-        CollectorSamples.AssertMatches("ldap-config-updated", CollectorMessageText.Renderer(message, Proto));
-        var values = CollectorMessageText.AllValues(message, Proto);
-        Assert.DoesNotContain(values, value => value.Contains("3d1d3adcb57f49f2", StringComparison.Ordinal));
-        Assert.DoesNotContain(values, value => value.Contains("a9ee143f9e6e3aaa", StringComparison.Ordinal));
-        Assert.DoesNotContain("2", values);
     }
 }

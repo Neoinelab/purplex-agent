@@ -14,11 +14,11 @@
 | --- | --- | --- | --- |
 | `@contract @native @csharp` | unit | 1 | S-01 |
 | `@unit @native` | unit | 2 | S-02, S-03 |
-| `@unit @csharp` | unit | 55 | S-04~S-22, S-24~S-26, S-28, S-30~S-44, S-46~S-52, S-54~S-60, S-75, S-76, S-78 |
+| `@unit @csharp` | unit | 54 | S-04~S-22, S-24~S-26, S-28, S-30~S-44, S-46~S-52, S-54~S-60, S-75, S-76, S-78 |
 | `@feature @csharp` | unit | 9 | S-23, S-27, S-29, S-45, S-53, S-61, S-62, S-73, S-74 |
 | `@integration @csharp` | integration | 6 | S-63~S-68 |
 | `@manual` | 등급 밖 | 4 | S-69~S-72 |
-| 합계 | | 77 | |
+| 합계 | | 76 | |
 
 ## 1. 맞은 규칙 JSON 없애기
 
@@ -149,10 +149,6 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
       | modifydn           | LDAP_MODIFYDN_CALL |
       | compare            | LDAP_COMPARE_CALL  |
       | extended           | LDAP_EXTENDED_CALL |
-      | config_updated     | CONFIG_UPDATED     |
-      | config_rejected    | CONFIG_REJECTED    |
-      | protection_added   | PROTECTION_ADDED   |
-      | protection_removed | PROTECTION_REMOVED |
 
   # 위치: Purplex.Agent.Core.Tests(Collector/) + Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-11 @unit @csharp
@@ -213,23 +209,27 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
       | operation          | action  | event_type         |
       | call               | Allowed | RPC_CALL           |
       | call               | Blocked | RPC_CALL           |
-      | protection_added   | Allowed | PROTECTION_ADDED   |
-      | protection_removed | Allowed | PROTECTION_REMOVED |
-      | config_updated     | Allowed | CONFIG_UPDATED     |
-      | config_rejected    | Allowed | CONFIG_REJECTED    |
 
   # 위치: Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-77 @unit @csharp
-  Scenario Outline: 누적 수 보고는 Collector로 보내지 않는다
-    Given 전송 대상 노드가 <노드 수>개인 전송 창구와 <채널> dll_counters 이벤트
+  Scenario Outline: 에이전트 자체에 대한 이벤트는 Collector로 보내지 않는다
+    Given 전송 대상 노드가 <노드 수>개인 전송 창구와 <채널>의 <operation> 이벤트
     When 이벤트를 보낸다
     Then 결과는 "보냄"이다
     And 어느 노드에도 스트림을 열지 않고 보낸 이벤트 기록도 남지 않는다
     Examples:
-      | 채널 | 노드 수 |
-      | LDAP | 1       |
-      | RPC  | 1       |
-      | RPC  | 0       |
+      | 채널 | operation          | 노드 수 |
+      | LDAP | dll_counters       | 1       |
+      | LDAP | config_updated     | 1       |
+      | LDAP | config_rejected    | 1       |
+      | LDAP | protection_added   | 1       |
+      | LDAP | protection_removed | 1       |
+      | RPC  | dll_counters       | 1       |
+      | RPC  | config_updated     | 1       |
+      | RPC  | config_rejected    | 1       |
+      | RPC  | protection_added   | 1       |
+      | RPC  | protection_removed | 1       |
+      | RPC  | dll_counters       | 0       |
 
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-16 @unit @csharp
@@ -263,14 +263,6 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
       | RPC  | Blocked | DRSUAPI 차단  | block  | Warning     |
       | RPC  | Allowed | IPv6 허용     | allow  | Information |
       | RPC  | Allowed |               | allow  | Information |
-
-  # 위치: Purplex.Agent.Core.Tests(Collector/)
-  @COLL-001/S-18 @unit @csharp
-  Scenario: LDAP 관리 이벤트는 공통 필드만 보낸다
-    Given contracts/ldap-event/config-updated.jsonl을 읽어 정규화한 이벤트(ConfigSequence 2, RuleCount 2)
-    When enriched로 보낼 값을 만든다
-    Then 값은 ldap-config-updated.fields.tsv와 같다
-    And 보낼 값에 ConfigSequence, DocumentHash, RulesetHash, RuleCount의 값(2, 3d1d3adcb57f49f2, a9ee143f9e6e3aaa)이 어느 필드에도 없다
 
   # 위치: Purplex.Agent.Core.Tests(Collector/) + Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-19 @unit @csharp
@@ -907,8 +899,8 @@ Feature: 테스트 DC의 에이전트가 실제 Collector 클러스터와 동작
   @COLL-001/S-71 @manual @csharp
   Scenario: Collector 호환 시험
     Given 새 서비스 경로와 purplex_collector_v1.proto를 반영한 Collector, 테스트 DC
-    When LDAP 차단 검색, LDAP 허용 검색, RPC 차단 호출, 규칙 배포(config_updated), 규칙 거부(config_rejected)를 일으킨다
-    Then Collector가 모든 이벤트를 저장하고 event_type CONFIG_REJECTED·RPC_CALL, 인증 이름, Scope 글자를 받아들인다
+    When LDAP 차단 검색, LDAP 허용 검색, RPC 차단 호출, 규칙 배포를 일으킨다
+    Then Collector가 모든 이벤트를 저장하고 event_type RPC_CALL, 인증 이름, Scope 글자를 받아들인다
     And LDAP 이벤트에 matched_rule_name이 있고 맞은 규칙 JSON은 어디에도 없다
     And 재부팅 전 LSASS에 남은 예전 LDAP DLL이 보낸 이벤트도 Collector에 도착한다
 

@@ -130,12 +130,9 @@ Collector는 이 저장소 밖에 있습니다. 그래서 양쪽이 같은 규�
   | 채널 | `Operation` | `event_type` |
   | --- | --- | --- |
   | LDAP | `search` / `add` / `delete` / `modify` / `modifydn` / `compare` / `extended` | `LDAP_SEARCH_CALL` / `LDAP_ADD_CALL` / `LDAP_DELETE_CALL` / `LDAP_MODIFY_CALL` / `LDAP_MODIFYDN_CALL` / `LDAP_COMPARE_CALL` / `LDAP_EXTENDED_CALL` |
-  | LDAP | `config_updated` / `config_rejected` | `CONFIG_UPDATED` / `CONFIG_REJECTED` |
-  | LDAP | `protection_added` / `protection_removed` | `PROTECTION_ADDED` / `PROTECTION_REMOVED` |
   | RPC | `call` | `RPC_CALL` |
-  | RPC | `protection_added` / `protection_removed` / `config_updated` / `config_rejected` | `PROTECTION_ADDED` / `PROTECTION_REMOVED` / `CONFIG_UPDATED` / `CONFIG_REJECTED` |
 
-  - 누적 수 보고(`dll_counters`)는 보내지 않으므로 이 표에 없습니다(BR-85).
+  - 에이전트와 보호 DLL 자체에 대한 이벤트는 보내지 않으므로 이 표에 없습니다(BR-85).
 
   - 읽기 단계가 모르는 `Operation`을 이미 버리므로(LDAP-001, RPC-001 BR-28) 표에 없는 값은 이 단계에 오지 않습니다.
   - 기존 제품은 RPC 차단에 `RPC_BLOCKED`를 썼습니다. 이 스펙은 PRD대로 허용·차단 모두 `RPC_CALL`이고, 차단 여부는 `action`이 알려 줍니다.
@@ -187,8 +184,8 @@ Collector는 이 저장소 밖에 있습니다. 그래서 양쪽이 같은 규�
   | 그 밖의 0 이상 번호 | 번호를 10진수 글자로(예 `30`) |
 
 - BR-29: `agent_id`는 설정 `AgentId`에서 정한 에이전트 ID(`auto`면 컴퓨터 이름)이고 정규화된 이벤트에 이미 붙어 있습니다. `agent_ip`는 포털 봉투의 `agentIp`와 같은 값입니다(PORTAL-001 BR-29, Q11). 같은 계산을 한 곳에서만 합니다. 값은 전송 창구를 만들 때 한 번 정해 두지 않고, 메시지를 만들 때마다 포털 봉투와 같은 원천에서 읽습니다. 그래서 시작 때 DNS가 준비되지 않아 포털 봉투가 나중에 값을 바꾸면 Collector로 가는 값도 함께 바뀝니다(S-74). 처음 값을 구하는 중에 포털 세션이 새 값을 구했으면 늦게 끝난 처음 값이 새 값을 덮지 않습니다(S-76).
-- BR-30: 관리 이벤트(보호 시작·해제, 규칙 적용·거부)도 보냅니다. 누적 수 보고는 보내지 않습니다(BR-85). 메시지에 자리가 없는 값(`ConfigSequence`, `DocumentHash`, `RuleCount`, `Reason`, 보호 시작·해제에 붙인 상태)은 보내지 않습니다(Q12). LDAP 관리 이벤트의 `operation`은 DLL의 `Operation` 글자이고, `user`는 DLL이 보낸 `SYSTEM`입니다.
-- BR-85: 누적 수 보고(`dll_counters`)는 LDAP과 RPC 모두 Collector로 보내지 않습니다. 메시지에 누적 수를 담을 자리가 없어 보내도 쓸 수 없기 때문입니다. 전송 창구는 이 이벤트를 받으면 어느 노드에도 쓰지 않고 "보냄"을 돌려줍니다. 그래서 WAL에 쓰지 않고, 이전 버전이 WAL에 남긴 항목도 다음 실행에서 보내지 않고 끝냅니다. 보낸 이벤트 기록(sent log)에는 남기지 않습니다. DLL이 에이전트로 보내는 것과 에이전트의 경고 로그(LDAP-004 BR-31, RPC-003 BR-75)는 그대로입니다.
+- BR-30: Collector로는 LDAP·RPC 요청에 대한 이벤트만 보냅니다(BR-85).
+- BR-85: LDAP 요청 7종과 RPC `call`이 아닌 이벤트(`config_updated`, `config_rejected`, `protection_added`, `protection_removed`, `dll_counters`)는 Collector로 보내지 않습니다. Collector의 이벤트는 요청 기록이고, 에이전트 자체의 상태는 담지 않기 때문입니다. 전송 창구는 이 이벤트를 받으면 어느 노드에도 쓰지 않고 "보냄"을 돌려줍니다. 그래서 이전 버전이 WAL에 남긴 항목도 보내지 않고 끝냅니다. 보낸 이벤트 기록(sent log)에는 남기지 않습니다. DLL이 에이전트로 보내는 것, 에이전트 로그, 상태 판정, 포털 보고는 그대로입니다.
 - BR-31: 아래 값은 Collector로 보내지 않습니다. proto에 자리가 없기 때문입니다. 자리를 더하려면 BR-13의 절차를 따릅니다.
   - LDAP: `Overrode`, `RulesetHash`, `ExemptedRuleIndex`, `ExemptedRuleName`, `InputLimit`, `NativeEventId`
   - RPC: `ProcessID`, `ProcessName`, `DstPort`, `User`, `RulesetHash`, `NativeEventId`
@@ -561,7 +558,6 @@ RPC(`RpcEvent`)
 | `field-numbers.tsv` | — | `<메시지>\t<필드>\t<번호>\t<형식>\t<반복>` 행과 `<메시지>\treserved\t<번호 또는 이름>` 행. 4.2절의 모든 필드와 예약 |
 | `ldap-search-blocked.fields.tsv` | `contracts/ldap-event/search-blocked.jsonl`, `enriched` | 아래 표 |
 | `ldap-search-blocked-raw.fields.tsv` | 같은 줄, `raw` | 4와 10~21만, 나머지는 `""` |
-| `ldap-config-updated.fields.tsv` | `contracts/ldap-event/config-updated.jsonl` | `event_type` `CONFIG_UPDATED`, `operation` `config_updated`, `user` `SYSTEM`, `action` `allow`, 시각 `1700000000/100000000`, 나머지 문자열은 `""` |
 | `rpc-call-blocked-tcp.fields.tsv` | `contracts/rpc-event/call-blocked-tcp.jsonl` | 아래 표 |
 | `rpc-call-ipv6.fields.tsv` | `contracts/rpc-event/call-ipv6.jsonl` | `source_address` `2001:db8::1`, `dest_address` `2001:db8::10`, `authn_svc` `KERBEROS`, `action` `allow`, `level` `Information`, `matched_rule_name` `IPv6 허용` |
 
@@ -707,7 +703,7 @@ RPC(`RpcEvent`)
 - AC-5: LDAP 이벤트가 `enriched`·`raw`에 따라 4.4절·4.5절 예시와 같은 값이 되고, event_type·action·matched_rule_name·시각·크기 상한이 BR-21~BR-27대로입니다 → S-08, S-09, S-10, S-14, S-17
 - AC-6: RPC 이벤트가 4.5절 예시와 같은 값이 되고, event_type·level·인증 이름·주소 통일이 BR-21~BR-28대로입니다 → S-11, S-15, S-16, S-17
 - AC-7: message_id는 UUID 버전 4 형식이고 이벤트 하나에 한 번만 정해지며, IPv4 통일이 BR-26 표대로입니다 → S-12, S-13
-- AC-8: 관리 이벤트도 보내고, 자리가 없는 값은 보내지 않으며, 4,194,304바이트를 넘는 메시지는 "보낼 수 없음"과 L407입니다 → S-18, S-19
+- AC-8: 요청이 아닌 이벤트는 보내지 않고, 4,194,304바이트를 넘는 메시지는 "보낼 수 없음"과 L407입니다 → S-77, S-19
 - AC-9: 채널별 전송 대상이 찾은 목록 → 비상 주소 → 없음 순서로 정해지고, 노드 주소가 BR-34대로입니다 → S-20, S-21
 - AC-10: 목록을 `ClusterDiscoveryIntervalSec`마다 다시 묻고, 값 규칙(0 이하 끔, 5 미만은 5)이 맞으며, 포털 실패나 0개일 때 `GetClusterMembers`를 정해진 순서로 묻고, 모두 실패하면 직전 목록을 씁니다 → S-22, S-23, S-24, S-25, S-26, S-66
 - AC-11: 같은 결과의 묻기는 로그를 되풀이하지 않고, 목록 묻기 실패는 상태에 영향이 없습니다 → S-27, S-29
@@ -853,3 +849,4 @@ RPC(`RpcEvent`)
 | 2026-12-01 | 설명 보탬(BR-55 뜻은 그대로): PIPE-001로 "다시 보낼 수 있음" 이벤트를 WAL에서 다시 보내게 되어, WAL 다시 보내기 시도도 BR-54의 연속 실패 수에 들어감. 그래서 Collector가 꺼져 있으면 이벤트 하나만 들어와도(메모리 큐에서 한 번, 그 뒤 WAL에서 쉰 뒤마다 다시 시도) 연속 실패 수가 3이 되어 BR-55 사유가 켜질 수 있음. S-45가 실패 수를 "3 이상"으로 확인하는 것은 이 때문 | PIPE-001 BR-27(2026-12-01 리뷰 반영), code-reviewer 리뷰의 S-45 확인 권장 |
 | 2026-12-10 | 누적 수 보고(`dll_counters`)를 Collector로 보내지 않음(BR-85 새로, BR-21·BR-30·4.5절에서 뺌, S-77 새로, S-10·S-11·S-15·S-71의 해당 값 뺌, `rpc-dll-counters.fields.tsv` 삭제). proto와 필드 번호는 그대로 | 사용자 지시("dll_counters는 grpc로 보낼 필요가 없으니 제거바람"). 승인 위임에 따라 메인 세션이 상태 implemented 그대로 고침 |
 | 2026-12-10 | 사용자 지시("TLS 관련 통신 로직이 다른 점이 있으면 원본소스와 동일하도록")로 BR-59~BR-61을 원본과 같게 바꿈: 클라이언트 인증서가 없거나 읽히지 않아도 연결, CA를 읽지 못하면 검증 생략, CA 지정 때 이름 불일치 수락, `Tls*` 경로 대신 쓰기. Q15와 5절의 해당 안전 방향 결정을 대체함. 인증서 검증이 약해지므로 사람 확인 권장 |
+| 2026-12-10 | 사용자 지시로 Collector에는 LDAP·RPC 요청 이벤트만 보냄: 관리 이벤트(`config_*`, `protection_*`)도 보내지 않음(BR-21, BR-30, BR-85, AC-8). S-77 넓힘, S-18과 `ldap-config-updated.fields.tsv` 삭제, S-10·S-15의 해당 값 뺌. Q12를 대체함 |

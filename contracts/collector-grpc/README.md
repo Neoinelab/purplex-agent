@@ -18,11 +18,10 @@
 | `field-numbers.tsv` | 줄마다 `<메시지>`, `<필드>`, `<번호>`, `<형식>`, `<반복>`을 탭으로 잇습니다. 반복은 `repeated` 또는 `single`입니다. 예약은 `<메시지>`, `reserved`, `<번호 또는 이름>` 세 칸입니다 |
 | `ldap-search-blocked.fields.tsv` | `contracts/ldap-event/search-blocked.jsonl`을 `enriched`로 바꾼 값 |
 | `ldap-search-blocked-raw.fields.tsv` | 같은 줄을 `raw`로 바꾼 값. 시각과 DLL 값 12개만 채우고 나머지는 빈 값입니다 |
-| `ldap-config-updated.fields.tsv` | `contracts/ldap-event/config-updated.jsonl`(관리 이벤트)을 바꾼 값 |
 | `rpc-call-blocked-tcp.fields.tsv` | `contracts/rpc-event/call-blocked-tcp.jsonl`을 바꾼 값. RPC는 `GrpcOutputMode`와 관계없이 같습니다 |
 | `rpc-call-ipv6.fields.tsv` | `contracts/rpc-event/call-ipv6.jsonl`을 바꾼 값 |
 
-누적 수 보고(`dll_counters`)는 Collector로 보내지 않으므로 예시가 없습니다(COLL-001 BR-85).
+요청이 아닌 이벤트(관리 이벤트, 누적 수 보고)는 Collector로 보내지 않으므로 예시가 없습니다(COLL-001 BR-85).
 
 값 예시(`*.fields.tsv`)의 읽는 법:
 

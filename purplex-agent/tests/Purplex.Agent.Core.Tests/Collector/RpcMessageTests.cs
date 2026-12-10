@@ -41,10 +41,6 @@ public sealed class RpcMessageTests
     [Trait("Scenario", "COLL-001/S-15")]
     [InlineData("call", "Allowed", "RPC_CALL")]
     [InlineData("call", "Blocked", "RPC_CALL")]
-    [InlineData("protection_added", "Allowed", "PROTECTION_ADDED")]
-    [InlineData("protection_removed", "Allowed", "PROTECTION_REMOVED")]
-    [InlineData("config_updated", "Allowed", "CONFIG_UPDATED")]
-    [InlineData("config_rejected", "Allowed", "CONFIG_REJECTED")]
     public void Build_RpcOperation_MapsToEventType(string operation, string action, string eventType)
     {
         var item = CollectorSamples.Normalize(Call(operation, action));
