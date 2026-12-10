@@ -26,7 +26,6 @@ public sealed class RpcMessageTests
     [InlineData("call-blocked-tcp", CollectorOutputMode.Enriched, "rpc-call-blocked-tcp")]
     [InlineData("call-blocked-tcp", CollectorOutputMode.Raw, "rpc-call-blocked-tcp")]
     [InlineData("call-ipv6", CollectorOutputMode.Enriched, "rpc-call-ipv6")]
-    [InlineData("dll-counters", CollectorOutputMode.Enriched, "rpc-dll-counters")]
     public void Build_RpcSample_MatchesExampleRegardlessOfMode(string input, CollectorOutputMode mode, string expected)
     {
         var item = CollectorSamples.Rpc(input);
@@ -46,7 +45,6 @@ public sealed class RpcMessageTests
     [InlineData("protection_removed", "Allowed", "PROTECTION_REMOVED")]
     [InlineData("config_updated", "Allowed", "CONFIG_UPDATED")]
     [InlineData("config_rejected", "Allowed", "CONFIG_REJECTED")]
-    [InlineData("dll_counters", "Allowed", "DLL_COUNTERS")]
     public void Build_RpcOperation_MapsToEventType(string operation, string action, string eventType)
     {
         var item = CollectorSamples.Normalize(Call(operation, action));

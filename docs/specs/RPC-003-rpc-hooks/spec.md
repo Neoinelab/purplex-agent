@@ -433,7 +433,7 @@ DLL 안에서 이벤트를 버리거나 오류를 잡아도, 지금은 운영자
   - 이벤트 번호는 518입니다(RPC-001 4.5절에 더함).
   - 적용 보고로 다루지 않습니다. 적용 집합, 거부 집합, 상태 사유를 바꾸지 않습니다(RPC-001 3.9절).
   - 상태(규칙 수, 가동 시간 등)를 첨부하지 않습니다(RPC-001 BR-39는 보호 시작·해제만).
-  - 정규화한 이벤트를 메모리 큐에 넣습니다. Collector로 보내는 일은 Phase 6입니다.
+  - 정규화한 이벤트를 메모리 큐에 넣습니다. 전송 창구는 이 이벤트를 Collector로 보내지 않습니다(COLL-001 BR-85).
 - BR-75: 에이전트는 RPC `dll_counters`의 `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught` 가운데 하나라도 0보다 크면 경고 로그(WRN)를 남깁니다(9절 Q19). `ConnectionsDropped`는 보지 않습니다.
   - 문구: `RPC DLL의 유실·오류 수가 늘었습니다 (프로세스 <이름>(<pid>), 이벤트 <EventsLost>, 그 밖 <OtherLost>, 진단 <DiagnosticsLost>, 잡은 오류 <FaultsCaught>)`. 값은 받은 누적 수 그대로입니다.
   - `<이름>`은 RPC-001 BR-67로 다듬은 `ProcessName`입니다. 이름이 빈 글자면 `?`를 씁니다(RPC-001 BR-54와 같은 계산). `<pid>`는 `ProcessID`입니다.

@@ -21,7 +21,8 @@
 | `ldap-config-updated.fields.tsv` | `contracts/ldap-event/config-updated.jsonl`(관리 이벤트)을 바꾼 값 |
 | `rpc-call-blocked-tcp.fields.tsv` | `contracts/rpc-event/call-blocked-tcp.jsonl`을 바꾼 값. RPC는 `GrpcOutputMode`와 관계없이 같습니다 |
 | `rpc-call-ipv6.fields.tsv` | `contracts/rpc-event/call-ipv6.jsonl`을 바꾼 값 |
-| `rpc-dll-counters.fields.tsv` | `contracts/rpc-event/dll-counters.jsonl`(관리 이벤트)을 바꾼 값 |
+
+누적 수 보고(`dll_counters`)는 Collector로 보내지 않으므로 예시가 없습니다(COLL-001 BR-85).
 
 값 예시(`*.fields.tsv`)의 읽는 법:
 

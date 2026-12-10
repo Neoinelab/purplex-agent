@@ -69,6 +69,12 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
 
     public async Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
     {
+        // 보내지 않는 이벤트도 "보냄"으로 끝내야 WAL에 쌓이지 않고, 예전 버전이 남긴 WAL 항목도 비워진다(BR-85).
+        if (!CollectorEventTypes.IsSent(item.Source.Operation))
+        {
+            return SendResult.Sent;
+        }
+
         var message = _builder.Build(item);
         var wire = CollectorMessageWire.ToWire(message);
         var size = wire.CalculateSize();

@@ -96,7 +96,6 @@ public sealed class CollectorProtoTests
     [InlineData("call-blocked-tcp", CollectorOutputMode.Enriched, "rpc-call-blocked-tcp")]
     [InlineData("call-blocked-tcp", CollectorOutputMode.Raw, "rpc-call-blocked-tcp")]
     [InlineData("call-ipv6", CollectorOutputMode.Enriched, "rpc-call-ipv6")]
-    [InlineData("dll-counters", CollectorOutputMode.Enriched, "rpc-dll-counters")]
     public void ToWire_RpcSample_MatchesExample(string input, CollectorOutputMode mode, string expected)
     {
         var values = new CollectorMessageBuilder(mode, CollectorSamples.AgentIp).Build(CollectorSamples.Rpc(input));

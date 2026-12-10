@@ -63,7 +63,6 @@ public sealed class LdapMessageTests
     [InlineData("config_rejected", "CONFIG_REJECTED")]
     [InlineData("protection_added", "PROTECTION_ADDED")]
     [InlineData("protection_removed", "PROTECTION_REMOVED")]
-    [InlineData("dll_counters", "DLL_COUNTERS")]
     public void Build_LdapOperation_MapsToEventType(string operation, string eventType)
     {
         var item = CollectorSamples.Normalize(Search(operation));

@@ -153,7 +153,6 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
       | config_rejected    | CONFIG_REJECTED    |
       | protection_added   | PROTECTION_ADDED   |
       | protection_removed | PROTECTION_REMOVED |
-      | dll_counters       | DLL_COUNTERS       |
 
   # 위치: Purplex.Agent.Core.Tests(Collector/) + Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-11 @unit @csharp
@@ -166,7 +165,6 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
       | call-blocked-tcp | enriched | rpc-call-blocked-tcp |
       | call-blocked-tcp | raw      | rpc-call-blocked-tcp |
       | call-ipv6        | enriched | rpc-call-ipv6        |
-      | dll-counters     | enriched | rpc-dll-counters     |
 
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-12 @unit @csharp
@@ -219,7 +217,19 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
       | protection_removed | Allowed | PROTECTION_REMOVED |
       | config_updated     | Allowed | CONFIG_UPDATED     |
       | config_rejected    | Allowed | CONFIG_REJECTED    |
-      | dll_counters       | Allowed | DLL_COUNTERS       |
+
+  # 위치: Purplex.Agent.Communication.Tests(Collector/)
+  @COLL-001/S-77 @unit @csharp
+  Scenario Outline: 누적 수 보고는 Collector로 보내지 않는다
+    Given 전송 대상 노드가 <노드 수>개인 전송 창구와 <채널> dll_counters 이벤트
+    When 이벤트를 보낸다
+    Then 결과는 "보냄"이다
+    And 어느 노드에도 스트림을 열지 않고 보낸 이벤트 기록도 남지 않는다
+    Examples:
+      | 채널 | 노드 수 |
+      | LDAP | 1       |
+      | RPC  | 1       |
+      | RPC  | 0       |
 
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-16 @unit @csharp
@@ -889,8 +899,8 @@ Feature: 테스트 DC의 에이전트가 실제 Collector 클러스터와 동작
   @COLL-001/S-71 @manual @csharp
   Scenario: Collector 호환 시험
     Given 새 서비스 경로와 purplex_collector_v1.proto를 반영한 Collector, 테스트 DC
-    When LDAP 차단 검색, LDAP 허용 검색, RPC 차단 호출, 규칙 배포(config_updated), 규칙 거부(config_rejected), dll_counters를 일으킨다
-    Then Collector가 모든 이벤트를 저장하고 event_type CONFIG_REJECTED·DLL_COUNTERS·RPC_CALL, 인증 이름, Scope 글자를 받아들인다
+    When LDAP 차단 검색, LDAP 허용 검색, RPC 차단 호출, 규칙 배포(config_updated), 규칙 거부(config_rejected)를 일으킨다
+    Then Collector가 모든 이벤트를 저장하고 event_type CONFIG_REJECTED·RPC_CALL, 인증 이름, Scope 글자를 받아들인다
     And LDAP 이벤트에 matched_rule_name이 있고 맞은 규칙 JSON은 어디에도 없다
     And 재부팅 전 LSASS에 남은 예전 LDAP DLL이 보낸 이벤트도 Collector에 도착한다
 
