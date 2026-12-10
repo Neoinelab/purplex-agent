@@ -49,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.
 
 ## MSI 만들기 `build-msi.cmd`
 
-저장소 최상위의 `build-msi.cmd`가 `install/build.ps1`을 부릅니다. 이 실행기는 받은 인수를 그대로 넘기고, 스크립트의 종료 코드를 그대로 돌려줍니다. 어느 폴더에서 불러도 됩니다. cmd.exe가 UTF-8 한국어를 잘못 해석하지 않도록, 이 파일은 ASCII·CRLF로만 씁니다.
+저장소 최상위의 `build-msi.cmd`가 `install/build.ps1`을 부릅니다. 이 실행기는 받은 인수를 그대로 넘기고, 스크립트의 종료 코드를 그대로 돌려줍니다. 빌드가 끝나면 만들어진 MSI의 전체 경로를 알려 줍니다. 빌드가 성공했는데 MSI가 없으면 종료 코드 1로 끝납니다(`-DryRun`은 MSI를 확인하지 않습니다). 어느 폴더에서 불러도 됩니다. cmd.exe가 UTF-8 한국어를 잘못 해석하지 않도록, 이 파일은 ASCII·CRLF로만 씁니다.
 
 아래 첫 명령은 실제로 MSI를 만듭니다. 두 번째 명령은 어떤 단계가 돌지 보기만 합니다.
 

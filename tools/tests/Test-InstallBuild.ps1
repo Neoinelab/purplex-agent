@@ -164,21 +164,24 @@ function Invoke-Launcher
 # 공백이 든 폴더에 실제 실행기를 복사하고 install\build.ps1 자리에 가짜 스크립트를 둔다. 가짜는 받은 인수를 줄마다 기록한다.
 function New-FakeRepo
 {
-	param([int]$ExitCode, [bool]$WithScript = $true)
+	param([int]$ExitCode, [bool]$WithScript = $true, [bool]$WithMsi = $true)
 	$root = Join-Path $tmpRoot ('repo with space ' + [guid]::NewGuid().ToString('N'))
 	New-Item -ItemType Directory -Path (Join-Path $root 'install') -Force | Out-Null
 	if (Test-Path -LiteralPath $launcherSource) { Copy-Item -LiteralPath $launcherSource -Destination $root }
 	$argsLog = Join-Path $root 'args.log'
+	[IO.File]::WriteAllText((Join-Path $root 'version.props'), "<Project>`r`n  <PropertyGroup>`r`n    <PurplexVersion>9.8.7</PurplexVersion>`r`n  </PropertyGroup>`r`n</Project>`r`n")
+	$msi = Join-Path $root 'install\bin\Release\PurplexAgent-9.8.7.msi'
 	$runsLog = Join-Path $root 'runs.log'
 	if ($WithScript)
 	{
 		$fake = "[IO.File]::WriteAllLines('$argsLog', [string[]]@(`$args))`r`n" +
 			"[IO.File]::AppendAllText('$runsLog', 'x' + [Environment]::NewLine)`r`n" +
 			"Write-Output 'fake-build-ran'`r`n" +
+			$(if ($WithMsi) { "[void](New-Item -ItemType File -Force -Path '$msi')`r`n" }) +
 			"exit $ExitCode`r`n"
 		[IO.File]::WriteAllText((Join-Path $root 'install\build.ps1'), $fake)
 	}
-	@{ Root = $root; Launcher = (Join-Path $root 'build-msi.cmd'); ArgsLog = $argsLog; RunsLog = $runsLog }
+	@{ Root = $root; Launcher = (Join-Path $root 'build-msi.cmd'); ArgsLog = $argsLog; RunsLog = $runsLog; Msi = $msi }
 }
 
 function New-OtherFolder
@@ -243,7 +246,7 @@ try
 	Assert-True (Test-Path -LiteralPath $launcherSource) 'S-01 저장소 최상위에 build-msi.cmd가 있음'
 	Assert-True (@(Read-LogLines $repo.RunsLog).Count -eq 1 -and (Test-Path -LiteralPath $repo.RunsLog)) 'S-01 가짜 build.ps1이 한 번 실행됨' ($run.Lines -join ' | ')
 	Assert-True ($run.ExitCode -eq 0) 'S-01 종료 코드 0' "실제 $($run.ExitCode)"
-	Assert-SameLines @('fake-build-ran') $run.Lines 'S-01 출력은 fake-build-ran 한 줄뿐'
+	Assert-True ($run.Lines -contains 'fake-build-ran') 'S-01 출력에 fake-build-ran이 있음' ($run.Lines -join ' | ')
 
 	# Scenario: INS-001/S-02 인수를 순서와 따옴표 묶음 그대로 넘긴다
 	$argCases = @(
@@ -272,7 +275,7 @@ try
 	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder)
 	Assert-True ((Test-Path -LiteralPath $repo.Launcher) -and $run.ExitCode -ne 0) 'S-04 build.ps1이 없으면 종료 코드가 0이 아님' "실행기 있음=$(Test-Path -LiteralPath $repo.Launcher), 실제 $($run.ExitCode)"
 
-	# Scenario: INS-001/S-05 실행기 파일은 ASCII·CRLF이고 빌드 스크립트 실행만 담는다
+	# Scenario: INS-001/S-05 실행기 파일은 ASCII·CRLF이고 빌드 스크립트를 실행한다
 	$bytes = if (Test-Path -LiteralPath $launcherSource) { [IO.File]::ReadAllBytes($launcherSource) } else { $null }
 	$text = if ($bytes) { [Text.Encoding]::ASCII.GetString($bytes) } else { '' }
 	$noHigh = ($null -ne $bytes) -and (@($bytes | Where-Object { $_ -gt 0x7F }).Count -eq 0)
@@ -285,7 +288,6 @@ try
 	Assert-True $noHigh 'S-05 0x7F보다 큰 바이트가 없음'
 	Assert-True $crlfOk 'S-05 모든 줄 끝이 CRLF'
 	Assert-True ($text.Contains('powershell -NoProfile -ExecutionPolicy Bypass -File') -and $text.Contains('install\build.ps1')) 'S-05 build.ps1 실행 명령이 있음'
-	Assert-True (($null -ne $bytes) -and $text.IndexOf('.msi', [StringComparison]::OrdinalIgnoreCase) -lt 0) 'S-05 .msi 문자열이 없음'
 
 	# Scenario: INS-001/S-06 실행기로 부른 DryRun이 실제 스크립트까지 닿는다
 	$run = Invoke-Launcher $launcherSource '-DryRun' (New-OtherFolder)
@@ -303,6 +305,24 @@ try
 	$repo = New-FakeRepo -ExitCode 7
 	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder) @{ ERRORLEVEL = '0' }
 	Assert-True ($run.ExitCode -eq 7 -and ($run.Lines -contains 'fake-build-ran')) 'S-39 ERRORLEVEL=0 환경에서도 종료 코드 7' "실제 $($run.ExitCode): $($run.Lines -join ' | ')"
+
+	# Scenario: INS-001/S-43 성공하면 시작 안내와 MSI 경로를 알린다
+	$repo = New-FakeRepo -ExitCode 0
+	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder)
+	$shownLines = @($run.Lines | ForEach-Object { $_.Trim() })
+	Assert-SameLines @('=== Building Purplex Agent MSI ===', 'fake-build-ran', '[SUCCESS] MSI created:', $repo.Msi) $shownLines 'S-43 시작 안내, 빌드 출력, 성공 문구, MSI 경로'
+
+	# Scenario: INS-001/S-44 성공했는데 MSI가 없으면 실패한다
+	$repo = New-FakeRepo -ExitCode 0 -WithMsi $false
+	$run = Invoke-Launcher $repo.Launcher '' (New-OtherFolder)
+	Assert-True ($run.ExitCode -eq 1) 'S-44 종료 코드 1' "실제 $($run.ExitCode)"
+	Assert-True ($run.Lines -contains '[ERROR] Build completed, but the expected MSI was not found:') 'S-44 MSI가 없다고 알림' ($run.Lines -join ' | ')
+
+	# Scenario: INS-001/S-45 DryRun은 MSI를 확인하지 않는다
+	$repo = New-FakeRepo -ExitCode 0 -WithMsi $false
+	$run = Invoke-Launcher $repo.Launcher '-DryRun' (New-OtherFolder)
+	Assert-True ($run.ExitCode -eq 0) 'S-45 종료 코드 0' "실제 $($run.ExitCode)"
+	Assert-True (@($run.Lines | Where-Object { $_.Contains('[SUCCESS]') }).Count -eq 0) 'S-45 성공 문구 없음' ($run.Lines -join ' | ')
 
 	# ---- 2. 단계 구성 (실제 Get-BuildSteps) ----
 	# Scenario: INS-001/S-08 8단계 구조를 유지하고 6·8단계만 건너뛴다

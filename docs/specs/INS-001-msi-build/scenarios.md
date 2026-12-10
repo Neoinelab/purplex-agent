@@ -17,18 +17,18 @@
 
 | 수준 | 수 | 시나리오 | 위치 |
 | --- | --- | --- | --- |
-| `@unit @powershell` | 28 | S-01~S-22, S-36~S-41 | `tools/tests/Test-InstallBuild.ps1` |
+| `@unit @powershell` | 31 | S-01~S-22, S-36~S-41, S-43~S-45 | `tools/tests/Test-InstallBuild.ps1` |
 | `@unit @powershell` | 3 | S-23~S-25 | `tools/tests/Test-CheckCleanroom.ps1` |
 | `@unit @powershell` | 2 | S-26, S-27 | `tools/tests/Test-RunGates.ps1` |
 | `@manual @powershell` (개발 PC, 설치 없음) | 6 | S-28~S-32, S-42 | `docs/e2e-test-scenario.md` |
 | `@manual @powershell` (테스트 VM) | 3 | S-33~S-35 | `docs/e2e-test-scenario.md` |
-| 합계 | 42 | | |
+| 합계 | 45 | | |
 
 ## 공통 준비
 
 여러 시나리오가 함께 쓰는 준비 방법입니다. `# 위치:` 주석의 괄호에 이 이름이 나옵니다.
 
-- **가짜 저장소**(S-01~S-04, S-39): 이름에 공백이 있는 임시 폴더에 실제 `build-msi.cmd`를 복사하고, 그 아래 `install\build.ps1`에 가짜 스크립트를 둡니다. 가짜 스크립트는 받은 `$args`를 한 줄에 하나씩 기록 파일에 쓰고, 줄 `fake-build-ran`을 출력한 뒤, 정해진 코드로 끝납니다.
+- **가짜 저장소**(S-01~S-04, S-39, S-43~S-45): 이름에 공백이 있는 임시 폴더에 실제 `build-msi.cmd`를 복사하고, 그 아래 `install\build.ps1`에 가짜 스크립트를 둡니다. 가짜 스크립트는 받은 `$args`를 한 줄에 하나씩 기록 파일에 쓰고, 줄 `fake-build-ran`을 출력한 뒤, 정해진 코드로 끝납니다. 저장소에는 `version.props`(버전 `9.8.7`)를 두고, 가짜 스크립트는 따로 말하지 않으면 `install\bin\Release\PurplexAgent-9.8.7.msi`도 만듭니다.
 - **7단계 대체**(S-09~S-16): 실제 `install\build.ps1`을 점(.)으로 불러온 뒤 아래처럼 함수를 대체합니다. 실행은 `Invoke-Build`입니다.
   - `Get-BuildPaths`가 임시 폴더의 `Msi`·`WixProject`를 돌려주게 합니다.
   - `Invoke-Tool`을 호출을 기록하는 가짜 WiX 빌드로 대체합니다.
@@ -50,7 +50,7 @@ Feature: 운영자는 어느 폴더에서든 명령 하나로 빌드 스크립�
     When 전체 경로로 build-msi.cmd를 실행한다
     Then 가짜 저장소의 install\build.ps1이 한 번 실행된다
     And 종료 코드는 0이다
-    And 출력은 "fake-build-ran" 한 줄뿐이다
+    And 출력에 "fake-build-ran"이 있다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (가짜 저장소)
   @INS-001/S-02 @unit @powershell
@@ -85,13 +85,12 @@ Feature: 운영자는 어느 폴더에서든 명령 하나로 빌드 스크립�
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (파일 바이트 읽기)
   @INS-001/S-05 @unit @powershell
-  Scenario: 실행기 파일은 ASCII·CRLF이고 빌드 스크립트 실행만 담는다
+  Scenario: 실행기 파일은 ASCII·CRLF이고 빌드 스크립트를 실행한다
     Given 저장소 최상위 build-msi.cmd의 바이트
     When 내용을 검사한다
     Then 0x7F보다 큰 바이트가 없다
     And 모든 LF 앞에 CR이 있고 CR 뒤에는 항상 LF가 있다
     And 내용에 "powershell -NoProfile -ExecutionPolicy Bypass -File"과 "install\build.ps1"이 있다
-    And 대소문자 무관으로 ".msi"가 없다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (실제 실행기 + 실제 build.ps1, 자식 프로세스)
   @INS-001/S-06 @unit @powershell
@@ -116,6 +115,29 @@ Feature: 운영자는 어느 폴더에서든 명령 하나로 빌드 스크립�
     And 환경 변수 ERRORLEVEL의 값이 0이다
     When build-msi.cmd를 실행한다
     Then 종료 코드는 7이다
+
+  # 위치: tools/tests/Test-InstallBuild.ps1 (가짜 저장소)
+  @INS-001/S-43 @unit @powershell
+  Scenario: 성공하면 시작 안내와 MSI 경로를 알린다
+    Given MSI 파일을 만들어 두고 0으로 끝나는 가짜 스크립트
+    When build-msi.cmd를 실행한다
+    Then 출력은 차례로 "=== Building Purplex Agent MSI ===", "fake-build-ran", "[SUCCESS] MSI created:", MSI 전체 경로다
+
+  # 위치: tools/tests/Test-InstallBuild.ps1 (가짜 저장소)
+  @INS-001/S-44 @unit @powershell
+  Scenario: 성공했는데 MSI가 없으면 실패한다
+    Given MSI를 만들지 않고 0으로 끝나는 가짜 스크립트
+    When build-msi.cmd를 실행한다
+    Then 종료 코드는 1이다
+    And 출력에 "[ERROR] Build completed, but the expected MSI was not found:"가 있다
+
+  # 위치: tools/tests/Test-InstallBuild.ps1 (가짜 저장소)
+  @INS-001/S-45 @unit @powershell
+  Scenario: DryRun은 MSI를 확인하지 않는다
+    Given MSI를 만들지 않고 0으로 끝나는 가짜 스크립트
+    When build-msi.cmd -DryRun을 실행한다
+    Then 종료 코드는 0이다
+    And 출력에 "[SUCCESS]"가 없다
 ```
 
 ## 2. build.ps1 7단계
