@@ -171,7 +171,7 @@ Feature: 에이전트는 LDAP 규칙 적용 경고를 정해진 때에 켜고 �
     Examples:
       | before                                  | status |
       | 없음                                    | warn   |
-      | 거부의 실패 사유                          | fail   |
+      | 거부의 실패 사유                          | warn   |
       | 경고 no_response                         | warn   |
 ```
 
@@ -193,8 +193,8 @@ Feature: 에이전트는 실패 사유와 경고 사유로 상태를 정한다
       | reasons                                          | status  | message                                                                            |
       | 없음                                             | running |                                                                                    |
       | 경고 waiting                                     | warn    | LDAP rule config not updated: waiting                                              |
-      | 경고 no_response, 포털 연결                        | fail    | LDAP rule config not updated: no_response; Collector disconnected: WebSocket       |
-      | LDAP 규칙 적용(거부), 경고 no_response              | fail    | LDAP rules not applied by hook: DLL이 거부함 (일련번호 8, 해시 h): x; LDAP rule config not updated: no_response |
+      | 경고 no_response, 포털 연결                        | fail    | 규칙 갱신 실패: LDAP rule config not updated: no_response; Collector disconnected: WebSocket |
+      | LDAP 규칙 적용(거부), 경고 no_response              | warn    | 규칙 갱신 실패: LDAP rules not applied by hook: DLL이 거부함 (일련번호 8, 해시 h): x; 규칙 갱신 실패: LDAP rule config not updated: no_response |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-11 @unit @csharp
@@ -572,7 +572,7 @@ Feature: 에이전트는 DLL이 없는 RPC 프로세스에 3번까지 주입을 
   Scenario: 확정 공백 사유는 시도 수를 덧붙이고 다시 시도를 기다리지 않는다
     Given spoolsv.exe(1234)는 2번 시도했고 svchost.exe(2200)은 시도 기록이 없다
     When 두 프로세스가 두 조사 연속 missing이다
-    Then 상태 사유는 "RPC protection not injected: spoolsv.exe(1234, 시도 2번), svchost.exe(2200)"이다
+    Then 상태 사유는 "RPC protection not injected: spoolsv.exe(1234, 시도 2번, 이유: 주입 실패 (단계 대상 열기, 오류 5)), svchost.exe(2200)"이다
 ```
 
 ## 13. DLL 해제 사유 나누기
@@ -790,3 +790,19 @@ Feature: 테스트 DC에서 적용 상태 보고가 실제로 동작한다
     Then 에이전트 로그에 csrss.exe 같은 보호 프로세스의 W1이 프로세스마다 한 번씩만 있다
     And ruleUpdated는 true이고 notInjectedReason은 []이다
 ```
+
+## 규칙 갱신 실패의 상태
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @PORTAL-004/S-57 @unit @csharp
+  Scenario: 규칙 갱신 실패만 있으면 warn이고 message에 규칙 갱신 실패를 붙인다
+    Given 상태 사유가 규칙 적용 실패, 규칙 파일 오류, 내장 필터 실패, no_response 가운데 하나이다
+    When 상태와 message를 만든다
+    Then status는 "warn"이고 message는 "규칙 갱신 실패: <사유>"이다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @PORTAL-004/S-58 @unit @csharp
+  Scenario: 주입 실패나 시작 실패가 있으면 fail이고 규칙 갱신 실패 표시는 그 사유에 붙지 않는다
+    Given 주입 실패 또는 보호 시작 실패 사유와 규칙 적용 실패 사유가 함께 있다
+    When 상태와 message를 만든다
+    Then status는 "fail"이고 "규칙 갱신 실패: "는 규칙 적용 실패 사유에만 붙는다

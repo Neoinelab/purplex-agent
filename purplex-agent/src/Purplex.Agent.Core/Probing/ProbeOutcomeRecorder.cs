@@ -52,7 +52,7 @@ public sealed class ProbeOutcomeRecorder
         Uninjectable?.ObserveScan(result);
         if (confirmedGaps.Count > 0)
         {
-            _reasons.Set(StatusReasonSlot.RpcNotInjected, InjectionReasonTexts.NotInjected(confirmedGaps, AttemptCounts(result)));
+            _reasons.Set(StatusReasonSlot.RpcNotInjected, InjectionReasonTexts.NotInjected(confirmedGaps, AttemptNotes(result)));
         }
         else
         {
@@ -69,18 +69,18 @@ public sealed class ProbeOutcomeRecorder
         }
     }
 
-    // 시도 기록은 PID와 생성 시각으로 맞춘다. 시도하지 않은 프로세스는 담지 않는다.
-    private Dictionary<long, int> AttemptCounts(ScanResult result)
+    // 시도 기록은 PID와 생성 시각으로 맞춘다. 시도하지 않은 프로세스는 담지 않는다. 실패한 시도에는 이유를 덧붙인다.
+    private Dictionary<long, string> AttemptNotes(ScanResult result)
     {
-        var counts = new Dictionary<long, int>();
+        var notes = new Dictionary<long, string>();
         foreach (var item in result.Classified(ProcessClass.Missing))
         {
             if (item.CreationTime is { } time && Attempts?.Find(item.Process.ProcessId, time) is { Attempts: > 0 } entry)
             {
-                counts[item.Process.ProcessId] = entry.Attempts;
+                notes[item.Process.ProcessId] = InjectionReasonTexts.AttemptNote(entry);
             }
         }
 
-        return counts;
+        return notes;
     }
 }

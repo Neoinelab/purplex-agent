@@ -82,5 +82,6 @@ PORTAL-004 추가분 (`portal-ws/`, `agent-health/`, `ldap-event/`, `rpc-event/`
 
 - `portal-ws/ldap-config-pull.agent.json`·`rpc-config-pull-noversion.agent.json`에 `"notInjectedReason":[]`를 더했습니다. 필드를 더하는 것이라 포털의 옛 코드에도 안전합니다(PORTAL-004 4.2절).
 - `portal-ws/ldap-config-pull-rejected.agent.json`·`rpc-config-pull-items.agent.json`: 미적용 항목이 있는 조회 응답입니다. `portal-ws/ldap-config-push-noresponse.agent.json`: 응답 없음의 배포 응답(M15)입니다. `portal-ws/heartbeat-warn.agent.json`: 경고 사유만 켜진 heartbeat입니다.
+- 2026-12-10: `*-config-pull*.agent.json`에 `ruleUpdated` 뒤의 `message`를 더했고, 규칙 갱신 실패 사유가 든 heartbeat·상태 파일 예시의 `message`에 `규칙 갱신 실패: `를 붙였습니다(PORTAL-002 BR-48, PORTAL-004 BR-53).
 - `agent-health/agent-status-warn.json`: 상태 `warn`의 상태 파일입니다. `formatVersion`은 1 그대로입니다.
 - `ldap-event/protection-removed-timeout.*`·`rpc-event/protection-removed-timeout.*`: 첫 문서 대기 25초 초과의 해제 보고입니다. `Reason` 글자 두 개를 에이전트가 `time_over`로 나누므로 이 글자가 계약입니다. 네이티브 시험(`purplex-ldap-tests`의 이벤트 줄, `purplex-rpc-tests`의 이벤트 줄과 DLL 시작 판단)과 `Purplex.Agent.Core.Tests`가 함께 읽습니다. LDAP의 사유 글자는 `host/` 코드에만 있어 실제 값은 `@manual`(PORTAL-004/S-42)로 확인합니다.

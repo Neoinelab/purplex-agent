@@ -997,7 +997,7 @@ LDAP 삭제·수정 이벤트만으로는 지운 것이 사용자인지 OU인지
 
 ### 상태 사유
 
-사유는 아래 20개 자리에 하나씩 들어가고, 이 순서로 `; `(세미콜론과 공백 하나)로 이어 붙여 메시지가 됩니다. 사유가 없으면 상태는 `running`, 메시지는 빈 글자입니다. 실패 사유가 하나라도 있으면 상태는 `fail`이고, 실패 사유 없이 경고 사유(6번과 7번 자리)만 있으면 `warn`입니다. 포털 heartbeat·health, 상태 파일, `status` 명령이 모두 이 규칙 하나를 씁니다.
+사유는 아래 20개 자리에 하나씩 들어가고, 이 순서로 `; `(세미콜론과 공백 하나)로 이어 붙여 메시지가 됩니다. 사유가 없으면 상태는 `running`, 메시지는 빈 글자입니다. 실패 사유가 하나라도 있으면 상태는 `fail`이고, 실패 사유 없이 경고 사유(6번과 7번 자리)나 규칙 갱신 실패만 있으면 `warn`입니다. 규칙 갱신 실패는 규칙 파일 오류, 규칙 적용 실패, Windows 내장 필터 실패 사유이며, 메시지에서 앞에 `규칙 갱신 실패: `가 붙습니다. 다만 보호를 시작하지 못한 사유(시작 경로 오류, SYSTEM 계정 아님, 함수 위치 없음)는 `fail`입니다. 포털 heartbeat·health, 상태 파일, `status` 명령이 모두 이 규칙 하나를 씁니다.
 
 "켜고 끄는 곳"이 "판정"인 자리는 판정 때만 바뀝니다. 나머지 자리는 일이 생긴 곳이 바로 켜고 끄고, 판정은 읽기만 합니다. 어느 쪽이든 문제가 풀리면 사람이 손대지 않아도 사유가 꺼집니다.
 
@@ -1139,9 +1139,11 @@ intervalSec: 30
 
 - 첫 다시 쓰기를 할 때 `LDAP rule config not updated: waiting`이 켜지고, 끝내 응답이 없으면 `…: no_response`로 바뀝니다.
 - `no_response`는 다음 새 규칙이 확인될 때까지 남습니다. 되돌린 규칙의 확인으로는 꺼지지 않습니다.
-- 다른 실패 사유가 함께 있으면 상태는 `fail`입니다. `status` 명령은 `warn`에도 종료 코드 1을 냅니다.
+- 규칙 갱신 실패(규칙 적용 실패, 규칙 파일 오류, 내장 필터 실패)도 `warn`이고, heartbeat의 `message`에 `규칙 갱신 실패: <사유>`로 담깁니다. DLL 주입 실패 같은 다른 실패 사유가 함께 있으면 상태는 `fail`입니다. `status` 명령은 `warn`에도 종료 코드 1을 냅니다.
 
 ### 조회 응답의 `ruleUpdated`와 `notInjectedReason`
+
+`message`는 `ruleUpdated`가 `false`인 이유를 알려 줍니다. `waiting: …`은 아직 적용을 기다리는 중이고, `error: …`는 적용에 실패한 것입니다. `true`면 빈 글자입니다. DLL 주입에 실패하면 에이전트 상태가 `fail`이 되고 heartbeat의 `message`에 `DLL not injected into LSASS: <이유>` 또는 `RPC protection not injected: <프로세스(PID, 시도 수, 이유)>`가 담깁니다.
 
 `ruleUpdated`는 새 규칙이 보호해야 하는 모든 대상에 적용됐을 때만 `true`입니다. `false`의 이유는 `notInjectedReason` 배열에 대상마다 한 항목씩 담깁니다. 항목에는 `protection`(`ldap`·`rpc`), `reason`, `processId`, `processName`, `attempts`, `detail`(사람이 읽는 사유), `occurredAt`(UTC)이 있습니다.
 

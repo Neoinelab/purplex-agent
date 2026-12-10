@@ -13,6 +13,7 @@ public sealed class WarningStatusTests
     private const string Waiting = "LDAP rule config not updated: waiting";
     private const string NoResponse = "LDAP rule config not updated: no_response";
     private const string Rejection = "LDAP rules not applied by hook: DLL이 거부함 (일련번호 8, 해시 h): x";
+    private const string Label = "규칙 갱신 실패: ";
     private const string Disconnected = "Collector disconnected: WebSocket";
 
     // Scenario: PORTAL-004/S-10 실패가 있으면 fail, 경고만 있으면 warn, 없으면 running이다
@@ -20,8 +21,8 @@ public sealed class WarningStatusTests
     [Trait("Scenario", "PORTAL-004/S-10")]
     [InlineData("none", "running", "")]
     [InlineData("waiting", "warn", Waiting)]
-    [InlineData("no_response+portal", "fail", NoResponse + "; " + Disconnected)]
-    [InlineData("rejection+no_response", "fail", Rejection + "; " + NoResponse)]
+    [InlineData("no_response+portal", "fail", Label + NoResponse + "; " + Disconnected)]
+    [InlineData("rejection+no_response", "warn", Label + Rejection + "; " + Label + NoResponse)]
     public void From_FailureAndWarningReasons_MakesStatusAndMessage(string on, string status, string message)
     {
         var reasons = new StatusReasons(new ListAgentLog());

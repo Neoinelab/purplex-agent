@@ -35,6 +35,6 @@ public sealed class ReinjectionReasonTests
         recorder.Record(scan);
         recorder.Record(scan);
 
-        Assert.Equal("RPC protection not injected: spoolsv.exe(1234, 시도 2번), svchost.exe(2200)", rig.Gap);
+        Assert.Matches(@"^RPC protection not injected: spoolsv\.exe\(1234, 시도 2번, 이유: 주입 실패 \(.+\)\), svchost\.exe\(2200\)$", rig.Gap);
     }
 }

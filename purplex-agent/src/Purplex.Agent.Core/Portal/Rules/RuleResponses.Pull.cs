@@ -18,7 +18,9 @@ public static partial class RuleResponses
     public static RuleResponse PullInvalid(RulePullInput input, int errorCount)
     {
         var message = $"규칙 파일이 검증을 통과하지 못했습니다 (오류 {errorCount.ToString(CultureInfo.InvariantCulture)}개)";
-        return PullBody(input with { Summary = null, RuleUpdated = false }, message);
+        return PullBody(input with { Summary = null, RuleUpdated = false, ApplyFailure = message, NotInjected = [] }, message) is var response && response.Pull is { } pull
+            ? response with { Pull = pull with { NotInjected = [.. input.NotInjected.OrderBy(item => item.ProcessId).Take(ItemLimit)] } }
+            : response;
     }
 
     public static RuleResponse PullMissing(string path) => Plain(false, $"규칙 파일이 없습니다: {path}");
@@ -36,6 +38,7 @@ public static partial class RuleResponses
         var updated = input.RuleUpdated && input.NotInjected.Count == 0;
         var fields = new RulePullFields(text, input.Summary?.Version, PortalTimestamp.StartedAt(time), updated)
         {
+            Message = RuleUpdateMessage.Of(input, updated),
             NotInjected = [.. input.NotInjected.OrderBy(item => item.ProcessId).Take(ItemLimit)],
         };
         return new RuleResponse(true, message, NoErrors) { Pull = fields };

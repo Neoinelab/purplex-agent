@@ -472,6 +472,23 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 ruleUpdated를 
       | 2026-11-20T00:00:00Z | 2026-11-20T00:00:00Z |
       | 2026-11-02T09:00:00Z | 2026-11-19T01:02:03Z |
 
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @PORTAL-002/S-67 @unit @csharp
+  Scenario Outline: ruleUpdated가 false면 message가 대기와 오류를 구분한다
+    Given 적용 여부 <적용>, 미적용 항목 <항목>, 필터 실패 <필터>, 적용 실패 사유 <사유>
+    When 에이전트가 조회 응답 payload를 만든다
+    Then message는 "<답>"이다
+    Examples:
+      | 적용  | 항목        | 필터   | 사유  | 답                                      |
+      | true  | 없음        | 없음   | 없음  |                                         |
+      | false | 없음        | 없음   | 없음  | waiting: DLL의 적용 보고를 기다립니다   |
+      | false | waiting d   | 없음   | 없음  | waiting: d                              |
+      | false | waiting d   | 없음   | old   | waiting: d                              |
+      | false | rejected d  | 없음   | 없음  | error: d                                |
+      | false | no_response | 없음   | 없음  | error: d                                |
+      | false | 없음        | 없음   | apply | error: apply                            |
+      | false | waiting d   | filter | 없음  | error: filter                           |
+
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-66 @feature @csharp
   Scenario Outline: Windows 내장 필터 적용에 실패하면 RPC 조회의 ruleUpdated는 거짓이다

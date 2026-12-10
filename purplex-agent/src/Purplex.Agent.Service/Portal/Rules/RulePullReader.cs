@@ -31,6 +31,10 @@ public sealed record RulePullSource
     /// <summary>그 순간의 미적용 항목. 보호 부품이 없는 종류는 비어 있다(PORTAL-004 BR-25).</summary>
     public Func<IReadOnlyList<NotInjectedItem>> NotInjected { get; init; } = static () => [];
 
+    public Func<string?> FilterFailure { get; init; } = static () => null;
+
+    public Func<string?> ApplyFailure { get; init; } = static () => null;
+
     public static RulePullSource ForLdap(RuleFileStore store, LdapPullState state, AgentSettings settings) => new()
     {
         Kind = RuleDeployKind.Ldap,
@@ -39,6 +43,7 @@ public sealed record RulePullSource
         Read = store.ReadRulesFile,
         RuleUpdated = state.RuleUpdated,
         NotInjected = state.NotInjected,
+        ApplyFailure = state.ApplyFailure,
     };
 
     /// <summary>Windows 내장 필터를 적용하지 못한 동안과, RPC 보호 부품이 조립되지 않은 호스트에서는 추적기가 없는 호스트에서는 ruleUpdated가 false이다.</summary>
@@ -51,6 +56,8 @@ public sealed record RulePullSource
         RuleUpdated = fileHash => state.Tracker is { } tracker
             && !PlatformFilterReporter.NotApplied(state.Reasons)
             && RpcRuleUpdated.Judge(new RpcDllState(fileHash, tracker.Current?.Hash, tracker.Applied, tracker.Rejected, tracker.Mismatched)),
+        FilterFailure = () => PlatformFilterReporter.NotApplied(state.Reasons) ? state.Reasons.Get(StatusReasonSlot.PlatformFilters) : null,
+        ApplyFailure = () => state.Reasons.Get(StatusReasonSlot.RpcRulesNotApplied),
     };
 }
 
@@ -107,6 +114,8 @@ public sealed class RulePullReader
             var input = new RulePullInput(file.Bytes, file.Modified, normalized.Summary, _source.RuleUpdated(hash))
             {
                 NotInjected = _source.NotInjected(),
+                FilterFailure = _source.FilterFailure(),
+                ApplyFailure = ApplyFailure(),
             };
             return RuleResponses.Pulled(input);
         }
@@ -115,6 +124,10 @@ public sealed class RulePullReader
             return Invalid(file, 1);
         }
     }
+
+    // 시작하지 못한 보호는 미적용 항목이 없어도 대기가 아니라 오류다.
+    private string? ApplyFailure() =>
+        _turn.Failure is { } cause ? RuleResponses.NotStarted(_source.Kind, cause).Message : _source.ApplyFailure();
 
     private RuleResponse Invalid(RuleFileContent file, int errorCount) =>
         RuleResponses.PullInvalid(

@@ -70,7 +70,7 @@ internal static class PortalRuleWiring
         var state = new LdapPullState(
             provider.GetRequiredService<RuleApplyHistoryStore>(),
             provider.GetRequiredService<LsassInjectionJournal>(),
-            provider.GetService<ApplyTracker>());
+            new LdapApplyView(provider.GetService<ApplyTracker>(), provider.GetRequiredService<StatusReasons>()));
         return RulePullSource.ForLdap(provider.GetRequiredService<RuleFileStore>(), state, settings);
     }
 

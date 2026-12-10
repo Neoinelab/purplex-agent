@@ -200,7 +200,7 @@ public sealed class RpcNotAppliedTests
 
         var response = RuleResponses.Pulled(new RulePullInput(file, _clock.GetUtcNow(), null, condition) { NotInjected = Build(probe) });
 
-        Assert.EndsWith("\"ruleUpdated\":true,\"notInjectedReason\":[]}", response.Payload, StringComparison.Ordinal);
+        Assert.EndsWith("\"ruleUpdated\":true,\"message\":\"\",\"notInjectedReason\":[]}", response.Payload, StringComparison.Ordinal);
     }
 
     private void Arrange(string situation)

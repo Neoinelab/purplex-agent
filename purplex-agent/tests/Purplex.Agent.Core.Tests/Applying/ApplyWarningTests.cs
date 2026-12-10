@@ -62,7 +62,7 @@ public sealed class ApplyWarningTests
     [Theory]
     [Trait("Scenario", "PORTAL-004/S-09")]
     [InlineData("none", "warn", TrackerRig.NoResponse)]
-    [InlineData("rejection", "fail", null)]
+    [InlineData("rejection", "warn", null)]
     [InlineData("no_response", "warn", TrackerRig.NoResponse)]
     public void CheckTimeout_RolledBackDocumentSilent_RewritesButDoesNotRollBackAndKeepsReason(
         string before, string status, string? warning)

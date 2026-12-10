@@ -35,6 +35,7 @@ internal static class RulePayloadWriter
 
                 writer.WriteString("updatedAt", pull.UpdatedAt);
                 writer.WriteBoolean("ruleUpdated", pull.RuleUpdated);
+                writer.WriteString("message", pull.Message);
                 WriteNotInjected(writer, pull.NotInjected);
             }
 

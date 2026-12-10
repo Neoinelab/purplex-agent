@@ -237,9 +237,9 @@ WHERE event_type = 'RPC_CALL' AND action = 'block'</code></pre>
   <tr><td>1</td><td>규칙을 새 문서 형식으로 만들기(저장된 규칙 변환 포함)</td><td>배포 실패</td></tr>
   <tr><td>2</td><td>배포를 <code>data.document</code> 문자열로 보내기</td><td>배포 실패</td></tr>
   <tr><td>3</td><td>조회 응답의 <code>rules</code> 대신 <code>document</code>를 읽기</td><td>규칙 화면이 비어 보임</td></tr>
-  <tr><td>4</td><td>배포 성공 뒤 조회의 <code>ruleUpdated</code>로 적용 확인하기</td><td>적용되지 않은 규칙을 적용됐다고 표시</td></tr>
+  <tr><td>4</td><td>배포 성공 뒤 조회의 <code>ruleUpdated</code>와 <code>message</code>로 적용·대기·오류 확인하기</td><td>적용되지 않은 규칙을 적용됐다고 표시</td></tr>
   <tr><td>5</td><td>시작 때 규칙 받기 API가 새 문서를 돌려주기</td><td>에이전트가 규칙을 거부하고 디스크 규칙을 씀</td></tr>
-  <tr><td>6</td><td>상태 <code>warn</code>, 바뀐 사유 글자, 옛 메시지 이름 정리</td><td>상태 표시 오류, 응답 없는 요청</td></tr>
+  <tr><td>6</td><td>상태 <code>warn</code>(규칙 갱신 실패 포함), 바뀐 사유 글자, 옛 메시지 이름 정리</td><td>상태 표시 오류, 응답 없는 요청</td></tr>
 </table></div>
 <p>예시 파일 전체는 <code>contracts/portal-ws/</code>, <code>contracts/portal-rest/</code>에 있습니다. 규칙 형식의 전체 설명은 <code>docs/purplex-agent-prd.md</code> 부록 A에 있습니다.</p>
 
@@ -309,7 +309,7 @@ socket.send(JSON.stringify({
 <p>새 에이전트는 모르는 키가 있으면 문서 전체를 거부합니다. 조건 없는 allow 규칙도 거부합니다.</p>
 
 <h4>배포 응답</h4>
-<p>LDAP·RPC 배포 모두 에이전트가 규칙 파일을 저장하면 바로 성공을 보냅니다. <strong>성공은 "저장했다"는 뜻이고 "DLL에 적용했다"는 뜻이 아닙니다.</strong> 적용 여부는 2.3의 조회에서 <code>ruleUpdated</code>로 확인하세요. 값은 <code>true</code>·<code>false</code> 둘뿐입니다. RPC는 Windows 내장 필터가 적용되지 않았을 때도 <code>false</code>입니다. 응답 직후에는 아직 <code>false</code>일 수 있으니 몇 초 간격으로 다시 조회하고, LDAP은 약 40초가 지나도 <code>false</code>면 <code>notInjectedReason</code>을 보여 주세요.</p>
+<p>LDAP·RPC 배포 모두 에이전트가 규칙 파일을 저장하면 바로 성공을 보냅니다. <strong>성공은 "저장했다"는 뜻이고 "DLL에 적용했다"는 뜻이 아닙니다.</strong> 적용 여부는 2.3의 조회에서 <code>ruleUpdated</code>로 확인하세요. 값은 <code>true</code>·<code>false</code> 둘뿐입니다. RPC는 Windows 내장 필터가 적용되지 않았을 때도 <code>false</code>입니다. 응답 직후에는 아직 <code>false</code>일 수 있으니 몇 초 간격으로 다시 조회하고, <code>message</code>가 <code>waiting:</code>이면 대기로, <code>error:</code>면 실패로 보여 주세요. RPC는 DLL 보고가 계속 없으면 <code>waiting:</code>이 남을 수 있습니다.</p>
 <p>성공(LDAP 문구는 기존과 같고, RPC 문구는 <code>RPC rules updated successfully</code>로 바뀜):</p>
 <pre><code class="json">{"messageType":"rpc_config_push","agentId":"DC01","agentIp":"10.0.70.5",
  "payload":{"header":{"success":true,"message":"RPC rules updated successfully"}}}</code></pre>
@@ -321,6 +321,14 @@ socket.send(JSON.stringify({
 <p>오류 목록 <code>validation_errors</code>는 기존에도 있었습니다. 다만 <code>message</code>에는 이제 오류 개수만 적히므로, 화면에 <code>message</code>만 보여 주던 곳은 <code>validation_errors</code>를 보여 주도록 바꾸세요.</p>
 
 <h3 id="p-pull">2.3 규칙 조회와 시작 때 규칙 받기</h3>
+<h4>적용 상태 구분</h4>
+<div class="scroll"><table>
+  <tr><th>상태</th><th><code>ruleUpdated</code></th><th><code>message</code></th></tr>
+  <tr><td>DLL에 반영됨</td><td><code>true</code></td><td>빈 글자</td></tr>
+  <tr><td>배포를 받았고 아직 반영 전</td><td><code>false</code></td><td><code>waiting: DLL의 적용 보고를 기다립니다</code> 등</td></tr>
+  <tr><td>거부, 응답 없음, 필터 실패, 파일 검증 실패, 주입 실패</td><td><code>false</code></td><td><code>error: …</code></td></tr>
+</table></div>
+
 <p>조회 응답에는 <code>rules</code> 배열 대신 <code>document</code> 문자열이 옵니다. 요청 메시지(<code>{"messageType":"ldap_config_pull"}</code>)는 그대로입니다.</p>
 <p>기존 LDAP 조회 응답의 <code>payload</code>:</p>
 <pre><code>{ "header": { "success": true, "message": "" },
@@ -331,6 +339,7 @@ socket.send(JSON.stringify({
   "document": "{\"apiVersion\":\"purplex/v1\",\"kind\":\"LdapRuleSet\", … }",
   "version": "2026.11.02-1", "updatedAt": "2026-11-02T09:00:00Z",
   "ruleUpdated": false,
+  "message": "error: LDAP DLL이 규칙을 거부했습니다 …",
   "notInjectedReason": [
     { "protection": "ldap", "reason": "rejected", "processId": 712, "processName": "lsass.exe",
       "attempts": 1, "detail": "LDAP DLL이 규칙을 거부했습니다 …", "occurredAt": "2026-12-08T09:00:00Z" }
@@ -341,6 +350,7 @@ const debug = ruleDocument.settings?.debug ?? false;  // payload.debug는 더 �
 <div class="scroll"><table>
   <tr><th>항목</th><th>내용</th></tr>
   <tr><td><code>updatedAt</code></td><td>문서의 <code>metadata.updatedAt</code>과 규칙 파일 수정 시각 중 늦은 것. 서버에서 파일을 직접 고치면 고친 시각이 옴</td></tr>
+  <tr><td><code>message</code></td><td><code>ruleUpdated</code>가 <code>false</code>인 이유. <code>waiting: …</code>은 대기 중, <code>error: …</code>는 실패. <code>true</code>면 빈 글자. 응답의 <code>header.message</code>와는 다른 항목</td></tr>
   <tr><td><code>version</code></td><td>없으면 키를 빼지 않고 <code>null</code></td></tr>
   <tr><td><code>ruleUpdated</code></td><td>기존 <code>dllUpdated</code>의 이름을 바꾼 것. LDAP·RPC 조회 모두에 있음(기존 RPC 조회에는 없었음)</td></tr>
   <tr><td><code>notInjectedReason</code></td><td>적용하지 못한 대상 목록. 비어 있을 수 있음</td></tr>
@@ -368,11 +378,18 @@ Content-Type: application/json
 <h3 id="p-msg">2.4 메시지, 상태, 로그</h3>
 <p>에이전트가 보내는 봉투 <code>{messageType, agentId, agentIp, payload}</code>는 그대로입니다.</p>
 
-<h4>상태 값 <code>warn</code></h4>
+<h4>상태 값 <code>warn</code>과 <code>fail</code></h4>
 <p><code>status</code>는 <code>running</code>, <code>warn</code>, <code>fail</code>, <code>off</code> 네 가지입니다. <code>warn</code>을 모르는 화면은 고장이나 빈 칸으로 보일 수 있습니다.</p>
+<div class="scroll"><table>
+  <tr><th>상황</th><th><code>status</code></th><th><code>message</code> 예</th></tr>
+  <tr><td>규칙 갱신 실패(거부, 응답 없음, 규칙 파일 오류, 내장 필터 실패)</td><td><code>warn</code></td><td><code>규칙 갱신 실패: LDAP rules not applied by hook: …</code></td></tr>
+  <tr><td>LDAP 주입 실패</td><td><code>fail</code></td><td><code>DLL not injected into LSASS: &lt;이유&gt;</code></td></tr>
+  <tr><td>RPC 주입 실패</td><td><code>fail</code></td><td><code>RPC protection not injected: spoolsv.exe(1234, 시도 3번, 이유: 주입 실패 (단계 대상 열기, 오류 5))</code></td></tr>
+</table></div>
+<p>사유가 여러 개면 <code>; </code>로 이어집니다. 주입 실패가 하나라도 있으면 <code>fail</code>입니다. <code>health</code> 응답도 같은 규칙입니다.</p>
 <pre><code class="json">{"messageType":"heartbeat","agentId":"DC01","agentIp":"10.0.70.5",
  "payload":{"status":"warn","startedAt":"2026-11-19T01:02:03Z",
-   "message":"LDAP rule config not updated: no_response",
+   "message":"규칙 갱신 실패: LDAP rule config not updated: no_response",
    "eventsPerSecond":3,"eventsPerMinute":120,"eventsPerHour":5400,
    "acceptedPerDay":86000,"failedCount":0,"pendingQueueCount":2}}</code></pre>
 <p>사유 글자에서 <code>firewall</code>이 <code>protection</code>으로 바뀌었습니다. 예: <code>RPC firewall not injected</code> → <code>RPC protection not injected</code>. 글자를 비교하는 코드가 있으면 고치세요.</p>
@@ -419,7 +436,8 @@ Content-Type: application/json
   <li>배포 성공 뒤 조회로 <code>ruleUpdated</code>가 <code>true</code>가 되는지 확인</li>
   <li>조회 화면이 <code>document</code>와 <code>notInjectedReason</code>을 보여 주는지 확인</li>
   <li><code>kind</code>별 규칙 받기 API 응답 확인</li>
-  <li>상태 <code>warn</code> 표시 확인</li>
+  <li>상태 <code>warn</code>(규칙 갱신 실패)과 <code>fail</code>(주입 실패) 표시 확인</li>
+  <li>조회의 <code>message</code>로 대기와 오류가 구분돼 보이는지 확인</li>
   <li>지금 쓰는 인증서로 연결 확인</li>
 </ul>
 

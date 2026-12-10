@@ -30,7 +30,10 @@ public sealed class LdapAbsentDllTests
             NotInjected = LsassNotAppliedItems.Build(new LsassInjectionJournal(rig.Clock).Latest, apply),
         });
 
-        Assert.EndsWith($"\"ruleUpdated\":{expected},\"notInjectedReason\":[]}}", response.Payload, StringComparison.Ordinal);
+        Assert.EndsWith("\"notInjectedReason\":[]}", response.Payload, StringComparison.Ordinal);
+        using var payload = System.Text.Json.JsonDocument.Parse(response.Payload);
+        Assert.Equal(expected == "true", payload.RootElement.GetProperty("ruleUpdated").GetBoolean());
+        Assert.Equal(expected == "true" ? string.Empty : "waiting: DLL의 적용 보고를 기다립니다", payload.RootElement.GetProperty("message").GetString());
     }
 
     // Scenario: PORTAL-004/S-50 LDAP 시작 경로가 예외로 끝나면 DLL 연결이 없을 때 fail 항목이 된다

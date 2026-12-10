@@ -171,7 +171,7 @@ public sealed class NotInjectedPayloadTests
 
         using var payload = JsonDocument.Parse(response.Payload);
         Assert.Equal(
-            ["header", "document", "version", "updatedAt", "ruleUpdated", "notInjectedReason"],
+            ["header", "document", "version", "updatedAt", "ruleUpdated", "message", "notInjectedReason"],
             payload.RootElement.EnumerateObject().Select(property => property.Name));
         Assert.False(payload.RootElement.GetProperty("ruleUpdated").GetBoolean());
         Assert.Equal(1, payload.RootElement.GetProperty("notInjectedReason").GetArrayLength());

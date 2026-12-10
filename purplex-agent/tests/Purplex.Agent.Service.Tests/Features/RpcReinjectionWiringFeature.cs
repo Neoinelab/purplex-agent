@@ -71,7 +71,7 @@ public sealed class RpcReinjectionWiringFeature
             ("fail", 3, "주입 실패 (단계 스레드 만들기, 오류 5)"),
             (item.GetProperty("reason").GetString()!, item.GetProperty("attempts").GetInt32(), item.GetProperty("detail").GetString()!));
         Assert.Equal(
-            "RPC protection not injected: svc101.exe(101, 시도 3번)",
+            "RPC protection not injected: svc101.exe(101, 시도 3번, 이유: 주입 실패 (단계 스레드 만들기, 오류 5))",
             rig.Get<StatusReasons>().Get(StatusReasonSlot.RpcNotInjected));
     }
 
