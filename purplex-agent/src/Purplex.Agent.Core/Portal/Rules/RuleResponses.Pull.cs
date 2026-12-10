@@ -29,7 +29,8 @@ public static partial class RuleResponses
     private static RuleResponse PullBody(RulePullInput input, string message)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var time = input.Summary?.UpdatedAt ?? input.FileModified;
+        // 파일을 직접 고치면서 metadata.updatedAt을 그대로 둔 경우에도 고친 시각이 보이게 늦은 쪽을 쓴다.
+        var time = input.Summary?.UpdatedAt is { } written && written > input.FileModified ? written : input.FileModified;
         var text = Utf8.GetString(WithoutBom(input.FileBytes.Span));
         // 잘라 낸 항목까지 세어야 하므로 dllUpdated는 자르기 전의 목록으로 정한다.
         var updated = input.DllUpdated && input.NotInjected.Count == 0;

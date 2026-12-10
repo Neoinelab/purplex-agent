@@ -36,7 +36,9 @@ public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
         {
             if (_files.Exists(_rulesPath))
             {
+                var modified = _files.GetLastWriteTime(_rulesPath);
                 WriteAtomically(_backupPath, _files.ReadAllBytes(_rulesPath));
+                TryCarryModified(_backupPath, modified);
             }
 
             WriteAtomically(_rulesPath, content);
@@ -63,6 +65,7 @@ public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
 
             var bytes = _files.ReadAllBytes(_backupPath);
             WriteAtomically(_rulesPath, bytes);
+            TryCarryModified(_rulesPath, _files.GetLastWriteTime(_backupPath));
             return new RestoreFileResult(true, bytes);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -82,6 +85,19 @@ public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
         catch (UnauthorizedAccessException exception)
         {
             throw new IOException(exception.Message, exception);
+        }
+    }
+
+    // 되돌린 파일이 새로 고친 파일로 보이지 않게 수정 시각을 옮긴다. 못 옮겨도 내용은 맞으므로 저장은 성공이다.
+    private static void TryCarryModified(string path, DateTimeOffset modified)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(path, modified.UtcDateTime);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 조회에 늦은 시각이 보일 뿐이다.
         }
     }
 

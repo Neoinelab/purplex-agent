@@ -27,6 +27,23 @@ public sealed class RulePullTests
         Assert.Equal("2026-11-19T01:02:03Z", payload.RootElement.GetProperty("updatedAt").GetString());
     }
 
+    // Scenario: PORTAL-002/S-64 직접 고친 파일은 updatedAt에 파일 수정 시각을 답한다
+    [Theory]
+    [Trait("Scenario", "PORTAL-002/S-64")]
+    [InlineData("2026-11-20T00:00:00Z", "2026-11-20T00:00:00Z")]
+    [InlineData("2026-11-02T09:00:00Z", "2026-11-19T01:02:03Z")]
+    public void Pulled_DocumentTimeAndFileTime_WritesTheLaterOne(string documentTime, string expected)
+    {
+        var file = PortalRuleSamples.Utf8("""{"apiVersion":"purplex/v1","kind":"RpcRuleSet","rules":[]}""");
+        var modified = new DateTimeOffset(2026, 11, 19, 1, 2, 3, 456, TimeSpan.Zero);
+        var summary = new RuleSummary(RuleKind.RpcRuleSet, null, 0) { UpdatedAt = DateTimeOffset.Parse(documentTime, System.Globalization.CultureInfo.InvariantCulture) };
+
+        var response = RuleResponses.Pulled(new RulePullInput(file, modified, summary, false));
+
+        using var payload = JsonDocument.Parse(response.Payload);
+        Assert.Equal(expected, payload.RootElement.GetProperty("updatedAt").GetString());
+    }
+
     public static TheoryData<string, int, int, int, bool> Judgements => new()
     {
         { "같음", 2, 0, 0, true },

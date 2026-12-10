@@ -121,13 +121,13 @@ internal static class PortalRuleWiring
     private static RuleCheckResult LdapCheck(HookDocumentFactory factory, GroupSidMemory memory, RuleFileContent file)
     {
         var outcome = factory.CreateWith(file, memory.Peek);
-        return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], outcome.OffsetsUnavailable);
+        return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], outcome.OffsetsUnavailable) { UpdatedAt = outcome.Document?.UpdatedAt };
     }
 
     private static RuleCheckResult RpcCheck(RpcDocumentFactory factory, RuleFileContent file)
     {
         var outcome = factory.Create(file);
-        return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], false);
+        return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], false) { UpdatedAt = outcome.Document?.UpdatedAt };
     }
 
     // 보호 부품은 모드가 켜고 안전 잠금이 허락한 종류에만 조립된다. 그 밖의 종류는 배포 부품이 없고 M5·M6으로 거절된다.

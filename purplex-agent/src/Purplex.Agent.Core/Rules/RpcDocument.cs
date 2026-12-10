@@ -5,4 +5,7 @@ public sealed record RpcDocument(ReadOnlyMemory<byte> Bytes, string Hash, int Ru
 {
     /// <summary>규칙 문서 metadata의 버전. 없으면 null이다.</summary>
     public string? Version { get; init; }
+
+    /// <summary>정규화한 문서의 갱신 시각.</summary>
+    public DateTimeOffset? UpdatedAt { get; init; }
 }

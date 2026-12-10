@@ -33,7 +33,7 @@ public sealed class NotInjectedPayloadTests
 
     private static RulePullInput LdapPull(bool dllUpdated) => new(
         PortalSamples.Utf8(PortalSamples.Fixture("rule-export-ldap.portal.json")),
-        new DateTimeOffset(2026, 11, 19, 1, 2, 3, TimeSpan.Zero),
+        new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero),
         new RuleSummary(RuleKind.LdapRuleSet, "2026.11.02-1", 1) { UpdatedAt = new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero) },
         dllUpdated);
 

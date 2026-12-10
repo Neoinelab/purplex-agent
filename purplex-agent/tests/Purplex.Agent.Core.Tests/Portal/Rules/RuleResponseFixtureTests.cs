@@ -18,7 +18,7 @@ public sealed class RuleResponseFixtureTests
             PortalSamples.Utf8(PortalMessages.Response(Identity, messageType, response.Payload)));
 
     private static RulePullInput PullInput(string document, RuleSummary summary, bool dllUpdated) =>
-        new(PortalSamples.Utf8(document), new DateTimeOffset(2026, 11, 19, 1, 2, 3, TimeSpan.Zero), summary, dllUpdated);
+        new(PortalSamples.Utf8(document), summary.UpdatedAt ?? new DateTimeOffset(2026, 11, 19, 1, 2, 3, TimeSpan.Zero), summary, dllUpdated);
 
     public static TheoryData<string, string, string> Cases => new()
     {

@@ -477,7 +477,7 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-37 @feature @csharp
   Scenario: LDAP 조회는 파일 바이트 그대로(BOM 제외)와 정규화한 version·updatedAt을 답한다
-    Given 서비스 호스트, ldap-rules.json은 UTF-8 BOM 뒤에 들여쓰기와 "*"가 있는 LDAP 문서이고 metadata.version "9", updatedAt "2026-11-02T18:00:00+09:00"이다
+    Given 서비스 호스트, ldap-rules.json은 UTF-8 BOM 뒤에 들여쓰기와 "*"가 있는 LDAP 문서이고 metadata.version "9", updatedAt "2026-11-02T18:00:00+09:00"이며 파일 수정 시각도 같은 때이다
     When 메모리 모의 포털이 ldap-config-pull.portal.json을 보낸다
     Then 응답 payload 키 순서는 header, document, version, updatedAt, dllUpdated, notInjectedReason이다
     And document는 BOM을 뺀 파일 내용 글자와 같고 들여쓰기와 "*"가 그대로이다
@@ -491,6 +491,24 @@ Feature: 에이전트는 조회에 디스크 파일 그대로와 dllUpdated를 �
     When 에이전트가 rpc_config_pull 응답 payload를 만든다
     Then payload에 "version":null이 있다
     And updatedAt은 "2026-11-19T01:02:03Z"이다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @PORTAL-002/S-64 @unit @csharp
+  Scenario Outline: 직접 고친 파일은 updatedAt에 파일 수정 시각을 답한다
+    Given metadata.updatedAt이 <문서>이고 파일 수정 시각이 2026-11-19T01:02:03.456Z인 규칙 파일
+    When 에이전트가 조회 응답 payload를 만든다
+    Then updatedAt은 "<답>"이다
+    Examples:
+      | 문서                 | 답                   |
+      | 2026-11-20T00:00:00Z | 2026-11-20T00:00:00Z |
+      | 2026-11-02T09:00:00Z | 2026-11-19T01:02:03Z |
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @PORTAL-002/S-65 @unit @csharp
+  Scenario: 되돌린 파일은 이전 파일의 수정 시각을 그대로 가진다
+    Given 수정 시각이 T0인 규칙 파일에 새 문서를 저장했다
+    When .bak으로 되돌린다
+    Then 규칙 파일의 수정 시각은 T0이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-002/S-39 @feature @csharp

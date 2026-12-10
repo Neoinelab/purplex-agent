@@ -29,6 +29,8 @@ public sealed class PortalRulePullFeature
         // Given
         byte[] bom = [0xEF, 0xBB, 0xBF];
         using var rig = await StartedAsync(new PortalRulesOptions { LdapFileBytes = [.. bom, .. PortalRulesRig.Utf8(PortalRuleSamples.LdapIndented)] });
+        // 포털 배포로 저장한 파일처럼 수정 시각을 문서의 updatedAt에 맞춘다.
+        File.SetLastWriteTimeUtc(rig.LdapPath, new DateTime(2026, 11, 2, 9, 0, 0, DateTimeKind.Utc));
         // When
         rig.Send(PullRequest());
         // Then

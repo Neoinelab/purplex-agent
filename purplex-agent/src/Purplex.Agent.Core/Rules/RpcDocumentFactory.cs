@@ -45,7 +45,11 @@ public sealed class RpcDocumentFactory
         }
 
         var hash = normalized.Hash.ToString("x16", CultureInfo.InvariantCulture);
-        var document = new RpcDocument(normalized.CanonicalBytes, hash, normalized.Summary.RuleCount) { Version = normalized.Summary.Version };
+        var document = new RpcDocument(normalized.CanonicalBytes, hash, normalized.Summary.RuleCount)
+        {
+            Version = normalized.Summary.Version,
+            UpdatedAt = normalized.Summary.UpdatedAt,
+        };
         return new RpcDocumentOutcome(document, []);
     }
 }

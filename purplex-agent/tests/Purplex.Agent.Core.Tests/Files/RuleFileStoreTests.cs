@@ -62,5 +62,22 @@ public sealed class RuleFileStoreTests : IDisposable
         Assert.DoesNotContain(FileNames(), name => name != "ldap-rules.json" && name != "ldap-rules.json.bak");
     }
 
+    // Scenario: PORTAL-002/S-65 되돌린 파일은 이전 파일의 수정 시각을 그대로 가진다
+    [Fact]
+    [Trait("Scenario", "PORTAL-002/S-65")]
+    public void RestoreFromBackup_AfterSave_KeepsOriginalModifiedTime()
+    {
+        var path = _folder.Write("ldap-rules.json", "old");
+        var original = new DateTime(2026, 11, 2, 9, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, original);
+        var store = new RuleFileStore(path, new PhysicalRuleFileSystem());
+        store.Save("new"u8.ToArray());
+
+        store.RestoreFromBackup();
+
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Equal(original, File.GetLastWriteTimeUtc(path));
+    }
+
     private List<string> FileNames() => Directory.GetFiles(_folder.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList()!;
 }

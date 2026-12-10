@@ -340,6 +340,7 @@ const rules = ruleDocument.rules;
 const debug = ruleDocument.settings?.debug ?? false;  // payload.debug는 더 없음</code></pre>
 <div class="scroll"><table>
   <tr><th>항목</th><th>내용</th></tr>
+  <tr><td><code>updatedAt</code></td><td>문서의 <code>metadata.updatedAt</code>과 규칙 파일 수정 시각 중 늦은 것. 서버에서 파일을 직접 고치면 고친 시각이 옴</td></tr>
   <tr><td><code>version</code></td><td>없으면 키를 빼지 않고 <code>null</code></td></tr>
   <tr><td><code>dllUpdated</code></td><td>LDAP·RPC 조회 모두에 있음(기존 RPC 조회에는 없었음)</td></tr>
   <tr><td><code>notInjectedReason</code></td><td>적용하지 못한 대상 목록. 비어 있을 수 있음</td></tr>

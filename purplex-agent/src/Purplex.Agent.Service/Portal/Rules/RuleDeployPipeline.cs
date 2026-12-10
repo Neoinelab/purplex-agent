@@ -48,7 +48,7 @@ public sealed class RuleDeployPipeline
             return null;
         }
 
-        var saved = _saver.Save(job.Document, file.Modified);
+        var saved = _saver.Save(job.Document, checkResult.UpdatedAt ?? file.Modified);
         if (!saved.Succeeded)
         {
             return RuleResponses.SaveFailed(saved.ExceptionType ?? nameof(IOException));
