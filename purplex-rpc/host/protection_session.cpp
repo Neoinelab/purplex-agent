@@ -65,12 +65,14 @@ ProtectionSession::~ProtectionSession() {
 bool ProtectionSession::run() {
     start_background();
     StartupActions actions(module_, state_, resources_);
-    const StartupVerdict verdict = DllStartup(actions, state_).run();
-    // 시작 단계가 넣은 protection_added 또는 protection_removed를 빈 큐 대기 없이 보냅니다(BR-78).
+    // 첫 문서를 적용한 규칙 받기 판단을 후킹 뒤 작업 주기가 그대로 이어 씁니다(BR-77).
+    RuleIntake intake(state_);
+    const StartupVerdict verdict = DllStartup(actions, state_, intake).run();
+    // 시작 단계가 넣은 시작 보고(protection_added, config_updated) 또는 해제 보고를 빈 큐 대기 없이 보냅니다(BR-78).
     SetEvent(wake_.get());
     if (verdict == StartupVerdict::hooked) {
         pin_modules();
-        watch_rules();
+        watch_rules(intake);
     }
     // 아직 후킹이 없으므로 다른 스레드가 DLL 코드 안에 있을 수 없습니다. 관리 이벤트만 최대 5초 보냅니다(BR-10).
     purplex_hostkit::wait_management_drained(state_.events, purplex_hostkit::kManagementDrainLimitMs);
@@ -103,8 +105,8 @@ void ProtectionSession::pin_modules() {
     pin_module_at(resources_.rules.get());
 }
 
-void ProtectionSession::watch_rules() {
-    ProtectionWorker worker(state_, purplex_hostkit::tick_now());
+void ProtectionSession::watch_rules(RuleIntake& intake) {
+    ProtectionWorker worker(state_, intake, purplex_hostkit::tick_now());
     const purplex_hostkit::MemoryWindow window = resources_.channel->window();
     const HANDLE changed = resources_.channel->changed.get();
     // 후킹 뒤에는 어떤 오류에도 보호를 멈추지 않고 다음 주기에 다시 확인합니다(BR-69, BR-70).

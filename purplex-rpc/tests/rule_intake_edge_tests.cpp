@@ -4,7 +4,6 @@
 
 #include "intake_rig.h"
 #include "native_test.h"
-#include "protection_worker.h"
 
 namespace {
 
@@ -21,39 +20,6 @@ using rpc_test::text_of;
 using rpc_test::three_rule_document;
 
 } // namespace
-
-// Scenario: RPC-003/S-58 후킹 뒤 첫 문서가 25초 넘게 오지 않아도 DLL은 내려가지 않고 규칙 없음 상태로 다시 확인한다.
-PURPLEX_TEST(no_document_after_25000_ms_keeps_the_dll_in_the_no_rules_state) {
-    IntakeRig t;
-    purplex_rpc::ProtectionWorker worker(t.state(), 50);
-    const purplex_rpc::WorkerStep step = worker.step(25000, t.image().window());
-    check_that(drain(t.state().events).empty());
-    check_that(!step.stop_requested);
-    check_that(t.state().policy.get() == nullptr);
-    check_that(step.next_wait_ms == 1000);
-}
-
-// Scenario: RPC-003/S-58 후킹 뒤 첫 문서가 25초 넘게 오지 않아도 DLL은 내려가지 않고 규칙 없음 상태로 다시 확인한다.
-PURPLEX_TEST(no_document_after_25051_ms_keeps_the_dll_in_the_no_rules_state) {
-    IntakeRig t;
-    purplex_rpc::ProtectionWorker worker(t.state(), 50);
-    const purplex_rpc::WorkerStep step = worker.step(25051, t.image().window());
-    check_that(drain(t.state().events).empty());
-    check_that(!step.stop_requested);
-    check_that(t.state().policy.get() == nullptr);
-    check_that(step.next_wait_ms == 1000);
-}
-
-// Scenario: RPC-003/S-58 후킹 뒤 첫 문서가 25초 넘게 오지 않아도 DLL은 내려가지 않고 규칙 없음 상태로 다시 확인한다.
-PURPLEX_TEST(no_document_at_50000_ms_after_a_late_hook_keeps_the_dll_in_the_no_rules_state) {
-    IntakeRig t;
-    purplex_rpc::ProtectionWorker worker(t.state(), 24000);
-    const purplex_rpc::WorkerStep step = worker.step(50000, t.image().window());
-    check_that(drain(t.state().events).empty());
-    check_that(!step.stop_requested);
-    check_that(t.state().policy.get() == nullptr);
-    check_that(step.next_wait_ms == 1000);
-}
 
 // Scenario: RPC-003/S-13 확인 주기와 이벤트 큐 줄 상한은 칸 정보를 따른다.
 PURPLEX_TEST(no_document_uses_one_second_and_the_default_line_limit) {

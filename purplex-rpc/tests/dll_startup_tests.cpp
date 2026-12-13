@@ -7,6 +7,8 @@
 #include "fake_startup_steps.h"
 #include "line_probe.h"
 #include "native_test.h"
+#include "rule_docs.h"
+#include "rule_intake.h"
 #include "state_rig.h"
 
 namespace {
@@ -23,6 +25,9 @@ using rpc_test::text_of;
 void check_removal_pair(rpc_test::StateRig& rig, const std::string& reason) {
     const std::vector<std::string> lines = drain(rig.state().events);
     check_that(lines.size() == 2);
+    if (lines.size() != 2) {
+        return;
+    }
     check_that(text_of(lines[0], "Operation") == "dll_counters");
     check_that(text_of(lines[1], "Operation") == "protection_removed");
     check_that(text_of(lines[1], "Reason") == reason);
@@ -32,35 +37,11 @@ void check_removal_pair(rpc_test::StateRig& rig, const std::string& reason) {
 }
 
 StartupVerdict run(FakeSteps& steps, rpc_test::StateRig& rig) {
-    return purplex_rpc::DllStartup(steps, rig.state()).run();
+    purplex_rpc::RuleIntake intake(rig.state());
+    return purplex_rpc::DllStartup(steps, rig.state(), intake).run();
 }
 
 } // namespace
-
-// Scenario: RPC-003/S-04 규칙 통로를 열면 첫 문서를 기다리지 않고 후킹하고 값이 비어 있는 보호 시작을 먼저 알린다.
-PURPLEX_TEST(startup_hooks_first_then_queues_protection_added_with_empty_values) {
-    // Given 규칙 DLL을 준비하고 진입점을 찾았으며 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태.
-    rpc_test::StateRig rig(812);
-    FakeSteps steps(rig.state());
-    // When DLL 시작 판단이 후킹을 요청한다.
-    const StartupVerdict verdict = run(steps, rig);
-    // Then 후킹 확정 전에는 관리 이벤트도 보호 시작 표시도 없다.
-    check_that(verdict == StartupVerdict::hooked);
-    check_that(steps.attach_calls == 1);
-    check_that(steps.management_lines_at_attach == 0);
-    check_that(!steps.protection_flag_at_attach);
-    // And 확정 뒤 첫 관리 이벤트는 값이 비어 있는 protection_added이다.
-    check_that(rig.state().protection_started.load());
-    const std::vector<std::string> lines = drain(rig.state().events);
-    check_that(lines.size() == 1);
-    check_that(text_of(lines[0], "Operation") == "protection_added");
-    check_that(number_of(lines[0], "ConfigSequence") == 0);
-    check_that(text_of(lines[0], "DocumentHash") == "");
-    check_that(text_of(lines[0], "RulesetHash") == "");
-    check_that(number_of(lines[0], "RuleCount") == 0);
-    check_that(number_of(lines[0], "ProcessID") == 812);
-    check_that(text_of(lines[0], "ProcessName") == "lsass.exe");
-}
 
 // Scenario: RPC-003/S-06 후킹 전 실패의 사유 문구가 정해진 글자와 같다.
 PURPLEX_TEST(channel_not_opened_for_25_seconds_ends_with_the_timeout_reason) {
@@ -113,6 +94,7 @@ PURPLEX_TEST(zero_entry_points_ends_with_its_reason) {
 PURPLEX_TEST(failed_attach_ends_with_its_reason) {
     rpc_test::StateRig rig;
     FakeSteps steps(rig.state());
+    steps.image.publish(1, rpc_test::numbered_document(1));
     steps.attach = Attach::rolled_back;
     const StartupVerdict verdict = run(steps, rig);
     check_that(verdict == StartupVerdict::not_hooked_unload);
@@ -133,9 +115,15 @@ PURPLEX_TEST(debug_build_ends_with_its_reason_without_any_hook_request) {
 // Scenario: RPC-003/S-46 걸기가 되돌려 실패하면 DLL이 내려가고 울타리가 오류를 잡으면 DLL이 남는다.
 PURPLEX_TEST(attach_that_rolls_back_unloads_the_dll_without_a_fault_count) {
     rpc_test::StateRig rig;
+    // Given 일련번호 1의 첫 문서를 적용할 수 있고 걸기가 실패를 돌려주는 DLL 시작 상태.
     FakeSteps steps(rig.state());
+    steps.image.publish(1, rpc_test::numbered_document(1));
     steps.attach = Attach::rolled_back;
+    // When DLL 시작 판단이 걸기 결과를 처리한다.
     const StartupVerdict verdict = run(steps, rig);
+    // Then 첫 문서를 적용한 뒤 걸기를 요청했고, protection_added와 config_updated 없이 해제 두 줄만 남는다.
+    check_that(steps.attach_calls == 1);
+    check_that(steps.policy_hash_at_attach != 0);
     check_that(rig.state().counters.snapshot(rig.state().events).faults_caught == 0);
     check_that(!rig.state().protection_started.load());
     check_that(verdict == StartupVerdict::not_hooked_unload);
@@ -146,13 +134,19 @@ PURPLEX_TEST(attach_that_rolls_back_unloads_the_dll_without_a_fault_count) {
 PURPLEX_TEST(attach_that_hits_a_hardware_fault_keeps_the_dll_and_counts_one_fault) {
     rpc_test::StateRig rig;
     FakeSteps steps(rig.state());
+    steps.image.publish(1, rpc_test::numbered_document(1));
     steps.attach = Attach::hardware_fault;
     const StartupVerdict verdict = run(steps, rig);
+    check_that(steps.attach_calls == 1);
+    check_that(steps.policy_hash_at_attach != 0);
     check_that(rig.state().counters.snapshot(rig.state().events).faults_caught == 1);
     check_that(!rig.state().protection_started.load());
     check_that(verdict == StartupVerdict::not_hooked_keep_dll);
     const std::vector<std::string> lines = drain(rig.state().events);
     check_that(lines.size() == 2);
+    if (lines.size() != 2) {
+        return;
+    }
     check_that(has(lines[0], "\"FaultsCaught\":1"));
     check_that(text_of(lines[1], "Operation") == "protection_removed");
     check_that(text_of(lines[1], "Reason") == "후킹을 시작하지 못했습니다");

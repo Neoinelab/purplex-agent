@@ -7,10 +7,8 @@
 namespace {
 
 using rpc_test::CallRig;
-using rpc_test::number_of;
 using rpc_test::rule;
 using rpc_test::terminated;
-using rpc_test::text_of;
 
 constexpr unsigned long kAccessDenied = 5;
 constexpr unsigned long kNoCallActive = 1725;
@@ -92,73 +90,28 @@ PURPLEX_TEST(binding_error_1702_is_judged_with_empty_protocol_and_unknown_ip_and
     check_that(t.events().size() == 1);
 }
 
-// Scenario: RPC-003/S-57 규칙 없음 상태의 원격 호출은 판정 함수 없이 허용하고 기록한다.
-PURPLEX_TEST(no_rules_state_allows_a_tcp_call_without_judgement_and_records_it) {
-    // Given 보호 시작 표시가 켜진 규칙 없음 상태와 ncacn_ip_tcp 바인딩의 호출.
+// Scenario: RPC-003/S-57 보호 시작 표시가 켜졌는데 정책이 없으면 원래 함수만 부른다.
+PURPLEX_TEST(a_started_flag_without_a_policy_only_calls_the_original_function) {
+    // Given 보호 시작 표시가 켜졌지만 정책이 없는 상태와 ncacn_ip_tcp 바인딩의 원격 호출.
     CallRig t;
-    t.use_no_rules_state();
+    t.use_started_without_policy();
+    bool reader_free_in_original = false;
     // When NdrServerCallAll 진입점으로 호출을 처리한다.
-    const rpc_test::RunOutcome outcome = t.call("NdrServerCallAll");
-    // Then 판정 함수는 0번 불리고 원래 함수는 1번 불린다.
-    check_that(t.env.judge_calls == 0);
-    check_that(t.original_calls == 1);
-    check_that(!outcome.raised);
-    // And 일반 이벤트는 비어 있는 규칙 이름·해시의 Allowed 이벤트 1개이다.
-    const std::vector<std::string> lines = t.events();
-    check_that(lines.size() == 1);
-    check_that(text_of(lines[0], "Action") == "Allowed");
-    check_that(text_of(lines[0], "MatchedRuleName").empty());
-    check_that(text_of(lines[0], "RulesetHash").empty());
-    check_that(text_of(lines[0], "Protocol") == "ncacn_ip_tcp");
-    check_that(text_of(lines[0], "FunctionName") == "NdrServerCallAll");
-    // And 가장 횟수는 1이고 verbose 진단은 0줄이며 잡은 오류 수는 0이다.
-    check_that(t.env.impersonate_calls == 1);
-    check_that(t.state().diagnostics.line_count() == 0);
-    check_that(t.faults() == 0);
-}
-
-// Scenario: RPC-003/S-57 규칙 없음 상태의 원격 호출은 판정 함수 없이 허용하고 기록한다.
-PURPLEX_TEST(no_rules_state_passes_a_local_call_without_event_or_impersonation) {
-    CallRig t;
-    t.use_no_rules_state();
-    t.env.binding_text = terminated(u"ncalrpc:[LRPC-0a1b2c]");
-    const rpc_test::RunOutcome outcome = t.call("NdrServerCallAll");
+    const rpc_test::RunOutcome outcome = rpc_test::run_catching([&] {
+        return t.flow().run("NdrServerCallAll", [&] {
+            ++t.original_calls;
+            reader_free_in_original = t.state().readers.empty();
+            return 0;
+        });
+    });
+    // Then 판정 함수는 0번, 원래 함수는 1번 불린다.
     check_passed_without_judgement(t, outcome);
+    // And 일반 이벤트와 verbose 진단은 없고 가장 횟수와 잡은 오류 수는 0이다.
     check_that(t.events().empty());
-    check_that(t.env.impersonate_calls == 0);
     check_that(t.state().diagnostics.line_count() == 0);
-    check_that(t.faults() == 0);
-}
-
-// Scenario: RPC-003/S-57 규칙 없음 상태의 원격 호출은 판정 함수 없이 허용하고 기록한다.
-PURPLEX_TEST(no_rules_state_passes_a_no_call_active_binding_without_event_or_impersonation) {
-    CallRig t;
-    t.use_no_rules_state();
-    t.env.binding_status = kNoCallActive;
-    t.env.binding_text.clear();
-    const rpc_test::RunOutcome outcome = t.call("NdrServerCallAll");
-    check_passed_without_judgement(t, outcome);
-    check_that(t.events().empty());
     check_that(t.env.impersonate_calls == 0);
     check_that(t.faults() == 0);
-}
-
-// Scenario: RPC-003/S-57 규칙 없음 상태의 원격 호출은 판정 함수 없이 허용하고 기록한다.
-PURPLEX_TEST(no_rules_state_records_other_binding_errors_with_an_empty_protocol) {
-    CallRig t;
-    t.use_no_rules_state();
-    t.env.binding_status = kOtherBindingError;
-    t.env.binding_text.clear();
-    const rpc_test::RunOutcome outcome = t.call("NdrServerCallAll");
-    check_that(t.env.judge_calls == 0);
-    check_that(t.original_calls == 1);
-    check_that(!outcome.raised);
-    const std::vector<std::string> lines = t.events();
-    check_that(lines.size() == 1);
-    check_that(text_of(lines[0], "Action") == "Allowed");
-    check_that(text_of(lines[0], "Protocol").empty());
-    check_that(number_of(lines[0], "OpNum") == 3);
-    check_that(t.env.impersonate_calls == 1);
-    check_that(t.state().diagnostics.line_count() == 0);
-    check_that(t.faults() == 0);
+    // And 정책 사용 중 표시는 꺼져 있다.
+    check_that(reader_free_in_original);
+    check_that(t.state().readers.empty());
 }

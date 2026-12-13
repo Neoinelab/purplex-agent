@@ -36,12 +36,35 @@ IntakeResult RuleIntake::check(const purplex_hostkit::MemoryWindow& window) {
     return result;
 }
 
+IntakeOutcome RuleIntake::check_first(const purplex_hostkit::MemoryWindow& window) {
+    attempt_ = Attempt{};
+    return take(window);
+}
+
+void RuleIntake::report_first_applied(purplex_hostkit::ManagementKind kind) {
+    report_applied(kind);
+}
+
+void RuleIntake::report_first_rejected() {
+    report_rejected();
+}
+
 IntakeResult RuleIntake::check_once(const purplex_hostkit::MemoryWindow& window) {
+    const IntakeOutcome outcome = take(window);
+    if (outcome == IntakeOutcome::applied) {
+        report_applied(purplex_hostkit::ManagementKind::config_updated);
+    } else if (outcome == IntakeOutcome::rejected) {
+        report_rejected();
+    }
+    return current_wait();
+}
+
+IntakeOutcome RuleIntake::take(const purplex_hostkit::MemoryWindow& window) {
     const purplex_hostkit::SharedReadResult read =
             purplex_hostkit::read_shared_document({window, last_sequence_, nullptr}, document_);
     if (read.kind != purplex_hostkit::SharedReadKind::rejected &&
         read.kind != purplex_hostkit::SharedReadKind::document) {
-        return current_wait();
+        return IntakeOutcome::no_new_document;
     }
     // 거부한 문서도 다시 읽지 않도록 번호를 기억합니다. 같은 문서로 거부 보고가 되풀이되지 않습니다.
     last_sequence_ = read.sequence;
@@ -51,33 +74,34 @@ IntakeResult RuleIntake::check_once(const purplex_hostkit::MemoryWindow& window)
     attempt_.line_limit = read.queue_line_limit;
     attempt_.report_interval_sec = read.report_interval_sec;
     if (read.kind == purplex_hostkit::SharedReadKind::rejected) {
-        report_rejected(read.reason);
-        return current_wait();
+        return reject(read.reason);
     }
-    apply();
-    return current_wait();
+    return apply();
 }
 
-void RuleIntake::apply() {
+IntakeOutcome RuleIntake::apply() {
     std::string first_error;
     std::unique_ptr<RpcPolicy> next = RpcPolicy::compile(document_, first_error);
     if (next == nullptr) {
-        report_rejected(first_error.empty() ? kApplyFailedReason : std::string_view(first_error));
-        return;
+        return reject(first_error.empty() ? kApplyFailedReason : std::string_view(first_error));
     }
     if (observer_ != nullptr) {
         observer_->reached(IntakeStage::before_policy_swap);
     }
     if (!state_.policy.replace(std::move(next))) {
-        report_rejected(kRetentionReason);
-        return;
+        return reject(kRetentionReason);
     }
     attempt_.applied = true;
     if (observer_ != nullptr) {
         observer_->reached(IntakeStage::after_policy_swap);
     }
     adopt_slot_settings();
-    report_updated();
+    return IntakeOutcome::applied;
+}
+
+IntakeOutcome RuleIntake::reject(std::string_view reason) {
+    attempt_.reason.assign(reason);
+    return IntakeOutcome::rejected;
 }
 
 void RuleIntake::adopt_slot_settings() {
@@ -95,20 +119,21 @@ void RuleIntake::report_after_fault() {
         }
         if (attempt_.applied) {
             adopt_slot_settings();
-            report_updated();
+            report_applied(purplex_hostkit::ManagementKind::config_updated);
             return;
         }
-        report_rejected(kReadFaultReason);
+        attempt_.reason.assign(kReadFaultReason);
+        report_rejected();
     } catch (...) {
         state_.counters.other_lost();
     }
 }
 
-void RuleIntake::report_updated() {
+void RuleIntake::report_applied(purplex_hostkit::ManagementKind kind) {
     // 정규화 문서를 그대로 컴파일하므로 문서 해시와 규칙 묶음 해시가 같은 값입니다(BR-19).
     const RpcPolicy* policy = state_.policy.get();
     purplex_hostkit::ManagementEvent event;
-    event.kind = purplex_hostkit::ManagementKind::config_updated;
+    event.kind = kind;
     event.config_sequence = attempt_.sequence;
     event.document_hash = policy->hash();
     event.ruleset_hash = policy->hash();
@@ -117,12 +142,12 @@ void RuleIntake::report_updated() {
     attempt_.reported = true;
 }
 
-void RuleIntake::report_rejected(std::string_view reason) {
+void RuleIntake::report_rejected() {
     purplex_hostkit::ManagementEvent event;
     event.kind = purplex_hostkit::ManagementKind::config_rejected;
     event.config_sequence = attempt_.sequence;
     event.document_hash = attempt_.slot_hash;
-    event.reason.assign(reason);
+    event.reason = attempt_.reason;
     state_.push_management(std::move(event));
     attempt_.reported = true;
 }

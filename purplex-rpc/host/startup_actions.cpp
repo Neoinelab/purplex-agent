@@ -50,6 +50,11 @@ bool StartupActions::open_trusted_channel() {
     return resources_.channel.has_value();
 }
 
+purplex_hostkit::MemoryWindow StartupActions::rules_window() {
+    // DllStartup은 통로를 연 뒤에만 부르고, 연 통로는 다시 열지 않으므로 같은 창을 가리킵니다(BR-9).
+    return resources_.channel->window();
+}
+
 bool StartupActions::attach_hooks() {
     wire_entry_hooks(state_, resources_.calls);
     // 메모리 부족 같은 C++ 예외는 트랜잭션이 확정되기 전에만 나므로 되돌린 실패로 봅니다.

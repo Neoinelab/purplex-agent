@@ -11,7 +11,7 @@ namespace {
 constexpr const char* kDebugBuildReason = "Debug DLL은 후킹을 시작하지 않습니다. Release DLL을 사용하세요";
 constexpr const char* kRulesLibraryReason = "규칙 DLL을 준비하지 못했습니다";
 constexpr const char* kNoEntryPointReason = "후킹할 RPC 진입점이 없습니다";
-constexpr const char* kChannelTimeoutReason = "첫 RPC 규칙 문서 대기 시간 초과 (25초)";
+constexpr const char* kFirstDocumentTimeoutReason = "첫 RPC 규칙 문서 대기 시간 초과 (25초)";
 constexpr const char* kAttachReason = "후킹을 시작하지 못했습니다";
 constexpr const char* kWorkErrorReason = "DLL 작업 오류";
 
@@ -25,22 +25,27 @@ enum class AttachOutcome {
 
 StartupVerdict DllStartup::run() {
     // 후킹 전 단계의 예외와 하드웨어 오류는 후킹 요청이 없었으므로 DLL을 내려도 됩니다.
-    const char* reason = purplex_hostkit::fault_barrier(
+    // 첫 문서 확인 중의 오류도 여기서 잡혀 거부가 아니라 DLL 작업 오류가 됩니다(BR-77, 9절 Q22).
+    const std::string_view reason = purplex_hostkit::fault_barrier(
             state_.counters.faults(),
             [] {
-                return kWorkErrorReason;
+                return std::string_view(kWorkErrorReason);
             },
-            [this](purplex_hostkit::BarrierCall<const char*>&) {
+            [this](purplex_hostkit::BarrierCall<std::string_view>&) {
                 return prepare();
             }
     );
-    if (reason != nullptr) {
-        return removed(reason, StartupVerdict::not_hooked_unload);
+    if (!reason.empty()) {
+        const StartupVerdict verdict = removed(reason, StartupVerdict::not_hooked_unload);
+        if (first_rejected_) {
+            report_first_rejection();
+        }
+        return verdict;
     }
     return attach();
 }
 
-const char* DllStartup::prepare() {
+std::string_view DllStartup::prepare() {
     if (!steps_.is_release_build()) {
         return kDebugBuildReason;
     }
@@ -50,14 +55,31 @@ const char* DllStartup::prepare() {
     if (steps_.select_entry_points() == 0) {
         return kNoEntryPointReason;
     }
-    // 첫 문서는 기다리지 않습니다. 통로를 열 수 있으면 바로 후킹합니다(BR-9).
-    while (!steps_.open_trusted_channel()) {
-        if (steps_.elapsed_ms() >= kChannelWaitLimitMs) {
-            return kChannelTimeoutReason;
+    return wait_first_document();
+}
+
+std::string_view DllStartup::wait_first_document() {
+    // 한 시도는 통로 열기(이미 열었으면 건너뜀) 뒤 첫 문서 확인입니다. 정책을 넣은 뒤에만 후킹합니다(BR-9).
+    for (;;) {
+        if (!channel_open_) {
+            channel_open_ = steps_.open_trusted_channel();
         }
-        steps_.wait_ms(kChannelRetryMs);
+        if (channel_open_) {
+            const IntakeOutcome outcome = intake_.check_first(steps_.rules_window());
+            if (outcome == IntakeOutcome::applied) {
+                return {};
+            }
+            // 거부한 문서는 기다려도 바뀌지 않으므로 25초를 채우지 않고 끝냅니다(BR-77).
+            if (outcome == IntakeOutcome::rejected) {
+                first_rejected_ = true;
+                return intake_.rejection_reason();
+            }
+        }
+        if (steps_.elapsed_ms() >= kFirstDocumentWaitLimitMs) {
+            return kFirstDocumentTimeoutReason;
+        }
+        steps_.wait_ms(kFirstDocumentRetryMs);
     }
-    return nullptr;
 }
 
 StartupVerdict DllStartup::attach() {
@@ -81,18 +103,24 @@ StartupVerdict DllStartup::attach() {
 }
 
 void DllStartup::announce_protection() {
-    // 첫 문서 전이므로 해시는 빈 글자입니다(BR-11). 보고를 만들지 못해도 보호는 시작합니다.
+    // 두 줄 모두 적용한 첫 문서의 값입니다(BR-11). 보고를 만들지 못해도 보호는 시작합니다.
     try {
-        purplex_hostkit::ManagementEvent event;
-        event.kind = purplex_hostkit::ManagementKind::protection_added;
-        event.document_hash = std::nullopt;
-        event.ruleset_hash = std::nullopt;
-        state_.push_management(std::move(event));
+        intake_.report_first_applied(purplex_hostkit::ManagementKind::protection_added);
+        intake_.report_first_applied(purplex_hostkit::ManagementKind::config_updated);
     } catch (...) {
         state_.counters.other_lost();
     }
-    // 후킹 본문은 이 표시를 본 뒤에야 판정합니다. protection_added가 첫 관리 줄이 되게 하는 순서입니다(BR-11, BR-42).
+    // 후킹 본문은 이 표시를 본 뒤에야 판정합니다. 두 관리 줄이 일반 이벤트보다 앞서게 하는 순서입니다(BR-11, BR-42).
     state_.protection_started.store(true, std::memory_order_release);
+}
+
+void DllStartup::report_first_rejection() {
+    // 거부 보고는 protection_removed 뒤에 옵니다. LDAP DLL이 첫 문서를 거부할 때와 같은 순서입니다(BR-77).
+    try {
+        intake_.report_first_rejected();
+    } catch (...) {
+        state_.counters.other_lost();
+    }
 }
 
 StartupVerdict DllStartup::removed(std::string_view reason, StartupVerdict verdict) {

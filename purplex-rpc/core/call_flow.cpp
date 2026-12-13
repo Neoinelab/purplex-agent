@@ -76,6 +76,11 @@ CallOutcome CallFlow::settle(std::string_view function_name, Barrier& call) {
 
 CallFlow::Settled CallFlow::decide(std::string_view function_name, Barrier& call, CallerToken& token) {
     const RpcPolicy* policy = state_.policy.get();
+    // 정상 흐름에서는 후킹 전에 첫 문서를 적용하므로 생기지 않습니다. 정책 없이 판정·기록하지 않고 원래 함수만 부릅니다(BR-76, 9절 Q23).
+    if (policy == nullptr) {
+        call.allow();
+        return Settled::allowed;
+    }
     const ClientBinding binding = env_.client_binding();
     // 같은 프로세스 안의 COM 호출과 로컬 RPC는 판정·기록·가장 없이 통과합니다(BR-39, BR-40).
     if (binding.status == kNoCallActive) {
@@ -95,12 +100,9 @@ CallFlow::Settled CallFlow::decide(std::string_view function_name, Barrier& call
             binding_text, env_.remote_peer().value_or(PeerAddress{}), called->uuid, called->opnum
     };
     const JudgeInput input(facts, token.identity());
-    // 규칙 없음 상태는 판정 함수 없이 허용, 기록 1, 대표 규칙 없음입니다(BR-76).
     PurplexRulesDecision decision{PURPLEX_RULES_ACTION_ALLOW, 1, 0, -1, -1, 0};
-    if (policy != nullptr) {
-        // 상태가 0이 아니어도 판정 함수가 채운 결과(허용, 기록 1)를 그대로 씁니다(BR-44).
-        env_.judge(*policy, input.call(), decision);
-    }
+    // 상태가 0이 아니어도 판정 함수가 채운 결과(허용, 기록 1)를 그대로 씁니다(BR-44).
+    env_.judge(*policy, input.call(), decision);
     const bool blocked = decision.action == PURPLEX_RULES_ACTION_BLOCK;
     if (blocked) {
         call.block(CallOutcome{0, true});

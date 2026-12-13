@@ -26,6 +26,7 @@ class StartupActions final : public StartupSteps {
     bool prepare_rules_library() override;
     std::size_t select_entry_points() override;
     bool open_trusted_channel() override;
+    purplex_hostkit::MemoryWindow rules_window() override;
     bool attach_hooks() override;
     std::int64_t elapsed_ms() override;
     void wait_ms(std::int64_t milliseconds) override;

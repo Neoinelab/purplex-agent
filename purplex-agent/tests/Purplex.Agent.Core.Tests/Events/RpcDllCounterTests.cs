@@ -9,7 +9,7 @@ using Purplex.Agent.Core.Tests.Support;
 namespace Purplex.Agent.Core.Tests.Events;
 
 /// <summary>
-/// RPC 누적 수 보고 <c>dll_counters</c>(RPC-003 BR-74·BR-75)와 첫 문서 전의 <c>protection_added</c>(BR-11).
+/// RPC 누적 수 보고 <c>dll_counters</c>(RPC-003 BR-74·BR-75)와 <c>protection_added</c> 읽기(BR-11).
 /// 계약: <c>RpcEventEntry</c>에 long 속성 <c>ConnectionsDropped</c>, <c>EventsLost</c>, <c>OtherLost</c>, <c>DiagnosticsLost</c>,
 /// <c>FaultsCaught</c>가 생긴다. <c>RpcOperationNumbers.Of("dll_counters")</c>는 518이다. 경고는 RPC 로그 묶음(<c>RpcLogGate</c>)의
 /// 종류 하나를 써서 60초에 한 번으로 제한된다.
@@ -162,17 +162,19 @@ public sealed class RpcDllCounterTests
         Assert.DoesNotContain('\r', warning);
     }
 
-    // Scenario: RPC-003/S-59 에이전트는 첫 문서 전의 protection_added를 읽고 적용 판단을 바꾸지 않는다
-    [Fact]
+    // Scenario: RPC-003/S-59 에이전트는 RPC protection_added를 값과 관계없이 읽고 적용 판단을 바꾸지 않는다
+    [Theory]
     [Trait("Scenario", "RPC-003/S-59")]
-    public void Receive_ProtectionAddedBeforeFirstDocument_QueuesEvent514WithCurrentRuleCountAndKeepsApplyState()
+    [InlineData(3UL, "00c1a2b3d4e5f607", 2)]
+    [InlineData(0UL, "", 0)]
+    public void Receive_ProtectionAddedWithAnyValues_QueuesEvent514WithCurrentRuleCountAndKeepsApplyState(ulong sequence, string hash, int ruleCount)
     {
         var queue = new EventMemoryQueue(1000);
         var flow = new RpcFlow(queue);
         flow.Tracker.DocumentWritten(new RpcPublishedDocument(3, "00c1a2b3d4e5f607", 2));
         var reasonBefore = flow.Reasons.Get(StatusReasonSlot.RpcRulesNotApplied);
 
-        flow.Receive(RpcEvents.ManagementLine("protection_added", Spooler, new RpcPublishedDocument(0, string.Empty, 0)), 1234);
+        flow.Receive(RpcEvents.ManagementLine("protection_added", Spooler, new RpcPublishedDocument(sequence, hash, ruleCount)), 1234);
 
         Assert.Equal(0, flow.Intake.FailedCount);
         var added = Assert.Single(queue.Snapshot(), item => item.EventNumber == 514);

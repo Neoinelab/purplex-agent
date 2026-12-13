@@ -6,7 +6,7 @@
 - `@contract`: 네이티브 쓰는 쪽과 C# 읽는 쪽이 `contracts/`의 같은 예시 파일로 확인합니다.
 - `@manual`: 사람이 설치 전 스냅샷이 있는 테스트 DC(WS2022·WS2016)에서 Release DLL로 실행합니다. 같은 ID의 항목을 `docs/e2e-test-scenario.md`에 둡니다. 개발 PC에서는 실행하지 않습니다.
 
-Given은 준비, When은 행동 하나, Then은 확인할 수 있는 결과입니다. 누적 수 다섯 값을 괄호로 적을 때의 순서는 (`ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`)입니다. "규칙 없음 상태"는 후킹을 확정했지만 아직 적용한 규칙 문서가 없는 상태입니다(스펙 2절).
+Given은 준비, When은 행동 하나, Then은 확인할 수 있는 결과입니다. 누적 수 다섯 값을 괄호로 적을 때의 순서는 (`ConnectionsDropped`, `EventsLost`, `OtherLost`, `DiagnosticsLost`, `FaultsCaught`)입니다. "빈 규칙 문서"는 `rules`가 빈 배열인 정상 `RpcRuleSet` 문서입니다(스펙 2절, BR-76). 2026-12-10부터 DLL은 첫 문서를 적용한 뒤에만 후킹하므로, 후킹한 DLL에는 언제나 정책이 있습니다(스펙 BR-9).
 
 ## 1. 공용 host 부품
 
@@ -67,47 +67,62 @@ Feature: LDAP·RPC DLL이 같은 공용 부품으로 커널 객체와 파이프 
 
 ## 2. DLL 시작과 첫 규칙
 
-이 절은 규칙 통로를 열면 첫 문서를 기다리지 않고 후킹하고, 보호 시작을 먼저 알린 뒤 첫 문서의 적용을 알리며, 후킹 뒤 첫 문서가 늦거나 거부되어도 DLL이 남고, 후킹 전에 실패하면 정해진 사유로 알리는지 확인합니다.
+이 절은 DLL이 규칙 통로를 열고 첫 문서를 적용한 뒤에만 후킹하고, 보호 시작과 적용을 그 문서의 값으로 차례로 알리는지 확인합니다. 첫 문서가 25초 안에 없거나 거부되거나 확인 중 오류가 나면, 후킹 없이 정해진 보고를 보내고 빠지는지도 확인합니다.
 
 ```gherkin
-Feature: RPC DLL은 규칙 통로를 열면 바로 보호를 시작하고 첫 규칙은 그 뒤에 적용한다
+Feature: RPC DLL은 LDAP DLL과 같이 첫 규칙을 적용한 뒤에 보호를 시작한다
 
   @RPC-003/S-04 @unit @native
-  Scenario Outline: 규칙 통로를 열면 첫 문서를 기다리지 않고 후킹하고 값이 비어 있는 보호 시작을 먼저 알린다
-    Given 규칙 DLL을 준비하고 진입점을 찾았으며 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태
-    And 공유 메모리의 문서 상태 "<document>", 프로세스 번호 812, 실행 파일 이름 lsass.exe
-    When DLL 시작 판단이 후킹을 요청하고 후킹 확정을 알린 뒤 규칙 받기 판단이 한 번 확인한다
-    Then 후킹 요청은 공유 메모리의 문서를 읽기 전에 나오고, 후킹 확정 전에는 관리 이벤트가 없다
-    And 확정 뒤 첫 관리 이벤트는 ConfigSequence 0, DocumentHash "", RulesetHash "", RuleCount 0, ProcessID 812, ProcessName lsass.exe인 protection_added이다
-    And 그다음 관리 이벤트는 "<next>"이다
-
-    Examples:
-      | document                   | next                                                              |
-      | 일련번호 1의 정상 문서가 있음   | 일련번호 1, 두 해시가 그 문서의 해시, ProcessID 812, ProcessName lsass.exe인 config_updated |
-      | 문서 없음(일련번호 0)         | 없음                                                               |
+  Scenario: 첫 문서를 적용한 뒤에 후킹하고 그 문서의 값으로 보호 시작과 적용을 차례로 알린다
+    Given 규칙 DLL을 준비하고 진입점을 찾았으며 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태, 프로세스 번호 812, 실행 파일 이름 lsass.exe
+    And 일련번호 1, 규칙 2개인 정상 RpcRuleSet 문서가 든 공유 메모리 이미지
+    When DLL 시작 판단을 실행하고 후킹 확정을 알린다
+    Then 문서 읽기와 정책 넣기는 후킹 요청보다 먼저이고, 후킹 확정 전에는 관리 이벤트가 없다
+    And 확정 뒤 첫 관리 이벤트는 ConfigSequence 1, DocumentHash와 RulesetHash가 그 문서의 해시, RuleCount 2, ProcessID 812, ProcessName lsass.exe인 protection_added이다
+    And 둘째 관리 이벤트는 같은 값의 config_updated이다
+    And 보호 시작 표시는 두 줄을 큐에 넣은 뒤에 켜진다
 
   @RPC-003/S-05 @unit @native
-  Scenario: 후킹 뒤 첫 문서가 거부되면 DLL은 남아 거부만 알리고 다음 정상 문서로 보호를 시작한다
-    Given 후킹을 확정하고 protection_added를 보낸 규칙 없음 상태
-    And 정규화 문서가 아닌 RpcRuleSet 문서가 일련번호 1로 든 공유 메모리 이미지
-    When 규칙 받기 판단이 그 문서를 읽고, 다음 주기에 일련번호 2의 정상 문서를 읽는다
-    Then 첫 확인의 관리 이벤트는 일련번호 1, Reason이 컴파일 결과의 첫 오류 문구인 config_rejected 하나이다
-    And 첫 확인 뒤 상태는 규칙 없음이고 dll_counters, protection_removed, 후킹 풀기 요청, 내리기 요청은 없다
-    And 둘째 확인의 관리 이벤트는 일련번호 2의 config_updated이고 지금 정책의 해시는 일련번호 2 문서의 해시이다
-
-  @RPC-003/S-58 @unit @native
-  Scenario Outline: 후킹 뒤 첫 문서가 25초 넘게 오지 않아도 DLL은 내려가지 않고 규칙 없음 상태로 다시 확인한다
-    Given 0밀리초에 작업 스레드가 시작하고 "<hooked>"밀리초에 후킹을 확정한 규칙 없음 상태와 문서가 없는(일련번호 0) 공유 메모리 이미지
-    When 작업 스레드가 "<now>"밀리초에 규칙을 확인한다
-    Then 관리 이벤트는 없다
-    And 후킹 풀기 요청과 내리기 요청은 없고 상태는 규칙 없음이다
-    And 다음 확인까지의 대기는 1000밀리초이다
+  Scenario Outline: 첫 문서를 거부하면 25초를 기다리지 않고 후킹 없이 해제와 거부를 차례로 알리고 빠진다
+    Given 0밀리초에 작업 스레드가 시작하고 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태
+    And "<problem>"인 일련번호 1 문서가 든 공유 메모리 이미지
+    When 작업 스레드가 100밀리초에 첫 문서를 확인한다
+    Then 후킹 요청은 없다
+    And 관리 이벤트는 dll_counters, protection_removed, config_rejected 순서이다
+    And protection_removed의 Reason과 config_rejected의 Reason은 모두 "<reason>"이고 config_rejected의 ConfigSequence는 1이다
+    And DLL 처리는 배경 스레드를 멈춘 뒤 DLL을 내림이다
 
     Examples:
-      | hooked | now   |
-      | 50     | 25000 |
-      | 50     | 25051 |
-      | 24000  | 50000 |
+      | problem                    | reason                    |
+      | 칸 정보의 해시와 문서가 다름     | 문서 해시가 머리말과 다릅니다   |
+      | 정규화 문서가 아님             | 컴파일 결과의 첫 오류 문구      |
+
+  @RPC-003/S-58 @unit @native
+  Scenario Outline: 통로를 열었어도 25초 안에 첫 문서를 적용하지 못하면 후킹 없이 시간 초과를 알린다
+    Given 0밀리초에 작업 스레드가 시작하고 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태
+    And "<document>"인 공유 메모리 이미지
+    When 작업 스레드가 "<now>"밀리초에 시도한다
+    Then 결과는 "<result>"이다
+
+    Examples:
+      | document              | now   | result                                                                                          |
+      | 문서 없음(일련번호 0)     | 24999 | 관리 이벤트 없음, 후킹 요청 없음, 250밀리초 뒤 다시 시도                                                 |
+      | 문서 없음(일련번호 0)     | 25000 | 후킹 요청 없음, dll_counters와 Reason "첫 RPC 규칙 문서 대기 시간 초과 (25초)"인 protection_removed, DLL을 내림 |
+      | 일련번호 1의 정상 문서     | 25000 | 후킹 요청, 확정 뒤 protection_added와 config_updated                                                |
+
+  @RPC-003/S-64 @unit @native
+  Scenario Outline: 후킹 전 첫 문서 확인이 오류로 끝나면 DLL 작업 오류로 끝낸다
+    Given 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태와 첫 문서를 확인하다 "<fault>"가 나는 공유 메모리 이미지
+    When DLL 시작 판단을 실행한다
+    Then 후킹 요청은 없다
+    And 관리 이벤트는 dll_counters, protection_removed 순서이고 protection_removed의 Reason은 "DLL 작업 오류"이다
+    And config_rejected는 없고 dll_counters의 FaultsCaught는 1이다
+    And DLL 처리는 배경 스레드를 멈춘 뒤 DLL을 내림이다
+
+    Examples:
+      | fault                      |
+      | C++ 예외                    |
+      | 하드웨어 오류 0xC0000005       |
 
   @RPC-003/S-06 @unit @native
   Scenario Outline: 후킹 전 실패의 사유 문구가 정해진 글자와 같다
@@ -134,13 +149,13 @@ Feature: RPC DLL은 규칙 통로를 열면 바로 보호를 시작하고 첫 �
     And 두 경우 모두 그 프로세스는 계속 동작하고 DLL은 모듈 목록에서 빠진다
 
   @RPC-003/S-08 @manual @native
-  Scenario: 실제 서버에서 주입한 프로세스의 첫 보고는 값이 비어 있는 보호 시작이고 그 뒤 적용이 온다
+  Scenario: 실제 서버에서 주입한 프로세스는 현재 문서의 값으로 보호 시작과 적용을 차례로 알린다
     Given RPC 규칙 문서가 공유 메모리에 있는 테스트 DC
     When 에이전트가 spoolsv.exe에 RPC DLL을 주입한다
-    Then 그 프로세스의 첫 이벤트는 ConfigSequence 0, DocumentHash "", RulesetHash "", RuleCount 0인 protection_added이다
-    And 그 뒤 현재 문서의 일련번호와 해시를 담은 config_updated가 온다
+    Then 그 프로세스의 첫 이벤트는 현재 문서의 일련번호, 해시, 규칙 수를 담은 protection_added이다
+    And 바로 다음 이벤트는 같은 값의 config_updated이다
     And 두 이벤트의 ProcessID와 ProcessName은 spoolsv.exe 프로세스의 값이다
-    And protection_added 전에는 그 프로세스의 일반 이벤트가 없고, 두 이벤트 사이의 일반 이벤트는 Action Allowed, RulesetHash ""이다
+    And 두 이벤트 앞에는 그 프로세스의 일반 이벤트가 없다
 ```
 
 ## 3. 규칙 받기와 정책 교체
@@ -232,9 +247,10 @@ Feature: RPC DLL은 rpcrt4.dll의 NDR 서버 진입점을 이름으로 찾아 �
 
   @RPC-003/S-46 @unit @native
   Scenario Outline: 걸기가 되돌려 실패하면 DLL이 내려가고 울타리가 오류를 잡으면 DLL이 남는다
-    Given 규칙 통로를 열어 믿을 수 있는 DLL 시작 상태와 걸기 결과 "<attach>"
+    Given 규칙 통로를 열고 일련번호 1의 첫 문서를 적용한 DLL 시작 상태와 걸기 결과 "<attach>"
     When DLL 시작 판단이 걸기 결과를 처리한다
     Then 관리 이벤트는 dll_counters, protection_removed 순서이고 Reason은 "후킹을 시작하지 못했습니다"이다
+    And protection_added와 config_updated는 없다
     And 잡은 오류 수는 "<faults>"이다
     And 보호 시작 표시는 꺼져 있고 DLL 처리는 "<unload>"이다
 
@@ -552,18 +568,18 @@ Feature: RPC DLL은 이벤트를 진짜 에이전트에만 보낸다
 
   @RPC-003/S-61 @unit @native
   Scenario Outline: 규칙 받기 스레드는 한 주기 동안 관리 줄을 새로 넣었을 때만 전송 스레드를 깨우라고 알린다
-    Given 보호 시작 시각이 0밀리초이고 protection_added를 이미 비운 상태와 "<setup>"
+    Given 일련번호 1의 문서를 적용하고 0밀리초에 보호를 시작했으며 protection_added와 config_updated를 이미 비운 상태와 "<setup>"
     When 규칙 받기 스레드가 <now>밀리초에 한 주기를 돈다
     Then 그 주기에 새로 넣은 관리 줄은 "<lines>"이다
     And 전송 스레드를 깨우라는 알림은 "<wake>"이다
 
     Examples:
-      | setup                               | now   | lines          | wake |
-      | 공유 메모리에 문서 없음, 누적 수 모두 0  | 1000  | 없음            | 아님  |
-      | 일련번호 1의 정상 문서가 공유 메모리에 있음 | 1000  | config_updated | 깨움  |
-      | 문서 없음, OtherLost 1                | 30000 | dll_counters   | 깨움  |
-      | 문서 없음, OtherLost 1                | 29999 | 없음            | 아님  |
-      | 1000밀리초 주기에서 일련번호 1 문서를 적용해 넣은 config_updated가 아직 큐에 남음 | 2000  | 없음            | 아님  |
+      | setup                                                                    | now   | lines          | wake |
+      | 새 문서 없음(일련번호 1 그대로), 누적 수 모두 0                                   | 1000  | 없음            | 아님  |
+      | 일련번호 2의 정상 문서가 공유 메모리에 있음                                       | 1000  | config_updated | 깨움  |
+      | 새 문서 없음, OtherLost 1                                                    | 30000 | dll_counters   | 깨움  |
+      | 새 문서 없음, OtherLost 1                                                    | 29999 | 없음            | 아님  |
+      | 1000밀리초 주기에서 일련번호 2 문서를 적용해 넣은 config_updated가 아직 큐에 남음        | 2000  | 없음            | 아님  |
 
   @RPC-003/S-62 @manual @native
   Scenario: 호출이 없을 때 RPC 전송 스레드는 1초에 약 5번만 깨어나고 관리 이벤트는 곧바로 도착한다
@@ -749,33 +765,55 @@ Feature: 운영자는 RPC DLL이 어느 프로세스에서 이벤트를 잃었�
     And 그 뒤 새 유실이 없으면 같은 프로세스의 경고가 다시 나오지 않는다
 ```
 
-## 14. 규칙 없음 상태
+## 14. 빈 규칙 정책과 시작 보고의 처리
 
-이 절은 후킹 뒤 첫 문서를 적용하기 전의 원격 호출을 판정 함수 없이 허용하고 기록하며, 에이전트가 첫 문서 전의 `protection_added` 값을 받아도 적용 판단을 바꾸지 않는지 확인합니다.
+이 절은 빈 규칙 문서를 적용한 DLL이 원격 호출을 판정 함수로 허용하고 기록하는지, 정책이 없는 방어 경우에 원래 함수만 부르는지 확인합니다. 에이전트가 RPC `protection_added`를 받아도 적용 판단을 바꾸지 않고, 첫 문서 거부의 두 보고를 받으면 그 프로세스를 거부 집합에 두는지도 확인합니다. 2026-11-12 판의 "규칙 없음 상태"는 2026-12-10부터 생기지 않습니다(스펙 BR-76).
 
 ```gherkin
-Feature: 첫 규칙이 오기 전의 원격 호출도 운영자가 이벤트로 본다
+Feature: 운영자는 빈 규칙에서도 원격 호출을 이벤트로 보고, 첫 문서 거부를 상태 사유로 본다
 
-  @RPC-003/S-57 @unit @native
-  Scenario Outline: 규칙 없음 상태의 원격 호출은 판정 함수 없이 허용하고 기록한다
-    Given 보호 시작 표시가 켜진 규칙 없음 상태
+  @RPC-003/S-63 @unit @native
+  Scenario Outline: 빈 규칙 문서를 적용한 DLL은 원격 호출을 판정 함수로 허용하고 기록한다
+    Given 일련번호 1의 빈 규칙 문서("rules": [])를 적용하고 보호를 시작한 상태
     And uuid e3514235-4b06-11d1-ab04-00c04fc2dcd2, opnum 3이고 클라이언트 바인딩 조회 결과가 "<binding>"인 호출
     When NdrServerCallAll 진입점으로 호출을 처리한다
-    Then 판정 함수는 0번 불리고 원래 함수는 1번 불린다
+    Then 판정 함수는 "<judged>"번, 원래 함수는 1번 불린다
     And 일반 이벤트는 "<event>"이다
-    And 가장 횟수는 "<impersonate>"이고 verbose 진단은 0줄이며 잡은 오류 수는 0이다
+    And verbose 진단은 0줄이고 잡은 오류 수는 0이다
 
     Examples:
-      | binding                       | event                                                                                                      | impersonate |
-      | ncacn_ip_tcp:10.0.0.5[49731]  | Action Allowed, MatchedRuleName "", RulesetHash "", Protocol ncacn_ip_tcp, FunctionName NdrServerCallAll인 이벤트 1개 | 1           |
-      | ncalrpc:[LRPC-0a1b2c]         | 없음                                                                                                        | 0           |
-      | 오류 1725                      | 없음                                                                                                        | 0           |
-      | 오류 1702                      | Action Allowed, MatchedRuleName "", RulesetHash "", Protocol ""인 이벤트 1개                                     | 1           |
+      | binding                       | judged | event                                                                                                          |
+      | ncacn_ip_tcp:10.0.0.5[49731]  | 1      | Action Allowed, MatchedRuleName "", RulesetHash가 빈 규칙 문서의 해시, Protocol ncacn_ip_tcp, FunctionName NdrServerCallAll인 이벤트 1개 |
+      | ncalrpc:[LRPC-0a1b2c]         | 0      | 없음                                                                                                           |
+      | 오류 1725                      | 0      | 없음                                                                                                           |
+      | 오류 1702                      | 1      | Action Allowed, MatchedRuleName "", RulesetHash가 빈 규칙 문서의 해시, Protocol ""인 이벤트 1개                           |
+
+  @RPC-003/S-57 @unit @native
+  Scenario: 보호 시작 표시가 켜졌는데 정책이 없으면 원래 함수만 부른다
+    Given 보호 시작 표시가 켜졌지만 정책을 넣지 않은 상태(정상 흐름에서는 생기지 않는 방어 경우)
+    And uuid e3514235-4b06-11d1-ab04-00c04fc2dcd2, opnum 3이고 클라이언트 바인딩이 ncacn_ip_tcp:10.0.0.5[49731]인 원격 호출
+    When NdrServerCallAll 진입점으로 호출을 처리한다
+    Then 판정 함수는 0번, 원래 함수는 1번 불린다
+    And 일반 이벤트와 verbose 진단은 없고 가장 횟수와 잡은 오류 수는 0이다
+    And 정책 사용 중 표시는 꺼져 있다
 
   @RPC-003/S-59 @unit @csharp
-  Scenario: 에이전트는 첫 문서 전의 protection_added를 읽고 적용 판단을 바꾸지 않는다
+  Scenario Outline: 에이전트는 RPC protection_added를 값과 관계없이 읽고 적용 판단을 바꾸지 않는다
     Given 일련번호 3, 규칙 수 2인 현재 RPC 문서가 있고 spoolsv.exe(1234)가 적용 집합에 없는 에이전트
-    When spoolsv.exe(1234)의 protection_added 줄(ConfigSequence 0, DocumentHash "", RulesetHash "", RuleCount 0)을 받아 처리한다
+    When spoolsv.exe(1234)의 protection_added 줄("<values>")을 받아 처리한다
     Then 줄은 읽기 실패 없이 이벤트 번호 514의 관리 이벤트로 메모리 큐에 들어가고 상태 첨부의 규칙 수는 2이다
     And 적용 집합, 거부 집합, 상태 사유는 바뀌지 않는다
+
+    Examples:
+      | values                                                              |
+      | ConfigSequence 3, DocumentHash와 RulesetHash가 현재 문서의 해시, RuleCount 2 |
+      | ConfigSequence 0, DocumentHash "", RulesetHash "", RuleCount 0          |
+
+  @RPC-003/S-65 @unit @csharp
+  Scenario: 첫 문서 거부의 해제와 거부 보고를 차례로 받으면 그 프로세스는 거부 집합에 남는다
+    Given 일련번호 3인 현재 RPC 문서가 있고 spoolsv.exe(1234)가 어느 집합에도 없는 에이전트
+    When spoolsv.exe(1234)의 protection_removed(Reason "문서 해시가 머리말과 다릅니다")와 config_rejected(ConfigSequence 3, 같은 Reason)를 차례로 받아 처리한다
+    Then spoolsv.exe(1234)는 거부 집합에 있고 적용 집합에는 없다
+    And RPC 적용 상태 사유는 거부 사유이고 그 안의 거부 이유는 "문서 해시가 머리말과 다릅니다"이다
+    And 주입 시도 기록은 spoolsv.exe(1234)의 해제를 사유 "문서 해시가 머리말과 다릅니다"로 받는다
 ```

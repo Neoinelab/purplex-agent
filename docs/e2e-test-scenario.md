@@ -80,7 +80,7 @@
 | --- | --- | --- | --- |
 | RPC-003/S-03 | 시작·LSASS 주입 안정성 | 공용 host 부품으로 다시 빌드한 Release LDAP DLL을 설치하고 LDAP-003의 S-01·S-03·S-08 절차와 LDAP-004의 S-19·S-27 절차를 다시 실행합니다 | 다섯 시험 결과가 각 스펙의 기대 결과와 같고 LSASS 크래시는 0회입니다 |
 | RPC-003/S-07 | 시작·주입 안정성 | RPC 규칙 통로(공유 메모리와 변경 알림)가 없는 상태와 Debug DLL 상태에서 각각 시험용 서비스 프로세스에 주입합니다 | 규칙 통로가 없으면 25초 뒤 사유 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`의 protection_removed, Debug DLL이면 Release DLL을 쓰라는 사유의 protection_removed가 옵니다. 프로세스는 계속 돌고 DLL은 빠집니다 |
-| RPC-003/S-08 | 이벤트 파이프라인 | 규칙 문서가 있는 상태에서 spoolsv.exe에 주입합니다 | 첫 이벤트는 ConfigSequence 0, DocumentHash `""`, RulesetHash `""`, RuleCount 0인 protection_added이고, 그 뒤 현재 문서의 일련번호와 해시를 담은 config_updated가 옵니다. 둘 다 spoolsv.exe의 ProcessID·ProcessName을 담습니다. protection_added 전에는 일반 이벤트가 없고, 두 이벤트 사이의 일반 이벤트는 Action Allowed, RulesetHash `""`입니다 |
+| RPC-003/S-08 | 이벤트 파이프라인 | 규칙 문서가 있는 상태에서 spoolsv.exe에 주입합니다 | 첫 이벤트는 현재 문서의 일련번호, 해시, 규칙 수를 담은 protection_added이고, 바로 다음 이벤트는 같은 값의 config_updated입니다. 둘 다 spoolsv.exe의 ProcessID·ProcessName을 담습니다. 두 이벤트 앞에는 그 프로세스의 일반 이벤트가 없습니다 |
 | RPC-003/S-15 | 실제 트래픽 판정 | WS2022·WS2016 각각에서 verbose 규칙을 두고 NdrServerCall2를 쓰는 인터페이스를 원격으로 부릅니다 | 건너뛴 진입점 출력이 없고 protection_added가 오며 그 호출도 이벤트 하나로 기록됩니다 |
 | RPC-003/S-26 | 실제 트래픽 판정 | 원격 레지스트리 인터페이스에 audit block 규칙과 protocol ncalrpc block 규칙을 두고, DC 안에서 로컬로, 다른 컴퓨터에서 원격으로 부릅니다 | 로컬 호출은 성공하고 이벤트가 없습니다. 원격 호출은 접근 거부를 받고 Blocked 이벤트가 하나 남습니다 |
 | RPC-003/S-32 | 실제 트래픽 판정 | PRD B.2.2 규칙을 적용하고 DC가 아닌 컴퓨터에서 DCSync 도구로 계정 복제를 요청합니다 | 도구는 접근 거부(5)로 실패하고, 이벤트는 DRSUAPI UUID·OpNum 3·Blocked·규칙 이름을 담습니다. 다른 DC와의 복제는 계속 됩니다 |

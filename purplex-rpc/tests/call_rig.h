@@ -35,8 +35,8 @@ class CallRig {
         state().protection_started.store(true);
     }
 
-    // 후킹은 확정했지만 아직 문서가 없는 규칙 없음 상태.
-    void use_no_rules_state() {
+    // 보호 시작 표시만 켜지고 정책이 없는 상태. 정상 흐름에서는 생기지 않는 방어 경우다.
+    void use_started_without_policy() {
         state().protection_started.store(true);
     }
 

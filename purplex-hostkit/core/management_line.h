@@ -36,7 +36,7 @@ struct DllCounters {
 struct ManagementEvent {
     ManagementKind kind = ManagementKind::protection_added;
     std::uint64_t config_sequence = 0;
-    // 값이 없으면 빈 글자를 씁니다. RPC DLL이 첫 문서 전에 보내는 protection_added가 씁니다(RPC-003 BR-11).
+    // 값이 없으면 빈 글자를 씁니다. 지금은 값을 비우는 보고가 없지만 줄 형식(RPC-001 4.4절)은 빈 글자를 허용합니다.
     std::optional<std::uint64_t> document_hash = 0;
     std::optional<std::uint64_t> ruleset_hash = 0;
     std::uint32_t rule_count = 0;

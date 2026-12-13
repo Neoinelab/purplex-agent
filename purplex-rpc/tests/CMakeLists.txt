@@ -10,6 +10,10 @@ add_executable(purplex-rpc-tests
     call_event_tests.cpp
     shared_header_tests.cpp
     dll_startup_tests.cpp
+    first_document_tests.cpp
+    channel_open_tests.cpp
+    first_document_failure_tests.cpp
+    empty_rules_tests.cpp
     rule_intake_tests.cpp
     rule_intake_edge_tests.cpp
     entry_point_tests.cpp

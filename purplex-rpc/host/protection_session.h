@@ -7,6 +7,7 @@
 
 #include "host_clock.h"
 #include "protection_state.h"
+#include "rule_intake.h"
 #include "startup_actions.h"
 
 namespace purplex_rpc {
@@ -25,7 +26,7 @@ class ProtectionSession {
     void start_background();
     void stop_background();
     void pin_modules();
-    [[noreturn]] void watch_rules();
+    [[noreturn]] void watch_rules(RuleIntake& intake);
     void send_events();
     void write_diagnostics();
 

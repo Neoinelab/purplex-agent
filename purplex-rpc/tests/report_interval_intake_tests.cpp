@@ -37,9 +37,8 @@ void apply_a_document_with_interval(IntakeRig& t, std::uint32_t interval_sec) {
 
 // Scenario: LDAP-005/S-15 RPC 규칙 받기는 적용한 문서의 보고 주기만 쓴다.
 PURPLEX_TEST(without_any_document_nothing_is_reported_and_the_interval_stays_30_seconds) {
-    // Given 문서를 적용한 적 없는 규칙 없음 상태.
+    // Given 문서를 적용한 적 없는 규칙 받기 상태.
     IntakeRig t;
-    t.start_protection();
     // When 문서가 없는(일련번호 0) 공유 메모리로 한 번 확인한다.
     const purplex_rpc::IntakeResult result = t.check();
     // Then 보내는 적용 보고는 없고 보고 주기는 30초이다.
@@ -49,9 +48,8 @@ PURPLEX_TEST(without_any_document_nothing_is_reported_and_the_interval_stays_30_
 
 // Scenario: LDAP-005/S-15 RPC 규칙 받기는 적용한 문서의 보고 주기만 쓴다.
 PURPLEX_TEST(applying_a_good_document_with_header_10_reports_config_updated_and_uses_10_seconds) {
-    // Given 문서를 적용한 적 없는 규칙 없음 상태.
+    // Given 문서를 적용한 적 없는 규칙 받기 상태.
     IntakeRig t;
-    t.start_protection();
     // When 머리말 +24가 10인 정상 문서로 한 번 확인한다.
     t.image().publish(1, three_rule_document());
     t.image().put_report_interval(10);
@@ -65,7 +63,6 @@ PURPLEX_TEST(applying_a_good_document_with_header_10_reports_config_updated_and_
 PURPLEX_TEST(a_document_with_header_20_and_a_wrong_hash_is_rejected_and_the_interval_stays_10_seconds) {
     // Given 보고 주기 10초 문서를 적용한 상태.
     IntakeRig t;
-    t.start_protection();
     apply_a_document_with_interval(t, 10);
     // When 머리말 +24가 20이고 해시가 틀린 문서로 한 번 확인한다.
     t.image().publish(2, rpc_test::numbered_document(2));
@@ -81,7 +78,6 @@ PURPLEX_TEST(a_document_with_header_20_and_a_wrong_hash_is_rejected_and_the_inte
 PURPLEX_TEST(a_document_with_header_20_that_does_not_compile_is_rejected_and_the_interval_stays_10_seconds) {
     // Given 보고 주기 10초 문서를 적용한 상태.
     IntakeRig t;
-    t.start_protection();
     apply_a_document_with_interval(t, 10);
     // When 머리말 +24가 20이고 해시는 맞지만 컴파일되지 않는 문서로 한 번 확인한다.
     const std::string uncompilable =

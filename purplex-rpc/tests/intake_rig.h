@@ -36,10 +36,15 @@ class IntakeRig {
         image_.publish(sequence, document);
         check();
     }
-    // 후킹을 확정해 규칙 없음 상태로 만든 뒤 protection_added 한 줄을 비운다.
+    purplex_rpc::RuleIntake& intake() {
+        return intake_;
+    }
+    // 일련번호 1의 문서를 첫 문서로 적용해 보호를 시작하고 시작 관리 줄을 비운다.
     void start_protection() {
+        image_.publish(1, numbered_document(1));
         rpc_test::FakeSteps steps(rig_.state());
-        purplex_rpc::DllStartup(steps, rig_.state()).run();
+        steps.source = &image_;
+        purplex_rpc::DllStartup(steps, rig_.state(), intake_).run();
         drain(rig_.state().events);
     }
     std::uint64_t policy_hash() {
