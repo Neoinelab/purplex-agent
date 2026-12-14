@@ -1,10 +1,11 @@
 #pragma once
-#include "host_runtime.h"
+#include "checked_request_memory.h"
+#include "decision_event.h"
+#include "enforcement.h"
 #include "hook_barrier.h"
+#include "host_runtime.h"
 #include "request_flow.h"
 #include "request_identity.h"
-#include "enforcement.h"
-#include "checked_request_memory.h"
 #include "request_lifetime.h"
 #include <cstring>
 #include <vector>
@@ -20,8 +21,6 @@ class LocalRequestMemory : public RequestMemory {
 
 struct HookRequest { int operation; void* connection; void* thread_state; void* message; };
 inline PurplexRulesText text_reference(std::string_view text) { return {text.data(), text.size()}; }
-
-void finish_audit(RequestEvent& event, const PolicyDocument& policy, const PurplexRulesDecision& decision);
 
 class RequestWork {
   public:
@@ -74,7 +73,7 @@ class RequestWork {
             return;
         }
         if (oversized_) { state_.count_lost(); return; }
-        finish_audit(event, *policy_, decision_);
+        fill_event_from_decision(event, *policy_, decision_);
         if (decision_.audit != 0) { state_.audit(event); }
         if (policy_->debug) { state_.diagnostic(*policy_, event); }
     }

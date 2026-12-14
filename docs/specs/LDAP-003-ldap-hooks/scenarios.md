@@ -2,6 +2,8 @@
 
 이 시나리오는 DLL의 시작, 차단, 예외, 입력 상한과 제거를 확인합니다. 순수 코드 시험은 자동으로 실행합니다. 실제 서버 절차는 `docs/e2e-test-scenario.md`에 연결합니다.
 
+2026-12-10 개정으로 S-01의 대기 시간이 10초로 바뀌고, 빈 규칙 문서와 첫 문서 대기 값을 확인하는 S-21~S-23이 더해졌습니다. 에이전트가 해제 사유 글자를 `time_over`로 읽는 시나리오는 PORTAL-004 S-39·S-40에 있습니다. 에이전트가 규칙 파일이 없을 때 빈 규칙을 고르는 시나리오는 LDAP-001 S-38입니다.
+
 ```gherkin
 Feature: 실제 LDAP 보호가 정해진 순서와 안전 규칙을 지킨다
 
@@ -89,7 +91,7 @@ Feature: 실제 LDAP 보호가 정해진 순서와 안전 규칙을 지킨다
     When LDAP DLL을 주입한다
     Then 첫 이벤트는 protection_added이다
     And 바로 다음 적용 보고는 같은 문서의 config_updated이다
-    And 첫 문서가 없으면 25초 뒤 후킹 없이 protection_removed를 보낸다
+    And 첫 문서가 없으면 10초 뒤 후킹 없이 사유 "첫 후킹 설정 문서 대기 시간 초과 (10초)"의 protection_removed를 보낸다
 
   @LDAP-003/S-02 @contract @native
   Scenario: 잘못된 새 문서는 이전 정책을 바꾸지 않는다
@@ -163,4 +165,59 @@ Feature: 실제 LDAP 보호가 정해진 순서와 안전 규칙을 지킨다
     When 조회 스레드가 예약을 두 번 처리한다
     Then 두 번째 SID의 이름이 캐시에 들어간다
     And 첫 번째 SID는 캐시에 없어 다음 요청에서 다시 예약된다
+```
+
+## 2026-12-10 추가: 빈 규칙 문서와 첫 문서 대기 값
+
+이 절은 규칙이 하나도 없는 후킹 설정 문서를 DLL이 받아들이고 모든 요청을 허용하며 기록하는지(BR-34·BR-35), 첫 문서 대기 값과 사유 글자가 core 한 곳에 정해진 값인지(BR-36) 확인합니다. S-21·S-22는 실제 LSASS 없이 `purplex-ldap-tests`에서 돕니다. S-23은 테스트 DC에서 사람이 합니다.
+
+```gherkin
+Feature: 규칙이 없어도 LDAP 보호는 시작하고 모든 요청을 허용하며 기록한다
+
+  # 위치: purplex-ldap-tests / 등급: unit
+  @LDAP-003/S-21 @unit @native
+  Scenario Outline: 빈 규칙 문서로 만든 정책은 모든 요청을 허용하고 기록한다
+    Given contracts/hook-config/ldap-empty.hook-config.json을 DLL의 문서 읽기로 읽었다
+    And 읽기는 거부 이유 없이 성공했고 정책의 규칙 수는 0, debug는 false이다
+    And 원래 함수는 부를 때마다 7을 돌려준다
+    When 주소 10.0.0.5, 사용자 CORP\alice인 <operation> 요청을 그 정책으로 판정하고 집행한다
+    Then 규칙 DLL의 판정은 allow, 대표 규칙 -1, 기록 1이다
+    And 원래 함수는 1번 불리고 요청 처리 결과는 7이다
+    And 검색 조건을 바꾸는 동작은 0번 불린다
+    And 기록되는 이벤트는 1개이고 Action "Allowed", MatchedRuleName "", RulesetHash는 읽은 문서의 규칙 묶음 해시이다
+    And 상세 진단은 0줄이다
+
+    Examples:
+      | operation |
+      | 추가 |
+      | 삭제 |
+      | 수정 |
+      | 이름 변경 |
+      | 비교 |
+      | 검색 |
+      | 확장 작업 |
+
+  # 위치: purplex-ldap-tests / 등급: unit
+  @LDAP-003/S-22 @unit @native
+  Scenario: 첫 문서 대기 값과 시간 초과 사유는 core 한 곳에 정해진 값이다
+    Given purplex-ldap/core의 첫 문서 대기 상수
+    When 시험이 그 값을 읽는다
+    Then 첫 문서 대기 시간은 10000밀리초이다
+    And 대기 중 공유 메모리 확인 간격은 50밀리초이다
+    And 시간 초과 사유 글자는 정확히 "첫 후킹 설정 문서 대기 시간 초과 (10초)"이다
+
+  @LDAP-003/S-23 @manual @native
+  Scenario Outline: 규칙이 없는 테스트 DC에서도 DLL은 후킹하고 모든 요청을 허용하며 기록한다
+    Given <condition>인 테스트 DC에서 Release LDAP 보호를 설치했다
+    When 서비스를 시작해 DLL이 들어간 뒤 10.0.0.5에서 LDAP 검색과 추가 요청을 보낸다
+    Then 에이전트 로그에 protection_added가 있고 그 RuleCount는 0이다
+    And 바로 다음 적용 보고는 같은 문서의 config_updated이다
+    And 검색은 결과를 돌려주고 추가는 성공한다
+    And 요청마다 Action "Allowed", MatchedRuleName ""인 LDAP 이벤트가 에이전트에 온다
+    And 사유 "첫 후킹 설정 문서 대기 시간 초과 (10초)"의 protection_removed는 없다
+
+    Examples:
+      | condition |
+      | 규칙 파일 rules\ldap-rules.json이 없음 |
+      | 규칙 파일의 rules가 빈 배열 |
 ```

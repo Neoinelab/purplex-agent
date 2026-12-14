@@ -584,14 +584,16 @@ Feature: 에이전트는 DLL의 해제 사유로 시간 초과와 실패를 가�
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-004/S-39 @unit @csharp
-  Scenario Outline: 정확히 두 글자만 time_over이다
+  Scenario Outline: 정확히 세 글자만 time_over이다
     Given protection_removed의 Reason이 "<reason>"이다
     When 에이전트가 이유 값을 정한다
     Then 결과는 "<value>"이다
 
     Examples:
       | reason                                       | value     |
+      | 첫 후킹 설정 문서 대기 시간 초과 (10초)          | time_over |
       | 첫 후킹 설정 문서 대기 시간 초과 (25초)          | time_over |
+      | 첫 후킹 설정 문서 대기 시간 초과                 | fail      |
       | 첫 RPC 규칙 문서 대기 시간 초과 (25초)           | time_over |
       | 첫 RPC 규칙 문서 대기 시간 초과                  | fail      |
       | 규칙 DLL을 준비하지 못했습니다                   | fail      |
@@ -604,7 +606,7 @@ Feature: 에이전트는 DLL의 해제 사유로 시간 초과와 실패를 가�
     Given contracts/ldap-event/protection-removed-timeout.jsonl과 contracts/rpc-event/protection-removed-timeout.jsonl
     When 양쪽 시험이 이 예시 파일을 읽는다
     Then 네이티브 시험이 같은 필드로 만든 이벤트 줄은 예시 파일과 바이트가 같다
-    And RPC DLL 시작 시험이 25초 초과 때 보내는 사유는 예시 파일의 Reason과 같다
+    And RPC DLL 시작 시험이 25초 초과 때 보내는 사유와 LDAP core의 첫 문서 대기 시간 초과 사유 상수는 각 예시 파일의 Reason과 같다
     And 에이전트는 두 줄 모두 "time_over"로 정한다
 ```
 
@@ -773,7 +775,7 @@ Feature: 테스트 DC에서 적용 상태 보고가 실제로 동작한다
     And heartbeat와 purplex-agent status의 상태가 warn이고 status 종료 코드는 1이다
     And 조회 응답에 no_response 항목이 있고 서비스를 다시 시작해도 남는다
     And 스레드를 풀면 DLL이 되돌린 문서를 적용하고, 다음 배포가 확인되면 항목이 사라진다
-    And DLL이 첫 후킹 설정 문서를 25초 넘게 받지 못해 빠지는 경우의 protection_removed 사유가 "첫 후킹 설정 문서 대기 시간 초과 (25초)"와 같다
+    And DLL이 첫 후킹 설정 문서를 10초 넘게 받지 못해 빠지는 경우의 protection_removed 사유가 "첫 후킹 설정 문서 대기 시간 초과 (10초)"와 같다
 
   @PORTAL-004/S-43 @manual @csharp
   Scenario: DLL을 막은 RPC 서비스에 3번까지만 주입을 시도한다

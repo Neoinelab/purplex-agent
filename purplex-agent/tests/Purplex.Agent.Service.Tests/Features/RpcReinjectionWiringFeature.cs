@@ -75,7 +75,7 @@ public sealed class RpcReinjectionWiringFeature
             rig.Get<StatusReasons>().Get(StatusReasonSlot.RpcNotInjected));
     }
 
-    // Scenario: PORTAL-004/S-39 정확히 두 글자만 time_over이다
+    // Scenario: PORTAL-004/S-39 정확히 세 글자만 time_over이다
     [Fact]
     [Trait("Scenario", "PORTAL-004/S-39")]
     public async Task Host_LsassDllReleasedByTimeout_ReportsTimeOverFromTheRemovalReport()

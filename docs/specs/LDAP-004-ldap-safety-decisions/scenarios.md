@@ -327,7 +327,7 @@ Feature: DLL 안에서 버린 이벤트와 잡은 오류가 운영자에게 보�
       | reason                                        |
       | 제거 신호 또는 DLL 작업 종료                  |
       | 후킹을 10초 안에 풀지 못해 DLL을 남겨 둡니다  |
-      | 첫 후킹 설정 문서 대기 시간 초과 (25초)       |
+      | 첫 후킹 설정 문서 대기 시간 초과 (10초)       |
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-004/S-23 @unit @csharp

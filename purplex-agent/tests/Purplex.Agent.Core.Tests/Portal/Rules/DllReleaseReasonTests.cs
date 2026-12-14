@@ -14,22 +14,25 @@ namespace Purplex.Agent.Core.Tests.Portal.Rules;
 /// </summary>
 public sealed class DllReleaseReasonTests
 {
-    // Scenario: PORTAL-004/S-39 정확히 두 글자만 time_over이다
+    // Scenario: PORTAL-004/S-39 정확히 세 글자만 time_over이다
     [Theory]
     [Trait("Scenario", "PORTAL-004/S-39")]
+    [InlineData("첫 후킹 설정 문서 대기 시간 초과 (10초)", "time_over")]
     [InlineData("첫 후킹 설정 문서 대기 시간 초과 (25초)", "time_over")]
+    [InlineData("첫 후킹 설정 문서 대기 시간 초과", "fail")]
     [InlineData("첫 RPC 규칙 문서 대기 시간 초과 (25초)", "time_over")]
     [InlineData("첫 RPC 규칙 문서 대기 시간 초과", "fail")]
     [InlineData("첫 rpc 규칙 문서 대기 시간 초과 (25초)", "fail")]
     [InlineData("규칙 DLL을 준비하지 못했습니다", "fail")]
     [InlineData("후킹할 RPC 진입점이 없습니다", "fail")]
     [InlineData("DLL 작업 오류", "fail")]
-    public void Classify_ReleaseReason_IsTimeOverOnlyForTheTwoExactTexts(string reason, string value) =>
+    public void Classify_ReleaseReason_IsTimeOverOnlyForTheThreeExactTexts(string reason, string value) =>
         Assert.Equal(value, DllReleaseReason.Classify(reason));
 
-    // Scenario: PORTAL-004/S-39 정확히 두 글자만 time_over이다
+    // Scenario: PORTAL-004/S-39 정확히 세 글자만 time_over이다
     [Theory]
     [Trait("Scenario", "PORTAL-004/S-39")]
+    [InlineData("첫 후킹 설정 문서 대기 시간 초과 (10초)", true, "time_over", 1)]
     [InlineData("첫 후킹 설정 문서 대기 시간 초과 (25초)", true, "time_over", 1)]
     [InlineData("규칙 DLL을 준비하지 못했습니다", true, "fail", 1)]
     [InlineData("DLL 작업 오류", false, "fail", 0)]
@@ -52,7 +55,7 @@ public sealed class DllReleaseReasonTests
     // Scenario: PORTAL-004/S-40 해제 사유 예시 파일을 네이티브와 에이전트가 함께 읽는다
     [Theory]
     [Trait("Scenario", "PORTAL-004/S-40")]
-    [InlineData("ldap-event", "첫 후킹 설정 문서 대기 시간 초과 (25초)")]
+    [InlineData("ldap-event", "첫 후킹 설정 문서 대기 시간 초과 (10초)")]
     [InlineData("rpc-event", "첫 RPC 규칙 문서 대기 시간 초과 (25초)")]
     public void Classify_ReasonReadFromSharedSampleLine_IsTimeOver(string folder, string expected)
     {

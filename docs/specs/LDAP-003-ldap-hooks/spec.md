@@ -4,16 +4,32 @@
 
 **쉽게 말하면**: 이 스펙은 LSASS 안에서 LDAP 요청을 판정하고 차단하는 DLL을 만듭니다. Phase 2a의 규칙·이벤트 통로와 Phase 2b의 주입 경로를 연결합니다. 원본 코드의 동작을 참고하지만 이름과 책임을 새로 나눕니다.
 
+**2026-12-10 개정을 쉽게 말하면**: DLL이 첫 규칙 문서를 기다리는 시간을 25초에서 10초로 줄입니다. 시간이 다 되어 빠질 때 보내는 사유 글자도 `(25초)`에서 `(10초)`로 바뀝니다. 에이전트는 새 글자와 옛 글자를 모두 "시간 초과"로 읽습니다. 규칙이 하나도 없는 문서(빈 규칙 문서)를 받아도 DLL은 후킹을 시작하고, 모든 LDAP 요청을 허용하면서 기록합니다. 대기 시간과 사유 글자는 자동 시험이 읽을 수 있게 순수 코드(`purplex-ldap/core`)로 옮깁니다. RPC DLL의 25초는 바꾸지 않습니다.
+
 - 배경: 사용자의 남은 Phase 2 구현 요청. 작업 시작 때 `purplex-ldap/host/ldap_module.cpp`는 빈 모듈이었습니다.
 - 관련 기준 문서: PRD FR-LDAP-08~18, FR-LDAP-13·14의 사용자 조회 조건, D-32·D-33, LDAP-001의 DLL 통로와 예외 울타리, LDAP-002의 주입 준비와 보고 대기.
 - 원본에서 확인한 동작: 요청 7종과 연결 관리 3종의 후킹, 검색·확장 함수의 버전별 호출 규약, 요청 구조의 필드 위치, 계정 이름과 그룹 읽기, 검색 조건 바꾸기.
-- 원본과 달리 필요한 일: 공유 메모리의 이중 버퍼 읽기, 정규화 문서 재검증, 공용 규칙 DLL 연결, 적용·거부 보고, 지연 로드와 25초 첫 문서 대기.
+- 원본과 달리 필요한 일: 공유 메모리의 이중 버퍼 읽기, 정규화 문서 재검증, 공용 규칙 DLL 연결, 적용·거부 보고, 지연 로드와 첫 문서 대기(2026-12-10부터 10초).
+- 2026-12-10 개정의 입력: `artifacts/00-input.md`(사용자 요청과 질문 답). 읽은 코드는 `purplex-ldap/host/module_session.cpp`(대기 25,000밀리초와 사유 글자가 박혀 있음), `purplex-ldap/host/rule_receiver.cpp`(규칙 수로 문서를 거부하지 않음), `purplex-ldap/host/request_dispatch.h`·`.cpp`(판정 결과를 이벤트 값으로 옮김), `purplex-ldap/core/request_flow.h`·`enforcement.h`, `purplex-rpc/core/dll_startup.h`(RPC는 대기 값을 이미 core 상수로 둠), `purplex-agent/src/Purplex.Agent.Core/Portal/Rules/DllReleaseReason.cs`와 그 시험, `contracts/hook-config/ldap-empty.hook-config.json`, `contracts/ldap-event/protection-removed-timeout.*`입니다.
 
 ## 1. 목표 / 범위 밖
 
 DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 새 정책을 한 번에 공개합니다. 이벤트는 전송 스레드가 보냅니다. 서비스가 멈춰도 DLL은 남습니다.
 
-실제 Collector 전송, WAL, 포털 알림은 범위 밖입니다. MSI 서비스 등록과 제품 제거의 Custom Action은 Phase 8입니다. 실제 DC의 시험은 사람이 실행합니다.
+2026-12-10 개정의 목표는 네 가지입니다.
+
+1. 첫 후킹 설정 문서 대기를 25초에서 10초로 줄입니다(BR-3).
+2. 시간 초과 사유 글자를 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로 바꾸고, 에이전트가 옛 글자 `첫 후킹 설정 문서 대기 시간 초과 (25초)`도 계속 `time_over`로 읽게 합니다(4절, PORTAL-004 BR-51).
+3. 빈 규칙 문서로도 후킹을 시작하고, 모든 요청을 허용하고 기록함을 자동 시험으로 확인합니다(BR-34, BR-35).
+4. 대기 시간·확인 간격·사유 글자를 `purplex-ldap/core`에 두어 자동 시험이 읽게 합니다(BR-36).
+
+범위 밖입니다.
+
+- 실제 Collector 전송, WAL, 포털 알림은 범위 밖입니다. MSI 서비스 등록과 제품 제거의 Custom Action은 Phase 8입니다. 실제 DC의 시험은 사람이 실행합니다.
+- DLL이 에이전트에게 "문서를 다시 써 달라"고 요청하는 새 통로는 만들지 않습니다(2026-12-10 사용자 결정 "대기만 10초로").
+- RPC DLL의 첫 문서 대기 25초와 그 사유 글자 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`는 바꾸지 않습니다(RPC-003 BR-7·BR-10).
+- 에이전트가 `protection_added`를 기다리는 30초(FR-LDAP-05, LDAP-002 BR-51)는 바꾸지 않습니다.
+- 대기 시간을 설정 키로 바꿀 수 있게 하지 않습니다. 값은 코드 상수 하나입니다.
 
 ## 2. 용어
 
@@ -21,12 +37,23 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 - 정책 스냅샷: 규칙과 빠른 판정 자료를 묶은 뒤 바꾸지 않는 객체입니다.
 - 요청 경로: LDAP 요청을 처리하는 스레드에서 도는 코드입니다.
 - bind: 클라이언트가 연결에서 자신을 인증하는 LDAP 작업입니다.
+- 후킹 설정 문서: 에이전트가 공유 메모리에 쓰는 `kind: LdapHookConfig` 문서입니다. 함수 위치(`offsets`)와 규칙 묶음(`ruleSet`)을 함께 담습니다(LDAP-001).
+- 빈 규칙 문서: `ruleSet.rules`가 빈 배열(`[]`)인 정상 후킹 설정 문서입니다. 함수 위치는 다 들어 있습니다. 에이전트는 규칙 파일이 없을 때(PRD 5.11절 "시작할 때 규칙 파일이 없음") 또는 규칙이 0개일 때 이 문서를 씁니다. 예시는 `contracts/hook-config/ldap-empty.hook-config.json`입니다.
+- 첫 문서 대기: DLL이 후킹하기 전에 공유 메모리에서 첫 후킹 설정 문서를 찾으며 기다리는 일입니다. 2026-12-10부터 최대 10초입니다.
 
 ## 3. 동작 규칙
 
 - BR-1: `DllMain`은 작업 스레드 하나만 만들고 돌아옵니다. DLL 읽기, 심볼 조회, 파이프 연결을 하지 않습니다.
 - BR-2: 작업 스레드는 자기 DLL 폴더의 전체 경로로 `purplex-rules.dll`을 로드합니다. 빌드는 이 DLL의 지연 로드를 사용합니다. 작업 스레드는 로드한 직후 이 DLL의 함수를 모두 미리 연결합니다(2026-11-11 추가). 요청을 처리하는 LSASS 스레드가 처음 규칙 함수를 부를 때 지연 로드 도우미가 돌지 않게 하려는 것입니다(FR-LDAP-14). 미리 연결하지 못하면 규칙 DLL을 불러오지 못한 때와 같이 후킹하지 않고 `protection_removed`를 보냅니다. 예: 두 DLL의 버전이 달라 필요한 함수가 없으면 후킹을 시작하지 않습니다.
-- BR-3: DLL은 첫 후킹 설정 문서를 최대 25초 기다립니다. 문서나 함수 위치를 받지 못하면 후킹하지 않고 `protection_removed`를 보낸 뒤 종료합니다. 첫 문서가 검증에서 거부되면 25초를 다 기다리지 않고 바로 `protection_removed`와 `config_rejected`(거부 이유 포함)를 차례로 보낸 뒤 종료합니다(2026-11-11 명시, 지금 코드의 동작). 거부된 문서는 기다려도 바뀌지 않기 때문입니다.
+- BR-3(2026-12-10 개정): DLL은 첫 후킹 설정 문서를 최대 10초(10,000밀리초) 기다립니다. 이전 값은 25초였습니다.
+  - 시간은 작업 스레드가 규칙 DLL을 불러오고 함수를 미리 연결한 뒤(BR-2)부터 잽니다. 이 시작점은 바뀌지 않습니다.
+  - 기다리는 동안 DLL은 50밀리초마다 공유 메모리를 다시 확인합니다. 이 첫 대기에서는 변경 알림을 쓰지 않습니다(PRD FR-LDAP-10, 바뀌지 않음).
+  - 10,000밀리초가 지나기 전의 마지막 확인까지 문서를 받지 못하면, DLL은 후킹하지 않고 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로 `protection_removed`를 보낸 뒤 종료합니다. `protection_removed` 바로 앞에는 누적 수 보고 `dll_counters`가 갑니다(LDAP-004 BR-26).
+  - 문서는 있는데 함수 위치가 빠졌거나 첫 문서가 검증에서 거부되면, 10초를 다 기다리지 않고 바로 `protection_removed`와 `config_rejected`(거부 이유 포함)를 차례로 보낸 뒤 종료합니다(2026-11-11 명시, 바뀌지 않음). 거부된 문서는 기다려도 바뀌지 않기 때문입니다.
+  - DLL은 에이전트에게 문서를 다시 써 달라고 요청하지 않습니다. 에이전트는 주입하기 전에 첫 문서를 늘 먼저 쓰므로(LDAP-002, PRD 5.0.4절 2단계), 정상이면 첫 확인에서 문서를 찾습니다.
+  - 예 1: 공유 메모리에 문서가 처음부터 있으면 첫 확인(0밀리초 무렵)에서 적용하고 후킹합니다.
+  - 예 2: 공유 메모리가 비어 있다가 9,950밀리초 확인에서 문서가 보이면 그 문서를 적용하고 후킹합니다.
+  - 예 3: 10초 동안 문서가 보이지 않으면 `dll_counters`와 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`의 `protection_removed`가 차례로 가고 DLL은 후킹하지 않습니다.
 - BR-4: DLL은 공유 메모리 머리말과 문서 해시를 확인합니다. 읽기 도중 일련번호가 바뀌면 다시 읽습니다.
 - BR-5: DLL은 공용 규칙 DLL로 문서와 정책을 검증합니다. 실패하면 이전 정책을 유지하고 `config_rejected`를 보냅니다.
 - BR-6: 첫 문서의 함수 위치로 LDAP 요청 7종과 연결 관리 3종에 Detours 후킹을 겁니다. 검색 버전은 1·2, 확장 버전은 4·5만 허용합니다.
@@ -63,16 +90,44 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 - BR-32: 파이프 연결과 쓰기 실패는 실패를 먼저 기록한 뒤 대기 시간을 계산합니다. 연속 실패는 100, 200, 400, 800, 1600, 3000, 3000… 밀리초이고 성공 뒤에는 100으로 돌아갑니다.
 - BR-33(2026-11-11 추가): DLL은 이벤트 파이프를 식별 수준으로만 엽니다(`SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`). 식별 수준에서는 파이프 서버가 연결한 쪽이 누구인지 알 수만 있고, 그 권한을 빌려 쓸 수 없습니다. 에이전트가 멈춘 사이 다른 계정이 같은 이름의 파이프를 먼저 만들어도 LSASS의 SYSTEM 권한을 얻지 못하게 하려는 것입니다. 연결한 뒤 서버가 SYSTEM인지 확인하는 일은 그대로 합니다. 이 규칙은 host 코드라 자동 시험이 없고 리뷰로 확인합니다.
 
+### 3.1 빈 규칙 문서와 첫 문서 대기 값 (2026-12-10 추가)
+
+- BR-34: DLL은 빈 규칙 문서도 정상 문서로 받아들입니다.
+  - 규칙 수가 0이라는 이유로 문서를 거부하거나 더 기다리지 않습니다. 함수 위치가 모두 있고 검증을 통과하면 BR-6·BR-7대로 후킹을 시작합니다.
+  - 보호 시작 보고 `protection_added`와 바로 뒤의 `config_updated`는 규칙 수(`RuleCount`) 0을 담습니다(BR-8).
+  - 에이전트는 규칙 파일이 없으면 빈 규칙으로 첫 문서를 씁니다(LDAP-001 S-38의 "없음" 행, PRD 5.11절). 그래서 처음 설치해 규칙이 하나도 없어도 DLL은 첫 확인에서 빈 규칙 문서를 받아 후킹합니다.
+  - 지금 코드(`purplex-ldap/host/rule_receiver.cpp`)도 규칙 수로 문서를 거부하지 않습니다. 이 규칙은 동작을 글로 고정하고 자동 시험(S-21)과 실제 서버 시험(S-23)을 붙이는 것입니다.
+- BR-35: 빈 규칙 정책에서 DLL은 모든 LDAP 요청을 허용하고 기록합니다.
+  - 어느 요청도 규칙에 맞지 않으므로 규칙 DLL의 판정은 allow, 대표 규칙 없음(-1), 기록 1입니다. 근거는 `docs/dev/rule-semantics.md`의 "유효 규칙 없음(빈 정책 포함)" 행과 RULE-002 BR-10입니다.
+  - DLL은 원래 함수를 한 번 부르고 그 반환값을 그대로 돌려줍니다. 검색 조건을 바꾸지 않습니다.
+  - DLL은 요청마다 일반 이벤트 하나를 보냅니다. `Action`은 `Allowed`, `MatchedRuleName`은 `""`, `RulesetHash`는 그 문서를 읽어 얻은 규칙 묶음 해시입니다.
+  - 요청 7종(추가, 삭제, 수정, 이름 변경, 비교, 검색, 확장 작업)이 모두 같습니다.
+  - `settings.debug`가 false이면 상세 진단은 만들지 않습니다(BR-31).
+  - 예외: 입력 상한을 넘은 요청은 빈 규칙에서도 판정 없이 막고 상한 초과 이벤트를 보냅니다(BR-16, LDAP-004 BR-2). 상한 초과는 규칙과 상관없는 안전 규칙이기 때문입니다.
+  - 예: 빈 규칙 문서를 적용한 DC에서 `10.0.0.5`의 `CORP\alice`가 검색하면 검색 결과가 그대로 돌아가고, 에이전트는 `Action` `Allowed`, `MatchedRuleName` `""`인 검색 이벤트 하나를 받습니다.
+- BR-36: 첫 문서 대기 시간(10,000밀리초), 대기 중 확인 간격(50밀리초), 시간 초과 사유 글자(`첫 후킹 설정 문서 대기 시간 초과 (10초)`)는 `purplex-ldap/core`의 한 곳에 상수로 둡니다.
+  - `purplex-ldap/host`는 이 상수를 가져다 씁니다. host 코드에 같은 숫자나 글자를 다시 적지 않습니다.
+  - 사유 글자는 `contracts/ldap-event/protection-removed-timeout.fields.tsv`의 `Reason` 값과 바이트가 같아야 합니다. 네이티브 시험이 이 둘을 견줍니다(PORTAL-004 S-40).
+  - 이유: 지금은 값이 `host/module_session.cpp`에만 있어 자동 시험이 없습니다. RPC DLL은 같은 값을 이미 core 상수로 둡니다(`purplex-rpc/core/dll_startup.h`).
+- BR-37: 규칙 DLL의 판정 결과를 이벤트의 `Action`·`MatchedRuleName`·`RulesetHash`·면제 정보로 옮기는 계산도 `purplex-ldap/core`에 둡니다(9절 결정 5).
+  - 이 계산은 Windows API를 쓰지 않고 규칙 DLL 함수만 부르는 순수 계산입니다. 지금은 `host/request_dispatch.cpp`에 있어 자동 시험이 이벤트 값을 볼 수 없습니다.
+  - 옮겨도 이벤트 값은 바뀌지 않습니다. 대표 규칙이 있으면 그 규칙 이름, 없으면 `""`입니다.
+
 ## 4. 경계 계약
 
-기존 형식의 바이트와 필드 이름은 바꾸지 않습니다.
+기존 형식의 바이트와 필드 이름은 바꾸지 않습니다. 2026-12-10 개정은 `protection_removed`의 사유 글자 하나만 바꿉니다.
 
 | 계약 | 쓰는 쪽 | 읽는 쪽 | 변경 |
 | --- | --- | --- | --- |
-| 후킹 설정 문서와 공유 메모리 | 에이전트 `SharedRuleWriter` | LDAP host와 `shared_rule_header.*` | DLL의 실제 읽기 연결 |
-| 규칙 DLL의 C 함수 | `purplex-rules/core` | LDAP host | 기존 함수 사용 |
+| 후킹 설정 문서와 공유 메모리 | 에이전트 `SharedRuleWriter` | LDAP host와 `shared_rule_header.*` | DLL의 실제 읽기 연결. 2026-12-10: 형식 그대로. 빈 규칙 문서도 정상 문서(BR-34) |
+| 규칙 DLL의 C 함수 | `purplex-rules/core` | LDAP host와 LDAP core | 기존 함수 사용 |
 | 이벤트와 적용 보고 | LDAP host와 `event_line.*` | `LdapEventLineReader` | 실제 전송 연결 |
+| 첫 문서 대기 시간 초과의 `protection_removed` 사유 글자 | `purplex-ldap/core`의 상수(BR-36)를 `purplex-ldap/host/module_session.cpp`가 보냄 | 에이전트 Core `purplex-agent/src/Purplex.Agent.Core/Portal/Rules/DllReleaseReason.cs`(PORTAL-004 BR-51). 예시 `contracts/ldap-event/protection-removed-timeout.jsonl`·`.fields.tsv`를 `purplex-ldap-tests`와 `Purplex.Agent.Core.Tests`가 함께 읽음 | 2026-12-10: 글자가 `첫 후킹 설정 문서 대기 시간 초과 (25초)`에서 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로 바뀜. 에이전트는 옛 글자도 `time_over`로 읽음 |
 | 제거 신호 | 설치 시 에이전트 | LDAP host | 수신과 해제 연결 |
+
+- 줄 형식, 키 이름, 키 순서, 이벤트 번호는 바뀌지 않습니다. `Reason` 값의 글자만 바뀝니다.
+- 에이전트가 옛 글자를 계속 읽는 이유: 새 버전을 설치해도 재부팅 전까지 LSASS에는 옛 DLL이 남을 수 있습니다(BR-21). 그 DLL은 옛 글자를 보냅니다.
+- 쓰는 쪽(네이티브)과 읽는 쪽(C#), 예시 파일은 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill).
 
 ## 5. 비기능·안전
 
@@ -80,9 +135,15 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 
 자동 시험은 LSASS를 열거나 DLL을 주입하지 않습니다. host 코드는 빌드와 리뷰로 확인합니다. 실제 호출 규약과 후킹 해제는 WS2022·WS2016 테스트 DC에서 확인합니다.
 
+2026-12-10 개정의 안전 방향입니다.
+
+- 첫 문서 대기가 10초로 짧아지면, 에이전트의 첫 쓰기가 주입 뒤 10초 넘게 늦어지는 드문 경우에 DLL이 빠지고 그 시작에서는 LDAP 보호가 없습니다. 이 결과는 `time_over` 상태 사유로 드러납니다. 에이전트가 주입 전에 문서를 쓰므로 정상 흐름에서는 생기지 않습니다. 사용자가 정한 값입니다(8절 2번, 사람 확인 권장).
+- 빈 규칙 문서의 "전부 허용하고 기록"은 PRD 5.11절의 기존 결정과 같습니다. 안전 방향이 바뀌지 않습니다.
+- 10초는 에이전트가 `protection_added`를 기다리는 30초보다 짧으므로, DLL의 실패 보고가 에이전트의 시간 초과보다 먼저 도착한다는 D-32의 이유는 그대로 맞습니다.
+
 ## 6. 수락 기준
 
-- AC-1: 첫 규칙 전에는 후킹과 일반 이벤트가 없고, 보호 시작 보고가 첫 이벤트입니다 → S-01.
+- AC-1: 첫 규칙 전에는 후킹과 일반 이벤트가 없고, 보호 시작 보고가 첫 이벤트입니다. 첫 문서가 10초 안에 없으면 후킹 없이 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`의 `protection_removed`를 보냅니다 → S-01.
 - AC-2: 잘못된 문서는 이전 정책을 보존하고 거부 보고를 만듭니다 → S-02.
 - AC-3: 검색 차단은 0건이며 나머지 차단은 오류 50입니다 → S-03, S-04.
 - AC-4: 판정 전·후의 예외가 정해진 결과를 유지합니다 → S-05.
@@ -95,14 +156,40 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 - AC-11: 다른 연결과 경합해도 연결 기록이 빠지지 않고, 표가 넘치면 기록하지 않고 유실 수를 늘립니다 → S-18, S-19.
 - AC-12: DLL이 이벤트 파이프를 식별 수준으로 열어도 에이전트 재시작 뒤 다시 연결되어 이벤트가 도착합니다 → S-07.
 - AC-13: 계정 이름 조회 하나가 예외로 끝나도 다음 예약 조회는 진행됩니다 → S-20.
+- AC-14: DLL은 `contracts/hook-config/ldap-empty.hook-config.json`(빈 규칙 문서)을 거부 이유 없이 규칙 0개짜리 정책으로 읽습니다. 그 정책으로 요청 7종을 처리하면 판정은 allow·대표 규칙 없음·기록 1이고, 원래 함수는 요청마다 1번 불려 그 반환값이 그대로 돌아오며, 검색 조건은 바뀌지 않고, 이벤트 하나가 `Action` `Allowed`, `MatchedRuleName` `""`, `RulesetHash`가 읽은 규칙 묶음 해시인 값으로 기록됩니다 → S-21.
+- AC-15: `purplex-ldap/core`의 첫 문서 대기 값은 10,000밀리초, 확인 간격은 50밀리초, 시간 초과 사유 글자는 정확히 `첫 후킹 설정 문서 대기 시간 초과 (10초)`이고, 그 글자는 `contracts/ldap-event/protection-removed-timeout.fields.tsv`의 `Reason`과 같습니다 → S-22, PORTAL-004 S-40.
+- AC-16: 테스트 DC에서 규칙 파일이 없거나 규칙이 0개일 때 DLL이 후킹을 시작하고 `protection_added`의 `RuleCount`가 0이며, LDAP 요청은 모두 성공하고 요청마다 `Allowed` 이벤트가 옵니다 → S-23.
+- AC-17: 에이전트는 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`와 옛 사유 `첫 후킹 설정 문서 대기 시간 초과 (25초)`를 모두 `time_over`로, 글자의 일부만 맞는 사유는 `fail`로 정합니다 → PORTAL-004 S-39.
 
 ## 7. 영향 경계와 담당
 
 순수 해석과 판정 연결은 `purplex-ldap/core`와 네이티브 테스트가 맡습니다. Windows 객체, 후킹 함수와 스레드는 `purplex-ldap/host`가 맡습니다. 양쪽은 규칙 엔진을 중복 구현하지 않습니다.
 
+2026-12-10 개정의 담당과 테스트 프로젝트입니다(루트 `AGENTS.md` Tests 표).
+
+| 경계 | 담당 | 바뀌는 것 | 테스트 프로젝트 |
+| --- | --- | --- | --- |
+| `purplex-ldap/core` | native-engineer | 첫 문서 대기 값 두 개와 사유 글자 상수(BR-36), 판정 결과를 이벤트 값으로 옮기는 계산(BR-37) | `purplex-ldap-tests`(S-21, S-22, LDAP-004 S-22, PORTAL-004 S-40) + 게이트 `build`가 hook DLL `purplex-ldap`를 빌드 |
+| `purplex-ldap/host` | native-engineer | `module_session.cpp`가 core 상수를 씀(BR-3), `request_dispatch.*`가 core 계산을 부름(BR-37) | 자동 테스트 없음. 게이트 `build`, 리뷰, `@manual` S-01·S-23 |
+| `purplex-agent/src/Purplex.Agent.Core/Portal/Rules/` | core-engineer | `DllReleaseReason`이 새 글자와 옛 글자를 모두 `time_over`로 읽음(PORTAL-004 BR-51) | `Purplex.Agent.Core.Tests`(PORTAL-004 S-39, S-40) + Architecture |
+| `contracts/ldap-event/protection-removed-timeout.jsonl`·`.fields.tsv` | test-engineer | `Reason` 값을 `(10초)` 글자로 | 쓰는 쪽·읽는 쪽이 같은 파일을 읽음: `purplex-ldap-tests`, `Purplex.Agent.Core.Tests` |
+| C# 어댑터(Infrastructure·Communication·Service) | 없음 | 바뀌지 않음 | — |
+| `purplex-rpc` | 없음 | 바뀌지 않음(25초 그대로) | `purplex-rpc-tests` 기대값 그대로 |
+
+- 영향 영역 매핑(`tools/gates/AffectedTargets.ps1`)은 바꾸지 않아도 됩니다. `purplex-ldap/core`, `purplex-ldap/host`, `contracts/ldap-event/`는 이미 매핑돼 있습니다.
+
 ## 8. 승인 지점
 
 요청자 이름 처리와 잠금 범위는 사용자가 두 권장안으로 승인했습니다. 후킹 해제 중인 호출의 수명이 보장되지 않으면 DLL을 내리지 않습니다. PRD의 차단 방식과 예외 기본 동작은 그대로 둡니다.
+
+2026-12-10 개정의 승인 지점입니다(`docs/harness-guide.md` 13.4절).
+
+1. **스펙 승인**: 사용자 위임(2026-11-04)에 따라 메인 세션이 9절 결정 5~8을 확인하고 변경 이력에 남깁니다. 상태는 `approved` 그대로입니다.
+2. **사용자 결정(받음, 2026-12-10)**: 첫 문서 대기 10초, 사유 글자 `(10초)`, 새 요청 통로 없음("대기만 10초로"), 빈 규칙으로도 후킹하고 전부 허용·기록. **사람 확인 권장**: 10초로 줄어 에이전트의 첫 쓰기가 늦을 때 보호가 빠질 수 있음(5절).
+3. **경계 계약 변경**: `protection_removed` 사유 글자(4절). 네이티브·C#·예시 파일을 한 변경에서 고칩니다. 기준 문서(PRD, `AGENTS.md` 계약 표, `contracts/README.md`)도 같은 변경에서 고칩니다(12절).
+4. **기존 시험 기대값 변경**: 11절 표. 각 원 스펙(PORTAL-004, LDAP-004)의 시나리오 글자와 변경 이력을 같은 변경에서 고칩니다(12.1절).
+5. **새 의존성·설정 키**: 없습니다.
+6. **멈추는 관문**: 테스트 DC 시험 S-01·S-23은 사람이 합니다. `git commit`·`push`는 사용자가 요청할 때만 합니다.
 
 ## 9. 결정 기록
 
@@ -110,6 +197,14 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 
 1. **승인 완료: 요청자 이름.** bind에서 얻은 이름과 배경 조회 캐시를 씁니다. 캐시에 없으면 그 요청에는 SID를 씁니다. 배경 조회가 끝나기 전에는 이름으로 적은 사용자 조건이 맞지 않을 수 있습니다.
 2. **승인 완료: 할당과 잠금.** 상한 있는 문자열·이벤트 할당과 힙 내부 잠금은 허용합니다. 요청 경로의 애플리케이션 잠금과 외부 I/O는 금지합니다.
+4. **사용자 결정(2026-12-10): 첫 문서 대기 10초.** 사용자는 "대기만 10초로"를 골랐습니다. DLL→에이전트 다시 올리기 요청 통로는 만들지 않습니다. 코드 확인 결과 DLL에는 그런 요청 동작이 없고, 에이전트는 주입 전에 첫 문서를 늘 먼저 씁니다(`artifacts/00-input.md`).
+
+아래 5~8은 쓰는 중에 생긴 질문이고, 권장안으로 BR을 썼습니다. 메인 세션이 위임으로 확인합니다.
+
+5. **판정 결과를 이벤트 값으로 옮기는 계산을 core로 옮길까요?** 권장: 옮깁니다(BR-37). 이 계산은 Windows API 없이 규칙 DLL 함수만 쓰므로 순수 코드의 자리가 맞습니다(설계 원칙의 단일 책임). 옮기면 S-21이 "기록됨"뿐 아니라 `Action` `Allowed`와 `MatchedRuleName` `""`까지 자동으로 확인합니다. 대안: 옮기지 않습니다. 변경이 작지만 S-21은 판정·집행·기록 호출까지만 보고, 이벤트 글자는 S-23(수동)으로만 확인합니다.
+6. **에이전트는 옛 글자 `(25초)`를 언제까지 읽나요?** 권장: 기한 없이 계속 읽습니다. 글자 하나를 견주는 비용은 작고, 재부팅을 미룬 서버나 옛 DLL이 남은 서버에서 상태가 `fail`로 잘못 보이는 일을 막습니다. 대안: 다음 출시에서 지웁니다. 지울 때를 따로 정해야 합니다.
+7. **옛 글자의 예시 파일을 만들까요?** 권장: 만들지 않습니다. 새 네이티브 코드는 옛 글자를 쓰지 않으므로 네이티브와 C#이 함께 읽을 계약 예시가 아닙니다. C# 단위 시험의 입력 값(PORTAL-004 S-39 표의 한 줄)으로만 확인합니다. 대안: `contracts/ldap-event/protection-removed-timeout-legacy.*`를 둡니다. 예시 파일이 늘고 네이티브 시험이 읽을 일이 없습니다.
+8. **10초를 언제부터 잴까요?** 권장: 지금처럼 규칙 DLL을 불러오고 함수를 미리 연결한 뒤부터 잽니다(BR-3). 시작점을 바꾸면 이 개정의 범위가 시간 값 바꾸기보다 커집니다. RPC는 작업 스레드 시작부터 재는데(RPC-003 BR-7), 이 차이는 그대로 둡니다.
 
 ## 10. 구현과 남은 확인
 
@@ -123,6 +218,80 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 
 배경 계정 조회와 파일 쓰기는 동기 OS 호출입니다. 이 호출이 지연되면 종료 때 기다리는 시간도 늘 수 있습니다. 실제 제거의 10초 제한은 DC에서 추가 확인해야 합니다. 실행 중인 배경 스레드를 남겨 두고 DLL만 해제하지는 않습니다.
 
+2026-12-10 개정(첫 문서 대기 10초, 빈 규칙 시작)은 아직 구현하지 않았습니다. 순서는 test-engineer(11절 표의 시험을 새 기대값으로, 새 시나리오 S-21·S-22 시험, 예시 파일) → native-engineer(core 상수와 계산, host 연결) → core-engineer(`DllReleaseReason`)입니다. RPC 시험은 바뀌지 않아야 합니다.
+
+## 11. 기대값이 바뀌는 기존 시험과 새 시험 (2026-12-10)
+
+test-engineer가 먼저 아래 시험을 새 기대값으로 고치거나 만들어 실패를 확인합니다(red). 경로는 저장소 최상위 기준입니다.
+
+| 시나리오 | 시험 | 지금 기대값 | 새 기대값 |
+| --- | --- | --- | --- |
+| LDAP-004/S-22 | `purplex-ldap/tests/counter_report_tests.cpp`의 `a_first_document_timeout_puts_dll_counters_right_before_protection_removed` | 사유 `첫 후킹 설정 문서 대기 시간 초과 (25초)` | 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`. 글자는 core 상수(BR-36)에서 가져와도 됨 |
+| PORTAL-004/S-39 | `purplex-agent/tests/Purplex.Agent.Core.Tests/Portal/Rules/DllReleaseReasonTests.cs`의 `Classify_ReleaseReason_IsTimeOverOnlyForTheTwoExactTexts` | `(25초)` LDAP·RPC 두 글자만 `time_over` | LDAP `(10초)` 행(`time_over`)을 더함. LDAP `(25초)` 행은 옛 DLL 글자로 `time_over` 그대로. `첫 후킹 설정 문서 대기 시간 초과`(괄호 없음) 행을 `fail`로 더함. 나머지 행 그대로. 메서드 이름의 "Two"는 구현 때 셋에 맞춰 바꿈 |
+| PORTAL-004/S-39 | 같은 파일의 `Build_LsassDllReleased_UsesTheClassifiedReasonAndCountsInjections` | `(25초)` 행이 `time_over`, `attempts` 1 | `(10초)` 행(`time_over`, `attempts` 1)을 더함. `(25초)` 행 그대로 |
+| PORTAL-004/S-40 | 같은 파일의 `Classify_ReasonReadFromSharedSampleLine_IsTimeOver` | `ldap-event`의 기대 사유 `(25초)` | `ldap-event`의 기대 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`. `rpc-event` 행 그대로 |
+| PORTAL-004/S-40 | `purplex-ldap/tests/event_line_tests.cpp`의 `protection_removed_timeout_sample_line_matches_byte_for_byte` | 시험 코드 그대로 | 시험 코드 그대로. 예시 파일 두 개가 바뀌므로 다시 만든 줄이 새 바이트와 같은지 봄 |
+| PORTAL-004/S-40 | 새 시험(`purplex-ldap-tests`) | 없음 | core의 시간 초과 사유 상수가 `contracts/ldap-event/protection-removed-timeout.fields.tsv`의 `Reason`과 같음. RPC의 `dll_startup_tests.cpp`가 같은 일을 하는 방식과 같음 |
+| LDAP-003/S-21 | 새 시험(`purplex-ldap-tests`) | 없음 | `scenarios.md`의 S-21 표(요청 7종) |
+| LDAP-003/S-22 | 새 시험(`purplex-ldap-tests`) | 없음 | 대기 10,000밀리초, 확인 간격 50밀리초, 사유 글자 |
+| RPC-003 전부 | `purplex-rpc/tests/*` | `(25초)`, 25,000밀리초 | 그대로 |
+
+바뀌는 예시 파일(test-engineer)입니다.
+
+| 파일 | 지금 | 새 값 |
+| --- | --- | --- |
+| `contracts/ldap-event/protection-removed-timeout.jsonl` | `"Reason":"첫 후킹 설정 문서 대기 시간 초과 (25초)"` | `"Reason":"첫 후킹 설정 문서 대기 시간 초과 (10초)"`. 나머지 바이트(키 순서, `NativeEventId` 99, `Timestamp` 1700000009999, 끝 줄바꿈 하나)는 그대로 |
+| `contracts/ldap-event/protection-removed-timeout.fields.tsv` | `Reason` 줄의 값 `첫 후킹 설정 문서 대기 시간 초과 (25초)` | `Reason` 줄의 값 `첫 후킹 설정 문서 대기 시간 초과 (10초)`. 탭 구분과 다른 줄은 그대로 |
+
+## 12. 함께 고칠 문서
+
+### 12.1 다른 스펙에서 바뀌는 글자
+
+이 스펙과 같은 변경에서 아래 글자를 고치고, 각 스펙의 변경 이력에 "2026-12-10, 사용자 결정(LDAP DLL 첫 문서 대기 25→10초), LDAP-003 개정, 상태 implemented 그대로"를 남깁니다. 메인 세션이 고칩니다. 이 스펙 담당은 큰 파일을 통째로 다시 쓰지 않으려고 이 표에 정확한 글자를 적었습니다. 칸 안의 글자는 마크다운 원문 그대로입니다.
+
+| 스펙·위치 | 지금 글자 | 새 글자 |
+| --- | --- | --- |
+| PORTAL-004 spec.md BR-51 첫 하위 줄(290행) | 글자가 정확히 `첫 후킹 설정 문서 대기 시간 초과 (25초)`(LDAP) 또는 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`(RPC)이면 `time_over`입니다. | 글자가 정확히 `첫 후킹 설정 문서 대기 시간 초과 (10초)`(LDAP), `첫 후킹 설정 문서 대기 시간 초과 (25초)`(2026-12-10 전의 LDAP DLL. 재부팅 전까지 LSASS에 남을 수 있음), `첫 RPC 규칙 문서 대기 시간 초과 (25초)`(RPC) 중 하나이면 `time_over`입니다. |
+| PORTAL-004 spec.md BR-51 넷째 하위 줄(293행) | 두 글자는 지금 네이티브 코드(`purplex-ldap/host/module_session.cpp`, `purplex-rpc/core/dll_startup.cpp`)의 글자 그대로이고, 예시 파일(4.2절)로 고정합니다. 네이티브 동작은 바뀌지 않습니다. | 새 LDAP 글자와 RPC 글자는 네이티브 코드(`purplex-ldap/core`의 상수(LDAP-003 BR-36), `purplex-rpc/core/dll_startup.cpp`)의 글자 그대로이고, 예시 파일(4.2절)로 고정합니다. 옛 LDAP 글자는 예시 파일 없이 에이전트 단위 시험으로만 확인합니다(LDAP-003 9절 결정 7). |
+| PORTAL-004 spec.md 4.1절 표 "`protection_removed`의 `Reason` 글자 두 개" 행(318행) | 첫 칸 `protection_removed`의 `Reason` 글자 두 개 / 둘째 칸 `purplex-ldap/host/module_session.cpp`, `purplex-rpc/core/dll_startup.cpp`(바뀌지 않음) / 넷째 칸 새로 계약이 됨. 예시 파일(4.2절) | 첫 칸 `protection_removed`의 `Reason` 글자(LDAP 새·옛, RPC) / 둘째 칸 `purplex-ldap/core` 상수를 `purplex-ldap/host/module_session.cpp`가 보냄, `purplex-rpc/core/dll_startup.cpp` / 넷째 칸 새로 계약이 됨. 예시 파일(4.2절). 2026-12-10 LDAP 글자가 `(10초)`로 바뀜(LDAP-003) |
+| PORTAL-004 spec.md 4.2절 표 `contracts/ldap-event/protection-removed-timeout.jsonl` 행(335행) | `"Reason":"첫 후킹 설정 문서 대기 시간 초과 (25초)"` | `"Reason":"첫 후킹 설정 문서 대기 시간 초과 (10초)"`(2026-12-10, LDAP-003) |
+| PORTAL-004 spec.md AC-15(424행) | 해제 사유 글자 두 개만 `time_over`이고 나머지는 `fail`이며, 두 글자는 네이티브와 에이전트가 같은 예시 파일로 확인합니다 → S-39, S-40 | 해제 사유 글자 세 개(LDAP 새·옛, RPC)만 `time_over`이고 나머지는 `fail`이며, LDAP 새 글자와 RPC 글자는 네이티브와 에이전트가 같은 예시 파일로 확인합니다 → S-39, S-40 |
+| PORTAL-004 spec.md 7절 표 "네이티브 제품 코드" 행(442행) | 둘째 칸 없음 / 셋째 칸 바뀌지 않음. LDAP의 해제 사유 글자는 `host/`에만 있어 자동 시험이 없으므로 리뷰와 S-42로 확인 | 둘째 칸 LDAP-003이 맡음 / 셋째 칸 2026-12-10부터 LDAP 해제 사유 글자는 `purplex-ldap/core` 상수이고 `purplex-ldap-tests`가 예시 파일과 견줌(S-40, LDAP-003 BR-36) |
+| PORTAL-004 spec.md Q8 끝(469행) | (마지막 문장 "네이티브 변경이라 범위 밖입니다." 뒤) | 덧붙임: 2026-12-10: LDAP 글자는 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로 바뀌고 `purplex-ldap/core` 상수가 되어 자동 시험이 생겼습니다. 옛 `(25초)` 글자도 계속 `time_over`입니다(LDAP-003). |
+| PORTAL-004 scenarios.md S-39 제목(587행) | Scenario Outline: 정확히 두 글자만 time_over이다 | Scenario Outline: 정확히 세 글자만 time_over이다. 제목이 바뀌므로 시험의 표시 주석(`// Scenario: PORTAL-004/S-39 …`)도 같이 바꿈 |
+| PORTAL-004 scenarios.md S-39 Examples(594행 앞뒤) | 첫 행 `첫 후킹 설정 문서 대기 시간 초과 (25초)` → `time_over` | 맨 앞에 행 `첫 후킹 설정 문서 대기 시간 초과 (10초)` → `time_over`를 더함. `(25초)` LDAP 행은 그대로. 행 `첫 후킹 설정 문서 대기 시간 초과`(괄호 없음) → `fail`을 더함 |
+| PORTAL-004 scenarios.md S-40 Then 둘째 줄(607행) | And RPC DLL 시작 시험이 25초 초과 때 보내는 사유는 예시 파일의 Reason과 같다 | And RPC DLL 시작 시험이 25초 초과 때 보내는 사유와 LDAP core의 첫 문서 대기 시간 초과 사유 상수는 각 예시 파일의 Reason과 같다 |
+| PORTAL-004 scenarios.md S-42 마지막 줄(776행) | And DLL이 첫 후킹 설정 문서를 25초 넘게 받지 못해 빠지는 경우의 protection_removed 사유가 "첫 후킹 설정 문서 대기 시간 초과 (25초)"와 같다 | And DLL이 첫 후킹 설정 문서를 10초 넘게 받지 못해 빠지는 경우의 protection_removed 사유가 "첫 후킹 설정 문서 대기 시간 초과 (10초)"와 같다 |
+| LDAP-004 scenarios.md S-22 Examples 셋째 행(330행) | 첫 후킹 설정 문서 대기 시간 초과 (25초) | 첫 후킹 설정 문서 대기 시간 초과 (10초) |
+| LDAP-004 spec.md 변경 이력 | — | 행 추가: S-22 셋째 예의 사유를 `(10초)`로 바꿈. 시험 `a_first_document_timeout_puts_dll_counters_right_before_protection_removed` 기대값 변경. 상태 implemented 그대로 |
+| RPC-003 spec.md BR-7 첫 하위 줄(120행) | 25초 제한은 LDAP DLL과 같은 뜻입니다. DLL은 규칙 통로를 열고 첫 문서를 적용할 때까지 최대 25초 기다립니다(LDAP-003 BR-3, 이 스펙 BR-9). | DLL은 규칙 통로를 열고 첫 문서를 적용할 때까지 최대 25초 기다립니다(이 스펙 BR-9). 뜻은 LDAP DLL의 첫 문서 대기와 같지만, LDAP DLL은 2026-12-10부터 10초를 기다립니다(LDAP-003 BR-3). RPC의 25초는 바뀌지 않습니다. |
+| RPC-003 spec.md BR-7 둘째 하위 줄(121행) | 25초는 작업 스레드가 시작한 때부터 잽니다. LDAP DLL은 규칙 DLL을 준비한 뒤부터 재므로 이 점만 다릅니다. | 25초는 작업 스레드가 시작한 때부터 잽니다. LDAP DLL은 규칙 DLL을 준비한 뒤부터 잽니다. |
+| LDAP-002 spec.md BR-51 표 아래 문장(316행) | DLL은 첫 문서를 25초까지만 기다리므로(D-32, 2c) 정상이면 30초가 되기 전에 `protection_removed`가 먼저 옵니다. | DLL은 첫 문서를 10초까지만 기다리므로(D-32, LDAP-003 BR-3, 2026-12-10 전에는 25초) 정상이면 30초가 되기 전에 `protection_removed`가 먼저 옵니다. |
+| `docs/specs/README.md` LDAP-003 행(52행) | 설명 끝 "이벤트 전송, 제거)" | "이벤트 전송, 제거. 2026-12-10: 첫 문서 대기 10초, 빈 규칙 문서로 후킹 시작)". 상태 `approved` 그대로 |
+
+- LDAP-001 spec.md 39행과 LDAP-002 spec.md 49행의 "DLL의 25초 대기"는 Phase 나누기 기록 표라 고치지 않습니다.
+
+### 12.2 기준 문서에서 모순이 생기는 곳 (메인 세션이 고침)
+
+| 문서·위치 | 지금 | 바꿀 내용 |
+| --- | --- | --- |
+| PRD 상단 변경 요약 표(20행 근처, "RPC 시작 순서 통일" 행 옆) | — | 행 추가. 첫 칸 "LDAP 첫 문서 대기 10초", 둘째 칸 "2026-12-10(사용자 결정): LDAP DLL의 첫 후킹 설정 문서 대기를 25초에서 10초로, 사유 글자 `(10초)`. 에이전트는 옛 `(25초)`도 `time_over`. 빈 규칙 문서로도 후킹하고 전부 허용·기록(스펙 LDAP-003)" |
+| PRD FR-LDAP-10(426행) | "25초까지만 기다립니다(D-32)", "25초 안에 첫 후킹 설정 문서를 못 읽거나", "25초를 다 기다리지 않고" | 세 곳 모두 10초. 사유 글자 `첫 후킹 설정 문서 대기 시간 초과 (10초)`를 적고, "빈 규칙 문서(`rules: []`)도 정상 문서라 후킹하며, 모든 요청은 어느 규칙에도 맞지 않아 허용하고 기록합니다" 한 문장 추가 |
+| PRD 5.0.4절 4단계(347행) | 대기 시간 없음 | (선택) "문서가 없으면 10초까지 기다립니다. 규칙이 0개인 문서로도 후킹합니다" |
+| PRD 7장 `time_over` 설명(802행) | "DLL의 첫 규칙 대기 25초" | "LDAP DLL의 첫 규칙 대기 10초, RPC DLL의 첫 규칙 대기 25초" |
+| PRD 5.11절 실패 표(1032·1034행) | 1032 "시작할 때 규칙 파일이 없음 → 빈 규칙으로 주입 → 전부 허용하고 기록", 1034 "LDAP DLL이 첫 규칙을 못 받음" | 1032는 그대로 맞음(필요하면 "LDAP DLL도 빈 규칙 문서로 후킹" 보강). 1034에 "LDAP는 10초" 명시 |
+| PRD D-32(1267행) | "LDAP DLL은 첫 후킹 설정 문서를 25초까지만 기다립니다", 이유 "25초는 에이전트의 30초 판정보다 짧아서", 결과 "부팅 직후 25초 넘게" | 세 곳 모두 10초. 2026-12-10 사용자 결정 표시. 이유(30초보다 짧음)는 그대로 맞음 |
+| PRD 부록 실패 표(1577행) | "첫 규칙 25초 초과" | "첫 규칙 10초 초과(LDAP)". 1593행(RPC)의 25초는 그대로 |
+| `AGENTS.md` Cross-boundary 계약 표 "규칙 적용 보고" 행(100행) | `첫 후킹 설정 문서 대기 시간 초과 (25초)`·`첫 RPC 규칙 문서 대기 시간 초과 (25초)` | `첫 후킹 설정 문서 대기 시간 초과 (10초)`(옛 DLL의 `(25초)`도)·`첫 RPC 규칙 문서 대기 시간 초과 (25초)`, 근거에 LDAP-003 BR-36 추가 |
+| `contracts/README.md` 87행 | "첫 문서 대기 25초 초과의 해제 보고", "LDAP의 사유 글자는 `host/` 코드에만 있어 실제 값은 `@manual`(PORTAL-004/S-42)로 확인" | "첫 문서 대기 시간 초과(LDAP 10초, RPC 25초)의 해제 보고", "LDAP 사유 글자는 `purplex-ldap/core` 상수이고 `purplex-ldap-tests`가 예시 파일과 견줌. 에이전트는 옛 LDAP 글자 `(25초)`도 `time_over`로 읽지만 예시 파일은 없음" |
+| `contracts/ldap-event/protection-removed-timeout.jsonl`·`.fields.tsv` | `(25초)` | `(10초)`(11절, test-engineer) |
+| `docs/e2e-test-scenario.md` 27행 LDAP-003/S-01 | "문서가 없으면 25초 뒤 후킹 없이 protection_removed가 옵니다" | "문서가 없으면 10초 뒤 후킹 없이 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`의 protection_removed가 옵니다" |
+| `docs/e2e-test-scenario.md` LDAP-003 절 | S-23 항목 없음 | `@manual` LDAP-003/S-23 행 추가(`scenarios.md`의 S-23) |
+| `docs/e2e-test-scenario.md` 304행 PORTAL-004/S-42 | "25초 넘게 받지 못하는", "`첫 후킹 설정 문서 대기 시간 초과 (25초)`와 글자가 같습니다" | 10초, `(10초)` |
+| `docs/e2e-test-scenario.md` 77·82·117·120행 | RPC 25초 | 그대로(RPC) |
+| `docs/operations.md` 140행(LDAP DLL 동작 문단) | 대기 시간·빈 규칙 언급 없음 | (선택) "DLL은 첫 규칙 문서를 10초까지 기다리고, 없으면 사유 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로 빠집니다. 규칙이 0개인 문서로도 후킹하고 모든 요청을 허용하고 기록합니다" |
+| `docs/operations.md` 284행, 1154행 | RPC 25초, `time_over` 설명 | 그대로 |
+
 ## 변경 이력
 
 | 날짜 | 변경 | 사유 |
@@ -135,3 +304,4 @@ DLL은 첫 규칙을 받은 뒤 후킹을 시작합니다. 규칙을 바꾸면 �
 | 2026-11-11 | BR-18에 파이프 쓰기 제한 500밀리초를 적음(코드는 1,000밀리초였음) | Phase 2 PRD 점검에서 PRD 0.5절·FR-PIPE-01(500ms)과 코드가 다른 것을 찾음. 이 값을 정한 스펙이 없었음. 사용자가 500ms로 맞추라고 지시함(2026-11-11). 기존 제품도 500ms. 요청 처리 경로와 안전 방향은 바뀌지 않음 |
 | 2026-11-11 | BR-2에 규칙 DLL 함수 미리 연결, BR-3에 첫 문서 거부 때 바로 종료, BR-14 주소 기록 방식을 실제 코드대로 고침, BR-22에 조회 예외 뒤 다음 예약 처리, AC-13·S-20 추가 | Phase 2 PRD 점검에서 PRD와 다르게 동작하던 항목을 정리함(사용자 지시 2026-11-11 "제안해준것처럼 수정해줘"). BR-2는 리뷰 m1(요청 스레드의 첫 지연 로드), BR-22는 리뷰 m21(조회 예외 뒤 큐 맨 앞이 막힘). BR-3·BR-14는 코드 동작을 글로 맞춘 것이고 동작은 바뀌지 않음. 미리 연결 실패 때 후킹하지 않는 것은 규칙 DLL을 못 불러온 때의 기존 동작과 같아 안전 방향이 바뀌지 않음 |
 | 2026-11-11 | BR-7을 "모두 걸거나 하나도 걸지 않음"으로, BR-16·BR-26·AC-5를 상한 초과 fail-closed로, BR-19에 스레드 위치 확인·유예·풀기 포기를, BR-22·BR-23에 이름 캐시 만료·내보내기·공개 실패를, 43행에 유실 수 보고를 반영. S-06 Then 첫 줄 기대를 바꿈 | LDAP-004 승인(결정 1·3·4·5·6, 사용자 지시 "권장안대로", 위임 승인). 테스트 기대값 변경(S-06, `deep_filter_is_rejected_before_evaluation`) |
+| 2026-12-10 | 첫 문서 대기를 25초에서 10초로(BR-3 개정, 50밀리초 확인·시작점은 그대로), 사유 글자를 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로(4절 계약 행 추가, 에이전트는 옛 `(25초)`도 `time_over`). 빈 규칙 문서로도 후킹하고 전부 허용·기록(3.1절 BR-34·BR-35), 대기 값과 사유 글자를 `purplex-ldap/core` 상수로(BR-36), 판정 결과를 이벤트 값으로 옮기는 계산을 core로(BR-37). AC-1 고침, AC-14~AC-17 추가. S-01 고침, S-21~S-23 추가. 5절 안전 방향, 7절 담당, 8절 승인 지점, 9절 결정 4~8, 11절 기대값이 바뀌는 시험, 12절 함께 고칠 문서. 상태 `approved` 그대로 | 사용자 결정(2026-12-10, `artifacts/00-input.md`): "대기만 10초로", 새 요청 통로 없음, 빈 규칙이면 후킹하고 모든 요청 allow·기록, 상수를 core로 옮겨 자동 시험. RPC 25초는 범위 밖. 결정 5~8은 권장안으로 썼고 메인 세션이 위임으로 확인함. 테스트 기대값 변경(LDAP-004 S-22, PORTAL-004 S-39·S-40) |

@@ -287,10 +287,10 @@
 ### 3.10 DLL 해제 사유 나누기
 
 - BR-51: DLL이 스스로 빠졌을 때(`protection_removed`)의 `reason`은 그 보고의 `Reason` 글자로 정합니다(Q8).
-  - 글자가 정확히 `첫 후킹 설정 문서 대기 시간 초과 (25초)`(LDAP) 또는 `첫 RPC 규칙 문서 대기 시간 초과 (25초)`(RPC)이면 `time_over`입니다.
+  - 글자가 정확히 `첫 후킹 설정 문서 대기 시간 초과 (10초)`(LDAP), `첫 후킹 설정 문서 대기 시간 초과 (25초)`(2026-12-10 전의 LDAP DLL. 재부팅 전까지 LSASS에 남을 수 있음), `첫 RPC 규칙 문서 대기 시간 초과 (25초)`(RPC) 중 하나이면 `time_over`입니다.
   - 그 밖의 글자는 모두 `fail`입니다. 예: `규칙 DLL을 준비하지 못했습니다`, `후킹할 RPC 진입점이 없습니다`, `후킹을 시작하지 못했습니다`, `함수 위치 없음`, `DLL 작업 오류`.
   - 비교는 다듬기 전의 글자를 대소문자까지 그대로 봅니다. 글자의 일부만 맞으면 `fail`입니다.
-  - 두 글자는 지금 네이티브 코드(`purplex-ldap/host/module_session.cpp`, `purplex-rpc/core/dll_startup.cpp`)의 글자 그대로이고, 예시 파일(4.2절)로 고정합니다. 네이티브 동작은 바뀌지 않습니다.
+  - 새 LDAP 글자와 RPC 글자는 네이티브 코드(`purplex-ldap/core`의 상수(LDAP-003 BR-36), `purplex-rpc/core/dll_startup.cpp`)의 글자 그대로이고, 예시 파일(4.2절)로 고정합니다. 옛 LDAP 글자는 예시 파일 없이 에이전트 단위 시험으로만 확인합니다(LDAP-003 9절 결정 7).
 - BR-52: RPC는 `protection_removed`의 `ProcessID`로 그 프로세스의 마지막 해제 사유를 기억하고, 시도 기록이 있는 동안 BR-37의 4·6줄에 씁니다. LDAP은 해제 뒤 다시 주입하지 않습니다(D-32, 바뀌지 않음).
 
 ### 3.11 로그와 비밀
@@ -315,7 +315,7 @@
 | `status` 명령 출력 | 에이전트 Core | 운영자·모니터링 스크립트 | 형식 그대로. `warn`이면 종료 코드 1 |
 | 지표 텍스트 | 에이전트 | Prometheus | 바뀌지 않음 |
 | 적용 이력 파일의 `notApplied` | 에이전트 Infrastructure(`purplex-agent/src/Purplex.Agent.Infrastructure/Rules/RuleApplyHistoryStore.cs`) | 같은 에이전트의 다음 실행 | 최상위 키 추가(4.3절). LDAP-001 4.6절을 넓힘 |
-| `protection_removed`의 `Reason` 글자 두 개 | `purplex-ldap/host/module_session.cpp`, `purplex-rpc/core/dll_startup.cpp`(바뀌지 않음) | 에이전트 Core(이유 나누기) | 새로 계약이 됨. 예시 파일(4.2절) |
+| `protection_removed`의 `Reason` 글자(LDAP 새·옛, RPC) | `purplex-ldap/core` 상수를 `purplex-ldap/host/module_session.cpp`가 보냄, `purplex-rpc/core/dll_startup.cpp` | 에이전트 Core(이유 나누기) | 새로 계약이 됨. 예시 파일(4.2절). 2026-12-10 LDAP 글자가 `(10초)`로 바뀜(LDAP-003) |
 | LDAP 규칙 공유 메모리 `Global\PurplexLdapRules`와 변경 알림 | 에이전트 Communication(`purplex-agent/src/Purplex.Agent.Communication/SharedMemory/`) | `purplex-ldap.dll`(`purplex-ldap/host/rule_receiver.cpp`) | 머리말·칸 형식은 그대로. 같은 문서를 새 일련번호로 다시 쓰는 일이 생김(BR-1). DLL은 지금처럼 새 일련번호마다 읽고 보고함 |
 | 설정 키, `injection` 출력, 이벤트 NDJSON 필드 | — | — | 바뀌지 않음 |
 
@@ -332,7 +332,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
 | `contracts/portal-ws/ldap-config-push-noresponse.agent.json`(새 파일) | `{"messageType":"ldap_config_push","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":false,"message":"LDAP DLL의 적용 보고가 없습니다 (no_response, 같은 규칙을 4번 쓰고 40초 기다림) (규칙 파일과 공유 메모리를 이전 규칙으로 되돌렸습니다)"}}}` |
 | `contracts/portal-ws/heartbeat-warn.agent.json`(새 파일) | `heartbeat-running.agent.json`과 같은 숫자에 `"status":"warn"`, `"message":"LDAP rule config not updated: no_response"` |
 | `contracts/agent-health/agent-status-warn.json`(새 파일) | `agent-status-running.json`과 같은 값에 `"status":"warn"`, `"message":"LDAP rule config not updated: no_response"`, `"reasons":["LDAP rule config not updated: no_response"]` |
-| `contracts/ldap-event/protection-removed-timeout.jsonl`·`.fields.tsv`(새 파일) | `protection-removed.jsonl`과 같은 모양에 `"Reason":"첫 후킹 설정 문서 대기 시간 초과 (25초)"` |
+| `contracts/ldap-event/protection-removed-timeout.jsonl`·`.fields.tsv`(새 파일) | `protection-removed.jsonl`과 같은 모양에 `"Reason":"첫 후킹 설정 문서 대기 시간 초과 (10초)"`(2026-12-10, LDAP-003) |
 | `contracts/rpc-event/protection-removed-timeout.jsonl`·`.fields.tsv`(새 파일) | `protection-removed.jsonl`과 같은 모양에 `"Reason":"첫 RPC 규칙 문서 대기 시간 초과 (25초)"` |
 
 - 한글은 PORTAL-001 BR-27대로 `\uXXXX`로 적습니다(포털 예시). 포털 예시를 바꾸는 것은 포털과의 계약 변경이고, 필드를 더하는 것이라 안전합니다(FR-PORTAL-14).
@@ -421,7 +421,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
 - AC-12: 보호·32비트·정보를 읽지 못한 RPC 프로세스는 항목이 없고 `ruleUpdated`에 영향이 없으며, 경고 로그는 프로세스(PID와 생성 시각)마다 한 번입니다 → S-31, S-32
 - AC-13: RPC 다시 시도는 확실한 실패와 DLL이 스스로 빠진 경우에만, 정기 조사 후보로만, 조사 한 번에 한 번, 모두 3번까지 하고, 시간 초과·결과 모름·예외·LSASS·조사 끔은 다시 시도하지 않습니다 → S-33, S-34, S-35, S-36, S-37
 - AC-14: 확정 공백 사유는 시도 수를 덧붙이고 다시 시도를 기다리지 않고 켜집니다 → S-38
-- AC-15: 해제 사유 글자 두 개만 `time_over`이고 나머지는 `fail`이며, 두 글자는 네이티브와 에이전트가 같은 예시 파일로 확인합니다 → S-39, S-40
+- AC-15: 해제 사유 글자 세 개(LDAP 새·옛, RPC)만 `time_over`이고 나머지는 `fail`이며, LDAP 새 글자와 RPC 글자는 네이티브와 에이전트가 같은 예시 파일로 확인합니다 → S-39, S-40
 - AC-16: 로그 문구가 4.5절과 같고 비밀이 없습니다 → S-41
 - AC-17: 테스트 DC에서 LDAP 응답 없음·RPC 다시 시도·보호 프로세스 경고가 실제로 동작합니다 → S-42, S-43, S-44
 - AC-18: 다시 쓰기의 공유 메모리 쓰기가 실패해도 실패 사유를 켜지 않고 갱신을 이어 가며 그 실패를 3번 중 한 번으로 셉니다 → S-46
@@ -439,7 +439,7 @@ PORTAL-001 4.2절의 규칙(UTF-8 BOM 없음, 줄 끝 LF, 끝 줄바꿈 하나)�
 | Service: 다시 쓰기 주기 처리 연결, LDAP 배포 기다림(BR-17), 조회 처리에 항목 싣기, LDAP 주입 상황·RPC 통로 상태를 항목 재료로 잇기, 정기 조사 후보 표시 | adapter-engineer | `Purplex.Agent.Service.Tests`(`Features/`, `@feature`) |
 | 의존 방향, 가변 콜백 금지(A8), 협력자 묶음 금지(A11) | adapter-engineer | `Purplex.Agent.Architecture.Tests` |
 | 예시 파일(4.2절), 바뀌는 기존 시험(10절) | test-engineer | `Purplex.Agent.Core.Tests`, `Purplex.Agent.Service.Tests`, `purplex-rpc-tests`(`purplex-rpc/tests/dll_startup_tests.cpp`), `purplex-ldap-tests`·`purplex-rpc-tests`(이벤트 줄 예시) |
-| 네이티브 제품 코드 | 없음 | 바뀌지 않음. LDAP의 해제 사유 글자는 `host/`에만 있어 자동 시험이 없으므로 리뷰와 S-42로 확인 |
+| 네이티브 제품 코드 | LDAP-003이 맡음 | 2026-12-10부터 LDAP 해제 사유 글자는 `purplex-ldap/core` 상수이고 `purplex-ldap-tests`가 예시 파일과 견줌(S-40, LDAP-003 BR-36) |
 | 테스트 DC 시험 | 사람 | `docs/e2e-test-scenario.md`(S-42~S-44) |
 
 - 영향 영역 매핑(`tools/gates/AffectedTargets.ps1`)은 바꾸지 않아도 됩니다. `contracts/portal-ws/`·`contracts/agent-health/`·`contracts/ldap-event/`·`contracts/rpc-event/`는 이미 매핑돼 있습니다.
@@ -466,7 +466,7 @@ Q3은 메인 세션이 결정을 전달했습니다(변경 이력). 나머지는
 - **Q5. RPC 다시 시도 대상은 무엇인가요?** 코드 확인: 시도 결과에 확실한 실패 표시가 이미 있습니다(`Core/Startup/AttemptSteps.cs`, `Core/Startup/IInjectionAttempt.cs`). 후보는 출처 구분 없이 한 대기열로 들어옵니다(`Core/RpcInjection/RpcInjectionJob.cs`). 권장: BR-46~BR-48(확실한 실패와 스스로 빠진 DLL만, 정기 조사 후보로만, 조사 한 번에 한 번, 조사를 끄면 없음, LSASS·시간 초과·결과 모름·예외 제외). 예외를 빼는 이유는 예외가 난 단계를 알 수 없어 DLL이 들어갔을 수도 있기 때문입니다. 대안: 예외도 다시 시도합니다.
 - **Q6. 되돌린 항목은 어디에 저장하나요?** 코드 확인: 적용 이력 읽기는 `schemaVersion`과 `history`만 보고 다른 최상위 키를 무시합니다(`Infrastructure/Rules/RuleApplyHistoryStore.cs`). 제거 때 데이터 정리는 `<ProgramData>` 안을 모두 지웁니다(INS-003 BR-33). 권장: PRD 문구("적용 이력과 함께 저장")대로 `rule-apply-history.json`의 최상위 키 `notApplied`(BR-29, 4.3절). 새 파일이 없어 설치·제거가 바뀌지 않습니다. 단 지금 쓰기 코드는 저장할 때 `history`만 다시 쓰므로 `notApplied`를 지키도록 고쳐야 합니다(BR-32). 대안: 새 파일 `rule-not-applied.json`. 독립적이지만 문서·제거 설명을 더해야 합니다.
 - **Q7. 경고 로그를 같은 프로세스에 한 번만 남기는 기준은?** 코드 확인: 조사 결과는 PID와 이름만 갖고, 생성 시각은 주입 후보 처리에서만 읽습니다(`Core/Probing/ScanResult.cs`, `Core/RpcInjection/RpcCandidateExecution.cs`). 권장: (PID, 생성 시각), 생성 시각을 모르면 (PID, 이름). 메모리에만 두고 조사마다 사라진 프로세스를 뺍니다(BR-43). 조사 결과에 생성 시각을 싣습니다(BR-44). 대안: (PID, 이름)만 씁니다. 같은 PID가 같은 이름으로 다시 쓰이면 로그가 빠집니다.
-- **Q8. `protection_removed` 사유로 `time_over`와 `fail`을 어떻게 가르나요?** 코드 확인: 25초 대기 초과 글자는 LDAP `첫 후킹 설정 문서 대기 시간 초과 (25초)`(`purplex-ldap/host/module_session.cpp`), RPC `첫 RPC 규칙 문서 대기 시간 초과 (25초)`(`purplex-rpc/core/dll_startup.cpp`)입니다. 권장: 이 두 글자와 정확히 같으면 `time_over`, 나머지는 `fail`(BR-51). 예시 파일로 고정하고, RPC 네이티브 시험이 같은 파일을 읽게 합니다. LDAP 글자는 `host/`에만 있어 자동 시험이 없으므로 리뷰와 S-42로 확인합니다. 대안 1: 글자에 `시간 초과`가 들어 있으면 `time_over`. 단순하지만 나중에 생길 다른 글자가 우연히 맞을 수 있습니다. 대안 2: DLL에 사유 코드 필드를 더합니다. 네이티브 변경이라 범위 밖입니다.
+- **Q8. `protection_removed` 사유로 `time_over`와 `fail`을 어떻게 가르나요?** 코드 확인: 25초 대기 초과 글자는 LDAP `첫 후킹 설정 문서 대기 시간 초과 (25초)`(`purplex-ldap/host/module_session.cpp`), RPC `첫 RPC 규칙 문서 대기 시간 초과 (25초)`(`purplex-rpc/core/dll_startup.cpp`)입니다. 권장: 이 두 글자와 정확히 같으면 `time_over`, 나머지는 `fail`(BR-51). 예시 파일로 고정하고, RPC 네이티브 시험이 같은 파일을 읽게 합니다. LDAP 글자는 `host/`에만 있어 자동 시험이 없으므로 리뷰와 S-42로 확인합니다. 대안 1: 글자에 `시간 초과`가 들어 있으면 `time_over`. 단순하지만 나중에 생길 다른 글자가 우연히 맞을 수 있습니다. 대안 2: DLL에 사유 코드 필드를 더합니다. 네이티브 변경이라 범위 밖입니다. 덧붙임 2026-12-10: LDAP 글자는 `첫 후킹 설정 문서 대기 시간 초과 (10초)`로 바뀌고 `purplex-ldap/core` 상수가 되어 자동 시험이 생겼습니다. 옛 `(25초)` 글자도 계속 `time_over`입니다(LDAP-003).
 - **Q9. 경고 `waiting`은 언제 켜나요?** PRD FR-RULE-32c (3)은 "기다리는 동안 상태는 `warn`"이라고 합니다. 글자 그대로면 모든 정상 배포가 1초 남짓 `warn`이 되고 사유 켜짐·꺼짐 로그가 배포마다 쌓입니다. 권장: 첫 `T`초가 지나 첫 다시 쓰기를 할 때 켭니다(BR-12). 조회 항목의 `waiting`은 쓸 때부터 보입니다(BR-27 7줄). 대안: 문서를 쓰자마자 켭니다.
 - **Q10. 해시 불일치는 어떤 `reason`인가요?** PRD의 여섯 값에 맞는 것이 없습니다. 권장: `fail`, `detail`에 불일치를 적음(BR-27 11줄, BR-37 9줄). DLL은 적용했지만 결과가 에이전트와 다르다는 실패입니다. 대안: `rejected`. 포털이 "DLL이 거부했다"로 잘못 보여 줍니다.
 - **Q11. 대상을 정하지 못한 RPC 항목은 어떻게 적나요?** PRD는 `processId` `null`만 정했습니다. 권장: RPC 통로가 준비되지 않은 상태 하나만 `processId`·`processName` 모두 `null`인 항목으로 적고, 정렬은 `null`이 맨 앞(BR-21·BR-22, BR-37 1줄). 대안: 통로 상태는 항목으로 만들지 않고 BR-24의 "항목 없는 `false`"로 둡니다.
@@ -553,3 +553,4 @@ Q3은 메인 세션이 결정을 전달했습니다(변경 이력). 나머지는
 | 2026-12-10 | 사용자 지시(PORTAL-002): 조회 응답 키 `dllUpdated`를 `ruleUpdated`로 바꿈 |
 | 2026-12-10 | 사용자 지시: `RPC protection not injected: …` 사유의 프로세스에 실패 이유를 덧붙임(`이름(PID, 시도 n번, 이유: …)`, BR-49 넓힘). 조회 응답의 `message`는 PORTAL-002 BR-48 |
 | 2026-12-10 | 사용자 지시("warn으로 해주고, 메세지에 규칙 갱신 실패로 넣어줘"): BR-53 새로, S-57·S-58 새로. 규칙 갱신 실패 사유의 상태 기대값을 fail에서 warn으로 바꿈 |
+| 2026-12-10 | LDAP DLL 첫 문서 대기 25→10초 반영(LDAP-003 개정). 상태 그대로 | 사용자 결정 2026-12-10 |

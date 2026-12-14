@@ -97,7 +97,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 규칙 해석 DLL | purplex-rules.dll → 에이전트(P/Invoke)·두 후킹 DLL(링크). 같은 JSON에 같은 검증·정규화 결과 |
 | LDAP 이벤트 파이프 | purplex-ldap.dll → 에이전트 (`\\.\pipe\PurplexLdapEvents`, NDJSON) |
 | RPC 이벤트 파이프 | purplex-rpc.dll → 에이전트 (`\\.\pipe\PurplexRpcEvents`, NDJSON) |
-| 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`. `protection_removed`의 사유 글자 `첫 후킹 설정 문서 대기 시간 초과 (25초)`·`첫 RPC 규칙 문서 대기 시간 초과 (25초)`는 에이전트가 `time_over`로 읽음, PORTAL-004 BR-51) |
+| 규칙 적용 보고 | purplex-ldap/rpc.dll → 에이전트 (`config_updated`/`config_rejected`. `protection_removed`의 사유 글자 `첫 후킹 설정 문서 대기 시간 초과 (10초)`(옛 DLL의 `(25초)`도)·`첫 RPC 규칙 문서 대기 시간 초과 (25초)`는 에이전트가 `time_over`로 읽음, PORTAL-004 BR-51, LDAP 글자는 LDAP-003 BR-36) |
 | 주입 가시성 출력 | purplex-agent injection (에이전트 Core가 형식을 씀 → 운영자·모니터링 스크립트, RPC-002 4.2절) |
 | Windows 내장 RPC 필터 | 에이전트 → Windows 필터 엔진(WFP, 우리 공급자 GUID로 만든 필터만). 읽는 쪽은 `filters` 명령·제품 제거(RPC-005 4.2·4.5절). 정규화된 `RpcPlatformFilterSet`은 purplex-rules.dll → 에이전트 Core 계획 만들기 |
 | DLL 빼기 신호 | 에이전트 → purplex-ldap.dll (`Global\PurplexLdapUnload`. 서비스는 만들어 꺼 두고, 켜는 쪽은 제품 제거 때의 `purplex-agent uninstall cleanup`뿐, INS-003 BR-22) |

@@ -1,6 +1,7 @@
 #include "module_session.h"
 #include "background_work.h"
 #include "detour_batch.h"
+#include "first_document_wait.h"
 #include <stdexcept>
 
 namespace purplex_ldap {
@@ -30,15 +31,15 @@ void ModuleSession::run() {
     rules_ = purplex_hostkit::load_rules_library(module_);
     if (!rules_) { throw std::runtime_error("규칙 DLL을 불러오지 못했습니다"); }
     if (!purplex_hostkit::bind_rules_functions()) { throw std::runtime_error("규칙 DLL 함수를 미리 연결하지 못했습니다"); }
-    const auto deadline = GetTickCount64() + 25000;
+    const auto deadline = tick_now() + kFirstDocumentWaitMs;
     bool received = false;
-    while (GetTickCount64() < deadline) {
+    while (tick_now() < deadline) {
         const auto result = receiver_.poll(true);
         if (result == ReceiveStatus::failed) { return; }
         if (result == ReceiveStatus::accepted) { received = true; break; }
-        Sleep(50);
+        Sleep(static_cast<DWORD>(kFirstDocumentPollMs));
     }
-    if (!received) { state_.announce_removal("첫 후킹 설정 문서 대기 시간 초과 (25초)"); return; }
+    if (!received) { state_.announce_removal(kFirstDocumentTimeoutReason); return; }
     if (!change_hooks(true)) { state_.announce_removal("후킹을 시작하지 못했습니다"); return; }
     attached_ = true;
     receiver_.announce_initial();

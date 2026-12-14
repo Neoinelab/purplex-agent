@@ -99,7 +99,7 @@ PURPLEX_TEST(giving_up_the_unhook_puts_dll_counters_right_before_protection_remo
 
 // Scenario: LDAP-004/S-22 보호 해제 알림 바로 앞에 누적 수 보고를 둔다.
 PURPLEX_TEST(a_first_document_timeout_puts_dll_counters_right_before_protection_removed) {
-    check_removal_pair("첫 후킹 설정 문서 대기 시간 초과 (25초)");
+    check_removal_pair("첫 후킹 설정 문서 대기 시간 초과 (10초)");
 }
 
 // Scenario: LDAP-004/S-26 큐 줄 수 설정값 때문에 버린 일반 줄은 EventsLost로 센다.
