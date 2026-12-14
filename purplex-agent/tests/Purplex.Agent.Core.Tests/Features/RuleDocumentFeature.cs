@@ -8,7 +8,7 @@ namespace Purplex.Agent.Core.Tests.Features;
 /// <summary>Feature: 에이전트는 P/Invoke로 같은 검증·정규화 결과를 바이트 그대로 받는다. 대체 없음: 실제 purplex-rules.dll을 쓴다.</summary>
 public sealed class RuleDocumentFeature : IDisposable
 {
-    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory);
+    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory, rejectBannedRules: false);
 
     // Scenario: RULE-001/S-41 검증 결과에 경고·요약·조회 목록이 실린다
     [Fact]

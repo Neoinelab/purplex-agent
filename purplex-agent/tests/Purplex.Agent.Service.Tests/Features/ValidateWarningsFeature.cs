@@ -62,7 +62,7 @@ public sealed class ValidateWarningsFeature : IDisposable
         // Given
         var path = _harness.Workspace.Write("rules.json", ContractSamples.ReadText("rules/appendix-b/b3.json"));
         // When
-        var exitCode = await _harness.RunAsync("validate", path);
+        var exitCode = await _harness.RunWithServicesAsync(services => PermissiveRules.Register(services, _harness.ApplicationDirectory), "validate", path);
         // Then
         Assert.Equal(0, exitCode);
         Assert.Equal(new[] { $"통과: {path}" }, _harness.Captured.OutputLines);

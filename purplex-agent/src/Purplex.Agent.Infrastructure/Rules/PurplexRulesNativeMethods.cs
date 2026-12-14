@@ -16,6 +16,7 @@ internal sealed unsafe class PurplexRulesNativeMethods
 
     private readonly delegate* unmanaged[Cdecl]<uint> _abiVersion;
     private readonly delegate* unmanaged[Cdecl]<PurplexRulesInput*, nint*, int> _validate;
+    private readonly delegate* unmanaged[Cdecl]<PurplexRulesInput*, nint*, int> _checkEnforceable;
     private readonly delegate* unmanaged[Cdecl]<nint, int> _verdict;
     private readonly delegate* unmanaged[Cdecl]<nint, nuint> _errorCount;
     private readonly delegate* unmanaged[Cdecl]<nint, nuint, byte*> _error;
@@ -30,6 +31,7 @@ internal sealed unsafe class PurplexRulesNativeMethods
             var raw = module.DangerousGetHandle();
             _abiVersion = (delegate* unmanaged[Cdecl]<uint>)NativeLibrary.GetExport(raw, "purplex_rules_abi_version");
             _validate = (delegate* unmanaged[Cdecl]<PurplexRulesInput*, nint*, int>)NativeLibrary.GetExport(raw, "purplex_rules_validate");
+            _checkEnforceable = (delegate* unmanaged[Cdecl]<PurplexRulesInput*, nint*, int>)NativeLibrary.GetExport(raw, "purplex_rules_check_enforceable");
             _verdict = (delegate* unmanaged[Cdecl]<nint, int>)NativeLibrary.GetExport(raw, "purplex_rules_result_verdict");
             _errorCount = (delegate* unmanaged[Cdecl]<nint, nuint>)NativeLibrary.GetExport(raw, "purplex_rules_result_error_count");
             _error = (delegate* unmanaged[Cdecl]<nint, nuint, byte*>)NativeLibrary.GetExport(raw, "purplex_rules_result_error");
@@ -54,6 +56,19 @@ internal sealed unsafe class PurplexRulesNativeMethods
             var input = new PurplexRulesInput { Bytes = bytes, Length = (nuint)document.Length, ExpectedKind = expectedKind };
             nint produced = 0;
             var status = _validate(&input, &produced);
+            result = produced;
+            return status;
+        }
+    }
+
+    /// <summary>지금 운영에서 받지 않는 규칙까지 거부하는 검증 호출(PRD FR-RULE-07·08).</summary>
+    public int CheckEnforceable(ReadOnlySpan<byte> document, int expectedKind, out nint result)
+    {
+        fixed (byte* bytes = document)
+        {
+            var input = new PurplexRulesInput { Bytes = bytes, Length = (nuint)document.Length, ExpectedKind = expectedKind };
+            nint produced = 0;
+            var status = _checkEnforceable(&input, &produced);
             result = produced;
             return status;
         }

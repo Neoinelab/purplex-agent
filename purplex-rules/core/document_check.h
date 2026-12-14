@@ -31,6 +31,10 @@ struct DocumentReport {
 // 1 ~ 5단계이며 정규 바이트는 없다.
 DocumentReport validate_document(std::span<const std::uint8_t> document, std::int32_t expected_kind);
 
+// validate_document 에 더해, 지금 운영에서 받지 않는 규칙까지 거부한다(PRD FR-RULE-07·08).
+// 에이전트와 두 후킹 DLL 이 문서를 받아들이기 전에 부른다.
+DocumentReport check_enforceable_document(std::span<const std::uint8_t> document, std::int32_t expected_kind);
+
 struct NormalizeRequest {
     std::span<const std::uint8_t> document;
     std::int32_t expected_kind = 0;

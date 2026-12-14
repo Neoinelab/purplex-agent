@@ -257,6 +257,9 @@ size_t         purplex_rules_hook_config_rule_set_length(const PurplexRulesHookC
 
 ### 검증 `purplex_rules_validate`
 
+`purplex_rules_check_enforceable`은 입력과 결과 모양이 `purplex_rules_validate`와 같고, 지금 운영에서 받지 않는 규칙(allow, 조건 없는 block)까지 거부합니다(PRD FR-RULE-07·08). 에이전트와 두 후킹 DLL이 문서를 적용하기 전에 부릅니다. ABI 버전은 바꾸지 않았습니다(함수 추가).
+
+
 - **인수 오류**(-1, `result`가 NULL이 아니면 `*result` = NULL): 아래 중 하나에 해당하는 경우입니다.
   - `input`·`result` NULL
   - `bytes`가 NULL인데 `length` > 0

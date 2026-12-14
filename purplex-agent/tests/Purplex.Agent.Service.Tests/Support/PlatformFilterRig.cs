@@ -117,7 +117,7 @@ public sealed class PlatformFilterRig : IDisposable
             [SettingKeys.Prefix + SettingKeys.ProtectionMode] = Mode.ToString(),
             [SettingKeys.Prefix + SettingKeys.RpcRulesPath] = FilePath,
         };
-        _validator = new NativeRuleDocumentValidator(_harness.ApplicationDirectory);
+        _validator = new NativeRuleDocumentValidator(_harness.ApplicationDirectory, rejectBannedRules: false);
         services.AddSingleton(_harness.CreateEnvironment());
         services.AddSingleton(AgentSettingsFactory.Create(values, context).Settings!);
         services.AddSingleton<IAgentLog>(Log);

@@ -9,7 +9,7 @@ namespace Purplex.Agent.Core.Tests.PlatformFilters;
 /// <summary>계약: 네이티브 purplex-rules-tests와 같은 contracts/rules/appendix-b/b3.* 예시를 C# 필터 계획이 읽는다. 실제 purplex-rules.dll을 쓴다.</summary>
 public sealed class PlatformFilterContractTests : IDisposable
 {
-    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory);
+    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory, rejectBannedRules: false);
 
     public void Dispose() => _validator.Dispose();
 

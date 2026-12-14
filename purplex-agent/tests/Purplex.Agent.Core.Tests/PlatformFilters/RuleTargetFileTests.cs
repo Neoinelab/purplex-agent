@@ -13,7 +13,7 @@ namespace Purplex.Agent.Core.Tests.PlatformFilters;
 /// </summary>
 public sealed class RuleTargetFileTests : IDisposable
 {
-    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory);
+    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory, rejectBannedRules: false);
     private readonly ManualTimeProvider _clock = new();
     private readonly ListAgentLog _log = new();
     private readonly CountingFilterEngine _engine = new();

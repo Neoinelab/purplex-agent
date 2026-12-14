@@ -7,6 +7,7 @@ add_executable(purplex-rules-tests
     abi_version_tests.cpp
     empty_rule_fixture_tests.cpp
     empty_document_tests.cpp
+    enforceable_rules_tests.cpp
     size_limit_tests.cpp
     invalid_argument_tests.cpp
     null_safety_tests.cpp

@@ -29,6 +29,9 @@ class RpcPolicy {
     static std::unique_ptr<RpcPolicy>
     compile(std::span<const std::uint8_t> document, std::string& first_error);
 
+    // 지금 운영에서 받지 않는 규칙이 있으면 첫 오류 문구, 없으면 빈 글자다(PRD FR-RULE-07·08).
+    static std::string enforcement_error(std::span<const std::uint8_t> document);
+
     RpcPolicy(Key, PurplexRulesPolicy* handle);
     RpcPolicy(const RpcPolicy&) = delete;
     RpcPolicy& operator=(const RpcPolicy&) = delete;

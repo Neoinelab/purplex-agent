@@ -80,6 +80,11 @@ IntakeOutcome RuleIntake::take(const purplex_hostkit::MemoryWindow& window) {
 }
 
 IntakeOutcome RuleIntake::apply() {
+    // 지금 받지 않는 규칙이 든 문서는 적용하지 않고 이전 정책을 둔다(PRD FR-RULE-07·08).
+    const std::string banned = RpcPolicy::enforcement_error(document_);
+    if (!banned.empty()) {
+        return reject(banned);
+    }
     std::string first_error;
     std::unique_ptr<RpcPolicy> next = RpcPolicy::compile(document_, first_error);
     if (next == nullptr) {

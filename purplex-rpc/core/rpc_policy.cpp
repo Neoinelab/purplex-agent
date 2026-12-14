@@ -20,6 +20,18 @@ std::string first_error_of(const PurplexRulesResult* result) {
 
 } // namespace
 
+std::string RpcPolicy::enforcement_error(std::span<const std::uint8_t> document) {
+    const PurplexRulesInput input{document.data(), document.size(), PURPLEX_RULES_KIND_RPC_RULE_SET};
+    PurplexRulesResult* raw_result = nullptr;
+    const std::int32_t status = purplex_rules_check_enforceable(&input, &raw_result);
+    const std::unique_ptr<PurplexRulesResult, ResultRelease> result(raw_result);
+    if (status == PURPLEX_RULES_OK && purplex_rules_result_verdict(result.get()) == 1) {
+        return {};
+    }
+    const std::string first = first_error_of(result.get());
+    return first.empty() ? std::string("규칙 문서를 적용하지 못했습니다") : first;
+}
+
 std::unique_ptr<RpcPolicy>
 RpcPolicy::compile(std::span<const std::uint8_t> document, std::string& first_error) {
     const PurplexRulesInput input{document.data(), document.size(), PURPLEX_RULES_KIND_RPC_RULE_SET};

@@ -68,6 +68,19 @@ void check_policy(const RuleDocument& document, MessageList& errors) {
     }
 }
 
+void check_enforceable_rules(const RuleDocument& document, MessageList& errors) {
+    for (std::size_t index = 0; index < document.rules.size(); ++index) {
+        const RuleEntry& rule = document.rules[index];
+        const std::string position = "rules[" + std::to_string(index) + "]: ";
+        if (rule.allow) {
+            // 임시 차단(PRD FR-RULE-07). action 을 안 쓴 규칙도 allow 다.
+            errors.add(0, position + "allow 규칙은 지금 사용할 수 없습니다. action을 block으로 쓰세요");
+        } else if (!has_condition(rule, document.kind)) {
+            errors.add(0, position + "조건 없는 block 규칙은 모든 요청을 막으므로 허용하지 않습니다");
+        }
+    }
+}
+
 std::vector<LookupEntry> lookup_list(const RuleDocument& document) {
     LookupCollector collector;
     for (const RuleEntry& rule : document.rules) {

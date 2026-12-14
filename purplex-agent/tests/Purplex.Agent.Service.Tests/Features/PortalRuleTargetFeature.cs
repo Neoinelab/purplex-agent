@@ -40,7 +40,7 @@ public sealed class PortalRuleTargetFeature
         Assert.True(rig.SuccessOf(Push));
         Assert.Equal("RPC rules updated successfully", rig.MessageOf(Push));
         Assert.Empty(engine.OwnLines);
-        Assert.Contains(Cleared("규칙 없음", 3, 3), rig.Portal.Host.Log.Infos);
+        Assert.Contains(Cleared("규칙 없음", 3, 3), rig.Portal.Log.Infos);
     }
 
     // Scenario: RPC-006/S-20 포털 조회는 target이 든 파일 글자를 그대로 돌려준다

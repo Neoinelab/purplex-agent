@@ -83,3 +83,15 @@ PURPLEX_TEST(a_non_normalized_document_is_rejected_with_the_first_compile_error_
     check_that(text_of(lines[0], "Reason") == rpc_test::first_compile_error(raw));
 }
 
+// Rule: allow rules and condition-less block rules are refused at intake (PRD FR-RULE-07, FR-RULE-08).
+PURPLEX_TEST(a_document_with_an_allow_rule_is_rejected_and_the_old_policy_stays) {
+    IntakeRig t;
+    const std::string first = rpc_test::numbered_document(1);
+    t.apply(1, first);
+    drain(t.state().events);
+    t.apply(2, rpc_test::canonical_document({rpc_test::rule("a", "allow", rpc_test::drs_match())}));
+    check_that(t.policy_hash() == hash_of(first));
+    const std::vector<std::string> lines = drain(t.state().events);
+    check_that(lines.size() == 1);
+    check_that(text_of(lines[0], "Operation") == "config_rejected");
+}

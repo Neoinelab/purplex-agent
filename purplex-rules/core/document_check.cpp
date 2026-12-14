@@ -78,6 +78,16 @@ DocumentReport validate_document(std::span<const std::uint8_t> document, std::in
     return analysis.passed ? accepted(analysis.document, analysis.warnings) : rejected(analysis.errors);
 }
 
+DocumentReport check_enforceable_document(std::span<const std::uint8_t> document, std::int32_t expected_kind) {
+    const Analysis analysis = analyze(document, expected_kind);
+    if (!analysis.passed) {
+        return rejected(analysis.errors);
+    }
+    MessageList errors;
+    check_enforceable_rules(analysis.document, errors);
+    return errors.empty() ? accepted(analysis.document, analysis.warnings) : rejected(errors);
+}
+
 DocumentReport normalize_document(const NormalizeRequest& request) {
     return normalize_keeping_model(request).report;
 }

@@ -15,8 +15,9 @@ using rpc_test::number_of;
 using rpc_test::rule;
 using rpc_test::text_of;
 
-std::string allow_drs() {
-    return rule("drs-allow", "allow", rpc_test::drs_match(), true);
+// Intake refuses allow rules (PRD FR-RULE-07), so the baseline is a block rule that does not match the call.
+std::string unmatched_block() {
+    return rule("other-block", "block", "{\"opnum\":9}", true);
 }
 
 // 호출 처리 도중(원래 함수 안, 또는 판정 안)에 새 문서를 count개 차례로 적용하고 그 보고 줄을 모은다.
@@ -26,7 +27,7 @@ class SwapDuringCall {
 
     // 첫 문서(일련번호 1)를 호출 전에 적용해 정책이 이미 있게 한다.
     void apply_baseline() {
-        image_.publish(1, rpc_test::canonical_document({allow_drs()}));
+        image_.publish(1, rpc_test::canonical_document({unmatched_block()}));
         intake_.check(image_.window());
         rig_.state().protection_started.store(true);
         drain(rig_.state().events);

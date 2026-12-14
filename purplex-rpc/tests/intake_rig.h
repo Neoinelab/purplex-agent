@@ -61,7 +61,7 @@ class IntakeRig {
 inline std::string three_rule_document() {
     return rpc_test::canonical_document(
             {rpc_test::rule("a", "block", rpc_test::drs_match()),
-             rpc_test::rule("b", "allow", rpc_test::drs_match(",\"protocol\":\"ncacn_np\"")),
+             rpc_test::rule("b", "block", rpc_test::drs_match(",\"protocol\":\"ncacn_np\"")),
              rpc_test::rule("c", "block", "{\"opnum\":9}")}
     );
 }

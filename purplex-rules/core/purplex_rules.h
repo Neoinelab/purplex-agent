@@ -70,6 +70,11 @@ PURPLEX_RULES_API uint32_t PURPLEX_RULES_CALL purplex_rules_abi_version(void);
 PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL
 purplex_rules_validate(const PurplexRulesInput* input, PurplexRulesResult** result);
 
+/* purplex_rules_validate 에 더해, 지금 운영에서 받지 않는 규칙(allow, 조건 없는 block)도 거부합니다
+   (PRD FR-RULE-07·08). 에이전트와 두 후킹 DLL 이 문서를 적용하기 전에 부릅니다. */
+PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL
+purplex_rules_check_enforceable(const PurplexRulesInput* input, PurplexRulesResult** result);
+
 PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_result_verdict(const PurplexRulesResult* result);
 
 PURPLEX_RULES_API size_t PURPLEX_RULES_CALL

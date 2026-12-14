@@ -73,6 +73,21 @@ purplex_rules_validate(const PurplexRulesInput* input, PurplexRulesResult** resu
 }
 
 int32_t PURPLEX_RULES_CALL
+purplex_rules_check_enforceable(const PurplexRulesInput* input, PurplexRulesResult** result) {
+    if (result != nullptr) {
+        *result = nullptr;
+    }
+    if (input == nullptr || result == nullptr || !is_valid_document(*input)) {
+        return PURPLEX_RULES_INVALID_ARGUMENT;
+    }
+    return purplex_rules::fenced_status([&] {
+        auto owned = std::make_unique<PurplexRulesResult>();
+        owned->report = purplex_rules::check_enforceable_document(document_bytes(*input), input->expected_kind);
+        *result = owned.release();
+    });
+}
+
+int32_t PURPLEX_RULES_CALL
 purplex_rules_normalize(const PurplexRulesNormalizeInput* input, PurplexRulesResult** result) {
     if (result != nullptr) {
         *result = nullptr;

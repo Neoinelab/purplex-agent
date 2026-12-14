@@ -6,7 +6,7 @@ namespace Purplex.Agent.Core.Tests.Contracts;
 /// <summary>계약: 네이티브 purplex-rules-tests와 같은 contracts/rules/ fixture를 C# 래퍼로 확인한다. 실제 purplex-rules.dll을 쓴다.</summary>
 public sealed class RuleFixtureContractTests : IDisposable
 {
-    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory);
+    private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory, rejectBannedRules: false);
 
     // Scenario: RULE-001/S-44 부록 B의 통과 예시
     // Scenario: RULE-002/S-02 에이전트가 정규화한 바이트와 DLL이 컴파일한 정책의 해시·규칙 수가 같다

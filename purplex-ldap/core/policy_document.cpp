@@ -20,6 +20,11 @@ PolicyRead read_policy_document(std::span<const std::uint8_t> bytes) {
     const PurplexRulesInput rules{
         purplex_rules_hook_config_rule_set_bytes(raw_config),
         purplex_rules_hook_config_rule_set_length(raw_config), PURPLEX_RULES_KIND_LDAP_RULE_SET};
+    // 지금 받지 않는 규칙이 든 문서는 적용하지 않고 이전 정책을 둔다(PRD FR-RULE-07·08).
+    raw_result = nullptr;
+    const auto checked = purplex_rules_check_enforceable(&rules, &raw_result);
+    result.reset(raw_result);
+    if (checked != 0 || purplex_rules_result_verdict(result.get()) != 1) { return {nullptr, rejection(result)}; }
     PurplexRulesPolicy* raw_policy = nullptr;
     raw_result = nullptr;
     const auto compiled = purplex_rules_policy_compile(&rules, &raw_result, &raw_policy);

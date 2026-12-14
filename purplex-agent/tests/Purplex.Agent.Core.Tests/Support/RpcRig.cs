@@ -49,7 +49,7 @@ internal sealed class RpcRig : IDisposable
     /// <summary>실제 purplex-rules.dll로 검증·정규화하고, SID는 normalize-context.tsv 표로 바꾼다.</summary>
     public static RpcRig WithNativeRules(ulong windowSequence = 0)
     {
-        var native = new NativeRuleDocumentValidator(AppContext.BaseDirectory);
+        var native = new NativeRuleDocumentValidator(AppContext.BaseDirectory, rejectBannedRules: false);
         var sids = new TableSidResolver(RuleFixtures.StandardContext().SidTable);
         return new RpcRig(native, new RuleNormalizationPipeline(native, native, sids), windowSequence);
     }

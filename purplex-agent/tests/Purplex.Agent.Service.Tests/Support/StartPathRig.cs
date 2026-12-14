@@ -242,6 +242,10 @@ public sealed partial class StartPathRig : IDisposable
         {
             AddRuleFakes(services);
         }
+        else
+        {
+            PermissiveRules.Register(services, _harness.ApplicationDirectory);
+        }
 
         PlatformFilters.Register(services);
         AddLdapFakes(services);
