@@ -317,3 +317,14 @@ S-10~S-12는 개발 PC에서 설치 없이, S-13~S-20과 S-22는 설치 전 스�
 | LDAP-007/S-10 | 요청자 SID로 맞음 (테스트 DC, `purplex-ldap.dll`이 LSASS에 있음, `users`에 alice의 SID 글자만 적은 검색 차단 규칙 적용) | 1) DLL을 방금 주입해 이름 캐시를 비웁니다. 2) alice가 LDAP 검색을 한 번 보냅니다(bind 이름이 이름 항목과 다른 모양이면 더 좋습니다) | 검색 결과가 0건이고 이벤트의 `action`이 `Blocked`입니다. 이름 항목이 규칙에 없으므로 차단은 요청자 SID 비교로만 설명됩니다 |
 | LDAP-007/S-11 | 그룹을 못 읽어도 요청자 SID로 맞음 (테스트 DC, 그룹 읽기가 실패하도록 만든 시험 빌드. 이 빌드는 저장소에 없으므로 시험할 사람이 `purplex-ldap/host/request_identity.cpp`의 그룹 읽기를 일부러 실패시켜 따로 만듭니다. `users`에 SID 항목이 있는 차단 규칙) | 시험 계정이 규칙에 맞는 검색을 보냅니다 | 요청이 차단되고 결과가 0건입니다 |
 | LDAP-007/S-15 | 캐시가 비었을 때 첫 요청 차단 (테스트 DC, `users`가 `["CORP\\alice"]`인 검색 차단 규칙 적용, DLL을 방금 주입) | alice가 처음으로 LDAP 검색을 보냅니다 | 검색 결과가 0건이고 이벤트의 `action`이 `Blocked`입니다 |
+
+### LDAP-008 LDAP 입력 상한 설정
+
+아래 시험은 테스트 DC 또는 테스트 VM에서 사람이 합니다. 개발 PC에서는 주입하지 않습니다. `inputLimits`는 LDAP 규칙 문서의 `settings.inputLimits`입니다.
+
+| 시나리오 ID | 영역 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| LDAP-008/S-18 | 낮춘 깊이 상한이 배포 뒤 바로 적용된다 (LDAP 보호가 돌고 있는 테스트 DC) | 1) `maxFilterDepth` 8이 든 규칙 문서를 배포하고 `config_updated`의 해시가 그 문서의 정규화 해시와 같은지 봅니다. 2) 깊이 8인 조건과 깊이 9인 조건으로 검색을 한 번씩 보냅니다. 3) 깊이 상한을 생략한 문서를 다시 배포하고 깊이 9 검색을 보냅니다. 4) AD의 `MaxReceiveBuffer` 기본값을 확인하고 깊이 32, 속성 1,024개 근처의 정상 요청도 한 번씩 보냅니다 | 2)에서 깊이 8 검색은 평소대로 결과를 받고 깊이 9 검색은 결과가 0건입니다. `InputLimit`이 `filter_depth`이고 새 해시가 적힌 `Blocked` 이벤트가 하나 있습니다. 3)에서 깊이 9 검색이 평소대로 결과를 받습니다. 4)의 정상 요청은 막히지 않습니다 |
+| LDAP-008/S-19 | 범위 밖 상한 문서는 배포에서 거부되고 이전 보호가 남는다 (S-18의 `maxFilterDepth` 8 문서가 적용된 테스트 DC) | `maxFilterDepth` 33이 든 문서를 포털로 배포합니다 | 포털은 검증 실패 응답을 받고 오류에 `settings.inputLimits.maxFilterDepth: 8~32 범위를 벗어났습니다 (33)`가 있습니다. `ldap-rules.json`과 DLL의 해시는 바뀌지 않고 깊이 9 검색은 여전히 결과가 0건입니다 |
+| LDAP-008/S-20 | 업그레이드 뒤 재부팅 전의 옛 DLL은 상한 문서를 거부하고 이전 규칙으로 보호한다 (이 스펙 이전 버전으로 LDAP 보호 중인 테스트 VM) | 1) 재부팅 없이 새 버전으로 업그레이드합니다. 2) `maxFilterDepth` 8이 든 문서를 배포합니다. 3) 이전 규칙에 걸리는 요청을 보냅니다. 4) 상한을 적지 않은 문서(또는 기본값만 적은 문서)를 배포합니다. 5) 재부팅한 뒤 2)의 문서를 다시 배포합니다 | 2)는 `config_rejected`(사유 `settings.inputLimits: 알 수 없는 키입니다`)가 오고 상태는 `warn`입니다. 3)은 이전 규칙대로 막힙니다. 4)와 5)는 `config_updated`가 옵니다 |
+| LDAP-008/S-21 | 새 설치는 기본값이 적힌 규칙 파일로 보호를 시작한다 (규칙 폴더가 없는 테스트 VM) | MSI로 새로 설치합니다 | `C:\ProgramData\PurpleXAgent\rules\ldap-rules.json`의 바이트가 `contracts/rules/ldap-install-default.json`과 같습니다. LDAP DLL의 첫 `config_updated` 해시는 `contracts/rules/ldap-empty.hash`와 같습니다. `rules\samples\b1-1.json`에 `inputLimits` 기본값 여섯 개가 있습니다 |

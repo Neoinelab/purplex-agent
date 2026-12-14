@@ -15,6 +15,7 @@ std::unique_ptr<PurplexRulesPolicy> compile_policy(const PolicySource& source) {
     const RuleDocument& document = source.document;
     rules.kind = document.kind;
     rules.debug = document.kind == kKindLdap && document.debug;
+    rules.input_limits = document.input_limits;
     // BR-3: 입력 전체의 해시이며 곧 에이전트의 정규화 해시다.
     rules.hash = document_hash(
             std::span<const std::uint8_t>(

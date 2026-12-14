@@ -133,25 +133,28 @@
 | --- | --- | --- | --- |
 | 최상위 | `apiVersion`, `kind`, `metadata`, `settings`, `rules` | 같음 | 같음 |
 | `metadata` | `version`, `updatedAt`, `description` | 같음 | 같음 |
-| `settings` | `debug` | (키 없음) | (키 없음) |
+| `settings` | `debug`, `inputLimits` | (키 없음) | (키 없음) |
+| `settings.inputLimits` | `maxFieldBytes`, `maxFilterDepth`, `maxFilterItems`, `maxFilterBytes`, `maxAttributeCount`, `maxAttributeBytes` | — | — |
 | 규칙 | `name`, `description`, `action`, `audit`, `match`, `except` | `name`, `description`, `action`, `audit`, `match`, `verbose` | `name`, `description`, `action`, `audit`, `match` |
 | `match` | `operations`, `ips`, `users`, `groups`, `dn`, `attributes`, `oid`, `filter`, `scope` | `uuid`, `opnum`, `ip`, `protocol`, `sid` | `RpcRuleSet`과 같음 |
 | `except` | `users`, `groups`, `ips` | — | — |
 
 - BR-17: 위 표에 없는 키는 `<경로>: 알 수 없는 키입니다` 오류입니다.
-  - 다만 같은 자리에서 **다른 종류에는 있는 키**는 `<경로>: <kind>에서는 사용할 수 없는 키입니다` 오류입니다(B.4(5)). 예를 들면 `RpcRuleSet`의 `except`, `LdapRuleSet`의 `verbose`, `RpcRuleSet`의 `settings.debug`·`match.users`입니다.
+  - 다만 같은 자리에서 **다른 종류에는 있는 키**는 `<경로>: <kind>에서는 사용할 수 없는 키입니다` 오류입니다(B.4(5)). 예를 들면 `RpcRuleSet`의 `except`, `LdapRuleSet`의 `verbose`, `RpcRuleSet`의 `settings.debug`·`settings.inputLimits`·`match.users`입니다.
   - 두 경우 모두 그 키의 값은 더 검사하지 않습니다(B.4(5)의 `except.users`에 오류가 더 나오지 않음).
 - BR-18: 한 객체 안에 같은 키가 두 번 이상 있으면, 두 번째부터 나온 자리마다 `<경로>: 같은 객체 안에 키가 두 번 있습니다` 오류를 내고 그 키의 값은 더 검사하지 않습니다. 키는 JSON 해석 뒤의 글자 그대로(대소문자 구분) 비교합니다.
 - BR-19: 타입이 다르면 `<경로>: 타입이 맞지 않습니다 (기대 <타입>, 실제 <타입>)` 오류입니다. 키별 기대 타입은 다음과 같습니다.
-  - 객체: `metadata`·`settings`·규칙·`match`·`except`
+  - 객체: `metadata`·`settings`·`settings.inputLimits`·규칙·`match`·`except`
   - 배열(원소는 문자열): LDAP 목록 조건(`operations`·`ips`·`users`·`groups`·`attributes`, `except`의 세 키)
   - 문자열: LDAP 문자열 조건(`dn`·`oid`·`filter`·`scope`)과 RPC `uuid`·`ip`·`protocol`·`sid`, `name`·`description`·`action`·`metadata.*`
-  - 정수: `opnum`
+  - 정수: `opnum`, `settings.inputLimits`의 여섯 키
   - 불리언: `debug`·`verbose`
   - `audit`은 3.4.1절 값 규칙만 따릅니다.
-- BR-20: 선택 객체(`metadata`, `settings`, `match`, `except`)와 모든 조건 키는 값 `null`을 "키를 안 쓴 것"으로 받습니다(A.6, Q14).
-  - 그 밖의 키(`apiVersion`, `kind`, `rules`, `name`, `description`, `action`, `audit`, `verbose`, `debug`, `metadata.*`)의 `null`은 BR-19의 타입 오류입니다(`audit`은 BR-22 오류).
+- BR-20: 선택 객체(`metadata`, `settings`, `settings.inputLimits`, `match`, `except`)와 모든 조건 키는 값 `null`을 "키를 안 쓴 것"으로 받습니다(A.6, Q14).
+  - 그 밖의 키(`apiVersion`, `kind`, `rules`, `name`, `description`, `action`, `audit`, `verbose`, `debug`, `settings.inputLimits`의 여섯 키, `metadata.*`)의 `null`은 BR-19의 타입 오류입니다(`audit`은 BR-22 오류).
   - 예외로 `metadata.version`의 `null`은 "키를 안 쓴 것"으로 받습니다. 정규화 문서가 version 없음을 `null`로 적기 때문입니다. 이 예외가 있어야 정규화 문서를 다시 정규화해도 바이트가 그대로이고(BR-25·BR-58) 재읽기도 통과합니다.
+
+`settings.inputLimits`는 LDAP DLL의 입력 상한(요청 하나에서 읽는 양의 최대치)을 정합니다(2026-12-14 추가, LDAP-008). 키마다 정수 하나이고 허용 범위가 있습니다. 적지 않은 키는 기본값입니다. 기본값·허용 범위·오류 문구는 LDAP-008 3.1·3.2절에 있습니다.
 
 #### 3.4.1 공통 값
 
@@ -355,11 +358,12 @@ uint64_t       purplex_rules_result_hash(const PurplexRulesResult* result);
   - U+0008·0009·000A·000C·000D는 차례대로 `\b` `\t` `\n` `\f` `\r`로 적습니다.
   - 나머지 U+0000~U+001F는 `\u00xx`(소문자 16진수)로 적습니다.
   - 그 밖의 모든 글자(`/`, U+007F, 한글, U+2028, 보조 평면)는 UTF-8 그대로 적습니다.
-- 숫자: `opnum`만 있으며 앞자리 0이 없는 십진수로 적습니다.
+- 숫자: `opnum`과 `settings.inputLimits`의 값만 있으며 앞자리 0이 없는 십진수로 적습니다.
 - 키 순서(스키마 고정 순서, 사전순 아님):
   - 최상위: `apiVersion`, `kind`, `metadata`, `settings`(LdapRuleSet만), `rules`
   - `metadata`: `version`(문자열 또는 `null`, 항상), `updatedAt`(항상), `description`(있을 때만)
-  - `settings`: `debug`(LdapRuleSet은 항상, 기본 `false`)
+  - `settings`: `debug`(LdapRuleSet은 항상, 기본 `false`), `inputLimits`(기본값과 다른 항목이 있을 때만, LDAP-008 BR-11)
+  - `settings.inputLimits`: `maxFieldBytes`, `maxFilterDepth`, `maxFilterItems`, `maxFilterBytes`, `maxAttributeCount`, `maxAttributeBytes` 순서이며 기본값과 다른 항목만 적음
   - 규칙: `name`(있을 때만), `description`(있을 때만), `action`(항상), `audit`(항상), `verbose`(RpcRuleSet은 항상, 기본 `false`), `match`(남은 조건이 있을 때만), `except`(남은 조건이 있을 때만)
   - LDAP `match`: `operations`, `ips`, `users`, `groups`, `dn`, `attributes`, `oid`, `filter`, `scope`
   - RPC `match`: `uuid`, `opnum`, `ip`, `protocol`, `sid`
@@ -439,6 +443,7 @@ uint64_t       purplex_rules_result_hash(const PurplexRulesResult* result);
 | 3 | `알 수 없는 작업입니다 (<값>)` / `base, one, subtree 중 하나여야 합니다 (<값>)` |
 | 3 | `IPv4 주소에 앞자리 0을 쓸 수 없습니다 (<값>)` / `IPv6 존(%) 표기는 쓸 수 없습니다 (<값>)` / `IPv4 대응 IPv6 주소는 IPv4로 쓰세요 (<값>)` / `CIDR 접두 길이가 범위를 벗어났습니다 (<값>)` / `IP 주소나 CIDR 형식이 아닙니다 (<값>)` |
 | 3 | `UUID 형식이 아닙니다` / `정수가 아닙니다 (<토큰>)` / `0~65535 범위를 벗어났습니다 (<토큰>)` / `값 안에 공백을 쓸 수 없습니다 (<값>)` / `ncacn_ip_tcp, ncacn_np, ncacn_http, ncalrpc, remote 중 하나여야 합니다 (<값>)` / `SID 문자열이나 알려진 SDDL 별칭이 아닙니다 (<값>)` |
+| 3 | `정수가 아닙니다 (<토큰>)` / `<최소>~<최대> 범위를 벗어났습니다 (<토큰>)` (`settings.inputLimits.<키>`, 범위 값은 LDAP-008 BR-1 표) |
 | 3 | `ISO 8601 시각 형식이 아닙니다 (<값>)` (`metadata.updatedAt`) |
 | 4 | `조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다` / `LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다` / `except는 block 규칙에서만 사용할 수 있습니다` |
 | 6 | `SID로 바꾸지 못했습니다 (<별칭>)` / `크기가 상한 1048576바이트를 넘었습니다 (<n>바이트)` (위치 `정규화 문서`) |
@@ -464,10 +469,12 @@ fixture 파일은 기존 규칙을 그대로 따릅니다. UTF-8 BOM이 없고, 
 | `extra/ldap-unresolved-group.json`, `.canonical.json`, `.warnings.txt` | SID 표에 없는 그룹 `CORP\Ghost Group`(경고, 이름이 남은 정규화 문서) |
 | `extra/ldap-warnings.json`, `.warnings.txt` | `deny`·이름 중복(경고) |
 | `extra/rpc-alias-unresolved.json`, `.errors.txt` | 표에 없는 RPC 별칭 `CA`(정규화 거부) |
+| `ldap-install-default.json` | 설치 때 만드는 `ldap-rules.json` 바이트. 정규화 결과와 해시는 `ldap-empty`와 같음(LDAP-008) |
+| `extra/ldap-input-limits.*`, `extra/ldap-input-limits-rejected.*`, `extra/rpc-input-limits.*`, `extra/platform-input-limits.*` | 입력 상한의 정규화 결과와 거부 오류(LDAP-008 4.3절) |
 
 `<id>`: `b1-1`~`b1-10`, `b2-1`~`b2-9`, `b3`, `b4-1`, `b4-2`, `b4-3`, `b4-4`, `b4-2a`(= B.4의 (2-1)), `b4-4a`(= B.4의 (4-1)), `b4-5`, `b4-6`, `b4-7`. 입력을 만드는 법:
 
-- B.1.1·B.2.1·B.3, B.4 (7)은 PRD 문서 그대로입니다.
+- B.1.1·B.2.1·B.3, B.4 (7)은 PRD 문서 그대로입니다. B.1.1에는 `settings.inputLimits` 기본값 여섯 개가 적혀 있습니다(LDAP-008).
 - 규칙 조각(B.1.2~B.1.10)·`rules`만 있는 조각(B.2.2~B.2.9)과 `apiVersion`·`kind`가 모두 없는 B.4 (1)(3)(4)는 아래 감싸기로 만듭니다(B.4 (1)(3)(4)와 B.1은 `LdapRuleSet`, B.2는 `RpcRuleSet`).
 - B.4 (2)(2-1)(4-1)(5)는 PRD 문서에 `apiVersion`이 없어 그대로면 문서 머리 단계에서 멈추므로, 여는 `{` 바로 뒤에 `"apiVersion": "purplex/v1",`만 더합니다.
 - B.4 (6)은 PRD에 적힌 한 줄 그대로(감싸지 않음, 문법 단계에서 거부)이며, 쉼표의 실제 위치는 offset 60입니다(승인 때 PRD도 offset 60으로 고침).
@@ -690,3 +697,4 @@ ABI·재읽기·퍼징 (네이티브)
 | 2026-11-05 | 문장만 고침(동작·테스트 변경 없음): BR-24의 "RPC 다섯 키"를 문자열 네 키로(`opnum`은 타입 오류), BR-49를 BR-50과 맞춤(거부 결과의 요약은 빈 값), BR-63의 BR-5 참조 제거, scenarios의 낡은 "offset 48" 주석, 4.6절·Q16에 `sddl.h` 대조 결과 | 문서 대조에서 찾은 낡은 값 |
 | 2026-11-05 | 태그 이름만 바꿈: `@functional`을 `@feature`로 바꿨습니다(9줄). 시나리오 문장, 테스트, 동작은 그대로입니다 | HAR-002 BR-56: `@functional`이 새 등급 이름이 되어 지금 태그의 이름을 바꿈 |
 | 2026-11-30 | 629행 근거 문장에서 없어진 이벤트 필드 `matched_rule_json` 언급을 고침. 규칙 동작은 그대로 | COLL-001(맞은 규칙 JSON 없앰), 리뷰 Nit |
+| 2026-12-14 | `settings.inputLimits`를 추가함(3.4절, BR-19·BR-20, 4.3절, 4.4.2절, 4.5절). `b1-1.json` 입력에 기본값 여섯 개를 적음. S-44의 기대값 파일(정규화 바이트·해시 등)은 그대로 | LDAP-008 승인(2026-12-14). 테스트 입력 변경은 스펙 변경이므로 여기에 남김 |

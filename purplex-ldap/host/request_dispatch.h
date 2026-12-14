@@ -29,7 +29,8 @@ class RequestWork {
     template <class Call> int run(Call& call) {
         LocalRequestMemory local;
         CheckedRequestMemory memory(local);
-        const RequestSource source{memory, {input_.operation, reinterpret_cast<std::uintptr_t>(input_.message)}};
+        // 생성자에서 잡은 정책의 상한과 해시를 넘긴다. 빠뜨리면 기본 상한으로 읽으므로 꼭 넘긴다(LDAP-008 BR-21).
+        const RequestSource source{memory, {input_.operation, reinterpret_cast<std::uintptr_t>(input_.message)}, applied_policy(*policy_)};
         return process_request(call, source, RequestHandlers{
             [this](DecodedRequest& request) { return judge(request); },
             [this] { mask_search(); },
@@ -65,9 +66,8 @@ class RequestWork {
     }
     void record(RequestEvent& event) {
         if (!event.input_limit.empty()) {
-            // 상한 초과 이벤트는 audit 값과 상관없이 보낸다(LDAP-004 BR-3).
+            // 상한 초과 이벤트는 audit 값과 상관없이 보낸다(LDAP-004 BR-3). RulesetHash 는 core 가 읽기에 쓴 정책으로 채웠다.
             fill_origin(event, OriginUse::kLimitExceeded);
-            event.ruleset_hash = policy_->hash;
             state_.audit(event);
             if (policy_->debug) { state_.diagnostic(*policy_, event); }
             return;

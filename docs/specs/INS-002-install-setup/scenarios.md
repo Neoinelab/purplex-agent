@@ -163,13 +163,13 @@ Feature: setup은 설치 옵션을 정해진 순서의 설정 키로 옮긴다
 
   # 위치: purplex-agent/tests/Purplex.Agent.Core.Tests/InstallSetup/ (순수 로직, contracts 파일 바이트 비교)
   @INS-002/S-10 @unit @csharp
-  Scenario Outline: 빈 규칙 파일 내용은 contracts의 빈 문서와 바이트가 같다
+  Scenario Outline: 설치 때 만드는 규칙 파일 내용은 contracts의 설치용 문서와 바이트가 같다
     Given 저장소의 contracts/rules/<fixture>
     When <file>의 빈 문서 바이트를 만든다
     Then 만든 바이트와 fixture의 바이트가 같다
     Examples:
       | file            | fixture         |
-      | ldap-rules.json | ldap-empty.json |
+      | ldap-rules.json | ldap-install-default.json |
       | rpc-rules.json  | rpc-empty.json  |
 ```
 
@@ -703,3 +703,4 @@ Feature: 다시 설치는 이전 데이터를 남기지 않는다
 | 2026-12-03 | INS-003 승인에 따른 변경(시나리오 ID와 수는 그대로): 공통 준비에 가짜 레지스트리·서비스 환경 값, S-01(2~9단계), S-02(`AGENT_PROFILE` 빈 값 행 삭제, 빈 값은 INS-003 S-05), S-11·S-15·S-21(`이전 입력값`·`서비스 환경 값`·`설치 입력값 저장` 단계), S-27(속성 12개), S-28(`After=InstallServices`, 제목), S-31(서비스 제어 둘, 제목), S-32(`RegistryValue` 없음, 제목), S-35(허용 목록·개수), S-38(MSI 표 값), S-43(이전 입력값이 이어짐), S-46(토큰·규칙이 지워짐) | INS-003 10절, spec.md BR-42 |
 | 2026-12-07 | INS-005 리뷰 반영(BR-28): `Property` 19→20(`INSTALLFOLDER` 추가), `SetProperty` 10→12 | INS-005 4.1·4.4절 |
 | 2026-12-07 | INS-005의 설치 폴더 고정: `Property` 20→18(`INSTALLFOLDER`·`PX_LAST_FOLDER` 제외, S-27·S-35), `SetProperty` 12→10 | 사용자 결정(설치 폴더 선택 화면을 뺌), INS-005 BR-22 |
+| 2026-12-14 | 새로 만드는 `ldap-rules.json`의 내용을 `contracts/rules/ldap-install-default.json`(`settings.inputLimits` 기본값 6개 포함)으로 바꿈. 정규화 바이트와 해시는 빈 규칙과 같음 | LDAP-008 승인 |

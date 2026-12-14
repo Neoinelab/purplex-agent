@@ -69,6 +69,11 @@ PURPLEX_TEST(appendix_b_rule_set_one_builds_the_sample_document) {
     check_build_matches_fixture("appendix-b/b1-1", "b1-1");
 }
 
+// Scenario: LDAP-008/S-11 상한이 든 정규화 문서로 만든 후킹 설정 문서가 양쪽에서 같다.
+PURPLEX_TEST(hook_config_with_input_limits_matches_the_shared_sample) {
+    check_build_matches_fixture("extra/ldap-input-limits", "ldap-input-limits");
+}
+
 // Scenario: LDAP-001/S-12 규칙 묶음 구간의 바이트와 해시가 그대로 유지된다.
 PURPLEX_TEST(the_rule_set_span_keeps_its_bytes_and_all_three_hashes) {
     // Given contracts/rules/appendix-b/b1-1.canonical.json과 그 .hash.

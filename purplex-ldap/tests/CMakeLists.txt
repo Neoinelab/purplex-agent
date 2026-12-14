@@ -20,6 +20,8 @@ add_executable(purplex-ldap-tests
     unrecorded_connection_tests.cpp
     first_document_wait_tests.cpp
     empty_policy_tests.cpp
+    input_limit_settings_tests.cpp
+    input_limit_flow_tests.cpp
 )
 target_link_libraries(purplex-ldap-tests PRIVATE purplex-ldap-core purplex-hostkit)
 

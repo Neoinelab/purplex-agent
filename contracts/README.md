@@ -10,7 +10,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 | `rpc-event/` | RPC 이벤트 NDJSON 한 줄. 예시마다 `<id>.jsonl`(줄)과 `<id>.fields.tsv`(키와 값 표) 두 파일입니다 | `purplex-rpc-tests`(일반 이벤트는 `purplex-rpc/core`, 관리 이벤트는 `purplex-hostkit/core`의 코드) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `rpc-event/dll-counters.*` | RPC 관리 이벤트 `dll_counters`(누적 유실·오류 수, 프로세스 정보 포함, RPC-003 4.2·4.3절). 위 `rpc-event/` 설명과 같은 규칙입니다 | `purplex-rpc-tests`(줄 만들기는 `purplex-hostkit/core`) | `Purplex.Agent.Core.Tests`(RpcEventLineReader) |
 | `shared-rule-memory/` | 규칙 공유 메모리 머리말·이중 버퍼. LDAP은 `sample-seq*.hex`, RPC는 `rpc-seq1.hex`(문서는 `rules/appendix-b/b2-1.canonical.json`) | `Purplex.Agent.Core.Tests`(C# 쓰기) | `purplex-hostkit-tests`(읽기, LDAP·RPC가 같은 헤더를 컴파일), RPC 예시는 `purplex-rpc-tests`도 읽고 정책 해시를 확인 |
-| `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-rules-tests`(ABI로 만들기), `Purplex.Agent.Core.Tests`(P/Invoke로 만들기) | `purplex-rules-tests`(해석) |
+| `hook-config/` | `kind: LdapHookConfig` 문서 | `purplex-rules-tests`(ABI로 만들기), `Purplex.Agent.Core.Tests`(P/Invoke로 만들기) | `purplex-rules-tests`(해석), `purplex-ldap-tests`(정책 문서로 읽기) |
 | `rpc-injection/` | `purplex-agent injection` 출력(RPC-002 4.2·4.3절) | `Purplex.Agent.Core.Tests`(출력 형식) | 운영자·모니터링 스크립트(코드 없음) |
 | `portal-ws/` | 포털 WebSocket 메시지(에이전트가 보내는 `*.agent.json`, 포털이 보내는 `*.portal.json`, 메시지 이름 `message-types.tsv`, 옛 이름 `legacy-types.txt`). 연결·register·heartbeat·health(PORTAL-001), 규칙 배포·조회(PORTAL-002), 로그 메시지(PORTAL-003) | `Purplex.Agent.Core.Tests`·`Service.Tests`(에이전트가 보내는 글자) | 포털(저장소 밖). 포털 메시지 파일은 에이전트 시험이 읽음 |
 | `portal-rest/` | 포털 REST 응답 예시(Collector 목록, PORTAL-003 4.3절) | 포털(저장소 밖) | `Purplex.Agent.Core.Tests`(CollectorListReader) |
@@ -45,6 +45,7 @@ C#(purplex-agent)↔C++(purplex-rules/ldap/rpc/hostkit) 사이를 오가는 형�
 - `offsets.tsv`: 함수 위치 16개입니다. 줄 순서가 BR-19의 키 순서이고 마지막 값은 4294967295(상한)입니다.
 - `log-path.txt`: 로그 경로 한 줄(`C:\ProgramData\PurpleXAgent\ldap-hook.log`)입니다.
 - `<문서>.hook-config.json`: 위 입력과 `rules/`의 정규화 문서로 만든 후킹 설정 문서입니다. `.hook-config.hash`는 그 문서 전체의 FNV-1a 64(16자리 소문자 16진수)입니다.
+- `ldap-input-limits.hook-config.*`: 입력 상한이 든 규칙(`rules/extra/ldap-input-limits.canonical.json`)으로 만든 문서입니다(LDAP-008). `purplex-ldap-tests`가 읽어 유효 상한을 확인합니다.
 - `reject-*.json`과 `.errors.txt`: 해석을 거부해야 하는 문서와 기대 오류 목록(줄마다 오류 하나)입니다. `reject-order`와 `reject-space`의 offset은 입력과 정상 문서가 처음 달라지는 바이트 위치입니다.
 
 `ldap-event/`

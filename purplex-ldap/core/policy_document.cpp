@@ -29,6 +29,9 @@ PolicyRead read_policy_document(std::span<const std::uint8_t> bytes) {
     document->hash = purplex_rules_policy_hash(raw_policy);
     document->rule_count = static_cast<std::uint32_t>(purplex_rules_policy_rule_count(raw_policy));
     document->debug = purplex_rules_policy_debug(raw_policy) != 0;
+    if (purplex_rules_policy_ldap_input_limits(raw_policy, &document->input_limits) != 0) {
+        return {nullptr, "규칙 문서의 입력 상한을 읽지 못했습니다"};
+    }
     return {std::move(document), {}};
 }
 } // namespace purplex_ldap

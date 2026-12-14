@@ -175,7 +175,7 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
   - MSI가 예시 규칙을 복사하면서 만든 데이터 폴더는 소유자가 `SYSTEM` 또는 `Administrators`이므로 이 규칙에 걸리지 않습니다.
 - BR-30: `setup`은 `<ProgramData>\rules\`가 없으면 만듭니다(권한은 상속).
 - BR-31: `setup`은 `<ProgramData>\rules\ldap-rules.json`과 `<ProgramData>\rules\rpc-rules.json`이 **없을 때만** 만듭니다. 같은 이름의 파일이나 폴더가 있으면 그대로 둡니다. 만들 때는 "새로 만들기"로 열어, 그 사이에 생긴 파일을 덮어쓰지 않습니다.
-  - 내용은 `contracts/rules/ldap-empty.json`, `contracts/rules/rpc-empty.json`과 바이트가 같습니다. 곧 `apiVersion` `purplex/v1`, `kind` `LdapRuleSet`(또는 `RpcRuleSet`), `rules` `[]`입니다.
+  - 내용은 `contracts/rules/ldap-install-default.json`, `contracts/rules/rpc-empty.json`과 바이트가 같습니다. 곧 `apiVersion` `purplex/v1`, `kind` `LdapRuleSet`(또는 `RpcRuleSet`), `rules` `[]`입니다. LDAP 파일에는 `settings.inputLimits` 기본값 6개도 적습니다(LDAP-008).
   - 이 내용은 `purplex-rules.dll` 검증을 통과하고 규칙 수가 0입니다.
 - BR-32: `setup`은 기존 규칙 파일과 `.bak` 파일, `rpc-platform-filters.json`을 읽거나 바꾸지 않습니다. 업그레이드해도 운영자의 규칙이 그대로 남습니다.
 - BR-33: `TLS_CERT_DIR`이 비어 있으면 `setup`은 `<ProgramData>\certs\`가 없을 때 만듭니다(권한은 상속). `TLS_CERT_DIR`이 주어지면 그 폴더를 만들거나 권한을 바꾸지 않습니다. 운영자가 관리하는 폴더이기 때문입니다.
@@ -277,7 +277,7 @@ INS-003과 INS-004는 서로 다른 파일을 주로 건드리지만 둘 다 `Pu
 | MSI → `setup` 명령줄(이름=값 9개, 종료 코드 0~3) | `install/PurplexAgent.wxs`(Custom Action) | `purplex-agent/src/Purplex.Agent.Core/`(명령 해석·검증), `purplex-agent/src/Purplex.Agent.Service/`(명령 실행) | 신설. 4.1·4.3절 |
 | 설정 덮어쓰기 파일 `appsettings.override.json` | `setup`(Core가 내용을 만들고 Infrastructure가 씀) | 에이전트 설정 겹쳐 읽기 `purplex-agent/src/Purplex.Agent.Service/Bootstrap/ConfigurationFlattener.cs` → Core 설정 검증 | 쓰는 쪽 신설. BR-18 |
 | 포털 토큰 파일 `<ProgramData>\.portal-token` | `setup`(Infrastructure의 DPAPI 암호화) | `purplex-agent/src/Purplex.Agent.Infrastructure/Portal/DpapiPortalTokenFile.cs` | 쓰는 쪽 신설. 형식은 PORTAL-001 4.5절 그대로. 엔트로피 글자는 양쪽이 같은 상수를 씀 |
-| 빈 규칙 파일 | `setup` | 에이전트 규칙 읽기, `purplex-rules.dll` | 신설. 내용은 `contracts/rules/ldap-empty.json`·`rpc-empty.json`과 같은 바이트 |
+| 빈 규칙 파일 | `setup` | 에이전트 규칙 읽기, `purplex-rules.dll` | 신설. 내용은 `contracts/rules/ldap-install-default.json`·`rpc-empty.json`과 같은 바이트 |
 | 서비스 환경 값 `PURPLEX_PROFILE` | `setup`(Infrastructure가 서비스 키에 씀) | `purplex-agent/src/Purplex.Agent.Core/Settings/AgentProfileParser.cs` | 전달 방법 변경(PRD 8장은 시스템 환경 변수). 쓰는 쪽은 INS-003 BR-45에 따라 `install/PurplexAgent.wxs`에서 `setup`으로 바뀜. BR-53 |
 | 설치 기록 `<ProgramData>\install-setup.log` | `setup` | 운영자 | 신설. BR-41~BR-43 |
 | 예시 규칙 19개 | `install/build.ps1` 5단계(`contracts/rules/appendix-b/`에서 복사) | `install/PurplexAgent.wxs` | 신설. 양쪽 목록이 같아야 함(BR-46, BR-48) |
@@ -517,3 +517,4 @@ INS-001 문서는 이 스펙 범위가 아닙니다. 승인 뒤 메인 세션이
 | 2026-12-10 | BR-60~BR-62 추가: 토큰만 바꾸는 `set-token` 명령과 MSI `TOKEN_ONLY=1`. S-47~S-52 추가 | 사용자 지시("msi를 cli로 호출할때 옵션을 주어서 token값만 변경"). 승인은 위임받은 메인 세션이 결정 |
 | 2026-12-10 | BR-63: 서비스 지연 시작·복구 설정을 `sc.exe`로 바꿈. `ServiceConfig` 계열 요소 삭제, `CustomAction` 8개. S-30·S-31 갱신 | 사용자 보고: 설치 중 "Service Purplex Agent could not be configured"(오류 1939) |
 | 2026-12-10 | BR-64 추가(`CLEAN_INSTALL`, `clean-data`), S-53·S-54 | 사용자 지시와 확인 답변("데이터도 모두 삭제") |
+| 2026-12-14 | 새로 만드는 `ldap-rules.json`의 내용을 `contracts/rules/ldap-install-default.json`(`settings.inputLimits` 기본값 6개 포함)으로 바꿈. 정규화 바이트와 해시는 빈 규칙과 같음 | LDAP-008 승인 |

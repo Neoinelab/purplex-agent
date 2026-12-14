@@ -1,0 +1,1 @@
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","settings":{"inputLimits":{"maxFieldBytes":65535,"maxFilterDepth":33,"maxFilterItems":"512","maxFilterBytes":1048576.0,"maxAttributeCount":-1,"maxSpeed":1}},"rules":[]}

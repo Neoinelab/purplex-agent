@@ -18,6 +18,7 @@ add_library(purplex-rules-core STATIC
     core/document_head.cpp
     core/read_scope.cpp
     core/rule_reader.cpp
+    core/input_limit_reader.cpp
     core/ldap_conditions.cpp
     core/rpc_conditions.cpp
     core/document_policy.cpp

@@ -16,9 +16,12 @@
 | `extra/ldap-unresolved-group.*`, `extra/ldap-warnings.*` | SID 표에 없는 그룹(경고, 이름이 남은 정규화 문서), `deny`·이름 중복·검색 조건식 경고 | 같음 | 같음 |
 | `extra/ldap-users-sid.*` | `users`·`except.users`가 이름으로 적힌 규칙 문서와, 이름 뒤에 SID 항목이 붙은 정규화 바이트·해시·조회 목록(LDAP-007 S-03). 이름→SID는 `normalize-context.tsv`의 `CORP\alice`·`CORP\bob` | 같음 | 같음 |
 | `extra/rpc-alias-unresolved.json`, `.errors.txt` | 표에 없는 RPC 별칭 `CA`(정규화 거부) | 같음 | 같음 |
+| `ldap-install-default.json` | 설치 때 만드는 `ldap-rules.json` 바이트. 입력 상한 기본값 여섯 개를 적은 빈 LDAP 규칙 문서이며, 정규화 결과와 해시는 `ldap-empty.canonical.json`·`ldap-empty.hash`와 같음(LDAP-008) | `Purplex.Agent.Core.Tests`(`setup`이 만드는 바이트) | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |
+| `extra/ldap-input-limits.json`, `.canonical.json`, `.hash` | 입력 상한 일부만 순서를 섞어 적은 문서와 그 정규화 바이트·해시(LDAP-008) | `purplex-rules-tests` | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |
+| `extra/ldap-input-limits-rejected.*`, `extra/rpc-input-limits.*`, `extra/platform-input-limits.*` | 거부해야 하는 상한 문서와 기대 오류(`.errors.txt`, 순서대로. LDAP-008) | `purplex-rules-tests` | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |
 
 - 형식: UTF-8(BOM 없음), 줄 끝 LF, 마지막 줄바꿈 하나. 읽는 쪽은 CRLF를 LF로 바꾸고 끝의 줄바꿈을 지운 뒤 씁니다.
-- 두 파일은 설치 때 만드는 빈 규칙 파일(FR-INSTALL-04)과 같은 모양입니다.
+- 설치 때 만드는 빈 규칙 파일(FR-INSTALL-04)은 LDAP이 `ldap-install-default.json`, RPC가 `rpc-empty.json`입니다.
 - 기대값 파일(`.canonical.json`, `.hash`)의 내용은 끝 줄바꿈을 뺀 바이트입니다. `.hash`는 `.canonical.json` 바이트에서 독립 계산(예: PowerShell)한 값입니다.
 - 정규화 기대값은 `normalize-context.tsv`의 기본 시각 `1793750400`(= `2026-11-04T00:00:00Z`)과 SID 표(`CORP\LAPS Readers`·`CORP\SPN Admins`·`CORP\Domain Admins`·`DA`·`DD`)로 만든 것입니다.
 - `appendix-b/`는 B.4 (7)만 기대 kind 1로, 나머지는 기대 kind 0으로 검증합니다(`manifest.tsv`). 규칙 조각뿐인 PRD 예시는 `apiVersion`·`kind`·`rules`로 감싸 만들었습니다(RULE-001 4.5절).

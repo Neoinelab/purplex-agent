@@ -59,6 +59,7 @@ class CanonicalWriter {
         if (document_.kind == kKindLdap) {
             ObjectWriter settings(top.key("settings"));
             settings.key("debug").append(document_.debug ? "true" : "false");
+            write_input_limits(settings);
             settings.close();
         }
         BoundedText& rules = top.key("rules");
@@ -82,6 +83,22 @@ class CanonicalWriter {
     }
 
   private:
+    // 기본값과 다른 항목만 적고 없으면 키째 뺀다. 그래야 생략한 문서와 기본값만 적은 문서의
+    // 바이트·해시가 지금과 같다(LDAP-008 BR-11, BR-12).
+    void write_input_limits(ObjectWriter& settings) {
+        const InputLimitValues defaults = default_input_limits();
+        if (document_.input_limits == defaults) {
+            return;
+        }
+        ObjectWriter limits(settings.key("inputLimits"));
+        for (std::size_t index = 0; index < defaults.size(); ++index) {
+            if (document_.input_limits[index] != defaults[index]) {
+                limits.key(kInputLimitRanges[index].key).append(std::to_string(document_.input_limits[index]));
+            }
+        }
+        limits.close();
+    }
+
     void write_metadata(BoundedText& out) {
         ObjectWriter metadata(out);
         if (document_.version) {

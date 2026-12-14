@@ -6,15 +6,18 @@
 #include <utility>
 
 #include "enforcement.h"
+#include "policy_document.h"
 #include "purplex_rules.h"
 #include "request_decode.h"
 #include "request_lifetime.h"
 
 namespace purplex_ldap {
 
+// applied 는 요청을 시작할 때 잡은 정책의 몫이다. 처리 중에 정책이 바뀌어도 이 값만 쓴다(LDAP-008 BR-21).
 struct RequestSource {
     const RequestMemory& memory;
     RequestShape shape;
+    AppliedPolicy applied{kDefaultInputLimits, std::nullopt};
 };
 
 struct RequestVerdict {
@@ -64,7 +67,11 @@ template <class Call, class Handlers>
 int process_request(Call& call, const RequestSource& source, Handlers&& handlers) {
     auto state = std::make_unique<request_flow_detail::RequestState>();
     state->operation = source.shape.operation;
-    state->read = read_request(source.memory, source.shape);
+    state->read = read_request(source.memory, source.shape, source.applied.limits);
+    if (state->read.exceeded != InputLimit::none) {
+        // 읽기에 쓴 상한과 같은 정책의 해시여야 이벤트로 그때의 규칙 문서를 찾을 수 있다.
+        state->read.request.event.ruleset_hash = source.applied.hash;
+    }
     return with_request_cleanup(state, [&](request_flow_detail::RequestState& owned) {
         return request_flow_detail::settle(call, owned, handlers);
     });

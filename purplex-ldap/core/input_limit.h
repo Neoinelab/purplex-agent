@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "purplex_rules.h"
+
 namespace purplex_ldap {
 
 enum class InputLimit {
@@ -19,12 +21,9 @@ enum class InputLimit {
     attribute_bytes
 };
 
-inline constexpr std::size_t kMaxFieldBytes = 1048576;
-inline constexpr unsigned kMaxFilterDepth = 32;
-inline constexpr std::size_t kMaxFilterItems = 65536;
-inline constexpr std::size_t kMaxFilterBytes = 1048576;
-inline constexpr std::size_t kMaxAttributeCount = 65536;
-inline constexpr std::size_t kMaxAttributeBytes = 4194304;
+// 규칙 문서에 상한을 적지 않았을 때의 값입니다. 실제 요청은 정책에 담긴 유효 상한으로 읽습니다(LDAP-008 BR-19).
+// 허용 범위 검증은 purplex-rules 가 하므로 여기서는 다시 검사하지 않습니다(BR-17).
+inline constexpr PurplexRulesLdapInputLimits kDefaultInputLimits{1048576, 32, 65536, 1048576, 65536, 4194304};
 // 확장·비교 값은 읽지 않고 크기만 싣습니다. 일부 JSON 도구가 큰 정수를 정확히 읽지 못해 자릅니다(BR-4).
 inline constexpr std::uint64_t kMaxReportedValueSize = 1048576;
 

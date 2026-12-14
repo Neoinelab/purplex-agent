@@ -66,7 +66,8 @@ PRD 0.8절이 fail-open을 고른 이유는 "검사 실패로 DC 전체 LDAP이 
   | 속성 목록의 개수(추가·수정·검색) | 65,536개 | `attribute_count` |
   | 속성 이름 길이의 합(추가·수정·검색) | 4,194,304바이트 | `attribute_bytes` |
 
-  - 예: 깊이 32인 검색 조건은 읽습니다. 깊이 33이면 `filter_depth`입니다.
+  - 표의 값은 기본값이며 규칙 문서의 `settings.inputLimits`로 바꿀 수 있습니다(LDAP-008). 바꾼 경우 "표의 값" 자리에 바꾼 값을 씁니다.
+  - 예: 기본값에서 깊이 32인 검색 조건은 읽습니다. 깊이 33이면 `filter_depth`입니다.
   - 바꾸는 기존 규칙: LDAP-003 BR-16(문자열 1MiB와 깊이 32만 적음), PRD FR-LDAP-16.
 - BR-2: 요청이 BR-1의 상한 하나라도 넘으면 DLL은 판정 함수를 부르지 않고 그 요청을 막습니다(fail-closed). 막는 방법은 판정이 차단일 때와 같습니다(LDAP-003 BR-12).
   - 검색이면 DLL은 검색 조건을 아무것도 맞지 않는 조건으로 바꾼 뒤 원래 함수를 한 번 부릅니다. 결과는 0건입니다.
@@ -403,3 +404,4 @@ LDAP-002/S-77 행의 새 기대 결과: `매번 주입을 시도하지 않고 �
 | 2026-11-16 | BR-27·AC-16·S-21·BR-31 예의 주기를 60초에서 보고 주기(기본 30초, 설정 가능)로 바꿈. 동작 변경, 상태는 implemented 그대로 | LDAP-005 승인(2026-11-16, 사용자 위임). 테스트 기대값 변경은 스펙 변경이므로 여기에 남김 |
 | 2026-11-30 | BR-3의 빈 값 목록과 4.3절 예시 줄(`search-limit-exceeded`)에서 `MatchedRuleJson`을 지움. 4.1절에 COLL-001 뒤의 키 번호(`InputLimit` 18번)를 적음. `InputLimit`의 동작과 값은 그대로이고, 예시 `search-limit-exceeded`의 기대 바이트에서 `,"MatchedRuleJson":""`가 빠짐(`contracts/ldap-event/`, test-engineer). 상태는 implemented 그대로 | COLL-001 승인(2026-11-30, BR-1·BR-8, PRD D-47) |
 | 2026-12-10 | S-22 셋째 예의 사유를 `(10초)`로 바꿈. 시험 `a_first_document_timeout_puts_dll_counters_right_before_protection_removed` 기대값 변경. 상태 그대로 | 사용자 결정 2026-12-10(LDAP-003 개정) |
+| 2026-12-14 | BR-1 표의 값을 기본값으로 바꿔 적음. 규칙 문서 `settings.inputLimits`로 바꿀 수 있음. 막는 방향과 `InputLimit` 값은 그대로. 상태 그대로 | LDAP-008 승인(2026-12-14) |

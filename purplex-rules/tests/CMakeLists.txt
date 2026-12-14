@@ -58,6 +58,8 @@ add_executable(purplex-rules-tests
     hook_config_build_tests.cpp
     hook_config_parse_tests.cpp
     result_updated_at_tests.cpp
+    input_limit_document_tests.cpp
+    input_limit_abi_tests.cpp
 )
 # ws2_32: RULE-002 차분 테스트의 기준 엔진이 플랫폼 inet_pton으로 주소를 해석합니다.
 target_link_libraries(purplex-rules-tests PRIVATE purplex-rules purplex-hostkit ws2_32)

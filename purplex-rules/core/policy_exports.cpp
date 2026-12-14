@@ -86,6 +86,18 @@ int32_t PURPLEX_RULES_CALL purplex_rules_policy_debug(const PurplexRulesPolicy* 
     return policy != nullptr && policy->rules.debug ? 1 : 0;
 }
 
+// 숫자 여섯 개를 옮길 뿐이라 던질 것이 없어 울타리를 두지 않는다(LDAP-008 BR-16).
+int32_t PURPLEX_RULES_CALL purplex_rules_policy_ldap_input_limits(
+        const PurplexRulesPolicy* policy, PurplexRulesLdapInputLimits* out
+) {
+    if (policy == nullptr || out == nullptr || policy->rules.kind != PURPLEX_RULES_KIND_LDAP_RULE_SET) {
+        return PURPLEX_RULES_INVALID_ARGUMENT;
+    }
+    const purplex_rules::InputLimitValues& values = policy->rules.input_limits;
+    *out = PurplexRulesLdapInputLimits{values[0], values[1], values[2], values[3], values[4], values[5]};
+    return PURPLEX_RULES_OK;
+}
+
 const char* PURPLEX_RULES_CALL purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index) {
     const purplex_rules::RuleFacts* fact = fact_at(policy, index);
     return fact != nullptr ? fact->name.c_str() : nullptr;

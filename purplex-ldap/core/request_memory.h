@@ -38,11 +38,12 @@ template <class Value> Value request_field(const RequestMemory& memory, MemoryFi
 }
 
 // ntdsai의 길이와 포인터 쌍만 해석한다. 실제 메모리 접근은 host의 예외 울타리가 감싼다.
-inline std::string request_text(const RequestMemory& memory, MemoryField field) {
+// max_bytes 는 정책의 maxFieldBytes 다(LDAP-008 BR-23).
+inline std::string request_text(const RequestMemory& memory, MemoryField field, std::uint32_t max_bytes) {
     const auto length = request_field<std::uint64_t>(memory, field);
     const auto pointer = request_field<std::uintptr_t>(memory, {field.object, field.offset + 8});
     if (pointer == 0) { return {}; }
-    if (length > kMaxFieldBytes) { throw InputLimitExceeded(InputLimit::string_bytes); }
+    if (length > max_bytes) { throw InputLimitExceeded(InputLimit::string_bytes); }
     std::string result(static_cast<std::size_t>(length), '\0');
     memory.read(pointer, std::as_writable_bytes(std::span<char>(result.data(), result.size())));
     return result;

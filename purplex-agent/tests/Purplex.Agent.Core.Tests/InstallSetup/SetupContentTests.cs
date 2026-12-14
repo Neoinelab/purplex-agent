@@ -115,10 +115,12 @@ public sealed class SetupContentTests
         Assert.DoesNotContain(security.Requests, request => request.Path.StartsWith(@"D:\", StringComparison.OrdinalIgnoreCase));
     }
 
-    // Scenario: INS-002/S-10 빈 규칙 파일 내용은 contracts의 빈 문서와 바이트가 같다
+    // Scenario: INS-002/S-10 설치 때 만드는 규칙 파일 내용은 contracts의 설치용 문서와 바이트가 같다
+    // Scenario: LDAP-008/S-17 setup이 만드는 빈 규칙 파일의 바이트
     [Theory]
     [Trait("Scenario", "INS-002/S-10")]
-    [InlineData("ldap-rules.json", "ldap-empty.json")]
+    [Trait("Scenario", "LDAP-008/S-17")]
+    [InlineData("ldap-rules.json", "ldap-install-default.json")]
     [InlineData("rpc-rules.json", "rpc-empty.json")]
     public void EmptyRuleDocuments_For_MatchesSampleFileBytes(string file, string fixture)
     {

@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "condition_reader.h"
+#include "input_limit_reader.h"
 #include "read_scope.h"
 #include "rule_kinds.h"
 #include "time_format.h"
@@ -17,7 +18,7 @@ namespace {
 
 constexpr std::array<std::string_view, 5> kTopKeys = {"apiVersion", "kind", "metadata", "settings", "rules"};
 constexpr std::array<std::string_view, 3> kMetadataKeys = {"version", "updatedAt", "description"};
-constexpr std::array<std::string_view, 1> kSettingsKeys = {"debug"};
+constexpr std::array<std::string_view, 2> kSettingsKeys = {"debug", "inputLimits"};
 constexpr std::array<std::string_view, 6> kLdapRuleKeys = {"name", "description", "action", "audit", "match", "except"};
 constexpr std::array<std::string_view, 6> kRpcRuleKeys = {"name", "description", "action", "audit", "match", "verbose"};
 constexpr std::array<std::string_view, 5> kFilterRuleKeys = {"name", "description", "action", "audit", "match"};
@@ -117,8 +118,13 @@ class DocumentReader {
         if (!optional_object(slot)) {
             return;
         }
-        visit_members(scope_, MemberWalk{slot, settings_keys(scope_.kind)}, [&](std::string_view, const Slot& member) {
-            if (require_type(scope_, member, JsonType::Boolean)) {
+        visit_members(scope_, MemberWalk{slot, settings_keys(scope_.kind)}, [&](std::string_view key, const Slot& member) {
+            if (key == "inputLimits") {
+                // null 과 {} 는 모든 항목이 기본값인 문서와 같다(LDAP-008 BR-4).
+                if (optional_object(member)) {
+                    read_input_limits(scope_, member, document_.input_limits);
+                }
+            } else if (require_type(scope_, member, JsonType::Boolean)) {
                 document_.debug = scope_.tree.at(member.value).truth;
             }
         });

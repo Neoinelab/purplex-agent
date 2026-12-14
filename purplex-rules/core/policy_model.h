@@ -11,6 +11,7 @@
 #include "address_index.h"
 #include "filter_tree.h"
 #include "folded_text.h"
+#include "input_limit_table.h"
 #include "rule_bits.h"
 #include "suffix_index.h"
 #include "value_index.h"
@@ -116,6 +117,7 @@ struct RpcAxes {
 struct CompiledRules {
     std::int32_t kind = 0;
     bool debug = false;
+    InputLimitValues input_limits = default_input_limits(); // LDAP 유효 상한(LDAP-008 BR-15).
     std::uint64_t hash = 0;
     std::size_t words = 0;
     std::vector<RuleFacts> rules;
