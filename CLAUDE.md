@@ -8,29 +8,30 @@
 ## Clean-room (가장 먼저)
 
 기존 제품(ldapfw-agent)·원본 오픈소스를 **참조는 하되 베끼지 않습니다**. 변수·함수·클래스 이름과 소스 구조가 닮으면 안 됩니다(AGENTS.md의 Clean-room 원칙).
-새 코드를 쓸 때 기존 파일을 열어 구조를 그대로 옮기지 말고, 경계와 책임을 다시 설계합니다. 기존 이름·"firewall"·"fw"를 쓰지 않습니다(게이트 `cleanroom`이 잡습니다).
+새 코드를 쓸 때 기존 파일을 열어 구조를 그대로 옮기지 말고, 경계와 책임을 다시 설계합니다. 기존 이름·"firewall"·"fw"를 쓰지 않습니다(게이트 검사는 2026-12-14부터 하지 않습니다).
 
 ## 작업 방식 (스펙 → 시나리오 → 테스트, `docs/harness-guide.md` 4장)
 
 이 저장소는 **BDD·TDD를 반드시 따릅니다.** 각 feature는 **테스트케이스를 먼저** 만들고 구현합니다.
 
-- 동작을 바꾸는 **중·대 변경**(경계 둘 이상, C#↔C++ 계약, hook 경로, 설치)은 코드 전에 `spec-writing`으로
+- **테스트 작성 규칙**(2026-12-14 사용자 지시, `docs/harness-guide.md` 7.2절): 동작을 바꾸면 **unit 테스트를 반드시** 씁니다. **새 functional 테스트**는 use case(업무 사용 사례) 하나를 처음부터 끝까지 시험할 필요가 있을 때만 만듭니다. **기존 functional 테스트**가 확인하는 동작이 바뀌면 그 테스트도 고칩니다. 실행은 사용자가 요청할 때만 합니다.
+- **작은 수정(빠른 수정)을 가장 먼저 판정합니다**(2026-12-14 사용자 지시). PRD의 기능은 구현이 끝났으므로, 고치거나 새로 만드는 운영 코드의 클래스가 **5개 이하**면(테스트 클래스는 세지 않음) 스펙·시나리오 문서를 고치지 않고 승인도 받지 않습니다. 순서는 **코드 수정 → 테스트 수정·추가 → PRD 갱신**입니다. Agent 없이 메인 세션이 직접 합니다. 아래의 스펙·TDD 규칙과 다르면 이 규칙이 우선합니다. 자세한 조건은 `docs/harness-guide.md` 4.2절.
+- 동작을 바꾸는 **중·대 변경**(운영 코드 클래스 6개 이상)은 코드 전에 `spec-writing`으로
   `docs/specs/<ID>/spec.md`(SDD)와 `scenarios.md`(BDD)를 쓰고 **승인(`상태: approved`)한 뒤** `/tdd`로 진행합니다.
   사용자가 승인을 위임했으므로(2026-11-04) 메인 세션이 스펙을 검토해 확인 질문을 권장안으로 결정하고, 근거를 스펙 변경 이력에 남긴 뒤 진행합니다. 승인 전에는 테스트도 구현도 시작하지 않습니다.
-- **소 변경**(경계 하나, 수십 줄)은 수락 기준 1~3문장 → `/tdd`(실패하는 테스트 → 최소 구현 → 리팩터링). 오타·질문·한 줄 수정은 바로 처리합니다.
 - 테스트에는 시나리오 ID를 붙입니다(C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ `// Scenario: <ID>/S-NN`). 테스트 기대값 변경은 스펙 변경이므로 스펙·시나리오를 먼저 고치고 변경 이력에 남깁니다.
-- 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 확인 권장(위임으로 결정한 항목, 삭제·커밋·설치처럼 사람이 할 일)을 구분합니다.
+- 완료 전에 `tools/run-gates.ps1`(또는 `/design-check`) 통과 증거를 보고합니다. functional 테스트(`Service.Tests`, `tools/run-functional-tests.ps1`)는 **사용자가 요청할 때만** 돌립니다. 게이트는 컴파일만 하므로, `Core`·`Service`를 고쳤으면 보고의 "미검증"에 functional 테스트를 돌리지 않았다고 적습니다. 보고는 통과 증거 / 미검증(`@manual`, 빌드만 한 hook) / 사람 확인 권장(위임으로 결정한 항목, 삭제·커밋·설치처럼 사람이 할 일)을 구분합니다.
 - 별도 작업 브랜치를 만들지 않고 `develop` 브랜치에서 바로 작업합니다. 시작 전에 현재 브랜치가 `develop`인지 확인합니다. 커밋은 사용자가 요청할 때만 `develop`에 바로 하고, 이번 작업이 아닌 변경은 커밋에 넣지 않습니다. push와 `main` 머지는 요청할 때만 합니다(`docs/harness-guide.md` 13.5절).
 - 순수 리팩터링은 기존 테스트가 그대로 통과하는지로 검증합니다. 기대값을 바꿔야 한다면 리팩터링이 아니므로 스펙 변경으로 다룹니다.
 - C#·C++ 경계(공유 메모리, 이벤트 NDJSON, 판정 규칙)를 건드리면 양쪽을 한 변경에서 함께 고칩니다(`cross-boundary-contracts` Skill, 예시는 `contracts/`).
 
 ## 역할과 라우팅 (`docs/harness-guide.md` 9·11장)
 
-- **중·대 변경**("기능 추가/구현/동작 바꿔줘", "이어서", "native만 다시")은 `feature-dev-orchestrator` Skill로 진행합니다. 메인 세션은 조율만 하고 아래 Agent에게 맡깁니다:
+- **중·대 변경**(운영 코드 클래스 6개 이상, "기능 추가/구현/동작 바꿔줘", "이어서", "native만 다시")은 `feature-dev-orchestrator` Skill로 진행합니다. 메인 세션은 조율만 하고 아래 Agent에게 맡깁니다:
   `spec-writer`(스펙·시나리오) → 승인(위임, 이력 기록) → `test-engineer`(red) → `core-engineer`(C# Core) / `native-engineer`(C++) → `adapter-engineer`(C# I/O·조립) → `quality-gate` → `code-reviewer`.
   위임할 때는 목표·입력 파일·출력 파일·수정 가능 경로를 모두 적습니다. 각 Agent는 자기 범위 밖을 고치지 않고 자기 결과를 합격 처리하지 않습니다.
 - **리뷰**("리뷰해줘", "PR 검토")는 `code-review-orchestrator`(게이트 먼저 → `code-reviewer`). 코드를 고치지 않습니다.
-- **소 변경·오타·질문·순수 리팩터링**은 Agent 없이 바로 처리합니다(게이트는 그대로 돕니다).
+- **작은 수정·오타·질문·순수 리팩터링**은 Agent 없이 바로 처리합니다(게이트는 그대로 돕니다).
 
 ## 하네스 (자동으로 동작하는 것)
 
@@ -41,7 +42,7 @@
 - **가드**: 도구 호출 직전 `.claude/hooks/guard.ps1`이 포털 토큰 파일 읽기, 강제 push, `git reset --hard`, `git clean -f`, 저장소 최상위 재귀 삭제를 막고, MSI·서비스 설치/제어, `purplex-agent.exe`를 서비스 모드로 실행, 파일·폴더 삭제(빌드 산출물·임시 폴더 제외)는 확인을 받습니다. 파일 생성·수정은 묻지 않습니다(`permissions.allow`의 `Edit`·`Write`). 막히면 우회하지 말고 사유를 사용자에게 알립니다.
 - **게이트**: 응답을 마칠 때 `.claude/hooks/run-affected-tests.ps1`이 이번 세션에서 수정한 파일 기준으로 `tools/run-gates.ps1`과 같은 게이트를 실행합니다. 테스트를 약화·삭제해서 통과시키지 말고 코드를 고치세요. 3회 연속 실패하면 hook이 더 이상 막지 않으니 실패 내용을 사용자에게 그대로 보고합니다.
 - **설계 원칙·구조 제한**: 4원칙과 금지 패턴은 `AGENTS.md`의 Design Principles. 아키텍처 테스트 A1~A12(`KnownDebt.cs`)와 `tools/check-native-design.ps1`(N1 fault_barrier 가드, N2 쌍둥이 파일)이 신규 위반을 막습니다. 파일 수정 시 `.claude/hooks/check-metrics-on-edit.ps1`이 구조 제한 위반을 알려 줍니다(차단하지 않음).
-- **clean-room**: `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 제품 이름·"firewall"·"fw"를 잡습니다.
+- **clean-room**: 게이트 검사는 하지 않습니다(2026-12-14 사용자 지시). 이름 규칙은 그대로이고 `code-reviewer`가 봅니다.
 - **쉬운 문서**: `tools/check-doc-wording.ps1`(게이트 `doc-wording`)이 `docs/`의 어려운 말을 잡습니다. 문장 수준의 판단은 `code-reviewer`가 합니다.
 - **설계 점검**: PR/커밋 전에 `/design-check`(`run-gates.ps1` + `code-reviewer`). 게이트만 돌릴 때는 `quality-gate` Agent.
 - **Skill**: `feature-dev-orchestrator`, `code-review-orchestrator`, `spec-writing`, `tdd`(BDD 표기는 `references/`), `design-principles`, `native-hook-safety`, `cross-boundary-contracts`, `split-file`, `design-check`.
@@ -91,3 +92,8 @@
 | 2026-12-01 | `AffectedTargets.ps1`에 `contracts/agent-health/` 매핑 추가(네이티브 테스트 없음, C#은 Core·Service 테스트, 등급 프로젝트 컴파일 없음), `Test-RunGates.ps1` 사례(상태 파일·지표 예시, clean-room 대상). `tools/cleanroom/legacy-identifiers.txt`에 기존 제품의 상태 수집·판정·지표 노출 이름 27개(`\b` 경계 정규식), 결함 주입 `cleanroom-health` 사례, `integration-tests.example.json`에 `health.metricsPort`, `AGENTS.md` 계약 표·Tests 표, `contracts/README.md`·`cross-boundary-contracts` Skill 표에 상태 파일·명령 출력·지표 행 | HEALTH-001 승인 |
 | 2026-12-07 | `AffectedTargets.ps1`이 `version.props` 변경에 두 hook DLL(`purplex-ldap`·`purplex-rpc`) 빌드를 고름, `Test-RunGates.ps1` 사례, `AGENTS.md` Tests 표와 harness-guide 13.2절 갱신 | INS-004: CMake가 `version.props`를 읽어 네이티브 DLL 버전 리소스를 만들므로, 값이 틀리면 네이티브 구성이 실패함 |
 | 2026-12-07 | `tools/cleanroom/legacy-identifiers.txt`에 기존 제품의 설치 화면 이름 21개(대화 상자·화면 묶음·속성·Custom Action·컨트롤, `\b` 경계 정규식) 추가 | INS-005 승인(Q10) |
+| 2026-12-14 | 빠른 수정 도입: 운영 코드 클래스 5개 이하면 스펙·시나리오 없이 코드 → 테스트 → PRD 순서(harness-guide 4.2·5.4·11.1·13.4절, `AGENTS.md` 스펙과 게이트, `tdd`·`spec-writing`·`feature-dev-orchestrator` Skill, `spec-writer` Agent). 게이트는 바꾸지 않음 | 사용자 지시("구현하는데 시간이 너무 많이 걸린다. 클래스 4,5개 이하 수정은 스펙·시나리오 변경 없이") |
+| 2026-12-14 | 게이트에서 `cleanroom` 검사를 뺌(`GateRunner.ps1`·`AffectedTargets.ps1`·`fault-injection.ps1`·`Test-RunGates.ps1`, 검사 스크립트와 금지어 목록 파일은 남김). R2 파라미터 제한을 3개에서 5개로 올림(`ParamScanner.ps1`, baseline `maxParams` 5, `Test-CheckCodeMetrics.ps1`, 문서) | 사용자 지시 |
+| 2026-12-14 | 테스트 정의 바꿈: unit은 단위 하나를 대역과 함께 빠르게, 여러 클래스의 상호작용 결과는 functional(harness-guide 7.2절, `AGENTS.md` 테스트 등급, `tdd` Skill). 새로 쓰거나 고치는 테스트부터 적용, 게이트 실행 범위는 그대로 | 사용자 지시 |
+| 2026-12-14 | functional 테스트(`Service.Tests`)를 게이트 실행에서 빼고 컴파일만 함(`GateRunner.ps1`), 실행 스크립트 `tools/run-functional-tests.ps1` 신설, 실행은 사용자가 요청할 때만 | 사용자 지시("따로 돌려 줘") |
+| 2026-12-14 | unit 테스트는 반드시 작성, 새 functional 테스트는 use case 전체를 시험할 필요가 있을 때만, 기존 functional 테스트는 동작이 바뀌면 함께 수정(harness-guide 4.2·7.2절, `AGENTS.md`, `tdd` Skill) | 사용자 지시 |

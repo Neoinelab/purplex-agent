@@ -41,8 +41,8 @@ tools/            게이트와 검사 스크립트
 - 기존 식별자·용어("firewall"·"fw" 포함)를 새 코드에 쓰지 않습니다. 새 이름은 `purplex-` 접두어와 PRD 14장의 새 이름을 씁니다.
 - 기존 파일을 그대로 옮기거나 한 줄씩 바꿔 쓰지 않습니다. 같은 기능이라도 **경계와 책임을 다시 설계**해 구현합니다.
 - 네이티브 이름 규칙: 타입 `PascalCase`, 함수·변수·네임스페이스 `snake_case`, 상수 `kName`, 매크로 `PURPLEX_`(`.clang-tidy`가 검사).
-- 기계 검사: `tools/check-cleanroom.ps1`(게이트 `cleanroom`)이 기존 이름·용어를, N2(쌍둥이 파일) 검사가 모듈 간 복사를 잡습니다. 이름·구조의 유사성 전반은 code-reviewer가 함께 봅니다.
-- 금지어 목록은 `tools/cleanroom/legacy-identifiers.txt`, 예외는 `tools/cleanroom/allowed-identifiers.txt`(둘 다 편집 사유를 스펙 변경 이력에 남깁니다. 허용 토큰은 금지어를 감싼 더 긴 새 이름도 인정합니다).
+- 기계 검사: N2(쌍둥이 파일) 검사가 모듈 간 복사를 잡습니다. 기존 이름·용어를 잡던 게이트 `cleanroom`은 게이트에서 뺐습니다(2026-12-14). 이름·구조의 유사성은 code-reviewer가 봅니다.
+- `tools/check-cleanroom.ps1`과 금지어 목록 `tools/cleanroom/`은 남겨 두었고, 필요할 때 손으로 돌릴 수 있습니다.
 
 ## 빌드
 
@@ -124,7 +124,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 원칙 | 위반 신호 | 검사 |
 |---|---|---|
 | 높은 응집도 | 한 타입이 변경 이유를 둘 이상 가짐, 같은 계산이 여러 곳에 | R1(300줄), N2(쌍둥이 파일), A12, 리뷰 |
-| 낮은 결합도 | 시그니처만으로 의존을 알 수 없음, 협력자 묶음 객체, 가변 static | A8·A11, 아키텍처 테스트, R2(파라미터 3개) |
+| 낮은 결합도 | 시그니처만으로 의존을 알 수 없음, 협력자 묶음 객체, 가변 static | A8·A11, 아키텍처 테스트, R2(파라미터 5개) |
 | 단일 책임(SRP) | 판정·정규화가 I/O와 한 메서드에 섞여 테스트 불가 | A9·A10, check-native-deps, 리뷰 |
 | 가독성 | 코드보다 주석이 많음, 제각각인 예외 경계 | R3(주석 70%), N1(fault_barrier 가드), 리뷰 |
 
@@ -136,7 +136,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 
 - 소스 파일(`.cs`/`.cpp`/`.h`)은 **300줄 이하**(R1). 넘으면 새 파일/타입으로 분리합니다.
 - 주석만 있는 줄은 비어 있지 않은 줄의 **70% 이하**(R3, 30줄 이상 파일).
-- 함수·메서드·일반 생성자 파라미터는 **3개 이하**(R2). 4개 이상은 불변 파라미터 객체(record/struct)로 묶습니다.
+- 함수·메서드·일반 생성자 파라미터는 **5개 이하**(R2). 6개 이상은 불변 파라미터 객체(record/struct)로 묶습니다.
 - OS 시그니처가 강제될 때만(P/Invoke, hook 함수) 선언 위 3줄 안에 `// metrics:allow-params <사유>`.
 - 기존 위반은 `tools/metrics-baseline.json`에 동결되며 줄어들기만 합니다. 직접 편집하지 않고 `-Mode Update`로 낮춥니다.
 
@@ -150,11 +150,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-code-metrics.ps1
 
 | 등급 | 무엇을 시험하는가 | 언제 도는가 | 위치 |
 | --- | --- | --- | --- |
-| unit | 코드 한 덩어리, 또는 실제 Core와 어댑터를 조립한 동작. 외부 시스템을 쓰지 않습니다 | 빌드 단계 | 기존 테스트 프로젝트, 네이티브 `tests/` |
+| unit | 단위 하나(주로 메서드 하나). 이어진 다른 클래스는 대역(mock)으로 바꿔 매우 빠르게 돎 | 빌드 단계 | 기존 테스트 프로젝트, 네이티브 `tests/` |
 | integration | 외부 시스템 하나와의 연동 | `tools/run-integration-tests.ps1` | `Purplex.Agent.Integration.Tests/`, `purplex-<모듈>/tests/integration/` |
-| functional | 업무 사용 사례 하나를 끝까지 | 지금은 코드 구조만 있음 | `Purplex.Agent.Functional.Tests/` |
+| functional | 실제로 이어진 클래스들이 함께 낸 결과 | `tools/run-functional-tests.ps1` (게이트는 컴파일만, 사용자가 요청할 때만 실행) | `Service.Tests`(프로젝트 전체, `Category=functional`). 그 밖의 조립 시험은 기존 프로젝트, `Functional.Tests`는 구조만 |
 
-- 외부 시스템은 Collector, 포털, Microsoft 심볼 서버, 테스트 DC의 Active Directory, 실제 운영체제 자원(Windows 공유 메모리·Named Pipe, OS 계정 조회, 파일 시스템 감시)입니다. 임시 파일과 `purplex-rules.dll`은 외부 시스템이 아닙니다.
+- 외부 시스템은 Collector, 포털, Microsoft 심볼 서버, 테스트 DC의 Active Directory, 실제 운영체제 자원(Windows 공유 메모리·Named Pipe, OS 계정 조회, 파일 시스템 감시)입니다. 임시 파일과 `purplex-rules.dll`은 외부 시스템이 아니지만, unit 테스트에서는 대역으로 바꿉니다.
+- unit과 functional의 조건, 기존 테스트의 상태는 `docs/harness-guide.md` 7.2절에 있습니다.
+- 동작을 바꾸면 unit 테스트를 반드시 씁니다. 새 functional 테스트는 use case 전체를 시험할 필요가 있을 때만 만들고, 기존 functional 테스트는 동작이 바뀌면 함께 고칩니다.
 - integration test의 설정은 `tools/integration/integration-tests.local.json`에 둡니다. 예시 파일을 복사해 만들고, 비밀 값은 넣지 않습니다.
 - 스크립트가 케이스별 결과를 `artifacts/integration/integration-<시각>.md`에 씁니다. 종료 코드는 0 통과, 1 실패, 2 오류, 3 시험한 것이 없음입니다.
 
@@ -165,13 +167,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-integration-tests.
 
 ## 스펙과 게이트
 
-동작을 바꾸는 중·대 변경은 **스펙(SDD) → 시나리오(BDD) → 테스트(TDD)** 순서입니다(`docs/harness-guide.md` 4~7장).
+**작은 수정**(운영 코드 클래스 5개 이하)은 스펙·시나리오 문서를 고치지 않고 코드 → 테스트 → PRD 순서로 바로 합니다(`docs/harness-guide.md` 4.2절). 그보다 큰 중·대 변경은 **스펙(SDD) → 시나리오(BDD) → 테스트(TDD)** 순서입니다(`docs/harness-guide.md` 4~7장).
 
 - 스펙은 `docs/specs/<ID>-<slug>/spec.md`, 시나리오는 같은 폴더 `scenarios.md`. 상태 `draft` → `approved`(사람) → `implemented` → `superseded`.
 - 테스트는 `approved`·`implemented` 스펙의 시나리오만 가리킵니다: C# `[Trait("Scenario", "<ID>/S-NN")]`, C++ 함수 바로 위 `// Scenario: <ID>/S-NN`, PowerShell `# Scenario: <ID>/S-NN`.
 - 수준 태그는 `@unit`, `@feature`, `@contract`, `@integration`, `@functional`, `@manual`입니다. 게이트 `spec-trace`가 수준과 테스트 파일 위치가 맞는지도 봅니다.
-- 게이트는 unit 등급만 실행합니다. 등급 프로젝트와 `purplex-<모듈>/tests/integration/`은 게이트 `build`가 컴파일만 확인합니다.
-- 게이트 기준은 `tools/run-gates.ps1` 하나입니다: metrics(R1~R3) · cleanroom · native-deps · native-design(N1·N2) · native-encoding(N3) · spec-trace · doc-wording(쉬운 말) · test-integrity · tools(하네스 자체 테스트) · architecture(A1~A12) · tests(xUnit·ctest) · build.
+- 게이트는 unit 등급만 실행합니다(`Service.Tests`는 컴파일만 하고 `tools/run-functional-tests.ps1`로 돌립니다). 등급 프로젝트와 `purplex-<모듈>/tests/integration/`은 게이트 `build`가 컴파일만 확인합니다.
+- 게이트 기준은 `tools/run-gates.ps1` 하나입니다: metrics(R1~R3) · native-deps · native-design(N1·N2) · native-encoding(N3) · spec-trace · doc-wording(쉬운 말) · test-integrity · tools(하네스 자체 테스트) · architecture(A1~A12) · tests(xUnit·ctest) · build.
 - 영향 영역 매핑은 `tools/gates/AffectedTargets.ps1`로, 아래 Tests 표와 같게 유지합니다.
 
 ```bash
@@ -181,6 +183,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-gates.ps1 -All
 ```
 
 ## Tests 표 (영향 영역 → 테스트)
+
+표의 `Service.Tests`는 게이트에서 컴파일만 합니다. 실행은 `tools/run-functional-tests.ps1`입니다.
 
 | 바뀐 영역 | 테스트 |
 |---|---|

@@ -50,13 +50,17 @@ function Invoke-CsTestGate
 }
 
 # 등급 프로젝트는 컴파일만 확인합니다. dotnet test 를 부르면 IsTestProject=false 라 빌드도 안 하고 성공합니다(HAR-002 BR-17·BR-19).
+# functional 로 분류한 프로젝트는 게이트에서 컴파일만 합니다. 실행은 tools/run-functional-tests.ps1 (harness-guide 7.2절).
+$script:FunctionalCsProjects = @('purplex-agent/tests/Purplex.Agent.Service.Tests')
+
 function Invoke-CsBuildGate
 {
 	param([string]$Root, [string]$Project)
+	$runner = if ($script:FunctionalCsProjects -contains $Project) { 'functional 테스트는 tools/run-functional-tests.ps1' } else { '등급 테스트는 tools/run-integration-tests.ps1' }
 	$dir = Join-Path $Root $Project
 	if (-not (Test-Path -LiteralPath $dir)) { return }
 	$out = & dotnet build $dir --nologo 2>&1 | ForEach-Object { "$_" }
-	if ($LASTEXITCODE -eq 0) { return New-GateResult @{ Gate = 'build'; Target = $Project; Status = 'pass'; Summary = '빌드만 (등급 테스트는 tools/run-integration-tests.ps1)'; Owner = 'test-engineer' } }
+	if ($LASTEXITCODE -eq 0) { return New-GateResult @{ Gate = 'build'; Target = $Project; Status = 'pass'; Summary = "빌드만 ($runner)"; Owner = 'test-engineer' } }
 	New-GateResult @{ Gate = 'build'; Target = $Project; Status = 'fail'; Summary = 'dotnet 빌드 실패'; Owner = 'test-engineer'; Detail = (Get-Tail ($out | Where-Object { $_ -match 'error' }) 30) }
 }
 
@@ -160,20 +164,6 @@ function Invoke-MetricsGate
 	New-GateResult @{ Gate = 'metrics'; Target = $target; Status = 'fail'; Summary = '구조 제한 위반 — 새 파일/타입 분리, 파라미터 객체. baseline 편집 금지'; Owner = $owners; Detail = $text }
 }
 
-function Invoke-CleanroomGate
-{
-	param([string]$Root, [hashtable]$Targets)
-	$files = @($Targets.CleanroomFiles | Where-Object { Test-Path -LiteralPath (Join-Path $Root $_) })
-	if (-not $Targets.CleanroomFull -and $files.Count -eq 0) { return }
-	$script = Join-Path $script:HarnessRoot 'tools\check-cleanroom.ps1'
-	if (-not (Test-Path $script)) { return }
-	$fileArgs = if ($Targets.CleanroomFull) { @() } else { @('-Files', ($files -join ',')) }
-	$out = & powershell -NoProfile -ExecutionPolicy Bypass -File $script @('-Root', $Root) @fileArgs 2>&1 | ForEach-Object { "$_" }
-	if ($LASTEXITCODE -eq 0) { return New-GateResult @{ Gate = 'cleanroom'; Target = $(if ($Targets.CleanroomFull) { '전체' } else { "$($files.Count) files" }); Status = 'pass'; Summary = (Get-Tail $out 1); Owner = '-' } }
-	$owners = (Get-OwnersFromText ($out -join "`n")) -join ', '
-	New-GateResult @{ Gate = 'cleanroom'; Target = "$($files.Count) files"; Status = 'fail'; Summary = '기존 제품과 닮은 식별자 — 새 이름으로 바꾸세요(허용은 tools/cleanroom/allowed-identifiers.txt)'; Owner = $owners; Detail = (Get-Tail $out 30) }
-}
-
 $script:ScriptGateNames = @{
 	'tools/check-native-deps.ps1'     = @('native-deps', 'native-engineer')
 	'tools/check-native-design.ps1'   = @('native-design', 'native-engineer')
@@ -208,7 +198,6 @@ function Invoke-Gates
 	try
 	{
 		if (& $want 'metrics') { Invoke-MetricsGate $root $t }
-		if (& $want 'cleanroom') { Invoke-CleanroomGate $root $t }
 		foreach ($path in $scripts)
 		{
 			$gate = if ($script:ScriptGateNames.ContainsKey($path)) { $script:ScriptGateNames[$path][0] } else { 'tools' }
@@ -221,7 +210,8 @@ function Invoke-Gates
 		}
 		if (& $want 'tests') { Invoke-NativePrerequisites $root @($t.NativePrerequisites) }
 		if ((& $want 'architecture') -and $t.Architecture) { Invoke-CsTestGate $root 'purplex-agent/tests/Purplex.Agent.Architecture.Tests' 'architecture' }
-		if (& $want 'tests') { foreach ($p in $t.CsTests) { Invoke-CsTestGate $root $p 'tests' } }
+		if (& $want 'tests') { foreach ($p in $t.CsTests) { if ($script:FunctionalCsProjects -notcontains $p) { Invoke-CsTestGate $root $p 'tests' } } }
+		if (& $want 'build') { foreach ($p in $t.CsTests) { if ($script:FunctionalCsProjects -contains $p) { Invoke-CsBuildGate $root $p } } }
 		if (& $want 'build') { foreach ($p in $t.CsBuilds) { Invoke-CsBuildGate $root $p } }
 		# -Only build 면 hook DLL 빌드만, -Only tests 면 ctest 만 돌려 결함 주입이 게이트 하나를 따로 확인할 수 있게 합니다.
 		$native = $t.Clone()

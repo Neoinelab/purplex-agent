@@ -85,9 +85,13 @@ public sealed class RpcInjectionStopFeature
         var stopping = rig.BeginStop();
         Assert.True(StartPathRig.WaitUntil(() => rig.Notifications.Stops > 0));
         rig.Notifications.Publish(102);
-        var elapsed = rig.FinishStop(stopping);
+        // FinishStop이 돌려주는 초는 종료 작업이 늦게 이어지면 늘어나므로, 10초 상한 타이머에 맞춰 직접 시계를 옮긴다.
+        Assert.True(StartPathRig.WaitUntil(() => rig.Clock.HasTimerDueIn(TimeSpan.FromSeconds(10))));
+        rig.Clock.Advance(TimeSpan.FromSeconds(9));
         // Then
-        Assert.InRange(elapsed, 0, 10);
+        Assert.False(stopping.IsCompleted);
+        rig.Clock.Advance(TimeSpan.FromSeconds(1));
+        await stopping.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(StartPathRig.WaitUntil(() => rig.Log.Warnings.Any(line => line.Contains("10초", StringComparison.Ordinal))));
         Assert.Equal([101], attempt.Requests.Select(request => request.ProcessId));
         attempt.Release.Set();

@@ -1,6 +1,6 @@
 ---
 name: split-file
-description: baseline(tools/metrics-baseline.json)에 동결된 위반 파일(300줄 초과) 또는 파라미터 4개 이상 함수를 동작 변경 없이 분할·정리합니다. C# 클래스 추출, 네이티브 C++ 파일 분리, 파라미터 객체 도입 절차를 따릅니다. 기존 위반 리팩터링을 시작할 때 사용하세요.
+description: baseline(tools/metrics-baseline.json)에 동결된 위반 파일(300줄 초과) 또는 파라미터 6개 이상 함수를 동작 변경 없이 분할·정리합니다. C# 클래스 추출, 네이티브 C++ 파일 분리, 파라미터 객체 도입 절차를 따릅니다. 기존 위반 리팩터링을 시작할 때 사용하세요.
 ---
 
 # 동작 보존 분할 (purplex-agent)
@@ -35,13 +35,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-code-metrics.ps1
 1. **중첩/보조 타입과 정적 순수 함수**를 각자의 파일로 (위험 최저). `partial`이 아니라 독립 타입으로.
 2. **응집된 협력 객체 추출**: 자기 상태가 있는 묶음을 새 클래스로 만들고 원래 클래스가 생성자 주입으로 사용 (DIP). 인터페이스는 테스트 경계이거나 구현이 둘 이상일 때만.
 3. **`partial class` 분할**은 마지막 수단: 공유 상태가 얽혀 있어 1~2가 어려울 때만, 관심사별 파일(`Xxx.Queue.cs`)로. 결합도는 줄지 않으므로 보고서에 "임시 단계"로 표시합니다.
-4. 각 새 파일 ≤300줄, 함수·생성자 파라미터 ≤3개. 생성자 의존성이 4개 이상이면 책임이 더 있다는 신호이니 더 쪼갭니다.
+4. 각 새 파일 ≤300줄, 함수·생성자 파라미터 ≤5개. 생성자 의존성이 6개 이상이면 책임이 더 있다는 신호이니 더 쪼갭니다.
 5. 새 타입의 DI 등록은 `Bootstrap/AdapterWiring.cs`(어댑터)·`Bootstrap/StageWiring.cs`(단계)에만. 의존 방향(Core ← 어댑터 ← Service)을 지킵니다.
 6. **묶음으로 파라미터를 줄일 때**: 한 역할의 포트만 담은 record(예: `CollectorLinks`)는 허용, 협력자를 전부 든 클래스(컨텍스트 백, 예: `AgentContextBag`)는 금지입니다(아키텍처 테스트 A11).
    "이 묶음의 속성을 모두 쓰는 소비자가 있는가"로 판단하고, 각 소비자가 일부만 꺼내 쓴다면 포트를 직접 받게 나눕니다.
 7. 분리하면서 LDAP/RPC 쌍둥이를 새로 만들지 않습니다(A12). 이벤트 타입만 다르면 제네릭 `<TEvent>` + 프로파일 record로.
 
-### 파라미터 4개 이상 함수
+### 파라미터 6개 이상 함수
 
 - 함께 다니는 인자를 **불변 파라미터 객체**(`record` 또는 `readonly record struct`, C++은 `struct` + designated initializer)로 묶습니다. 이름은 개념을 드러내게 (`SendRequest`, `FactContext`). 튜플·`object`·`params`로 우회 금지.
 - 호출부가 많으면 먼저 파라미터 객체를 받는 새 오버로드를 만들고 호출부를 옮긴 뒤 옛 시그니처를 지웁니다.

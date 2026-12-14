@@ -1,6 +1,6 @@
 ﻿# 함수·메서드·생성자 선언을 정규식으로 찾아 파라미터 수를 셉니다 (입력은 Remove-NonCode 결과).
 # 호출문과 선언의 구분: 선언 앞 문맥(prefix)과 뒤따르는 토큰({ => ; :), 파라미터의 "타입 이름" 형태.
-$script:MaxParams = 3
+$script:MaxParams = 5
 
 $script:NotCallables = 'if|for|foreach|while|switch|catch|lock|using|fixed|sizeof|typeof|nameof|default|checked|unchecked|when|return|base|this|new|throw|await|alignof|decltype|static_assert|defined|requires|noexcept|__declspec|__attribute__|offsetof'
 $script:RejectLastToken = @('return', 'new', 'await', 'throw', 'yield', 'else', 'case', 'goto', 'is', 'not', 'and', 'or', 'delete', 'co_return', 'co_await', 'do')

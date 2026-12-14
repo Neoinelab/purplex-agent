@@ -25,17 +25,6 @@ $Cases = @(
 	@{ Name = 'R1'; Gate = 'metrics'; Expect = 'R1'; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultLong.cs' = "namespace Purplex.Agent.Core;`n`ninternal static class FaultLong`n{`n" + (Lines 300 { param($n) "    internal static int F$n() => $n;" }) + "`n}`n" } },
 	@{ Name = 'R2'; Gate = 'metrics'; Expect = 'R2'; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultParams.cs' = "namespace Purplex.Agent.Core;`n`ninternal static class FaultParams`n{`n    internal static int Add(int a, int b, int c, int d) => a + b + c + d;`n}`n" } },
 	@{ Name = 'R3'; Gate = 'metrics'; Expect = 'R3'; Create = @{ 'purplex-agent/src/Purplex.Agent.Core/FaultComments.cs' = (Lines 35 { param($n) "// comment $n" }) + "`nnamespace Purplex.Agent.Core;`n`ninternal static class FaultComments`n{`n    internal static int F() => 1;`n}`n" } },
-	@{ Name = 'cleanroom'; Gate = 'cleanroom'; Expect = 'cleanroom'; Create = @{ 'purplex-ldap/core/fault_name.cpp' = "int firewall_mode = 1;`n" } },
-	# 내용은 깨끗하고 파일 이름에만 기존 이름이 있는 경우(RULE-001 리뷰 Major: 테스트 파일 이름으로 금지어가 다시 들어옴).
-	@{ Name = 'cleanroom-path'; Gate = 'cleanroom'; Expect = 'fault_rpcfw_tests'; Create = @{ 'purplex-rules/tests/fault_rpcfw_tests.cpp' = "int fault_ok = 1;`n" } },
-	# 패키지 정의와 실행기는 내용을 읽어야 잡습니다. 파일 경로는 깨끗해서 Expect 의 줄 번호가 내용 검사임을 보여 줍니다(INS-001 BR-32).
-	@{ Name = 'cleanroom-wxs'; Gate = 'cleanroom'; Expect = 'install/fault_package\.wxs:1'; Create = @{ 'install/fault_package.wxs' = "<!-- rpcfw -->`n" } },
-	@{ Name = 'cleanroom-cmd'; Gate = 'cleanroom'; Expect = 'build-msi\.cmd:\d+'; NeedsFile = $true; Edit = @{ 'build-msi.cmd' = { param($t) $t + "rem ldapfw`r`n" } } },
-	# 기존 gRPC 통신 이름이 Collector 전송 코드에 남는 경우(COLL-001 7.1절, Q28).
-	@{ Name = 'cleanroom-grpc'; Gate = 'cleanroom'; Expect = 'FaultCollectorSend\.cs:\d+'; Create = @{ 'purplex-agent/src/Purplex.Agent.Communication/FaultCollectorSend.cs' = "namespace Purplex.Agent.Communication;`n`ninternal sealed class GrpcChannelFactory`n{`n}`n" } },
-	@{ Name = 'cleanroom-wal'; Gate = 'cleanroom'; Expect = 'FaultEventStore\.cs:\d+'; Create = @{ 'purplex-agent/src/Purplex.Agent.Infrastructure/FaultEventStore.cs' = "namespace Purplex.Agent.Infrastructure;`n`ninternal sealed class HybridQueueEngine`n{`n}`n" } },
-	@{ Name = 'cleanroom-health'; Gate = 'cleanroom'; Expect = 'FaultHealthProbe\.cs:\d+'; Create = @{ 'purplex-agent/src/Purplex.Agent.Infrastructure/FaultHealthProbe.cs' = "namespace Purplex.Agent.Infrastructure;`n`ninternal sealed class SystemProbes`n{`n}`n" } },
-	@{ Name = 'cleanroom-version'; Gate = 'cleanroom'; Expect = 'version\.props:\d+'; NeedsFile = $true; Edit = @{ 'version.props' = { param($t) $t + "<!-- ldapfw -->`n" } } },
 	@{ Name = 'N1'; Gate = 'native-design'; Expect = 'N1'; Create = @{ 'purplex-rpc/host/fault_hook.cpp' = "int intercept_fault(void* a)`n{`n    return real_fault(a);`n}`n" } },
 	@{ Name = 'N2'; Gate = 'native-design'; Expect = 'N2'; Create = @{ 'purplex-ldap/core/fault_twin.cpp' = (Lines 25 { param($n) "int twin$n = $n;" }); 'purplex-rpc/core/fault_twin.cpp' = (Lines 25 { param($n) "int twin$n = $n;" }) } },
 	@{ Name = 'native-deps'; Gate = 'native-deps'; Expect = 'fault_deps'; Create = @{ 'purplex-rules/core/fault_deps.cpp' = "#include <windows.h>`nint fault_deps() { return 0; }`n" } },

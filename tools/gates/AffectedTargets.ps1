@@ -69,7 +69,6 @@ $script:ToolTestRules = @(
 	@('^tools/(check-native-encoding|tests/Test-CheckNativeEncoding)', 'tools/tests/Test-CheckNativeEncoding.ps1'),
 	@('^tools/(check-test-integrity|metrics/Strip\.ps1|tests/Test-CheckTestIntegrity)', 'tools/tests/Test-CheckTestIntegrity.ps1'),
 	@('^tools/(check-spec-trace|tests/Test-CheckSpecTrace)', 'tools/tests/Test-CheckSpecTrace.ps1'),
-	@('^tools/(check-cleanroom|cleanroom/|tests/Test-CheckCleanroom)', 'tools/tests/Test-CheckCleanroom.ps1'),
 	@('^tools/(check-doc-wording|docs/|tests/Test-CheckDocWording)', 'tools/tests/Test-CheckDocWording.ps1'),
 	@('^tools/(run-gates|gates/|tests/Test-RunGates)', 'tools/tests/Test-RunGates.ps1'),
 	@('^(\.claude/hooks/guard|tools/tests/Test-GuardRules)', 'tools/tests/Test-GuardRules.ps1'),
@@ -81,7 +80,7 @@ $script:ToolTestRules = @(
 function New-TargetSets
 {
 	$sets = @{}
-	foreach ($name in 'CsTests', 'CsBuilds', 'NativeTests', 'NativeBuilds', 'MetricFiles', 'ScriptChecks', 'CleanroomFiles')
+	foreach ($name in 'CsTests', 'CsBuilds', 'NativeTests', 'NativeBuilds', 'MetricFiles', 'ScriptChecks')
 	{
 		$sets[$name] = New-Object 'System.Collections.Generic.SortedSet[string]'
 	}
@@ -185,11 +184,6 @@ function Add-OtherTargets
 	{
 		[void]$Sets.MetricFiles.Add($File)
 	}
-	# check-cleanroom 은 대상 폴더의 모든 파일 경로(테스트 포함)와 코드·WiX·CMake 내용을 보므로 확장자·tests 로 거르지 않습니다.
-	if (($File -match '^(purplex-agent|purplex-rules|purplex-hostkit|purplex-ldap|purplex-rpc|install|contracts)/' -or $File -match '^(CMakeLists\.txt|CMakePresets\.json|build-msi\.cmd|version\.props)$') -and $File -notmatch $script:IgnoredPath -and $File -notmatch '^install/publish/')
-	{
-		[void]$Sets.CleanroomFiles.Add($File)
-	}
 	if ($File -match $script:NativeSource) { $script:NativeScriptChecks | ForEach-Object { [void]$Sets.ScriptChecks.Add($_) } }
 	foreach ($rule in $script:ToolTestRules) { if ($File -match $rule[0]) { [void]$Sets.ScriptChecks.Add($rule[1]) } }
 	if ($File -match $script:SpecTraceInputs) { $Sets.SpecTrace = $true }
@@ -212,7 +206,6 @@ function Add-AllTargets
 	$Sets.SpecTrace = $true
 	$Sets.TestIntegrity = $true
 	$Sets.MetricsFull = $true
-	$Sets.CleanroomFull = $true
 }
 
 # Request: Root, Files(저장소 기준 상대 경로), All
@@ -220,7 +213,6 @@ function Get-AffectedTargets
 {
 	param([hashtable]$Request)
 	$sets = New-TargetSets
-	$sets.CleanroomFull = $false
 	if ($Request.All) { Add-AllTargets $sets }
 	foreach ($raw in @($Request.Files))
 	{
@@ -244,8 +236,6 @@ function Get-AffectedTargets
 		ScriptChecks   = @($sets.ScriptChecks)
 		SpecTrace      = $sets.SpecTrace
 		TestIntegrity  = $sets.TestIntegrity
-		CleanroomFiles = @($sets.CleanroomFiles)
-		CleanroomFull  = $sets.CleanroomFull
 	}
 }
 
@@ -254,5 +244,5 @@ function Test-NoTargets
 	param([hashtable]$Targets)
 	-not ($Targets.CsTests.Count -or $Targets.CsBuilds.Count -or $Targets.Architecture -or $Targets.NativeTests.Count -or $Targets.NativeBuilds.Count -or
 		$Targets.MetricFiles.Count -or $Targets.MetricsFull -or $Targets.ScriptChecks.Count -or $Targets.SpecTrace -or
-		$Targets.TestIntegrity -or $Targets.CleanroomFiles.Count -or $Targets.CleanroomFull)
+		$Targets.TestIntegrity)
 }

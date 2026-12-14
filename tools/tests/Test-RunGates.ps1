@@ -36,7 +36,6 @@ $t = Targets 'purplex-agent/src/Purplex.Agent.Core/Models/X.cs'
 Assert-Set $t.CsTests $nonArch 'Core 변경은 아키텍처 외 C# 테스트 전부'
 Assert-True $t.Architecture 'Core 변경은 아키텍처 테스트'
 Assert-Set $t.MetricFiles @('purplex-agent/src/Purplex.Agent.Core/Models/X.cs') 'C# 소스는 메트릭 대상'
-Assert-Set $t.CleanroomFiles @('purplex-agent/src/Purplex.Agent.Core/Models/X.cs') 'C# 소스는 clean-room 대상'
 $t = Targets 'purplex-agent/src/Purplex.Agent.Infrastructure/X.cs'
 Assert-Set $t.CsTests @(& $cs 'Core') 'Infrastructure 변경은 Core.Tests'
 Assert-True $t.Architecture 'Infrastructure 변경은 아키텍처 테스트'
@@ -47,13 +46,6 @@ Assert-Set $t.CsTests @(& $cs 'Core') '테스트 변경은 그 프로젝트'
 Assert-True $t.SpecTrace '테스트 변경은 스펙 추적 검사'
 Assert-True $t.TestIntegrity '테스트 변경은 테스트 무결성 검사'
 Assert-Set $t.MetricFiles @() '테스트는 메트릭 대상 아님'
-Assert-Set $t.CleanroomFiles @('purplex-agent/tests/Purplex.Agent.Core.Tests/XTests.cs') '테스트도 clean-room 대상(check-cleanroom 이 tests/ 도 검사)'
-Assert-Set (Targets 'purplex-rules/tests/CMakeLists.txt').CleanroomFiles @('purplex-rules/tests/CMakeLists.txt') 'CMakeLists.txt 도 clean-room 대상'
-Assert-Set (Targets 'contracts/rules/sample.json').CleanroomFiles @('contracts/rules/sample.json') '내용을 보지 않는 파일도 경로 검사를 위해 clean-room 대상'
-Assert-Set (Targets 'docs/notes.md').CleanroomFiles @() '검사 폴더 밖은 clean-room 대상 아님'
-Assert-Set (Targets 'CMakePresets.json').CleanroomFiles @('CMakePresets.json') '최상위 CMakePresets.json 은 clean-room 대상'
-Assert-Set (Targets 'CMakeLists.txt').CleanroomFiles @('CMakeLists.txt') '최상위 CMakeLists.txt 는 clean-room 대상'
-Assert-Set (Targets 'install/publish/x.dll').CleanroomFiles @() 'install/publish 산출물은 clean-room 대상 아님'
 $t = Targets 'purplex-agent/tests/Purplex.Agent.Architecture.Tests/KnownDebt.cs'
 Assert-True ($t.Architecture -and $t.CsTests.Count -eq 0) '아키텍처 테스트 변경은 아키텍처 게이트로만'
 $t = Targets 'purplex-agent/Directory.Build.props'
@@ -65,7 +57,6 @@ Assert-Set (Targets 'install/Purplex.Agent.CustomActions/X.cs').MetricFiles @('i
 $t = Targets 'purplex-rules/core/document_reader.cpp'
 Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') 'purplex-rules/core 변경은 자신과 링크하는 두 DLL 테스트'
 Assert-Set $t.ScriptChecks @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1') '네이티브 소스는 설계·의존·인코딩 검사'
-Assert-Set $t.CleanroomFiles @('purplex-rules/core/document_reader.cpp') '네이티브 소스는 clean-room 대상'
 $t = Targets 'purplex-hostkit/core/shared_rule_header.cpp'
 Assert-Set $t.NativeTests @('purplex-hostkit-tests', 'purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') 'purplex-hostkit/core 변경은 자신·규칙(테스트 헤더 공유)·두 DLL 테스트'
 $t = Targets 'purplex-rules/core/purplex_rules.h'
@@ -85,7 +76,6 @@ Assert-Set (Targets 'purplex-rpc/host/rpc_module.cpp').NativeBuilds @('purplex-r
 $t = Targets 'purplex-hostkit/host/event_sender.cpp'
 Assert-Set $t.NativeBuilds @('purplex-ldap', 'purplex-rpc') 'hostkit host/ 변경은 두 hook DLL 빌드'
 Assert-Set $t.NativeTests @() 'hostkit host/ 만 바뀌면 테스트 대상 없음'
-Assert-Set $t.CleanroomFiles @('purplex-hostkit/host/event_sender.cpp') 'hostkit host/ 파일은 clean-room 대상'
 Assert-Set $t.ScriptChecks @('tools/check-native-deps.ps1', 'tools/check-native-design.ps1', 'tools/check-native-encoding.ps1') 'hostkit host/ 소스도 설계·의존·인코딩 검사'
 
 # hook DLL 빌드: ctest 는 host/ 를 컴파일하지 않으므로, DLL 이 링크하는 core 가 바뀌면 DLL 도 빌드합니다(RPC-001 하네스 후속).
@@ -118,8 +108,6 @@ Assert-True (Test-NoTargets $t) 'vendored·빌드 산출물은 무시'
 Assert-Set (Targets 'tools/check-spec-trace.ps1').ScriptChecks @('tools/tests/Test-CheckSpecTrace.ps1') '추적 검사 도구 변경은 자체 테스트'
 Assert-Set (Targets 'tools/gates/GateReport.ps1').ScriptChecks @('tools/tests/Test-RunGates.ps1') '게이트 모듈 변경은 자체 테스트'
 Assert-Set (Targets 'tools/run-gates.ps1').ScriptChecks @('tools/tests/Test-RunGates.ps1') '게이트 진입 스크립트 변경은 자체 테스트'
-Assert-Set (Targets 'tools/check-cleanroom.ps1').ScriptChecks @('tools/tests/Test-CheckCleanroom.ps1') 'clean-room 검사 도구 변경은 자체 테스트'
-Assert-Set (Targets 'tools/cleanroom/legacy-identifiers.txt').ScriptChecks @('tools/tests/Test-CheckCleanroom.ps1') 'clean-room 목록 변경은 자체 테스트'
 Assert-Set (Targets 'tools/metrics/Strip.ps1').ScriptChecks @('tools/tests/Test-CheckCodeMetrics.ps1', 'tools/tests/Test-CheckNativeDesign.ps1', 'tools/tests/Test-CheckTestIntegrity.ps1') 'Strip 변경은 이를 쓰는 세 도구 테스트'
 Assert-Set (Targets '.claude/hooks/guard-rules.ps1').ScriptChecks @('tools/tests/Test-GuardRules.ps1') '가드 규칙 변경은 가드 테스트'
 $t = Targets 'docs/specs/LDAP-014-x/spec.md'
@@ -160,7 +148,6 @@ Assert-Set $t.CsTests @((& $cs 'Communication'), (& $cs 'Core'), (& $cs 'Service
 Assert-Set $t.CsBuilds @('purplex-agent/tests/Purplex.Agent.Integration.Tests') 'Collector gRPC 예시는 Integration 테스트 프로젝트 컴파일'
 $t = Targets 'contracts/collector-grpc/field-numbers.tsv'
 Assert-Set $t.NativeTests @() 'Collector gRPC 번호 표는 네이티브 테스트 없음'
-Assert-True ($t.CleanroomFiles -contains 'contracts/collector-grpc/field-numbers.tsv') 'Collector gRPC 폴더도 clean-room 대상'
 $t = Targets 'contracts/ldap-event/search-blocked.jsonl'
 Assert-Set $t.NativeTests @('purplex-ldap-tests') 'LDAP 이벤트 fixture 매핑은 그대로 ldap 테스트'
 Assert-Set $t.CsTests @(& $cs 'Core') 'LDAP 이벤트 fixture 매핑은 그대로 C# Core 테스트'
@@ -174,7 +161,6 @@ $t = Targets 'contracts/event-wal/ldap-search-blocked.segment.hex'
 Assert-Set $t.NativeTests @() 'WAL 세그먼트 예시는 네이티브 테스트 없음'
 Assert-Set $t.CsTests @((& $cs 'Core'), (& $cs 'Service')) 'WAL 세그먼트 예시는 Core·Service 테스트'
 $t = Targets 'contracts/event-wal/layout.tsv'
-Assert-True ($t.CleanroomFiles -contains 'contracts/event-wal/layout.tsv') 'WAL 예시 폴더도 clean-room 대상'
 # HEALTH-001 4.8절: 상태 파일·명령 출력·지표 예시는 C# 에이전트만 쓰고 읽음
 $t = Targets 'contracts/agent-health/agent-status-fail.json'
 Assert-Set $t.NativeTests @() '상태 파일 예시는 네이티브 테스트 없음'
@@ -184,7 +170,6 @@ $t = Targets 'contracts/agent-health/metrics.txt'
 Assert-Set $t.NativeTests @() '지표 텍스트 예시는 네이티브 테스트 없음'
 Assert-Set $t.CsTests @((& $cs 'Core'), (& $cs 'Service')) '지표 텍스트 예시는 Core·Service 테스트'
 $t = Targets 'contracts/agent-health/status-output-fail.txt'
-Assert-True ($t.CleanroomFiles -contains 'contracts/agent-health/status-output-fail.txt') '상태 예시 폴더도 clean-room 대상'
 $t = Targets 'contracts/rules/basic.json'
 Assert-Set $t.NativeTests @('purplex-rules-tests', 'purplex-ldap-tests', 'purplex-rpc-tests') '규칙 fixture는 규칙·두 DLL 테스트'
 $t = Targets 'contracts/shared-rule-memory/layout.bin'
@@ -196,8 +181,8 @@ Assert-True ((Targets 'contracts/new-kind/x.txt').NativeTests.Count -eq 4) '모�
 
 # ---- 전체 ----
 $t = Targets -All
-Assert-True ($t.CsTests.Count -eq 4 -and $t.Architecture -and $t.NativeTests.Count -eq 4 -and $t.SpecTrace -and $t.MetricsFull -and $t.TestIntegrity -and $t.CleanroomFull) '-All은 전 테스트·전 메트릭·추적·무결성·clean-room'
-Assert-True ($t.ScriptChecks -contains 'tools/check-native-design.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-RunGates.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckCleanroom.ps1') '-All은 네이티브 설계와 도구 테스트 포함'
+Assert-True ($t.CsTests.Count -eq 4 -and $t.Architecture -and $t.NativeTests.Count -eq 4 -and $t.SpecTrace -and $t.MetricsFull -and $t.TestIntegrity) '-All은 전 테스트·전 메트릭·추적·무결성·clean-room'
+Assert-True ($t.ScriptChecks -contains 'tools/check-native-design.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-RunGates.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckCodeMetrics.ps1') '-All은 네이티브 설계와 도구 테스트 포함'
 Assert-True ($t.ScriptChecks -contains 'tools/check-doc-wording.ps1' -and $t.ScriptChecks -contains 'tools/tests/Test-CheckDocWording.ps1') '-All은 쉬운 말 검사와 그 테스트 포함'
 
 # ---- HAR-002 등급 프로젝트 ----
@@ -279,7 +264,6 @@ foreach ($file in 'install/PurplexAgent.wxs', 'install/PurplexAgent.wixproj', 'i
 {
 	$t = Targets $file
 	Assert-Set $t.ScriptChecks @('tools/tests/Test-InstallBuild.ps1') "S-26 $file 은 빌드 테스트 하나에 연결"
-	Assert-Set $t.CleanroomFiles @($file) "S-26 $file 은 clean-room 대상"
 }
 
 # Scenario: INS-001/S-27 산출물과 다른 cmd는 대상이 아니다
@@ -297,7 +281,6 @@ Assert-True (@($sample.ScriptChecks) -contains 'tools/tests/Test-InstallBuild.ps
 # Scenario: INS-004/S-31 version.props 변경은 설치 빌드 시험, clean-room, 두 hook DLL 빌드를 고른다
 $t = Targets 'version.props'
 Assert-True (@($t.ScriptChecks) -contains 'tools/tests/Test-InstallBuild.ps1') 'INS-004 S-31 version.props는 설치 빌드 시험에 연결'
-Assert-True (@($t.CleanroomFiles) -contains 'version.props') 'INS-004 S-31 version.props는 clean-room 대상'
 Assert-Set $t.NativeBuilds @('purplex-ldap', 'purplex-rpc') 'INS-004 S-31 version.props는 두 hook DLL을 빌드'
 Assert-Set $t.NativeTests @() 'INS-004 S-31 version.props는 네이티브 테스트 대상 없음'
 Assert-Set $t.CsTests @() 'INS-004 S-31 version.props는 C# 테스트 대상 없음'

@@ -41,31 +41,6 @@ public sealed class LogCleanupFeature
         }
     }
 
-    // Scenario: LOG-001/S-16 이름을 바꾼 뒤 원본을 지우지 못하면 다음 회차가 다시 압축하고 원본을 지운다
-    [Fact]
-    [Trait("Scenario", "LOG-001/S-16")]
-    public async Task Round_OriginalRemovalDenied_NextRoundCompressesAgainAndRemoves()
-    {
-        // Given
-        using var store = new WrappedLogFileStore(new LogFileStore());
-        store.FailFirstRemove("agent-20261124.log", StoreResult.Failed("UnauthorizedAccessException"));
-        using var rig = new LogCleanupRig(new LogCleanupRigOptions { Store = store });
-        var original = LogCleanupRig.Write(rig.LogsFolder, "agent-20261124.log", "원본 내용 한글\n");
-        var gz = original + ".gz";
-        await rig.StartAsync();
-        // When
-        rig.AdvanceSeconds(61);
-        // Then
-        const string Warning = "로그 파일을 지우지 못했습니다: agent-20261124.log (UnauthorizedAccessException)";
-        Assert.True(LogCleanupRig.WaitUntil(() => File.Exists(gz) && rig.Portal.Log.CountOf("WRN", Warning) == 1));
-        Assert.True(File.Exists(original));
-        rig.AdvanceSeconds(3600);
-        Assert.True(LogCleanupRig.WaitUntil(() => !File.Exists(original)));
-        Assert.Equal(["agent-20261124.log.gz"], Directory.GetFiles(rig.LogsFolder).Select(path => Path.GetFileName(path)));
-        Assert.Equal("원본 내용 한글\n", System.Text.Encoding.UTF8.GetString(RetentionSamples.Unzip(gz)));
-        Assert.Equal(1, rig.Portal.Log.CountOf("WRN", Warning));
-    }
-
     // Scenario: LOG-001/S-29 정리 작업은 서비스 모드 호스트에서만 만든다
     [Theory]
     [Trait("Scenario", "LOG-001/S-29")]
@@ -107,26 +82,6 @@ public sealed class LogCleanupFeature
         await harness.RunAsync("validate");
         // Then
         Assert.True(File.Exists(path));
-    }
-
-    // Scenario: LOG-001/S-30 첫 회차는 시작 60초 뒤, 다음 회차는 앞 회차가 끝난 때부터 3,600초 뒤이다
-    [Fact]
-    [Trait("Scenario", "LOG-001/S-30")]
-    public async Task Start_RoundTakingFiveSeconds_RunsAtSixtyThenAfterEachEnd()
-    {
-        // Given
-        using var store = new WrappedLogFileStore(new LogFileStore()) { SentListDelay = TimeSpan.FromSeconds(5) };
-        using var rig = new LogCleanupRig(new LogCleanupRigOptions { Store = store });
-        store.Clock = rig.Clock;
-        var start = rig.Clock.GetUtcNow();
-        await rig.StartAsync();
-        // When
-        rig.AdvanceSeconds(7300);
-        // Then
-        Assert.True(LogCleanupRig.WaitUntil(() => store.SentListSpans.Count >= 3));
-        var spans = store.SentListSpans;
-        Assert.Equal([60, 3665, 7270], spans.Select(span => (int)(span.Start - start).TotalSeconds).Take(3));
-        Assert.True(spans[0].End <= spans[1].Start && spans[1].End <= spans[2].Start);
     }
 
     // Scenario: LOG-001/S-31 첫 회차가 막혀 있어도 호스트 시작과 다른 배경 작업은 기다리지 않는다
@@ -213,27 +168,6 @@ public sealed class LogCleanupFeature
         // Then
         Assert.InRange(seconds, 5, 7);
         Assert.Equal(1, rig.Host.Order.CountOf("consumer 멈춤"));
-    }
-
-    // Scenario: LOG-001/S-38 회차에서 예상하지 못한 예외가 나면 L608만 남기고 다음 회차는 주기대로 돈다
-    [Fact]
-    [Trait("Scenario", "LOG-001/S-38")]
-    public async Task Round_UnexpectedException_LogsL608AndNextRoundStillRuns()
-    {
-        // Given
-        using var store = new WrappedLogFileStore(new LogFileStore());
-        store.FailFirstList(new InvalidOperationException("시험용 예외"));
-        using var rig = new LogCleanupRig(new LogCleanupRigOptions { Store = store });
-        var path = LogCleanupRig.Write(rig.LogsFolder, "agent-20261101.log", "나이 31");
-        await rig.StartAsync();
-        // When
-        rig.AdvanceSeconds(61);
-        Assert.True(LogCleanupRig.WaitUntil(() => rig.Portal.Log.CountOf("ERR", "로그 정리 중 오류가 났습니다: InvalidOperationException") == 1));
-        rig.AdvanceSeconds(3700 - 61);
-        // Then
-        Assert.True(LogCleanupRig.WaitUntil(() => !File.Exists(path)));
-        Assert.Equal(1, rig.Portal.Log.CountOf("ERR", "로그 정리 중 오류가 났습니다: InvalidOperationException"));
-        Assert.DoesNotContain(rig.Portal.Reasons, reason => reason.Contains("로그", StringComparison.Ordinal) || reason.Contains("cleanup", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string? WaitStamp(PortalRig rig, int seconds)

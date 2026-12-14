@@ -70,35 +70,36 @@ public class A
 	public A(int a, int b, int c) { }
 	public void M(int a, int b, int c) { }
 	void Call() { M(1, 2, 3); Foo(1, 2, 3, 4); var x = Bar(1, 2, 3, 4); return Baz(1, 2, 3, 4); }
+	public void Five(int a, int b, int c, int d, int e) { }
 	public void G(Dictionary<string, int> a, Func<int, int, int> b, int c) { }
 	public void D(int a = 1, string b = "x,y,z,w", int c = 3) { }
-	// public void Commented(int a, int b, int c, int d) { }
-	string s = "void InString(int a, int b, int c, int d) { }";
+	// public void Commented(int a, int b, int c, int d, int x1, int x2) { }
+	string s = "void InString(int a, int b, int c, int d, int x1, int x2) { }";
 	Func<int, int, int, int, int> f = (a, b, c, d) => a;
 	public record R(int A, int B, int C, int D, int E);
 }
 '@
-Test-Rule 'R2 C# 3개 이하/호출/문자열/주석/람다/record는 통과' @{ 'purplex-agent/src/A.cs' = $csOk } 0
-Test-Rule 'R2 C# 메서드 4개' @{ 'purplex-agent/src/A.cs' = 'class A { public void M(int a, int b, int c, int d) { } }' } 1 'A\.cs::M#1'
-Test-Rule 'R2 C# 일반 생성자 4개' @{ 'purplex-agent/src/A.cs' = 'class A { public A(int a, int b, int c, int d) { } }' } 1 '::A#1'
-Test-Rule 'R2 C# 생성자 initializer' @{ 'purplex-agent/src/A.cs' = 'class B { public B(int a, int b, int c, int d) : base(a, b, c, d) { } }' } 1 '::B#1'
-Test-Rule 'R2 C# class 기본 생성자 4개' @{ 'purplex-agent/src/A.cs' = 'public class C(int a, int b, int c, int d) { }' } 1 '::C#1'
-Test-Rule 'R2 C# 인터페이스 선언' @{ 'purplex-agent/src/A.cs' = 'interface I { Task<int> Send(string a, string b, string c, string d); }' } 1 '::Send#1'
-Test-Rule 'R2 C# 식 본문' @{ 'purplex-agent/src/A.cs' = 'class A { public int Sum(int a, int b, int c, int d) => a; }' } 1 '::Sum#1'
-Test-Rule 'R2 C# 로컬 함수' @{ 'purplex-agent/src/A.cs' = 'class A { void M() { int Local(int a, int b, int c, int d) => a; } }' } 1 '::Local#1'
-Test-Rule 'R2 C# 속성 + 제네릭' @{ 'purplex-agent/src/A.cs' = "class A {`n [Fact]`n public Task<List<int>> T<TX>(int a, int b, int c, int d) where TX : class { return null; } }" } 1 '::T#1'
-Test-Rule 'R2 C# 같은 이름 여러 개는 순번' @{ 'purplex-agent/src/A.cs' = 'class A { void M(int a,int b,int c,int d){} void M(int a,int b,int c,int d,int e){} }' } 2 '::M#2'
-$pinvoke = '[DllImport("a.dll", SetLastError = true)] static extern int F(int a, int b, int c, int d, int e);'
+Test-Rule 'R2 C# 5개 이하/호출/문자열/주석/람다/record는 통과' @{ 'purplex-agent/src/A.cs' = $csOk } 0
+Test-Rule 'R2 C# 메서드 6개' @{ 'purplex-agent/src/A.cs' = 'class A { public void M(int a, int b, int c, int d, int x1, int x2) { } }' } 1 'A\.cs::M#1'
+Test-Rule 'R2 C# 일반 생성자 6개' @{ 'purplex-agent/src/A.cs' = 'class A { public A(int a, int b, int c, int d, int x1, int x2) { } }' } 1 '::A#1'
+Test-Rule 'R2 C# 생성자 initializer' @{ 'purplex-agent/src/A.cs' = 'class B { public B(int a, int b, int c, int d, int x1, int x2) : base(a, b, c, d) { } }' } 1 '::B#1'
+Test-Rule 'R2 C# class 기본 생성자 6개' @{ 'purplex-agent/src/A.cs' = 'public class C(int a, int b, int c, int d, int x1, int x2) { }' } 1 '::C#1'
+Test-Rule 'R2 C# 인터페이스 선언' @{ 'purplex-agent/src/A.cs' = 'interface I { Task<int> Send(string a, string b, string c, string d, string e, string f); }' } 1 '::Send#1'
+Test-Rule 'R2 C# 식 본문' @{ 'purplex-agent/src/A.cs' = 'class A { public int Sum(int a, int b, int c, int d, int x1, int x2) => a; }' } 1 '::Sum#1'
+Test-Rule 'R2 C# 로컬 함수' @{ 'purplex-agent/src/A.cs' = 'class A { void M() { int Local(int a, int b, int c, int d, int x1, int x2) => a; } }' } 1 '::Local#1'
+Test-Rule 'R2 C# 속성 + 제네릭' @{ 'purplex-agent/src/A.cs' = "class A {`n [Fact]`n public Task<List<int>> T<TX>(int a, int b, int c, int d, int x1, int x2) where TX : class { return null; } }" } 1 '::T#1'
+Test-Rule 'R2 C# 같은 이름 여러 개는 순번' @{ 'purplex-agent/src/A.cs' = 'class A { void M(int a,int b,int c,int d, int x1, int x2){} void M(int a,int b,int c,int d,int e, int x1, int x2){} }' } 2 '::M#2'
+$pinvoke = '[DllImport("a.dll", SetLastError = true)] static extern int F(int a, int b, int c, int d, int e, int x1, int x2);'
 Test-Rule 'R2 NativeMethods 파일은 제외' @{ 'purplex-agent/src/NativeMethods.cs' = $pinvoke } 0
 Test-Rule 'R2 일반 파일의 P/Invoke는 위반' @{ 'purplex-agent/src/Other.cs' = $pinvoke } 1 '::F#1'
-Test-Rule 'R2 allow 주석(사유 있음)은 통과' @{ 'purplex-agent/src/A.cs' = "// metrics:allow-params OS 시그니처`nclass A { void M(int a,int b,int c,int d){} }" } 0
-$noReason = Invoke-Check (New-Fixture @{ 'purplex-agent/src/A.cs' = "// metrics:allow-params`nclass A { void M(int a,int b,int c,int d){} }" }) 'Init'
+Test-Rule 'R2 allow 주석(사유 있음)은 통과' @{ 'purplex-agent/src/A.cs' = "// metrics:allow-params OS 시그니처`nclass A { void M(int a,int b,int c,int d, int x1, int x2){} }" } 0
+$noReason = Invoke-Check (New-Fixture @{ 'purplex-agent/src/A.cs' = "// metrics:allow-params`nclass A { void M(int a,int b,int c,int d, int x1, int x2){} }" }) 'Init'
 Assert-True ($noReason.Snapshot.Errors.Count -eq 1) 'R2 allow 주석 사유 누락은 오류' ($noReason.Snapshot.Errors -join ';')
 
 # ---- R2: C++ 파라미터 ----
 $cppSrc = @'
 int Add(int a, int b, int c) { return a; }
-void Four(int a, int b, int c, int d)
+void Four(int a, int b, int c, int d, int x1, int x2)
 {
 	Add(1, 2, 3);
 	Four(1, 2, 3, 4);
@@ -108,17 +109,17 @@ void Four(int a, int b, int c, int d)
 	for (int i = 0, j = 1; i < 3; ++i) { }
 	return Four(a, b, c, d);
 }
-class K { public: K(int a, int b, int c, int d) : m_(a) {} int m_; };
-void K::Run(const std::map<int, int>& m, int b, int c, int d) const { }
+class K { public: K(int a, int b, int c, int d, int x1, int x2) : m_(a) {} int m_; };
+void K::Run(const std::map<int, int>& m, int b, int c, int d, int x1, int x2) const { }
 void Reg(void (*cb)(int, int), int b, int c) { }
 '@
 Test-Rule 'R2 C++ 정의 3건 (Four, K, Run)' @{ 'purplex-rules/x/a.cpp' = $cppSrc } 3
 $cppKeys = (Invoke-Check (New-Fixture @{ 'purplex-rules/x/a.cpp' = $cppSrc }) 'Init').Snapshot.R2.Keys
 foreach ($n in 'Four', 'K', 'Run') { Assert-True ($cppKeys -contains "purplex-rules/x/a.cpp::$n#1") "R2 C++ $n 검출" ($cppKeys -join ',') }
-Test-Rule 'R2 C++ 한정자 붙은 반환형 (std::, ns::)' @{ 'purplex-rules/x/a.cpp' = "std::string Build(std::wstring a, std::wstring b, std::wstring c, std::wstring d) { return {}; }`nns::Fact Make(int a, int b, int c, int d);`nvoid Ok() { auto p = std::make_pair(1, 2, 3, 4); std::thread t(a, b, c, d); ns::Call(a, b, c, d); return ns::Call(a, b, c, d); }" } 2
-Test-Rule 'R2 C++ 헤더 선언' @{ 'purplex-rules/x/a.h' = 'void Declared(const char* a, int b, int c, int d);' } 1 '::Declared#1'
-Test-Rule 'R2 C++ allow 주석' @{ 'purplex-rules/x/a.cpp' = "// metrics:allow-params Win32 시그니처`nBOOL WINAPI Hook(HANDLE a, int b, int c, int d) { return 0; }" } 0
-Test-Rule 'R2 C++ 문자열/주석 안의 선언 무시' @{ 'purplex-rules/x/a.cpp' = "// void F(int a, int b, int c, int d) {}`nconst char* s = `"void F(int a, int b, int c, int d) {}`";" } 0
+Test-Rule 'R2 C++ 한정자 붙은 반환형 (std::, ns::)' @{ 'purplex-rules/x/a.cpp' = "std::string Build(std::wstring a, std::wstring b, std::wstring c, std::wstring d, std::wstring x1, std::wstring x2) { return {}; }`nns::Fact Make(int a, int b, int c, int d, int x1, int x2);`nvoid Ok() { auto p = std::make_pair(1, 2, 3, 4); std::thread t(a, b, c, d); ns::Call(a, b, c, d); return ns::Call(a, b, c, d); }" } 2
+Test-Rule 'R2 C++ 헤더 선언' @{ 'purplex-rules/x/a.h' = 'void Declared(const char* a, int b, int c, int d, int x1, int x2);' } 1 '::Declared#1'
+Test-Rule 'R2 C++ allow 주석' @{ 'purplex-rules/x/a.cpp' = "// metrics:allow-params Win32 시그니처`nBOOL WINAPI Hook(HANDLE a, int b, int c, int d, int x1, int x2) { return 0; }" } 0
+Test-Rule 'R2 C++ 문자열/주석 안의 선언 무시' @{ 'purplex-rules/x/a.cpp' = "// void F(int a, int b, int c, int d, int x1, int x2) {}`nconst char* s = `"void F(int a, int b, int c, int d, int x1, int x2) {}`";" } 0
 
 # ---- R3: 주석 비율 (주석만 있는 줄 / 비어 있지 않은 줄, 30줄 이상 파일만) ----
 function New-Mixed
@@ -172,7 +173,7 @@ Test-CommentRatchet
 # ---- baseline (ratchet) ----
 function Test-Ratchet
 {
-	$root = New-Fixture @{ 'purplex-agent/src/A.cs' = (New-Lines 310); 'purplex-agent/src/B.cs' = 'class B { void M(int a,int b,int c,int d,int e){} }' }
+	$root = New-Fixture @{ 'purplex-agent/src/A.cs' = (New-Lines 310); 'purplex-agent/src/B.cs' = 'class B { void M(int a,int b,int c,int d,int e, int x1, int x2){} }' }
 	$noBase = Invoke-Check $root 'Check'
 	Assert-True ($noBase.ExitCode -eq 2) 'baseline 없으면 Check는 종료 코드 2'
 	Assert-True ((Invoke-Check $root 'Init').ExitCode -eq 0) 'Init 성공'
@@ -194,11 +195,11 @@ function Test-Ratchet
 
 	[IO.File]::WriteAllText($a, (New-Lines 10))
 	$b = Join-Path $root 'purplex-agent/src/B.cs'
-	[IO.File]::WriteAllText($b, 'class B { void M(int a,int b,int c,int d,int e,int f){} }')
+	[IO.File]::WriteAllText($b, 'class B { void M(int a,int b,int c,int d,int e,int f, int x1, int x2){} }')
 	Assert-True ((Invoke-Check $root 'Check').ExitCode -eq 1) 'R2 파라미터가 늘면 실패'
-	[IO.File]::WriteAllText($b, 'class B { void M(int a,int b,int c,int d){} void N(int a,int b,int c,int d){} }')
+	[IO.File]::WriteAllText($b, 'class B { void M(int a,int b,int c,int d, int x1, int x2){} void N(int a,int b,int c,int d, int x1, int x2){} }')
 	Assert-True ((Invoke-Check $root 'Check').ExitCode -eq 1) 'R2 신규 위반 함수는 실패'
-	[IO.File]::WriteAllText($b, 'class B { void M(int a,int b,int c,int d){} }')
+	[IO.File]::WriteAllText($b, 'class B { void M(int a,int b,int c,int d, int x1, int x2){} }')
 	Assert-True ((Invoke-Check $root 'Check').ExitCode -eq 0) 'R2 파라미터가 줄면 통과'
 }
 Test-Ratchet
