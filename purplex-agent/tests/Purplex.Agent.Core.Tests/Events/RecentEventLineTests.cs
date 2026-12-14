@@ -69,7 +69,7 @@ public sealed class RecentEventLineTests
     {
         var plain = Delete();
         var enriched = plain with { Directory = new DirectoryDetails("organizationalUnit", 3) };
-        var builder = new CollectorMessageBuilder(CollectorOutputMode.Enriched, CollectorSamples.AgentIp);
+        var builder = new CollectorMessageBuilder(CollectorSamples.AgentIp);
 
         var withValue = CollectorMessageText.AllValues(builder.Build(enriched), "LdapEvent");
         var withoutValue = CollectorMessageText.AllValues(builder.Build(plain), "LdapEvent");

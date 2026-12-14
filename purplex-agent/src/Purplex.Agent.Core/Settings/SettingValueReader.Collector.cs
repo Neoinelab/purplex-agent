@@ -6,7 +6,6 @@ namespace Purplex.Agent.Core.Settings;
 internal sealed partial class SettingValueReader
 {
     private const string FallbackUrlAllowed = "GrpcTls에 맞는 http:// 또는 https://로 시작하고 포트가 있으며 경로·쿼리·조각·사용자 정보가 없는 절대 URL";
-    private const string OutputModeAllowed = "raw, enriched";
 
     /// <summary>부호를 허용하는 정수로, 상한 이하만 받는다. 0 이하가 "끔"이라는 뜻은 쓰는 쪽이 정한다.</summary>
     public int IntUpTo(string key, int fallback, int maximum)
@@ -39,23 +38,6 @@ internal sealed partial class SettingValueReader
         }
 
         Reject(key, value, $"{range.Minimum.ToString(CultureInfo.InvariantCulture)}~{range.Maximum.ToString(CultureInfo.InvariantCulture)} 정수");
-        return fallback;
-    }
-
-    public CollectorOutputMode OutputMode(CollectorOutputMode fallback)
-    {
-        const string key = SettingKeys.GrpcOutputMode;
-        if (!TryGet(key, out var value))
-        {
-            return fallback;
-        }
-
-        if (EnumText.TryParse<CollectorOutputMode>(value, out var parsed))
-        {
-            return parsed;
-        }
-
-        Reject(key, value, OutputModeAllowed);
         return fallback;
     }
 

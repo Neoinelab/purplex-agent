@@ -41,14 +41,6 @@ Feature: 같은 이벤트는 몇 번을 보내도 같은 message_id를 가진다
     When 보내기 작업이 WAL 이벤트 하나를 보낸다
     Then 가짜 전송 창구가 받은 이벤트의 message_id는 3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90이다
     And 만든 메시지의 agent_ip는 10.0.70.6이다
-
-  # 위치: Purplex.Agent.Core.Tests(Wal/WalDocumentTests.cs)
-  @PIPE-001/S-03 @unit @csharp
-  Scenario: raw 모드에서도 WAL 문서에는 message_id를 남긴다
-    Given GrpcOutputMode가 raw이고, 메모리 큐에 넣으며 message_id를 정한 LDAP 이벤트 하나
-    When 그 이벤트를 Collector 메시지로 만들고, 같은 이벤트를 WAL 문서로 쓴다
-    Then 메시지의 message_id는 ""다
-    And WAL 문서의 messageId는 큐에 넣을 때 정한 36글자 값이다
 ```
 
 ## 2. WAL 문서 형식

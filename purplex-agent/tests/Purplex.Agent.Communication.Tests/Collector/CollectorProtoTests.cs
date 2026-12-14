@@ -75,12 +75,12 @@ public sealed class CollectorProtoTests
         Assert.Equal("Purplex.Agent.Grpc", descriptor.InputType.ClrType.Namespace);
     }
 
-    // Scenario: COLL-001/S-08 LDAP 차단 검색을 enriched로 바꾼다
+    // Scenario: COLL-001/S-08 LDAP 차단 검색을 바꾼다
     [Fact]
     [Trait("Scenario", "COLL-001/S-08")]
-    public void ToWire_SearchBlockedEnriched_MatchesExampleAndHasNoField30()
+    public void ToWire_SearchBlocked_MatchesExampleAndHasNoField30()
     {
-        var values = new CollectorMessageBuilder(CollectorOutputMode.Enriched, CollectorSamples.AgentIp).Build(CollectorSamples.Ldap("search-blocked"));
+        var values = new CollectorMessageBuilder(CollectorSamples.AgentIp).Build(CollectorSamples.Ldap("search-blocked"));
 
         var bytes = CollectorMessageWire.ToWire(values).ToByteArray();
 
@@ -93,12 +93,11 @@ public sealed class CollectorProtoTests
     // Scenario: COLL-001/S-11 RPC 이벤트를 바꾼다
     [Theory]
     [Trait("Scenario", "COLL-001/S-11")]
-    [InlineData("call-blocked-tcp", CollectorOutputMode.Enriched, "rpc-call-blocked-tcp")]
-    [InlineData("call-blocked-tcp", CollectorOutputMode.Raw, "rpc-call-blocked-tcp")]
-    [InlineData("call-ipv6", CollectorOutputMode.Enriched, "rpc-call-ipv6")]
-    public void ToWire_RpcSample_MatchesExample(string input, CollectorOutputMode mode, string expected)
+    [InlineData("call-blocked-tcp", "rpc-call-blocked-tcp")]
+    [InlineData("call-ipv6", "rpc-call-ipv6")]
+    public void ToWire_RpcSample_MatchesExample(string input, string expected)
     {
-        var values = new CollectorMessageBuilder(mode, CollectorSamples.AgentIp).Build(CollectorSamples.Rpc(input));
+        var values = new CollectorMessageBuilder(CollectorSamples.AgentIp).Build(CollectorSamples.Rpc(input));
 
         var bytes = CollectorMessageWire.ToWire(values).ToByteArray();
 

@@ -1,5 +1,4 @@
 using Purplex.Agent.Core.Collector;
-using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.Tests.Support;
 
 namespace Purplex.Agent.Core.Tests.Collector;
@@ -16,8 +15,8 @@ public sealed class CollectorMessageBuilderTests
         rig.Receive(LdapEvents.SearchLine("DC=corp,DC=example"));
         var item = Assert.Single(rig.Queue.Snapshot());
 
-        var before = new CollectorMessageBuilder(CollectorOutputMode.Enriched, "10.0.70.5").Build(item);
-        var after = new CollectorMessageBuilder(CollectorOutputMode.Enriched, "10.0.70.6").Build(item);
+        var before = new CollectorMessageBuilder("10.0.70.5").Build(item);
+        var after = new CollectorMessageBuilder("10.0.70.6").Build(item);
 
         Assert.Equal(item.MessageId, before.Text(1));
         Assert.Equal(item.MessageId, after.Text(1));

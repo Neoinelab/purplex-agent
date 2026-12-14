@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Purplex.Agent.Core.Events;
-using Purplex.Agent.Core.Settings;
 
 namespace Purplex.Agent.Core.Collector;
 
@@ -18,12 +17,10 @@ public sealed class CollectorMessageBuilder
     private const int EventType = 5;
 
     private readonly ConditionalWeakTable<NormalizedEvent, string> _ids = [];
-    private readonly CollectorOutputMode _mode;
     private readonly string _agentIp;
 
-    public CollectorMessageBuilder(CollectorOutputMode mode, string agentIp)
+    public CollectorMessageBuilder(string agentIp)
     {
-        _mode = mode;
         _agentIp = agentIp;
     }
 
@@ -33,24 +30,13 @@ public sealed class CollectorMessageBuilder
         var draft = new CollectorMessageDraft();
         if (item.Origin == EventOrigin.Rpc && item.RpcSource is { } rpc)
         {
-            // RPC는 GrpcOutputMode와 관계없이 늘 모두 채운다. 이 설정은 LDAP에만 정해졌다(BR-19, Q6).
             AddMeta(draft, item, CollectorChannel.Rpc);
             RpcMessageFields.Add(draft, rpc, item.Verdict);
             return new CollectorMessage(CollectorChannel.Rpc, CollectorEventTypes.Of(CollectorChannel.Rpc, item.Source.Operation), draft);
         }
 
-        var enriched = _mode == CollectorOutputMode.Enriched;
-        if (enriched)
-        {
-            AddMeta(draft, item, CollectorChannel.Ldap);
-        }
-        else
-        {
-            // raw에도 시각은 채운다. Collector가 이벤트를 시간순으로 놓으려면 필요하다(BR-18, Q5).
-            draft.Times[Timestamp] = CollectorTimestamp.FromMilliseconds(item.Source.Timestamp);
-        }
-
-        LdapMessageFields.Add(draft, item, enriched);
+        AddMeta(draft, item, CollectorChannel.Ldap);
+        LdapMessageFields.Add(draft, item);
         return new CollectorMessage(CollectorChannel.Ldap, CollectorEventTypes.Of(CollectorChannel.Ldap, item.Source.Operation), draft);
     }
 

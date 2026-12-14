@@ -89,8 +89,6 @@ public sealed record AgentSettings
 
     public required int TopologyRefreshIntervalSec { get; init; }
 
-    public required CollectorOutputMode GrpcOutputMode { get; init; }
-
     public required int GrpcStreamMaxMessages { get; init; }
 
     public required int GrpcStreamMaxAgeMinutes { get; init; }

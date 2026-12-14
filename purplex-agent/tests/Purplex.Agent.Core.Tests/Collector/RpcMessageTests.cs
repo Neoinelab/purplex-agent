@@ -1,6 +1,5 @@
 using Purplex.Agent.Core.Collector;
 using Purplex.Agent.Core.Events;
-using Purplex.Agent.Core.Settings;
 
 namespace Purplex.Agent.Core.Tests.Collector;
 
@@ -9,8 +8,8 @@ public sealed class RpcMessageTests
 {
     private const string Proto = "RpcEvent";
 
-    private static CollectorMessage Build(NormalizedEvent item, CollectorOutputMode mode = CollectorOutputMode.Enriched) =>
-        new CollectorMessageBuilder(mode, CollectorSamples.AgentIp).Build(item);
+    private static CollectorMessage Build(NormalizedEvent item) =>
+        new CollectorMessageBuilder(CollectorSamples.AgentIp).Build(item);
 
     private static RpcEventEntry Call(string operation = "call", string action = "Allowed") => new()
     {
@@ -23,14 +22,13 @@ public sealed class RpcMessageTests
     // Scenario: COLL-001/S-11 RPC 이벤트를 바꾼다
     [Theory]
     [Trait("Scenario", "COLL-001/S-11")]
-    [InlineData("call-blocked-tcp", CollectorOutputMode.Enriched, "rpc-call-blocked-tcp")]
-    [InlineData("call-blocked-tcp", CollectorOutputMode.Raw, "rpc-call-blocked-tcp")]
-    [InlineData("call-ipv6", CollectorOutputMode.Enriched, "rpc-call-ipv6")]
-    public void Build_RpcSample_MatchesExampleRegardlessOfMode(string input, CollectorOutputMode mode, string expected)
+    [InlineData("call-blocked-tcp", "rpc-call-blocked-tcp")]
+    [InlineData("call-ipv6", "rpc-call-ipv6")]
+    public void Build_RpcSample_MatchesExample(string input, string expected)
     {
         var item = CollectorSamples.Rpc(input);
 
-        var message = Build(item, mode);
+        var message = Build(item);
 
         Assert.Equal(CollectorChannel.Rpc, message.Channel);
         CollectorSamples.AssertMatches(expected, CollectorMessageText.Renderer(message, Proto));

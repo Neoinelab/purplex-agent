@@ -854,7 +854,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-COLLECT-07 | 에이전트는 LDAP 이벤트를 `GrpcOutputMode`에 따라 변환합니다. `enriched`(기본)는 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp)와 DLL이 보낸 원본 12개, 맞은 규칙 이름(`matched_rule_name`)을 채웁니다. `raw`는 DLL 원본과 timestamp만 채웁니다(디버깅용). timestamp는 DLL이 찍은 시각이고 Collector가 이벤트를 시간순으로 놓는 데 필요하므로 `raw`에도 채웁니다. 주소는 IPv4 형식으로 통일합니다. IPv4를 담은 IPv6 주소(`::ffff:a.b.c.d`)는 `a.b.c.d`, `::1`은 `127.0.0.1`로 바꾸고, `%` 뒤의 범위 번호는 지웁니다. 그 밖의 IPv6 주소는 소문자로 줄인 표기 그대로 둡니다. 이 규칙은 LDAP `source_ip`와 RPC `source_address`·`dest_address`에 씁니다. 맞은 규칙 JSON(`matched_rule_json`)은 만들지도 보내지도 않습니다(D-47, COLL-001 BR-7·BR-18·BR-26). | M |
+| FR-COLLECT-07 | 에이전트는 LDAP 이벤트를 Collector 메시지로 바꿀 때 메타 정보 5개(message_id = 고유 UUID, event_type, agent_id, agent_ip, timestamp)와 DLL이 보낸 원본 12개, 맞은 규칙 이름(`matched_rule_name`)을 늘 채웁니다. 채우는 필드를 고르는 설정은 없습니다(D-58). timestamp는 DLL이 찍은 시각입니다. 주소는 IPv4 형식으로 통일합니다. IPv4를 담은 IPv6 주소(`::ffff:a.b.c.d`)는 `a.b.c.d`, `::1`은 `127.0.0.1`로 바꾸고, `%` 뒤의 범위 번호는 지웁니다. 그 밖의 IPv6 주소는 소문자로 줄인 표기 그대로 둡니다. 이 규칙은 LDAP `source_ip`와 RPC `source_address`·`dest_address`에 씁니다. 맞은 규칙 JSON(`matched_rule_json`)은 만들지도 보내지도 않습니다(D-47, COLL-001 BR-7·BR-18·BR-26). | M |
 | FR-COLLECT-08 | `matched_rule_name`(LDAP·RPC)은 맞은 규칙이 있으면 **허용이든 차단이든** DLL이 보낸 값을 그대로 채웁니다. 아무 규칙도 맞지 않았으면 빈 문자열입니다. 에이전트가 다시 계산하지 않습니다. 맞은 규칙을 JSON 한 줄로 적어 보내던 `matched_rule_json`은 없앴습니다. LDAP DLL은 이 값을 만들지 않고, 에이전트는 Collector로 보내지 않습니다(D-47, COLL-001 BR-2·BR-7). | M |
 | FR-COLLECT-09 | LDAP 이벤트의 event_type 값은 다음과 같습니다: search→`LDAP_SEARCH_CALL`, add→`LDAP_ADD_CALL`, delete→`LDAP_DELETE_CALL`, modify→`LDAP_MODIFY_CALL`, modifydn→`LDAP_MODIFYDN_CALL`, compare→`LDAP_COMPARE_CALL`, extended→`LDAP_EXTENDED_CALL`이고, RPC 이벤트는 call→`RPC_CALL`입니다. Collector로는 LDAP·RPC 요청 이벤트만 보냅니다. 규칙 갱신·거부, 보호 시작·해제, DLL 누적 수 보고처럼 에이전트와 DLL 자체에 대한 이벤트는 보내지 않습니다(COLL-001 BR-85). | M |
 | FR-COLLECT-10 | 심각도(`level`)는 차단이면 Warning, 허용이면 Information입니다. Collector 메시지에는 RPC 이벤트에만 `level` 자리가 있어 RPC만 보냅니다. LDAP 메시지에는 이 자리가 없으므로 보내지 않고, LDAP 심각도는 같은 규칙으로 Windows 이벤트 로그(FR-PIPE-13)에 씁니다(PIPE-001, COLL-001 BR-23). | M |
@@ -966,7 +966,6 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | MaxEventsPerSecond | 0 | 초당 처리 상한(0=없음) |
 | MaxDiskUsagePercent | 95 | 이 사용률에 이르면 WAL 쓰기 중단. 허용 1~100 |
 | FasterLogProducerCapacity / CommitBatchSize / CommitIntervalMs / MaxRecordBytes / FailurePendingThreshold / SegmentSizeMB / ConsumerRetryMs | 32768 / 256 / 20 / 500 / 10000 / 1024 / 1000 | WAL 세부 조정값. 허용 1~1048576 / 1~65536 / 1~10000 / 128~65535 / 1~100000000 / 1~4096 / 100~600000(PIPE-001 4.7절). 이름의 `FasterLog`는 저장 방식과 관계없이 "WAL 세부 조정값"을 뜻합니다. FASTER Log 전용이던 `FasterLogPageSizeMB`·`FasterLogMemorySizeMB`는 두지 않으며, 설정 파일에 있으면 모르는 키로 경고합니다(PIPE-001 BR-71, Q2·Q3) |
-| GrpcOutputMode | enriched | raw / enriched(대소문자 무시). LDAP 메시지에만 적용 |
 | GrpcStreamMaxMessages / GrpcStreamMaxAgeMinutes | 10,000 / 60 | 스트림 교체 기준. 허용 1~1,000,000 / 1~1440 |
 | GrpcTls / PortalTls | false / true | 암호화 사용 여부. 포털은 실제 암호화를 주소 방식이 정하며, `PortalTls`가 주소와 어긋나면 경고만 남기고 주소를 따름 |
 | GrpcTlsCertPath / GrpcTlsKeyPath / GrpcTlsCaCertPath | "" (설치 시 certs 경로로 채움) | Collector 인증서 파일. 빈 값 또는 절대 경로. 새 연결마다 다시 읽음 |
@@ -1293,6 +1292,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | D-55 | **기본 포털 토큰을 제품에 넣고, 설치할 때 `PORTAL_TOKEN`이 없으면 그 값을 저장합니다**(2026-12-10 사용자 지시, D-49의 토큰 부분을 바꿈) | 설치 파일을 가진 사람은 토큰을 꺼낼 수 있습니다. 토큰을 바꾸려면 다시 빌드해야 합니다 | MSI를 외부에 공개하지 않습니다. 에이전트별 등록 방식은 뒤에 검토합니다 |
 | D-56 | **DLL 주입 실패와 규칙 갱신 실패를 나눠 알립니다**(2026-12-10 사용자 지시). 주입 실패는 상태 `fail`, 규칙 갱신 실패는 `warn`입니다. 배포 응답은 파일 저장 결과만 알리고, 적용 상태는 조회의 `ruleUpdated`와 `message`로 알립니다 | 보호가 아예 없는 상태와, 보호는 이전 규칙으로 도는 상태는 급한 정도가 다릅니다 | 내장 필터 실패도 `warn`입니다. 필터로만 막는 호출은 보호가 비어 있을 수 있어 사람 확인을 권장합니다 |
 | D-57 | **LDAP 입력 상한을 `LdapRuleSet`의 `settings.inputLimits`로 지정합니다**(2026-12-14, 스펙 LDAP-008). 적지 않은 키는 기본값이고, 범위 밖의 값이 있으면 문서를 거부합니다. 정규화 문서에는 기본값과 다른 항목만 적습니다 | 포털이 서버별로 상한을 조절할 수 있고, 값의 원본이 규칙 문서 하나입니다. 상한 초과를 막는 방향(fail-closed)은 그대로이고 끌 수 없습니다 | 업그레이드 뒤 재부팅하기 전에는 기본값과 다른 상한이 든 배포를 옛 DLL이 거부합니다. 상한을 너무 낮추면 정상 요청이 막힐 수 있습니다 |
+| D-58 | **`GrpcOutputMode` 설정과 `raw` 모드를 없앱니다**(2026-12-14 사용자 지시). LDAP 메시지는 늘 모든 필드를 채웁니다. 설정 파일에 남은 `GrpcOutputMode`는 모르는 키로 경고만 합니다 | `raw`의 용도는 디버깅뿐이었고, message_id·agent_id가 비어 Collector가 중복과 보낸 서버를 가려낼 수 없었습니다 |
 
 ---
 

@@ -1,6 +1,5 @@
 using Purplex.Agent.Core.Collector;
 using Purplex.Agent.Core.Events;
-using Purplex.Agent.Core.Settings;
 
 namespace Purplex.Agent.Communication.Collector;
 
@@ -12,14 +11,12 @@ namespace Purplex.Agent.Communication.Collector;
 internal sealed class CollectorMessageMaker
 {
     private readonly object _gate = new();
-    private readonly CollectorOutputMode _mode;
     private readonly Func<string> _agentIp;
     private CollectorMessageBuilder? _builder;
     private string? _builderIp;
 
-    public CollectorMessageMaker(CollectorOutputMode mode, Func<string> agentIp)
+    public CollectorMessageMaker(Func<string> agentIp)
     {
-        _mode = mode;
         _agentIp = agentIp;
     }
 
@@ -31,7 +28,7 @@ internal sealed class CollectorMessageMaker
         {
             if (_builder is null || !string.Equals(_builderIp, agentIp, StringComparison.Ordinal))
             {
-                _builder = new CollectorMessageBuilder(_mode, agentIp);
+                _builder = new CollectorMessageBuilder(agentIp);
                 _builderIp = agentIp;
             }
 

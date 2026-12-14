@@ -152,8 +152,6 @@ option java_multiple_files = true;</code></pre>
   "matched_rule_name": "LAPS 비밀번호 읽기 차단"
 }</code></pre>
 
-<p>에이전트 설정 <code>GrpcOutputMode</code>가 <code>raw</code>면 <code>message_id</code>, <code>agent_id</code>, <code>agent_ip</code>, <code>event_type</code>, <code>matched_rule_name</code>이 빈 값입니다.</p>
-
 <h3 id="c-rpc">1.4 RPC 이벤트</h3>
 <p>RPC 차단은 더 이상 <code>RPC_BLOCKED</code>가 아닙니다. 허용과 차단 모두 <code>RPC_CALL</code>이고 <code>action</code>으로 구분합니다.</p>
 <pre><code>-- 기존

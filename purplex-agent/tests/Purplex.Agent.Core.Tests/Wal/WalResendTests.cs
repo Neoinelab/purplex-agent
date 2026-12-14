@@ -44,7 +44,7 @@ public sealed class WalResendTests : IDisposable
             first = sent[0];
         }
 
-        var message = new CollectorMessageBuilder(CollectorOutputMode.Enriched, "10.0.70.6").Build(first);
+        var message = new CollectorMessageBuilder("10.0.70.6").Build(first);
 
         Assert.Equal(WalSamples.MessageId, rig.Transport.Received[0].MessageId);
         Assert.Equal(WalSamples.MessageId, message.Text(1));

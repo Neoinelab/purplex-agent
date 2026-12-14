@@ -44,7 +44,6 @@ public static class SettingKeys
     public const string RpcCollectorUrls = "RpcCollectorUrls";
     public const string ClusterDiscoveryIntervalSec = "ClusterDiscoveryIntervalSec";
     public const string TopologyRefreshIntervalSec = "TopologyRefreshIntervalSec";
-    public const string GrpcOutputMode = "GrpcOutputMode";
     public const string GrpcStreamMaxMessages = "GrpcStreamMaxMessages";
     public const string GrpcStreamMaxAgeMinutes = "GrpcStreamMaxAgeMinutes";
     public const string GrpcTls = "GrpcTls";
@@ -108,7 +107,6 @@ public static class SettingKeys
         LogCompressAfterDays,
         ClusterDiscoveryIntervalSec,
         TopologyRefreshIntervalSec,
-        GrpcOutputMode,
         GrpcStreamMaxMessages,
         GrpcStreamMaxAgeMinutes,
         GrpcTls,

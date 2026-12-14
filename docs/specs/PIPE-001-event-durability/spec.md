@@ -63,7 +63,7 @@ COLL-001은 같은 이벤트를 다음 노드로 넘길 때 같은 message_id를
 - BR-2: 전송 창구는 이벤트에 붙은 message_id를 그대로 씁니다. 새로 만들지 않습니다. 그래서 agent_ip가 바뀌어 메시지를 다시 만들어도(COLL-001 BR-29) message_id는 같습니다.
 - BR-3: 에이전트는 WAL에 이벤트를 쓸 때 message_id를 함께 적고, 다시 보낼 때 적어 둔 값을 씁니다. agent_ip는 다시 보내는 때의 값을 씁니다(COLL-001 BR-29와 같은 원천). 이벤트가 처음 생긴 때의 agent_ip를 보관하지 않습니다.
   - 예: 10:00에 agent_ip `10.0.70.5`로 보내다 실패해 WAL에 쓴 이벤트를, 10:05에 agent_ip가 `10.0.70.6`으로 바뀐 뒤 다시 보내면 message_id는 10:00에 정한 값이고 agent_ip는 `10.0.70.6`입니다.
-- BR-4: `GrpcOutputMode`가 `raw`이면 메시지의 message_id는 지금처럼 `""`입니다(COLL-001 BR-20). 그래도 WAL 문서에는 정한 값을 적습니다. 다시 보낼 때는 그때의 `GrpcOutputMode`를 따릅니다.
+- BR-4: (2026-12-14 삭제) `GrpcOutputMode`의 `raw` 모드를 없애, 메시지의 message_id는 늘 큐에 넣을 때 정한 값입니다(COLL-001 BR-18·BR-20).
 - BR-5: 같은 이벤트가 Collector에 두 번 도착할 수 있는 경우는 아래 셋입니다. 세 경우 모두 message_id가 같으므로, Collector가 message_id로 중복을 가려낸다는 전제로 둡니다(Q7, 사람 확인).
   - 에이전트가 WAL 이벤트를 보낸 뒤 진행 위치를 파일에 저장하기 전에 꺼진 경우(BR-29).
   - 진행 위치 파일이 깨져 처음부터 다시 보내는 경우(BR-33).
@@ -504,7 +504,7 @@ LDAP-001 BR-89의 키 8개(`timestamp`, `operation`, `sourceIp`, `user`, `action
 
 ## 6. 수락 기준
 
-- AC-1: message_id는 메모리 큐에 넣을 때 한 번 정해지고, agent_ip가 바뀌어도, WAL에서 다시 보내도 같으며, `raw`에서도 WAL에는 남는다 → S-01, S-02, S-03
+- AC-1: message_id는 메모리 큐에 넣을 때 한 번 정해지고, agent_ip가 바뀌어도, WAL에서 다시 보내도 같다 → S-01, S-02
 - AC-2: 예시 이벤트를 WAL 문서로 쓰면 `contracts/event-wal/`의 예시와 바이트가 같고, 읽으면 같은 값이 되며, 읽을 수 없는 문서는 L507과 함께 잃음으로 센다 → S-04, S-05, S-06
 - AC-3: 문서는 `FasterLogMaxRecordBytes` 안의 레코드로 나뉘고 합쳐지며, 세그먼트·진행 위치 바이트가 예시와 같고, 조각 수 상한을 넘는 문서는 쓰지 않는다 → S-07, S-08, S-09, S-10, S-14
 - AC-4: 깨진 레코드, 모자란 조각, 깨진 세그먼트 머리말, 새 버전 세그먼트를 만나도 읽을 수 있는 데부터 계속 읽는다 → S-11, S-12, S-13
@@ -646,3 +646,4 @@ LDAP-001 BR-89의 키 8개(`timestamp`, `operation`, `sourceIp`, `user`, `action
 | 2026-12-01 | 상태 implemented: 구현·테스트 완료, 게이트 -All 34/34 통과(Core 1291·Service 392 반복 3회, PIPE-001 시나리오 5회 반복 통과), 재리뷰 통과(Blocker·Major 0, Minor 3은 후속) | `artifacts/30-review/gate.md`, `artifacts/final/review-report.md` 재리뷰 절 |
 | 2026-12-01 | 재리뷰 2 Minor 반영: 시나리오 S-79(잃음으로 센 이벤트는 바로 뒤 읽기 실패로 다시 읽어도 한 번만 셈, BR-40·BR-80), S-80(실행 중 로그 수준을 바꾸면 그 뒤 경고부터 따름, BR-61), S-81(시작 확인 요청 표시만 한 WAL은 진행 위치 파일을 쓰지도 지우지도 않음, BR-78) 추가. AC-17에 S-80, AC-22에 S-79·S-81. 기존 시나리오 기대값은 그대로, 합계 81(unit 70). 이미 있던 시험 두 개(S-75·S-54에 붙어 있던 이중 셈·수준 변경 시험)는 새 ID로 옮김. 메인 세션 위임 결정 | code-reviewer 재리뷰 2 Minor 2건, 사용자 요청 |
 | 2026-12-05 | INS-003 승인 반영: 범위 밖 행과 BR-60에 원본 지우기는 INS-003 BR-37, 등록은 에이전트 그대로(설치 때 등록하지 않음)임을 적음. 이 스펙의 시나리오 기대값은 그대로 | INS-003 10절 |
+| 2026-12-14 | 사용자 지시로 `GrpcOutputMode`의 `raw` 모드를 없앰: BR-4 삭제, AC-1에서 `raw` 부분 삭제, S-03 삭제(COLL-001 변경 이력과 같은 변경) | 사용자 지시 |

@@ -114,16 +114,9 @@ Collector는 이 저장소 밖에 있습니다. 그래서 양쪽이 같은 규�
 메모리 큐의 이벤트(정규화된 이벤트, LDAP-001 BR-82)를 Collector 메시지로 바꾸는 계산은 모두 에이전트 Core에 둡니다. 계산은 입력만 보고 같은 결과를 내므로 네트워크 없이 시험할 수 있습니다. 예외는 무작위로 만드는 message_id(BR-20)입니다.
 
 - BR-17: 에이전트 Core는 이벤트 하나를 "보낼 값"으로 바꿉니다. 보낼 값은 4.4절 표의 필드 번호마다 정한 값입니다. Communication의 gRPC 어댑터는 그 값을 만든 메시지의 같은 필드에 그대로 옮기고, 다른 계산을 하지 않습니다.
-- BR-18: LDAP 이벤트는 `GrpcOutputMode`에 따라 채우는 필드가 다릅니다(FR-COLLECT-07). 채우지 않는 필드는 형식의 기본값(`""`, 0, 빈 목록, 시각 없음)입니다.
-
-  | `GrpcOutputMode` | 채우는 필드 |
-  | --- | --- |
-  | `enriched`(기본) | 1~5(메타 정보 5개), 10~21(DLL이 보낸 값 12개), 31(`matched_rule_name`) |
-  | `raw` | 4(`timestamp`), 10~21 |
-
-  - `raw`에도 `timestamp`를 채웁니다. 이 시각은 DLL이 큐에 넣기 전에 찍은 값이고(FR-PIPE-02), Collector가 이벤트를 시간순으로 놓으려면 필요하기 때문입니다(Q5).
-- BR-19: RPC 이벤트는 `GrpcOutputMode`와 관계없이 늘 4.4절 표의 필드를 모두 채웁니다(Q6). `GrpcOutputMode`는 FR-COLLECT-07이 LDAP 이벤트에만 정한 설정입니다.
-- BR-20: `message_id`는 UUID 버전 4를 소문자 16진수와 하이픈으로 적은 36글자입니다(예 `3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90`). 에이전트는 이벤트 하나에 이 값을 한 번만 정합니다. 같은 이벤트를 다음 노드로 넘기거나 나중에 다시 보낼 때(PIPE-001) 같은 값을 씁니다. Collector가 중복을 가려낼 수 있게 하려는 것입니다. `raw`이면 `""`입니다.
+- BR-18: LDAP 이벤트는 늘 4.4절 표의 필드 1~5(메타 정보 5개), 10~21(DLL이 보낸 값 12개), 31(`matched_rule_name`)을 채웁니다(FR-COLLECT-07). 채우는 필드를 고르는 설정은 없습니다. 예전 설정 키 `GrpcOutputMode`와 그 값 `raw`는 없앴습니다(2026-12-14). 설정 파일에 이 키가 남아 있으면 모르는 키로 경고만 하고 시작합니다(BR-76).
+- BR-19: RPC 이벤트도 늘 4.4절 표의 필드를 모두 채웁니다.
+- BR-20: `message_id`는 UUID 버전 4를 소문자 16진수와 하이픈으로 적은 36글자입니다(예 `3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90`). 에이전트는 이벤트 하나에 이 값을 한 번만 정합니다. 같은 이벤트를 다음 노드로 넘기거나 나중에 다시 보낼 때(PIPE-001) 같은 값을 씁니다. Collector가 중복을 가려낼 수 있게 하려는 것입니다.
   - PIPE-001로 바뀜: 값을 정하는 곳이 전송 창구에서 처리 단계로 옮겨졌습니다. 에이전트는 이벤트를 메모리 큐에 넣을 때 값을 한 번 정해 이벤트에 붙이고, 전송 창구는 붙은 값을 그대로 씁니다. 그래서 agent_ip가 바뀌어 메시지를 다시 만들어도, WAL에서 다시 보내도 값이 같습니다(PIPE-001 BR-1~BR-3).
 - BR-21: `event_type`은 이벤트의 `Operation`으로 정합니다(FR-COLLECT-09). 대소문자까지 그대로 비교합니다.
 
@@ -308,7 +301,7 @@ Collector는 이 저장소 밖에 있습니다. 그래서 양쪽이 같은 규�
 
 - BR-69: `SentEventLogEnabled`가 `false`(기본)면 에이전트는 보낸 이벤트 기록 폴더와 파일을 만들지 않습니다.
 - BR-70: `true`면 에이전트는 "보냄" 결과를 받은 이벤트마다 한 줄을 남깁니다(FR-COLLECT-12). 파일은 `C:\ProgramData\PurpleXAgent\sent-logs\ldap-sent-YYYYMMDD.log`(LDAP)와 `…\sent-logs\rpc-sent-YYYYMMDD.log`(RPC)입니다. 날짜는 에이전트 주 로그와 같은 로컬 날짜입니다(AGT-001 BR-31). 폴더가 없으면 만듭니다.
-- BR-71: 한 줄은 `<보낸 시각>\t<message_id>\t<event_type>\t<노드 주소>`이고 끝에 LF가 하나 붙습니다. UTF-8(BOM 없음)입니다. 보낸 시각은 UTC `yyyy-MM-ddTHH:mm:ss.fffZ`입니다. `raw`라 message_id가 `""`이면 `-`를 씁니다. 이벤트 내용(사용자, DN, 검색 조건 등)은 넣지 않습니다(FR-LOG-05, Q16).
+- BR-71: 한 줄은 `<보낸 시각>\t<message_id>\t<event_type>\t<노드 주소>`이고 끝에 LF가 하나 붙습니다. UTF-8(BOM 없음)입니다. 보낸 시각은 UTC `yyyy-MM-ddTHH:mm:ss.fffZ`입니다. message_id가 `""`이면 `-`를 씁니다. 이벤트 내용(사용자, DN, 검색 조건 등)은 넣지 않습니다(FR-LOG-05, Q16).
   - 예: `2026-11-30T01:02:03.456Z	3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90	LDAP_SEARCH_CALL	https://10.0.80.11:3030`
 - BR-72: 기록은 보내기를 기다리게 하지 않습니다. 에이전트는 줄을 모아 1초 안에 파일에 씁니다. 서비스가 멈출 때 남은 줄을 씁니다. 쓰지 못하면 그 줄은 버리고 경고 L412를 원인이 바뀔 때만 남깁니다. 기록 실패는 전송 결과를 바꾸지 않습니다.
 - BR-73: 이 파일의 정리와 압축은 Phase 7이 합니다(FR-LOG-02). 켜 둔 채 오래 두면 디스크를 씁니다(10절 운영 문서).
@@ -501,7 +494,7 @@ LDAP-001 4.4절 표에서 16번 `MatchedRuleJson`을 뺀 표입니다. "없을 �
 
 ### 4.4 Collector로 보내는 값
 
-`enriched`일 때의 표입니다. `raw`는 BR-18대로 4와 10~21만 채웁니다. "출처"는 정규화된 이벤트의 값입니다.
+에이전트가 채우는 값의 표입니다(BR-18·BR-19). "출처"는 정규화된 이벤트의 값입니다.
 
 LDAP(`LdapEvent`)
 
@@ -556,8 +549,7 @@ RPC(`RpcEvent`)
 | `purplex_collector_v1.proto` | — | 4.2절 |
 | `README.md` | — | 이 폴더의 쓰는 쪽(에이전트)·읽는 쪽(Collector), 바꿀 때의 절차(BR-13) |
 | `field-numbers.tsv` | — | `<메시지>\t<필드>\t<번호>\t<형식>\t<반복>` 행과 `<메시지>\treserved\t<번호 또는 이름>` 행. 4.2절의 모든 필드와 예약 |
-| `ldap-search-blocked.fields.tsv` | `contracts/ldap-event/search-blocked.jsonl`, `enriched` | 아래 표 |
-| `ldap-search-blocked-raw.fields.tsv` | 같은 줄, `raw` | 4와 10~21만, 나머지는 `""` |
+| `ldap-search-blocked.fields.tsv` | `contracts/ldap-event/search-blocked.jsonl` | 아래 표 |
 | `rpc-call-blocked-tcp.fields.tsv` | `contracts/rpc-event/call-blocked-tcp.jsonl` | 아래 표 |
 | `rpc-call-ipv6.fields.tsv` | `contracts/rpc-event/call-ipv6.jsonl` | `source_address` `2001:db8::1`, `dest_address` `2001:db8::10`, `authn_svc` `KERBEROS`, `action` `allow`, `level` `Information`, `matched_rule_name` `IPv6 허용` |
 
@@ -619,7 +611,6 @@ RPC(`RpcEvent`)
 | `RpcCollectorUrls` | 빈 목록 | 같음 | RPC 비상 주소 |
 | `ClusterDiscoveryIntervalSec` | `10` | 86400 이하의 정수. 0 이하는 다시 묻기를 끔, 1~4는 5로 씀 | 목록 다시 묻기 주기(BR-35) |
 | `TopologyRefreshIntervalSec` | `60` | `10~3600` 정수 | 전송 대상 반영 주기(BR-40) |
-| `GrpcOutputMode` | `enriched` | `raw`, `enriched`(대소문자 무시) | LDAP 메시지에 채울 필드(BR-18) |
 | `GrpcStreamMaxMessages` | `10000` | `1~1000000` 정수 | 스트림 하나의 이벤트 수(BR-51) |
 | `GrpcStreamMaxAgeMinutes` | `60` | `1~1440` 정수 | 스트림 하나의 수명(분) |
 | `GrpcTls` | `false` | `true`, `false` | Collector 통신 암호화(BR-58) |
@@ -700,7 +691,7 @@ RPC(`RpcEvent`)
 - AC-2: 에이전트는 `MatchedRuleJson` 키가 있는 예전 줄도 버리지 않고 그 값만 무시합니다 → S-04
 - AC-3: `purplex-rules.dll`에 `purplex_rules_policy_rule_json` 내보내기가 없고 ABI 버전은 1입니다 → S-05
 - AC-4: 빌드한 메시지 정의가 `field-numbers.tsv`와 같고, LDAP 30과 `matched_rule_json`, RPC 10·16·24가 예약되어 있으며, 세 호출 경로와 C# 네임스페이스가 BR-10대로입니다 → S-06, S-07
-- AC-5: LDAP 이벤트가 `enriched`·`raw`에 따라 4.4절·4.5절 예시와 같은 값이 되고, event_type·action·matched_rule_name·시각·크기 상한이 BR-21~BR-27대로입니다 → S-08, S-09, S-10, S-14, S-17
+- AC-5: LDAP 이벤트가 4.4절·4.5절 예시와 같은 값이 되고, event_type·action·matched_rule_name·시각·크기 상한이 BR-21~BR-27대로입니다 → S-08, S-10, S-14, S-17, S-79
 - AC-6: RPC 이벤트가 4.5절 예시와 같은 값이 되고, event_type·level·인증 이름·주소 통일이 BR-21~BR-28대로입니다 → S-11, S-15, S-16, S-17
 - AC-7: message_id는 UUID 버전 4 형식이고 이벤트 하나에 한 번만 정해지며, IPv4 통일이 BR-26 표대로입니다 → S-12, S-13
 - AC-8: 요청이 아닌 이벤트는 보내지 않고, 4,194,304바이트를 넘는 메시지는 "보낼 수 없음"과 L407입니다 → S-77, S-19
@@ -765,8 +756,8 @@ RPC(`RpcEvent`)
 - **Q2. 함수를 없애면 ABI 버전을 2로 올릴까요?** 권장: 1을 유지합니다. 에이전트(C#)는 이 함수를 부르지 않아 버전 확인이 잡을 대상이 없고, 세 DLL은 한 MSI로 함께 바뀌며, `cross-boundary-contracts`가 "배포 전 재작성이라 호환 분기를 두지 않는다"고 정했습니다. 대안: 2로 올립니다. 옛 DLL이 남은 경우를 드러내지만 AGT-001 BR-1과 시험 여러 개를 바꿔야 합니다.
 - **Q3. `ServerGrpcUrls` 키를 더할까요?** PRD 5.9절 표에는 있지만 FR-COLLECT-01은 "Collector 주소는 설정 파일에 두지 않고 비상용 키만 남긴다"고 정했습니다. 권장: 더하지 않습니다(BR-76). 비상 주소 키 둘로 충분하고, 같은 일을 하는 키가 셋이면 어느 것이 이기는지 헷갈립니다. PRD 표에서 지웁니다. 대안: 두 채널이 함께 쓰는 비상 주소로 더합니다.
 - **Q4. 메시지 이름과 목록 조회 패키지를 바꿀까요?** 기존 목록 조회 서비스는 다른 패키지(`collector.agent`)에 있었고 응답 메시지 이름도 서비스마다 달랐습니다. 권장: 세 서비스를 모두 `purplex.collector.v1`에 두고, 응답은 `IngestSummary` 하나, 목록 메시지는 `ClusterMembersRequest`·`ClusterMembersReply`·`CollectorMember`로 짓습니다(BR-10·BR-12). 메시지 이름은 바이트에 실리지 않아 호환에 지장이 없고, 서비스 경로는 PRD 14장대로 어차피 Collector와 함께 바꿔야 합니다. Collector 담당 확인이 필요합니다. 대안: 목록 조회는 기존 패키지 `collector.agent`에 그대로 둡니다. Collector의 목록 조회는 바꾸지 않아도 되지만 파일이 둘로 나뉩니다.
-- **Q5. `raw`에도 `timestamp`를 채울까요?** FR-COLLECT-07은 timestamp를 메타 정보로 셌지만, 값은 DLL이 찍은 시각입니다. 권장: 채웁니다(BR-18, 기존 제품과 같음). 시각이 없으면 Collector가 이벤트를 놓을 자리가 없습니다. 대안: PRD 글자대로 10~21만 채웁니다.
-- **Q6. RPC에도 `GrpcOutputMode`를 적용할까요?** 권장: 적용하지 않고 늘 모두 채웁니다(BR-19, 기존 제품과 같음). PRD는 LDAP에만 정했습니다. 대안: RPC도 `raw`면 메타 정보와 판정 값을 비웁니다.
+- **Q5. `raw`에도 `timestamp`를 채울까요?** FR-COLLECT-07은 timestamp를 메타 정보로 셌지만, 값은 DLL이 찍은 시각입니다. 권장: 채웁니다(BR-18, 기존 제품과 같음). 시각이 없으면 Collector가 이벤트를 놓을 자리가 없습니다. 대안: PRD 글자대로 10~21만 채웁니다. (2026-12-14: `raw` 모드를 없애 이 질문은 더 이상 해당하지 않습니다.)
+- **Q6. RPC에도 `GrpcOutputMode`를 적용할까요?** 권장: 적용하지 않고 늘 모두 채웁니다(BR-19, 기존 제품과 같음). PRD는 LDAP에만 정했습니다. 대안: RPC도 `raw`면 메타 정보와 판정 값을 비웁니다. (2026-12-14: `GrpcOutputMode`를 없애 이 질문은 더 이상 해당하지 않습니다.)
 - **Q7. LDAP 메시지에 `level` 필드를 더할까요?** FR-COLLECT-10은 LDAP·RPC 모두 심각도를 정하지만 LDAP 규격에는 자리가 없습니다. 권장: 더하지 않습니다(BR-23). 새 필드는 Collector 변경과 호환 시험이 필요하고, Collector는 `action`으로 같은 정보를 압니다. LDAP 심각도는 Windows 이벤트 로그(PIPE-001)에 씁니다. 대안: 쓰지 않은 번호 32에 `string level`을 더합니다.
 - **Q8. IPv4 통일을 RPC 주소에도 적용할까요?** PRD는 LDAP `source_ip`만 적었습니다. 권장: RPC `source_address`·`dest_address`에도 적용합니다(BR-26, 기존 제품과 같음). Collector 화면에서 같은 주소가 같은 글자로 보이게 하려는 것입니다. 대안: LDAP에만 적용합니다.
 - **Q9. 링크 로컬 IPv6(`fe80::…`)를 이 서버의 IPv4로 바꿀까요?** 기존 제품은 바꿨습니다. 권장: 바꾸지 않습니다(BR-26 7단계). 상대 주소를 이 서버의 주소로 바꾸면 요청자를 잘못 기록하기 때문입니다. 대안: 기존 제품처럼 바꿉니다.
@@ -850,3 +841,4 @@ RPC(`RpcEvent`)
 | 2026-12-10 | 누적 수 보고(`dll_counters`)를 Collector로 보내지 않음(BR-85 새로, BR-21·BR-30·4.5절에서 뺌, S-77 새로, S-10·S-11·S-15·S-71의 해당 값 뺌, `rpc-dll-counters.fields.tsv` 삭제). proto와 필드 번호는 그대로 | 사용자 지시("dll_counters는 grpc로 보낼 필요가 없으니 제거바람"). 승인 위임에 따라 메인 세션이 상태 implemented 그대로 고침 |
 | 2026-12-10 | 사용자 지시("TLS 관련 통신 로직이 다른 점이 있으면 원본소스와 동일하도록")로 BR-59~BR-61을 원본과 같게 바꿈: 클라이언트 인증서가 없거나 읽히지 않아도 연결, CA를 읽지 못하면 검증 생략, CA 지정 때 이름 불일치 수락, `Tls*` 경로 대신 쓰기. Q15와 5절의 해당 안전 방향 결정을 대체함. 인증서 검증이 약해지므로 사람 확인 권장 |
 | 2026-12-10 | 사용자 지시로 Collector에는 LDAP·RPC 요청 이벤트만 보냄: 관리 이벤트(`config_*`, `protection_*`)도 보내지 않음(BR-21, BR-30, BR-85, AC-8). S-77 넓힘, S-18과 `ldap-config-updated.fields.tsv` 삭제, S-10·S-15의 해당 값 뺌. Q12를 대체함 |
+| 2026-12-14 | 사용자 지시("raw 모드 없애고 PRD, 스펙, 운영 문서도 같이 고쳐줘")로 `GrpcOutputMode` 설정과 `raw` 모드를 없앰(BR-18·BR-19·BR-20·BR-71, 4.4·4.6·4.9절, AC-5). 테스트 기대값 변경: S-09 삭제, S-08·S-11·S-17·S-56의 모드 표현 삭제, S-57·S-58의 `GrpcOutputMode` 행 삭제, S-79 새로(남은 키는 모르는 키). `ldap-search-blocked-raw.fields.tsv` 삭제. 9절 Q5·Q6은 해당 없음 | 사용자 지시 |

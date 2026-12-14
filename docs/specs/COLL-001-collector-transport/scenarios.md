@@ -119,20 +119,11 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
 
   # 위치: Purplex.Agent.Core.Tests(Collector/) + Purplex.Agent.Communication.Tests(Collector/, 같은 값을 메시지로 옮긴 결과)
   @COLL-001/S-08 @unit @csharp
-  Scenario: LDAP 차단 검색을 enriched로 바꾼다
-    Given contracts/ldap-event/search-blocked.jsonl을 읽어 정규화한 이벤트와 GrpcOutputMode "enriched"
+  Scenario: LDAP 차단 검색을 바꾼다
+    Given contracts/ldap-event/search-blocked.jsonl을 읽어 정규화한 이벤트
     When 보낼 값을 만들고 메시지로 옮긴다
     Then 메시지의 필드는 ldap-search-blocked.fields.tsv의 모든 행과 같다
     And 30번 필드는 메시지에 없다
-
-  # 위치: Purplex.Agent.Core.Tests(Collector/)
-  @COLL-001/S-09 @unit @csharp
-  Scenario: raw는 시각과 DLL 값 12개만 채운다
-    Given 같은 이벤트와 GrpcOutputMode "raw"
-    When 보낼 값을 만든다
-    Then 값은 ldap-search-blocked-raw.fields.tsv와 같다
-    And message_id, agent_id, agent_ip, event_type, matched_rule_name은 ""다
-    And timestamp는 1700000000/123000000이다
 
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-10 @unit @csharp
@@ -153,14 +144,13 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
   # 위치: Purplex.Agent.Core.Tests(Collector/) + Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-11 @unit @csharp
   Scenario Outline: RPC 이벤트를 바꾼다
-    Given contracts/rpc-event/<입력>.jsonl을 읽어 정규화한 이벤트와 GrpcOutputMode "<mode>"
+    Given contracts/rpc-event/<입력>.jsonl을 읽어 정규화한 이벤트
     When 보낼 값을 만들고 메시지로 옮긴다
     Then 메시지의 필드는 contracts/collector-grpc/<기대>.fields.tsv의 모든 행과 같다
     Examples:
-      | 입력             | mode     | 기대                 |
-      | call-blocked-tcp | enriched | rpc-call-blocked-tcp |
-      | call-blocked-tcp | raw      | rpc-call-blocked-tcp |
-      | call-ipv6        | enriched | rpc-call-ipv6        |
+      | 입력             | 기대                 |
+      | call-blocked-tcp | rpc-call-blocked-tcp |
+      | call-ipv6        | rpc-call-ipv6        |
 
   # 위치: Purplex.Agent.Core.Tests(Collector/)
   @COLL-001/S-12 @unit @csharp
@@ -253,7 +243,7 @@ Feature: Collector는 DLL이 본 사실을 정해진 필드로 받는다
   @COLL-001/S-17 @unit @csharp
   Scenario Outline: 판정, 심각도, 맞은 규칙 이름
     Given <채널> 이벤트의 Action "<Action>"과 MatchedRuleName "<이름>"
-    When enriched로 보낼 값을 만든다
+    When 보낼 값을 만든다
     Then action은 "<action>", matched_rule_name은 "<이름>"이고 RPC의 level은 "<level>"이다
     Examples:
       | 채널 | Action  | 이름          | action | level       |
@@ -712,7 +702,7 @@ Feature: 운영자는 실제로 보낸 이벤트의 증거를 남길 수 있다
   # 위치: Purplex.Agent.Core.Tests(Collector/SentEventLogTests.cs), 임시 폴더
   @COLL-001/S-56 @unit @csharp
   Scenario: 보낸 이벤트만 남기고 기록 실패는 전송에 영향이 없다
-    Given SentEventLogEnabled true, raw 모드, 기록 파일을 다른 프로세스가 쓰기 잠금으로 열었다
+    Given SentEventLogEnabled true, 기록 파일을 다른 프로세스가 쓰기 잠금으로 열었다
     When 이벤트 셋을 넘기고(보냄, 다시 보낼 수 있음, 보냄) 2000ms가 지난다
     Then 세 전송 결과는 그대로 보냄, 다시 보낼 수 있음, 보냄이다
     And 경고 L412 "보낸 이벤트 기록을 쓰지 못했습니다: <경로> (IOException)"는 한 번만 남는다
@@ -738,7 +728,6 @@ Feature: 운영자가 적은 Collector 설정을 시작 전에 검사한다
       | RpcCollectorUrls           | 빈 목록  |
       | ClusterDiscoveryIntervalSec | 10      |
       | TopologyRefreshIntervalSec | 60       |
-      | GrpcOutputMode             | enriched |
       | GrpcStreamMaxMessages      | 10000    |
       | GrpcStreamMaxAgeMinutes    | 60       |
       | GrpcTls                    | false    |
@@ -756,7 +745,6 @@ Feature: 운영자가 적은 Collector 설정을 시작 전에 검사한다
     Then 오류 "설정 오류: Agent:<키> 값 '<값>'이(가) 올바르지 않습니다 (허용: <허용>)"가 나고 서비스는 시작하지 않는다
     Examples:
       | 키                      | 값        | 허용                    |
-      | GrpcOutputMode          | full      | raw, enriched           |
       | TopologyRefreshIntervalSec | 5      | 10~3600 정수            |
       | GrpcStreamMaxMessages   | 0         | 1~1000000 정수          |
       | GrpcStreamMaxAgeMinutes | 1441      | 1~1440 정수             |
@@ -770,6 +758,14 @@ Feature: 운영자가 적은 Collector 설정을 시작 전에 검사한다
     When 설정을 읽는다
     Then LdapCollectorUrls는 [http://10.9.0.1:3030, http://10.9.0.2:3030]이다
     And 모르는 키 경고에는 Agent:ServerGrpcUrls:0만 있다
+
+  # 위치: Purplex.Agent.Core.Tests(Settings/)
+  @COLL-001/S-79 @unit @csharp
+  Scenario: 없앤 GrpcOutputMode 키는 모르는 키로 알리고 시작한다
+    Given Agent:GrpcOutputMode "raw"
+    When 설정을 읽는다
+    Then 설정 오류가 없다
+    And 모르는 키 경고에는 Agent:GrpcOutputMode만 있다
 
   # 위치: Purplex.Agent.Core.Tests(Settings/)
   @COLL-001/S-60 @unit @csharp

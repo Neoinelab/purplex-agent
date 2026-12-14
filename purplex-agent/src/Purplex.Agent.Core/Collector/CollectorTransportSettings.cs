@@ -37,8 +37,6 @@ public sealed record CollectorTlsSettings
 /// </summary>
 public sealed record CollectorTransportSettings
 {
-    public CollectorOutputMode OutputMode { get; init; } = CollectorOutputMode.Enriched;
-
     /// <summary>포털 봉투의 agentIp와 같은 값(BR-29).</summary>
     public string AgentIp { get; init; } = string.Empty;
 
@@ -58,7 +56,6 @@ public sealed record CollectorTransportSettings
         ArgumentNullException.ThrowIfNull(settings);
         return new CollectorTransportSettings
         {
-            OutputMode = settings.GrpcOutputMode,
             AgentIp = agentIp,
             StreamMaxMessages = settings.GrpcStreamMaxMessages,
             StreamMaxAgeMinutes = settings.GrpcStreamMaxAgeMinutes,

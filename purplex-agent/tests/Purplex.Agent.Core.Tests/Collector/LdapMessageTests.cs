@@ -1,6 +1,5 @@
 using Purplex.Agent.Core.Collector;
 using Purplex.Agent.Core.Events;
-using Purplex.Agent.Core.Settings;
 
 namespace Purplex.Agent.Core.Tests.Collector;
 
@@ -9,10 +8,8 @@ public sealed class LdapMessageTests
 {
     private const string Proto = "LdapEvent";
 
-    private static readonly int[] EmptyInRaw = [1, 2, 3, 5, 31];
-
-    private static CollectorMessage Build(NormalizedEvent item, CollectorOutputMode mode = CollectorOutputMode.Enriched) =>
-        new CollectorMessageBuilder(mode, CollectorSamples.AgentIp).Build(item);
+    private static CollectorMessage Build(NormalizedEvent item) =>
+        new CollectorMessageBuilder(CollectorSamples.AgentIp).Build(item);
 
     private static LdapEventEntry Search(string operation = "search", string action = "Allowed") => new()
     {
@@ -22,10 +19,10 @@ public sealed class LdapMessageTests
         Timestamp = 1700000000123,
     };
 
-    // Scenario: COLL-001/S-08 LDAP 차단 검색을 enriched로 바꾼다
+    // Scenario: COLL-001/S-08 LDAP 차단 검색을 바꾼다
     [Fact]
     [Trait("Scenario", "COLL-001/S-08")]
-    public void Build_SearchBlockedEnriched_MatchesLdapSearchBlockedExample()
+    public void Build_SearchBlocked_MatchesLdapSearchBlockedExample()
     {
         var item = CollectorSamples.Ldap("search-blocked");
 
@@ -33,20 +30,6 @@ public sealed class LdapMessageTests
 
         Assert.Equal(CollectorChannel.Ldap, message.Channel);
         CollectorSamples.AssertMatches("ldap-search-blocked", CollectorMessageText.Renderer(message, Proto));
-    }
-
-    // Scenario: COLL-001/S-09 raw는 시각과 DLL 값 12개만 채운다
-    [Fact]
-    [Trait("Scenario", "COLL-001/S-09")]
-    public void Build_SearchBlockedRaw_FillsOnlyTimestampAndDllValues()
-    {
-        var item = CollectorSamples.Ldap("search-blocked");
-
-        var message = Build(item, CollectorOutputMode.Raw);
-
-        CollectorSamples.AssertMatches("ldap-search-blocked-raw", CollectorMessageText.Renderer(message, Proto));
-        Assert.Equal(["", "", "", "", ""], EmptyInRaw.Select(message.Text));
-        Assert.Equal(new CollectorTimestamp(1700000000, 123000000), message.Time(4));
     }
 
     // Scenario: COLL-001/S-10 LDAP Operation을 event_type으로 바꾼다
@@ -73,7 +56,7 @@ public sealed class LdapMessageTests
     [Trait("Scenario", "COLL-001/S-12")]
     public void Build_SameEventTwiceAndOtherEvent_KeepsOneUuidPerEvent()
     {
-        var builder = new CollectorMessageBuilder(CollectorOutputMode.Enriched, CollectorSamples.AgentIp);
+        var builder = new CollectorMessageBuilder(CollectorSamples.AgentIp);
         var stage = new Support.StageRig();
         stage.Receive(System.Text.Encoding.UTF8.GetBytes(Contracts.ContractSamples.ReadText("ldap-event/search-blocked.jsonl")));
         stage.Receive(System.Text.Encoding.UTF8.GetBytes(Contracts.ContractSamples.ReadText("ldap-event/add-allowed.jsonl")));

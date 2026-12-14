@@ -33,25 +33,6 @@ public sealed class WalDocumentTests
     // 목록 값은 record 비교로 같지 않으므로 칸 전체를 JSON 글자로 바꿔 비교한다.
     private static string Fields(object? value) => JsonSerializer.Serialize(value);
 
-    // Scenario: PIPE-001/S-03 raw 모드에서도 WAL 문서에는 message_id를 남긴다
-    [Fact]
-    [Trait("Scenario", "PIPE-001/S-03")]
-    public void Write_RawModeEvent_KeepsMessageIdInDocumentOnly()
-    {
-        var queue = new EventMemoryQueue(10);
-        new LdapFlow(queue, new ManualTimeProvider()).Receive(LdapEvents.SearchLine("DC=corp,DC=example"));
-        var item = Assert.Single(queue.Snapshot());
-
-        var message = new CollectorMessageBuilder(CollectorOutputMode.Raw, CollectorSamples.AgentIp).Build(item);
-        var document = JsonDocument.Parse(WalDocument.Write(item)).RootElement;
-
-        Assert.Equal(string.Empty, message.Text(1));
-        var stored = document.GetProperty("messageId").GetString()!;
-        Assert.Equal(item.MessageId, stored);
-        Assert.Equal(36, stored.Length);
-        Assert.True(CollectorSamples.IsUuidV4(stored), $"UUID 버전 4가 아님: '{stored}'");
-    }
-
     // Scenario: PIPE-001/S-04 예시 이벤트를 WAL 문서로 쓰면 예시 파일과 바이트가 같다
     [Theory]
     [Trait("Scenario", "PIPE-001/S-04")]

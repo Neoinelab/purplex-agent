@@ -19,7 +19,7 @@ internal static class LdapMessageFields
     private const int RequestValueSize = 21;
     private const int MatchedRuleName = 31;
 
-    public static void Add(CollectorMessageDraft draft, NormalizedEvent item, bool withRuleName)
+    public static void Add(CollectorMessageDraft draft, NormalizedEvent item)
     {
         var entry = item.Source;
         draft.Texts[Operation] = entry.Operation;
@@ -36,9 +36,6 @@ internal static class LdapMessageFields
 
         // proto 필드가 32비트라 넘는 값은 상한으로 보낸다(BR-27).
         draft.Numbers[RequestValueSize] = (int)Math.Clamp(entry.RequestValueSize, 0, int.MaxValue);
-        if (withRuleName)
-        {
-            draft.Texts[MatchedRuleName] = entry.MatchedRuleName;
-        }
+        draft.Texts[MatchedRuleName] = entry.MatchedRuleName;
     }
 }

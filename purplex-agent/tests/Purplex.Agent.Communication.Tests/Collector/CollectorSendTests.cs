@@ -191,9 +191,9 @@ public sealed class CollectorSendTests
     // Scenario: COLL-001/S-56 보낸 이벤트만 남기고 기록 실패는 전송에 영향이 없다
     [Fact]
     [Trait("Scenario", "COLL-001/S-56")]
-    public async Task SendAsync_RawModeMixedResults_RecordsOnlySentEventsWithEmptyMessageId()
+    public async Task SendAsync_MixedResults_RecordsOnlySentEvents()
     {
-        await using var rig = new TransportRig(new CollectorTransportSettings { OutputMode = CollectorOutputMode.Raw });
+        await using var rig = new TransportRig();
         rig.Targets(CollectorChannel.Ldap, A);
         var node = rig.Links.Node(A);
 
@@ -206,7 +206,8 @@ public sealed class CollectorSendTests
 
         Assert.Equal([SendResultKind.Sent, SendResultKind.Retryable, SendResultKind.Sent], new[] { first.Kind, second.Kind, third.Kind });
         Assert.Equal(2, rig.SentLog.Records.Count);
-        Assert.All(rig.SentLog.Records, record => Assert.Equal((CollectorChannel.Ldap, string.Empty, "LDAP_SEARCH_CALL", A), (record.Channel, record.MessageId, record.EventType, record.NodeAddress)));
+        Assert.All(rig.SentLog.Records, record => Assert.Equal((CollectorChannel.Ldap, "LDAP_SEARCH_CALL", A), (record.Channel, record.EventType, record.NodeAddress)));
+        Assert.All(rig.SentLog.Records, record => Assert.True(Guid.TryParse(record.MessageId, out _), record.MessageId));
     }
 
     // Scenario: COLL-001/S-19 4,194,304바이트를 넘는 메시지는 보내지 않는다
@@ -216,7 +217,7 @@ public sealed class CollectorSendTests
     {
         await using var rig = new TransportRig();
         rig.Targets(CollectorChannel.Ldap, A);
-        var builder = new CollectorMessageBuilder(CollectorOutputMode.Enriched, CollectorSamples.AgentIp);
+        var builder = new CollectorMessageBuilder(CollectorSamples.AgentIp);
         var entry = CollectorSamples.LdapEntry("search-blocked") with { Filter = string.Empty };
         var baseSize = CollectorMessageWire.ToWire(builder.Build(CollectorSamples.Normalize(entry))).CalculateSize();
         var filter = new string('f', 4194305 - baseSize - 5);

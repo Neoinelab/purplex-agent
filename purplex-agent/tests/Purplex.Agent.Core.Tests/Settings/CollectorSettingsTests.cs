@@ -66,7 +66,6 @@ public sealed class CollectorSettingsTests
         Assert.Empty(settings.RpcCollectorUrls);
         Assert.Equal(10, settings.ClusterDiscoveryIntervalSec);
         Assert.Equal(60, settings.TopologyRefreshIntervalSec);
-        Assert.Equal(CollectorOutputMode.Enriched, settings.GrpcOutputMode);
         Assert.Equal(10000, settings.GrpcStreamMaxMessages);
         Assert.Equal(60, settings.GrpcStreamMaxAgeMinutes);
         Assert.False(settings.GrpcTls);
@@ -80,7 +79,6 @@ public sealed class CollectorSettingsTests
     // Scenario: COLL-001/S-58 허용 밖의 값은 정해진 문구로 시작하지 않는다
     [Theory]
     [Trait("Scenario", "COLL-001/S-58")]
-    [InlineData("GrpcOutputMode", "full", "raw, enriched")]
     [InlineData("TopologyRefreshIntervalSec", "5", "10~3600 정수")]
     [InlineData("GrpcStreamMaxMessages", "0", "1~1000000 정수")]
     [InlineData("GrpcStreamMaxAgeMinutes", "1441", "1~1440 정수")]
@@ -94,15 +92,15 @@ public sealed class CollectorSettingsTests
         Assert.Equal([Error(key, value, allowed)], result.Errors);
     }
 
-    // Scenario: COLL-001/S-58 허용 밖의 값은 정해진 문구로 시작하지 않는다
+    // Scenario: COLL-001/S-79 없앤 GrpcOutputMode 키는 모르는 키로 알리고 시작한다
     [Fact]
-    [Trait("Scenario", "COLL-001/S-58")]
-    public void Create_OutputModeInOtherCase_IsAccepted()
+    [Trait("Scenario", "COLL-001/S-79")]
+    public void Create_RemovedOutputModeKey_ReportsUnknownKeyAndStarts()
     {
-        var result = Create(("GrpcOutputMode", "eNrIcHeD"));
+        var result = Create(("GrpcOutputMode", "raw"));
 
         Assert.Empty(result.Errors);
-        Assert.Equal(CollectorOutputMode.Enriched, result.Settings!.GrpcOutputMode);
+        Assert.Equal(["Agent:GrpcOutputMode"], result.UnknownKeys);
     }
 
     // Scenario: COLL-001/S-59 목록 키의 항목은 모르는 키가 아니고 ServerGrpcUrls는 모르는 키다

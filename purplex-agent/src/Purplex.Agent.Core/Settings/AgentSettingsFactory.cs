@@ -65,7 +65,6 @@ public static class AgentSettingsFactory
             RpcCollectorUrls = reader.FallbackUrls(SettingKeys.RpcCollectorUrls, grpcTls),
             ClusterDiscoveryIntervalSec = reader.IntUpTo(SettingKeys.ClusterDiscoveryIntervalSec, defaults.ClusterDiscoveryIntervalSec, CollectorSettingRanges.MaxDiscoverySeconds),
             TopologyRefreshIntervalSec = reader.WholeNumberInRange(SettingKeys.TopologyRefreshIntervalSec, defaults.TopologyRefreshIntervalSec, CollectorSettingRanges.TopologySeconds),
-            GrpcOutputMode = reader.OutputMode(defaults.GrpcOutputMode),
             GrpcStreamMaxMessages = reader.WholeNumberInRange(SettingKeys.GrpcStreamMaxMessages, defaults.GrpcStreamMaxMessages, CollectorSettingRanges.StreamMessages),
             GrpcStreamMaxAgeMinutes = reader.WholeNumberInRange(SettingKeys.GrpcStreamMaxAgeMinutes, defaults.GrpcStreamMaxAgeMinutes, CollectorSettingRanges.StreamMinutes),
             GrpcTls = grpcTls,

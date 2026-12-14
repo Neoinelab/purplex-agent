@@ -78,7 +78,6 @@ public static class AgentSettingDefaults
         RpcCollectorUrls = [],
         ClusterDiscoveryIntervalSec = ClusterDiscoveryIntervalSec,
         TopologyRefreshIntervalSec = TopologyRefreshIntervalSec,
-        GrpcOutputMode = CollectorOutputMode.Enriched,
         GrpcStreamMaxMessages = GrpcStreamMaxMessages,
         GrpcStreamMaxAgeMinutes = GrpcStreamMaxAgeMinutes,
         GrpcTls = false,

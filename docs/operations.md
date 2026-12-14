@@ -665,7 +665,6 @@ Collector 전송은 서비스 모드에서 보호가 하나라도 켜졌을 때�
 | `RpcCollectorUrls` | 빈 목록 | 같음 | RPC 비상 주소 |
 | `ClusterDiscoveryIntervalSec` | `10` | 86400 이하의 정수. 0 이하는 다시 묻기를 끔, 1~4는 5로 씀 | Collector 목록을 다시 묻는 주기(초) |
 | `TopologyRefreshIntervalSec` | `60` | `10~3600` 정수 | 바뀐 목록을 실제 전송 대상에 반영하는 주기(초) |
-| `GrpcOutputMode` | `enriched` | `raw`, `enriched`(대소문자 무시) | LDAP 메시지에 채울 필드. `raw`는 DLL이 보낸 값과 시각만 채웁니다(디버깅용) |
 | `GrpcStreamMaxMessages` | `10000` | `1~1000000` 정수 | 스트림 하나로 보내는 이벤트 수 |
 | `GrpcStreamMaxAgeMinutes` | `60` | `1~1440` 정수 | 스트림 하나의 수명(분) |
 | `GrpcTls` | `false` | `true`, `false` | Collector 통신을 mTLS로 암호화할지 |
@@ -675,6 +674,7 @@ Collector 전송은 서비스 모드에서 보호가 하나라도 켜졌을 때�
 
 - 비상 주소 형식: `GrpcTls`가 `false`면 `http://`, `true`면 `https://`로 시작하고, 포트가 있으며, 경로(`/` 하나는 허용)·쿼리·조각·사용자 정보가 없는 절대 URL입니다. 예: `GrpcTls`가 `false`일 때 `http://10.0.80.11:3030`은 받고, `https://10.0.80.11:3030`(방식이 다름), `http://10.0.80.11`(포트 없음), `http://10.0.80.11:3030/ingest`(경로 있음)는 오류입니다.
 - `ServerGrpcUrls` 키는 없습니다. 설정 파일에 있으면 모르는 키 경고만 남기고 쓰지 않습니다. Collector 주소는 포털이 알려 주기 때문입니다.
+- `GrpcOutputMode` 키는 없앴습니다. 설정 파일에 남아 있으면 모르는 키 경고만 남기고 쓰지 않습니다. LDAP 메시지는 늘 모든 필드를 채웁니다.
 - 포털 설정 키의 `ReconnectInitialDelaySec`·`ReconnectMaxDelaySec`은 실패한 Collector 노드의 쉬는 시간에도 씁니다.
 
 ### 전송 대상을 정하는 순서
@@ -763,7 +763,7 @@ C7·C8의 상세는 줄바꿈과 제어 문자를 공백으로 바꾸고 앞에�
 `SentEventLogEnabled`를 `true`로 두면 Collector로 실제로 보낸 이벤트마다 한 줄을 남깁니다(전송 증거용). 기본값 `false`에서는 폴더와 파일을 만들지 않습니다.
 
 - 파일: `C:\ProgramData\PurpleXAgent\sent-logs\ldap-sent-YYYYMMDD.log`(LDAP), `…\sent-logs\rpc-sent-YYYYMMDD.log`(RPC). 날짜는 에이전트 로그와 같은 로컬 날짜입니다.
-- 한 줄: `<보낸 시각(UTC)>` 탭 `<message_id>` 탭 `<event_type>` 탭 `<노드 주소>`. 예: `2026-11-30T01:02:03.456Z	3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90	LDAP_SEARCH_CALL	https://10.0.80.11:3030`. `raw` 모드라 message_id가 없으면 `-`입니다.
+- 한 줄: `<보낸 시각(UTC)>` 탭 `<message_id>` 탭 `<event_type>` 탭 `<노드 주소>`. 예: `2026-11-30T01:02:03.456Z	3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90	LDAP_SEARCH_CALL	https://10.0.80.11:3030`. message_id가 없으면 `-`입니다.
 - 사용자, DN, 검색 조건 같은 이벤트 내용은 넣지 않습니다. message_id로 Collector 쪽 기록과 맞춰 봅니다.
 - 기록은 보내기를 기다리게 하지 않고, 기록에 실패해도 전송 결과는 바뀌지 않습니다(경고 L412).
 - **켜 둔 채 오래 두면 디스크를 씁니다.** DC의 이벤트 수만큼 줄이 쌓입니다. 이 파일은 로그 정리 작업이 같은 규칙으로 압축하고 지웁니다(아래 "로그 보관과 정리"). 기록을 꺼도 남은 파일은 정리합니다. 전송 증거를 더 오래 두려면 `LogRetentionDays`를 늘리거나 파일을 다른 곳에 옮겨 두세요.
