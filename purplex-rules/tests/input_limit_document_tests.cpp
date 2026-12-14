@@ -174,7 +174,7 @@ PURPLEX_TEST(an_unknown_or_repeated_limit_key_is_rejected) {
 // Scenario: LDAP-008/S-06 RPC 규칙과 내장 필터 문서에는 inputLimits를 쓸 수 없다.
 PURPLEX_TEST(rpc_documents_reject_input_limits_with_one_error_and_do_not_look_inside) {
     // Given RPC 종류 문서의 범위 밖 inputLimits.
-    for (const std::string kind : {"RpcRuleSet", "RpcPlatformFilterSet"}) {
+    for (const std::string kind : {"RpcRuleSet"}) {
         const std::string input = R"j({"apiVersion":"purplex/v1","kind":")j" + kind +
                                   R"j(","settings":{"inputLimits":{"maxFilterDepth":99}},"rules":[]})j";
         // When 검증한다. Then 거부이고 오류는 한 줄이다.
@@ -223,7 +223,7 @@ PURPLEX_TEST(input_limit_samples_normalize_to_the_recorded_bytes_and_hash) {
 // Scenario: LDAP-008/S-10 거부되는 상한 예시의 오류 목록.
 PURPLEX_TEST(rejected_input_limit_samples_give_the_recorded_errors_and_no_bytes) {
     // Given 거부되는 예시.
-    for (const std::string id : {"ldap-input-limits-rejected", "rpc-input-limits", "platform-input-limits"}) {
+    for (const std::string id : {"ldap-input-limits-rejected", "rpc-input-limits"}) {
         const std::string input = fixture("extra/" + id + ".json");
         const std::string errors = joined(fixture_lines("rules/extra/" + id + ".errors.txt"));
         // When 기대 kind 0으로 검증하고 정규화도 해 본다.

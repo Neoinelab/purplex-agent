@@ -285,7 +285,7 @@ fixture 파일은 UTF-8(BOM 없음)이고, 줄 끝은 LF이며, 마지막 줄바
 | `ProtectionMode` | `Both` | `Ldap, Rpc, Both` (대소문자 무관) | 시작 로그 |
 | `LdapRulesPath` | `<ProgramData>\rules\ldap-rules.json` | `절대 경로` | 읽고 검증만 |
 | `RpcRulesPath` | `<ProgramData>\rules\rpc-rules.json` | `절대 경로` | 읽고 검증만 |
-| `RpcPlatformFiltersPath` | `<ProgramData>\rules\rpc-platform-filters.json` | `절대 경로` | 읽고 검증만 |
+| `RpcPlatformFiltersPath` | (RPC-006에서 삭제) | — | — |
 | `LdapHookDllPath` | `<ProgramFiles>\purplex-ldap.dll` | `절대 경로` | 읽고 검증만 |
 | `RpcHookDllPath` | `<ProgramFiles>\purplex-rpc.dll` | `절대 경로` | 읽고 검증만 |
 | `LogLevel` | `Information` | `Debug, Information, Warning, Error` (대소문자 무관) | 로그 수준 |

@@ -30,10 +30,6 @@ inline std::string rpc(const std::string& rules) {
     return wrap_document("RpcRuleSet", rules);
 }
 
-inline std::string platform_filter(const std::string& rules) {
-    return wrap_document("RpcPlatformFilterSet", rules);
-}
-
 inline std::string repeat(const std::string& piece, std::size_t count) {
     std::string text;
     text.reserve(piece.size() * count);
@@ -190,8 +186,6 @@ inline const char* kind_name(std::int32_t kind) {
         return "LdapRuleSet";
     case PURPLEX_RULES_KIND_RPC_RULE_SET:
         return "RpcRuleSet";
-    case PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET:
-        return "RpcPlatformFilterSet";
     default:
         return "Any";
     }

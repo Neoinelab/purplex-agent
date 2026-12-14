@@ -126,6 +126,7 @@ class CanonicalWriter {
         object.key("audit").append(rule.audit ? "true" : "false");
         if (document_.kind == kKindRpc) {
             object.key("verbose").append(rule.verbose ? "true" : "false");
+            write_target(object, rule.target);
         }
         if (document_.kind == kKindLdap) {
             write_ldap(object, index);
@@ -133,6 +134,13 @@ class CanonicalWriter {
             write_rpc_match(object.key("match"), index);
         }
         object.close();
+    }
+
+    // 기본값 dll은 적지 않는다. target이 없는 문서의 바이트·해시가 그대로여야 한다(RPC-006 BR-8).
+    void write_target(ObjectWriter& object, RuleTarget target) {
+        if (target != RuleTarget::Dll) {
+            append_json_string(object.key("target"), target == RuleTarget::Platform ? "platform" : "both");
+        }
     }
 
     void write_ldap(ObjectWriter& object, std::size_t index) {

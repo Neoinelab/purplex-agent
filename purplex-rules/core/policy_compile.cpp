@@ -34,7 +34,10 @@ std::unique_ptr<PurplexRulesPolicy> compile_policy(const PolicySource& source) {
                         document.kind == kKindRpc && entry.verbose
                 }
         );
-        (entry.allow ? allow : block).mark(static_cast<std::uint16_t>(index));
+        // RPC-006 BR-10, BR-11: platform 규칙은 번호와 이름만 남기고 판정 묶음에는 넣지 않는다.
+        if (entry.target != RuleTarget::Platform) {
+            (entry.allow ? allow : block).mark(static_cast<std::uint16_t>(index));
+        }
     }
     rules.allow = allow.marked(rules.words);
     rules.block = block.marked(rules.words);

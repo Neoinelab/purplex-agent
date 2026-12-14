@@ -6,5 +6,4 @@ public enum RuleKind
     Any = 0,
     LdapRuleSet = 1,
     RpcRuleSet = 2,
-    RpcPlatformFilterSet = 3,
 }

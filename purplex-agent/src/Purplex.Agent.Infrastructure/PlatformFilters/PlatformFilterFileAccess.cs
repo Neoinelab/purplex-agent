@@ -4,7 +4,7 @@ using Purplex.Agent.Core.Settings;
 
 namespace Purplex.Agent.Infrastructure.PlatformFilters;
 
-/// <summary>Windows 내장 RPC 필터 파일(<c>RpcPlatformFiltersPath</c>) 읽기. 없음은 FileNotFound·DirectoryNotFound로, 그 밖의 실패는 IO 예외로 알린다.</summary>
+/// <summary>Windows 내장 RPC 필터 파일(<c>RpcRulesPath</c>, DLL 규칙과 같은 파일) 읽기. 없음은 FileNotFound·DirectoryNotFound로, 그 밖의 실패는 IO 예외로 알린다.</summary>
 public sealed class PlatformFilterFileReader : IPlatformFilterFile
 {
     private readonly string _path;
@@ -12,7 +12,7 @@ public sealed class PlatformFilterFileReader : IPlatformFilterFile
     public PlatformFilterFileReader(AgentSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        _path = settings.RpcPlatformFiltersPath;
+        _path = settings.RpcRulesPath;
     }
 
     public RuleFileContent Read()
@@ -37,7 +37,7 @@ public sealed class PlatformFilterFileWatcher : IPlatformFilterWatcher, IDisposa
     public PlatformFilterFileWatcher(AgentSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        _path = settings.RpcPlatformFiltersPath;
+        _path = settings.RpcRulesPath;
     }
 
     public event EventHandler? Changed;

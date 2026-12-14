@@ -1,6 +1,6 @@
 namespace Purplex.Agent.Core.Settings;
 
-/// <summary>검증이 끝난 에이전트 설정(Phase 0의 10개 키, LDAP 통로 키 6개, RPC 통로 키 3개, 포털 키, Collector 키 11개). 속성 이름은 설정 키 이름과 같다.</summary>
+/// <summary>검증이 끝난 에이전트 설정(Phase 0의 9개 키, LDAP 통로 키 6개, RPC 통로 키 3개, 포털 키, Collector 키 11개). 속성 이름은 설정 키 이름과 같다.</summary>
 public sealed record AgentSettings
 {
     public required string AgentId { get; init; }
@@ -10,8 +10,6 @@ public sealed record AgentSettings
     public required string LdapRulesPath { get; init; }
 
     public required string RpcRulesPath { get; init; }
-
-    public required string RpcPlatformFiltersPath { get; init; }
 
     public required string LdapHookDllPath { get; init; }
 

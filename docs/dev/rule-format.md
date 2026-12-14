@@ -74,24 +74,24 @@
 - 최상위 값은 객체여야 합니다 (BR-13).
 - 필수 키는 `apiVersion`, `kind`, `rules`입니다 (BR-14).
   - `apiVersion`은 문자열이며 `purplex/v1`만 받습니다.
-  - `kind`는 문서 종류를 나타내는 문자열이며 `LdapRuleSet`·`RpcRuleSet`·`RpcPlatformFilterSet`만 받습니다.
+  - `kind`는 문서 종류를 나타내는 문자열이며 `LdapRuleSet`·`RpcRuleSet`만 받습니다.
   - `apiVersion`과 `kind`는 둘 다 대소문자를 구분합니다.
   - `rules`는 배열입니다.
-- 호출자는 어떤 종류의 문서를 기대하는지 번호로 줄 수 있습니다. 이 번호가 기대 kind입니다. 호출자가 기대 kind를 주면(LDAP 배포 1, RPC 배포 2, 내장 필터 파일 3) 문서의 kind와 같아야 합니다. 기대 kind 0은 세 종류를 모두 받습니다(`validate` 명령) (BR-15).
+- 호출자는 어떤 종류의 문서를 기대하는지 번호로 줄 수 있습니다. 이 번호가 기대 kind입니다. 호출자가 기대 kind를 주면(LDAP 배포 1, RPC 배포와 내장 필터 처리 2) 문서의 kind와 같아야 합니다. 기대 kind 0은 두 종류를 모두 받습니다(`validate` 명령) (BR-15).
 
 ### 3.1 쓸 수 있는 키
 
 쓸 수 있는 키는 문서 종류마다 다릅니다. 표의 "위치" 열은 키가 놓이는 자리이고, 나머지 열은 그 자리에 쓸 수 있는 키입니다. 표의 "같음"은 왼쪽 칸과 같다는 뜻입니다.
 
-| 위치 | `LdapRuleSet` | `RpcRuleSet` | `RpcPlatformFilterSet` |
-| --- | --- | --- | --- |
-| 최상위 | `apiVersion`, `kind`, `metadata`, `settings`, `rules` | 같음 | 같음 |
-| `metadata` | `version`, `updatedAt`, `description` | 같음 | 같음 |
-| `settings` | `debug`, `inputLimits` | (키 없음) | (키 없음) |
-| `settings.inputLimits` | `maxFieldBytes`, `maxFilterDepth`, `maxFilterItems`, `maxFilterBytes`, `maxAttributeCount`, `maxAttributeBytes` | — | — |
-| 규칙 | `name`, `description`, `action`, `audit`, `match`, `except` | `name`, `description`, `action`, `audit`, `match`, `verbose` | `name`, `description`, `action`, `audit`, `match` |
-| `match` | `operations`, `ips`, `users`, `groups`, `dn`, `attributes`, `oid`, `filter`, `scope` | `uuid`, `opnum`, `ip`, `protocol`, `sid` | `RpcRuleSet`과 같음 |
-| `except` | `users`, `groups`, `ips` | — | — |
+| 위치 | `LdapRuleSet` | `RpcRuleSet` |
+| --- | --- | --- |
+| 최상위 | `apiVersion`, `kind`, `metadata`, `settings`, `rules` | 같음 |
+| `metadata` | `version`, `updatedAt`, `description` | 같음 |
+| `settings` | `debug`, `inputLimits` | (키 없음) |
+| `settings.inputLimits` | `maxFieldBytes`, `maxFilterDepth`, `maxFilterItems`, `maxFilterBytes`, `maxAttributeCount`, `maxAttributeBytes` | — |
+| 규칙 | `name`, `description`, `action`, `audit`, `match`, `except` | `name`, `description`, `action`, `audit`, `match`, `verbose`, `target` |
+| `match` | `operations`, `ips`, `users`, `groups`, `dn`, `attributes`, `oid`, `filter`, `scope` | `uuid`, `opnum`, `ip`, `protocol`, `sid` |
+| `except` | `users`, `groups`, `ips` | — |
 
 - 표에 없는 키는 "알 수 없는 키"입니다. 같은 자리에서 다른 종류에만 있는 키(예: `RpcRuleSet`의 `except`, `LdapRuleSet`의 `verbose`, `RpcRuleSet`의 `settings.inputLimits`)는 "`<kind>`에서는 사용할 수 없는 키"입니다. 두 경우 모두 그 키의 값은 더 검사하지 않습니다 (BR-17).
 - 한 객체 안에 같은 키가 두 번 이상 나오면 두 번째부터 오류이고, 그 값은 더 검사하지 않습니다. 키를 비교할 때는 대소문자를 구분합니다 (BR-18).
@@ -151,7 +151,7 @@
 - `inputLimits`를 안 쓴 문서, `"inputLimits":null`, `"inputLimits":{}`은 모두 같습니다 (LDAP-008 BR-4).
 - 키 사이의 크기 관계는 따지지 않습니다. 예를 들어 `maxFieldBytes`가 `maxFilterBytes`보다 커도 받습니다 (LDAP-008 BR-2).
 - 소수점이나 지수가 있는 숫자(`1048576.0`, `3.2e1`)는 "정수가 아님" 오류입니다. 음수, `-0`, 64비트에 안 들어가는 큰 수는 "범위 밖" 오류입니다 (LDAP-008 BR-6·BR-7). 문구는 7.2절에 있습니다.
-- `RpcRuleSet`·`RpcPlatformFilterSet`의 `settings`에 `inputLimits`를 쓰면 "`<kind>`에서는 사용할 수 없는 키" 오류 한 줄이고 안의 값은 보지 않습니다 (LDAP-008 BR-10).
+- `RpcRuleSet`의 `settings`에 `inputLimits`를 쓰면 "`<kind>`에서는 사용할 수 없는 키" 오류 한 줄이고 안의 값은 보지 않습니다 (LDAP-008 BR-10).
 - 이 기능이 없는 옛 `purplex-rules.dll`은 `settings.inputLimits`를 "알 수 없는 키"로 거부합니다. 그래서 업그레이드한 서버에서 기본값과 다른 상한을 쓰려면 먼저 재부팅해야 합니다. 기본값만 적은 문서는 정규화 문서에 `inputLimits`가 남지 않으므로 옛 DLL도 받습니다 (LDAP-008 BR-25).
 
 ### 3.4 "조건 없음" 표기
@@ -207,18 +207,19 @@ IP 조건에는 주소 하나나 CIDR을 씁니다. CIDR은 주소와 접두 길
 
 ### 4.3 RPC·내장 필터
 
-`RpcRuleSet`과 `RpcPlatformFilterSet`의 조건입니다. `uuid`는 RPC 인터페이스를 가리키는 값이고, `opnum`은 그 인터페이스 안의 함수 번호입니다.
+`RpcRuleSet`의 조건입니다. `uuid`는 RPC 인터페이스를 가리키는 값이고, `opnum`은 그 인터페이스 안의 함수 번호입니다.
 
 | 키 | 형식 | 정규화 문서 |
 | --- | --- | --- |
 | `uuid` | `8-4-4-4-12` 16진수, 중괄호 허용, 대소문자 무관 | 중괄호 없는 소문자 (BR-41) |
 | `opnum` | JSON 정수 토큰(소수점·지수 없음), 0~65535 | 앞자리 0 없는 십진수 (BR-42) |
 | `ip` | 4.2절 | 4.2절 |
-| `protocol` (`RpcRuleSet`) | 형식 검사 없음 | 소문자 (BR-44) |
-| `protocol` (`RpcPlatformFilterSet`) | `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote`(대소문자 무관) | 소문자 (BR-44) |
+| `protocol` (`target` `dll`) | 형식 검사 없음 | 소문자 (BR-44) |
+| `protocol` (`target` `platform`·`both`) | `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote`(대소문자 무관) | 소문자 (BR-44) |
 | `sid` | SID 문자열 또는 SDDL 별칭(대문자 두 글자, 대소문자 구분) | SID 표준형. 별칭은 SID 표로 바꾸고, 못 바꾸면 문서 거부 (BR-46·54) |
 
-- `RpcPlatformFilterSet`의 조건을 에이전트가 어떤 Windows 필터 조건으로 옮기고 Windows가 어떻게 판정하는지는 스펙 RPC-005 3.2절(BR-7)과 4.3절에 있습니다.
+- 규칙 키 `target`(`dll`·`platform`·`both`, 대소문자 무관, 생략하면 `dll`)은 누가 판정할지 정합니다. 정규화 문서는 `dll`이 아닐 때만 `verbose` 뒤에 적습니다. `both`의 `protocol` `remote`와 틀린 `target` 값은 거부합니다(RPC-006 BR-1~BR-8).
+- `target`이 `platform`·`both`인 규칙의 조건을 에이전트가 어떤 Windows 필터 조건으로 옮기고 Windows가 어떻게 판정하는지는 스펙 RPC-005 3.2절(BR-7)과 4.3절에 있습니다.
 - RPC 문자열 조건(`uuid`, `ip`, `protocol`, `sid`)에 공백 문자(U+0020, U+0009, U+000A, U+000D)가 있으면 형식 검사 전에 거부합니다 (BR-43).
 - **SID 문자열**의 형식은 `S-1-<식별자 권한>(-<하위 권한>){1,15}`입니다. 첫 글자는 `S`/`s`이고, 식별자 권한은 0~2^48−1, 하위 권한은 0~4294967295입니다. 숫자는 모두 앞자리 0 없는 십진수입니다. 정규화 문서에는 `S`를 대문자로 적습니다 (BR-45).
 - **SDDL 별칭 65개**(RULE-001 스펙 4.6절): `AA AC AN AO AP AS AU BA BG BO BU CA CD CG CN CO CY DA DC DD DG DU EA ED EK ER ES HA HI IS IU KA LA LG LS LU LW ME MP MU NO NS NU OW PA PO PS PU RA RC RD RE RM RO RS RU SA SI SO SS SU SY UD WD WR`. Windows SDK `sddl.h`에 있는 `MS`·`HO`·`SH`는 넣지 않았습니다. 넣으면 받는 입력이 넓어지므로 사람이 확인해야 하는 변경이기 때문입니다.
@@ -378,7 +379,8 @@ ABI(컴파일이 끝난 프로그램끼리 함수를 부를 때 지키는 약속
 | 2 | `kind` | `알 수 없는 문서 종류입니다 (<값>)` |
 | 2 | `kind`(기대 kind 1) | `LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (<kind>)` |
 | 2 | `kind`(기대 kind 2) | `RPC 규칙 배포에는 RpcRuleSet 문서가 필요합니다 (<kind>)` |
-| 2 | `kind`(기대 kind 3) | `Windows 내장 RPC 필터 파일에는 RpcPlatformFilterSet 문서가 필요합니다 (<kind>)` |
+| 2 | `rules[<i>].target` | `dll, platform, both 중 하나여야 합니다 (<값>)` |
+| 2 | `rules[<i>].match.protocol` | `target이 both인 규칙에는 remote를 쓸 수 없습니다 (platform으로 쓰세요)` |
 | 2 | `rules` | `규칙 수가 상한 8192개를 넘었습니다 (<n>개)` |
 | 2·3 | 키 경로 | `같은 객체 안에 키가 두 번 있습니다` |
 | 2·3 | 키 경로 | `타입이 맞지 않습니다 (기대 <타입>, 실제 <타입>)` |

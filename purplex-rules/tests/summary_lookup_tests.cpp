@@ -32,7 +32,7 @@ PURPLEX_TEST(result_summary_reports_kind_version_and_rule_count) {
     const std::vector<SummaryCase> cases = {
             {"appendix-b/b1-1.json", PURPLEX_RULES_KIND_LDAP_RULE_SET, "2026.11.02-1", 2},
             {"appendix-b/b2-1.json", PURPLEX_RULES_KIND_RPC_RULE_SET, "2026.11.02-1", 2},
-            {"appendix-b/b3.json", PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET, "", 3},
+            {"appendix-b/b3.json", PURPLEX_RULES_KIND_RPC_RULE_SET, "", 3},
             {"ldap-empty.json", PURPLEX_RULES_KIND_LDAP_RULE_SET, "", 0},
             {"appendix-b/b4-3.json", PURPLEX_RULES_KIND_ANY, "", 0},
     };

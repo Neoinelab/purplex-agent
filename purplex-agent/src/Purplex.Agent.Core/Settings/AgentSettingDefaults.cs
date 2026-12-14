@@ -44,7 +44,6 @@ public static class AgentSettingDefaults
         ProtectionMode = ProtectionMode.Both,
         LdapRulesPath = Path.Combine(context.ProgramDataDirectory, "rules", "ldap-rules.json"),
         RpcRulesPath = Path.Combine(context.ProgramDataDirectory, "rules", "rpc-rules.json"),
-        RpcPlatformFiltersPath = Path.Combine(context.ProgramDataDirectory, "rules", "rpc-platform-filters.json"),
         LdapHookDllPath = Path.Combine(context.ProgramFilesDirectory, "purplex-ldap.dll"),
         RpcHookDllPath = Path.Combine(context.ProgramFilesDirectory, "purplex-rpc.dll"),
         LogLevel = AgentLogLevel.Information,

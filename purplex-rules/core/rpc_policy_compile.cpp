@@ -108,7 +108,10 @@ void add_match(RpcBuilders& axes, std::uint16_t rule, const RuleEntry& entry) {
 void compile_rpc_axes(const RuleDocument& document, CompiledRules& rules) {
     RpcBuilders axes(document.rules.size());
     for (std::size_t index = 0; index < document.rules.size(); ++index) {
-        add_match(axes, static_cast<std::uint16_t>(index), document.rules[index]);
+        // platform 규칙은 판정 묶음에 없으므로 조건 값도 올리지 않는다(RPC-006 BR-10).
+        if (document.rules[index].target != RuleTarget::Platform) {
+            add_match(axes, static_cast<std::uint16_t>(index), document.rules[index]);
+        }
     }
     const std::size_t words = rules.words;
     RpcAxes& out = rules.rpc;

@@ -169,7 +169,7 @@ std::string broken_promise(const Outcome& outcome) {
 }
 
 std::string check_one_input(const std::string& data, const NormalizeContext& context) {
-    for (std::int32_t kind = 0; kind <= 3; ++kind) {
+    for (std::int32_t kind = 0; kind <= 2; ++kind) {
         const std::string broken = broken_promise(run_validate(data, kind));
         if (!broken.empty()) {
             return "validate kind " + std::to_string(kind) + ": " + broken;
@@ -212,7 +212,7 @@ PURPLEX_TEST(seeded_mutation_fuzzing_never_crashes_hangs_or_breaks_the_result_pr
     const auto started = std::chrono::steady_clock::now();
     for (int index = 0; index < kInputCount; ++index) {
         const std::string data = make_input(seeds, index, rng);
-        // When 그 입력에 validate(kind 0~3), normalize, 재읽기(kind 1~2)를 돌리면.
+        // When 그 입력에 validate(kind 0~2), normalize, 재읽기(kind 1~2)를 돌리면.
         const auto input_started = std::chrono::steady_clock::now();
         const std::string broken = check_one_input(data, context);
         const auto elapsed = std::chrono::steady_clock::now() - input_started;

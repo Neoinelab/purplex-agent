@@ -12,20 +12,21 @@ const std::string kSidMessage = "SID 문자열이나 알려진 SDDL 별칭이 �
 const std::string kProtocolChoices = "ncacn_ip_tcp, ncacn_np, ncacn_http, ncalrpc, remote 중 하나여야 합니다";
 
 struct RpcValue {
-    bool is_filter;
+    bool is_filter; // 참이면 Windows 대상("target":"platform") 규칙이다.
     std::string key;
     std::string value;
     std::string result;
 };
 
 std::string document_of(const RpcValue& row) {
-    const std::string rule = R"j({"action":"block","match":{")j" + row.key + R"j(":)j" + row.value + "}}";
-    return row.is_filter ? platform_filter(rule) : rpc(rule);
+    const std::string target = row.is_filter ? R"j("target":"platform",)j" : "";
+    const std::string match = R"j("match":{")j" + row.key + R"j(":)j" + row.value + "}}";
+    return rpc(R"j({"action":"block",)j" + target + match);
 }
 
 std::string expected_rule(const RpcValue& row) {
-    const std::string verbose = row.is_filter ? "" : R"j("verbose":false,)j";
-    return R"j({"action":"block","audit":true,)j" + verbose + R"j("match":{)j" + row.result + "}}";
+    const std::string target = row.is_filter ? R"j("target":"platform",)j" : "";
+    return R"j({"action":"block","audit":true,"verbose":false,)j" + target + R"j("match":{)j" + row.result + "}}";
 }
 
 std::string path_error(const std::string& key, const std::string& reason) {

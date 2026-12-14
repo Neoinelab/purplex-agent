@@ -40,8 +40,8 @@ public sealed class PlatformFilterHostModeFeature
 
     private static void WriteFile(StartPathRig rig, byte[] bytes)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(rig.PlatformFiltersPath)!);
-        File.WriteAllBytes(rig.PlatformFiltersPath, bytes);
-        File.SetLastWriteTimeUtc(rig.PlatformFiltersPath, PlatformFilterRig.FileTime.UtcDateTime);
+        Directory.CreateDirectory(Path.GetDirectoryName(rig.RpcRulesPath)!);
+        File.WriteAllBytes(rig.RpcRulesPath, bytes);
+        File.SetLastWriteTimeUtc(rig.RpcRulesPath, PlatformFilterRig.FileTime.UtcDateTime);
     }
 }

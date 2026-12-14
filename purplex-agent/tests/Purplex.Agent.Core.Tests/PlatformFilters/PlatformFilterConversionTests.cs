@@ -74,7 +74,7 @@ public sealed class PlatformFilterConversionTests
         var value = condition[(separator + 1)..];
         var json = key == "opnum" ? value : "\"" + value + "\"";
         return new UTF8Encoding(false).GetBytes(
-            "{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcPlatformFilterSet\",\"metadata\":{},\"rules\":[{\"name\":\"x\",\"action\":\"block\",\"audit\":false,\"match\":{\""
+            "{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcRuleSet\",\"metadata\":{},\"rules\":[{\"name\":\"x\",\"action\":\"block\",\"audit\":false,\"target\":\"platform\",\"match\":{\""
             + key + "\":" + json + "}}]}");
     }
 

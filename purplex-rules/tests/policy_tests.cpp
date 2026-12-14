@@ -21,7 +21,7 @@ PURPLEX_TEST(allow_without_conditions_or_without_ldap_target_rejects_the_whole_d
             {ldap(R"j({"name":"나머지 모두 허용","action":"allow"})j"), "rules[0]: " + kNoConditionAllow},
             {ldap(R"j({"name":"이름만"})j"), "rules[0]: " + kNoConditionAllow},
             {rpc(R"j({"action":"allow","match":{}})j"), "rules[0]: " + kNoConditionAllow},
-            {platform_filter(R"j({"action":"allow"})j"), "rules[0]: " + kNoConditionAllow},
+            {rpc(R"j({"action":"allow","target":"platform"})j"), "rules[0]: " + kNoConditionAllow},
             {ldap(R"j({"action":"allow","match":{"users":["*"],"ips":null}})j"), "rules[0]: " + kNoConditionAllow},
             {ldap(R"j({"action":"allow","match":{"operations":["search"]},"except":{"users":["CORP\\alice"]}})j"),
              "rules[0]: " + kLdapAllowTarget},

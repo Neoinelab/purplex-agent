@@ -66,12 +66,16 @@ struct RpcMatch {
     }
 };
 
+// RPC 규칙을 어느 층이 쓰는지 정한다(RPC-006 BR-1). LDAP 규칙은 언제나 dll이다.
+enum class RuleTarget : std::uint8_t { Dll, Platform, Both };
+
 struct RuleEntry {
     std::optional<std::string> name;
     std::optional<std::string> description;
     bool allow = true;
     bool audit = true;
     bool verbose = false;
+    RuleTarget target = RuleTarget::Dll;
     LdapMatch ldap;
     LdapExcept except;
     RpcMatch rpc;

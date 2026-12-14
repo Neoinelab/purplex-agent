@@ -26,7 +26,6 @@
 #define PURPLEX_RULES_KIND_ANY 0
 #define PURPLEX_RULES_KIND_LDAP_RULE_SET 1
 #define PURPLEX_RULES_KIND_RPC_RULE_SET 2
-#define PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET 3
 #define PURPLEX_RULES_KIND_LDAP_HOOK_CONFIG 4 /* 후킹 설정 문서. 만들기·해석 함수만 받습니다. */
 
 /* 판정 (int32_t). */
@@ -35,7 +34,7 @@
 
 /* 조회 목록 원소 종류 (int32_t), RULE-001 4.1절. */
 #define PURPLEX_RULES_LOOKUP_ACCOUNT_NAME 1 /* LDAP groups·except.groups 의 이름. */
-#define PURPLEX_RULES_LOOKUP_SDDL_ALIAS 2   /* RPC·내장 필터 sid 의 SDDL 별칭. */
+#define PURPLEX_RULES_LOOKUP_SDDL_ALIAS 2   /* RPC sid 의 SDDL 별칭. */
 
 /* 판정 값, LDAP 작업 종류, LDAP 검색 범위 (int32_t), RULE-002 4.1절. */
 #define PURPLEX_RULES_ACTION_ALLOW 1

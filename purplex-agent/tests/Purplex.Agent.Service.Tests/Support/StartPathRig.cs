@@ -82,7 +82,8 @@ public sealed partial class StartPathRig : IDisposable
     /// <summary>Windows 내장 RPC 필터의 OS 경계 Fake(필터 엔진, 감사 정책, 파일 감시).</summary>
     public PlatformFilterFakes PlatformFilters { get; } = new();
 
-    public string PlatformFiltersPath => Path.Combine(_harness.ProgramDataDirectory, "rules", "rpc-platform-filters.json");
+    /// <summary>이전 버전의 내장 필터 파일 자리. 에이전트는 이 파일을 읽지도 바꾸지도 않는다(RPC-006 BR-20).</summary>
+    public string LegacyPlatformFiltersPath => Path.Combine(_harness.ProgramDataDirectory, "rules", "rpc-platform-filters.json");
 
     public string RpcRulesPath => Path.Combine(_harness.ProgramDataDirectory, "rules", "rpc-rules.json");
 

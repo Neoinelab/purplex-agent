@@ -42,11 +42,7 @@ PURPLEX_TEST(document_head_errors_come_in_fixed_order_and_expected_kind_is_enfor
             {kLdapDocument,
              "kind: RPC 규칙 배포에는 RpcRuleSet 문서가 필요합니다 (LdapRuleSet)",
              PURPLEX_RULES_KIND_RPC_RULE_SET},
-            {kRpcDocument,
-             "kind: Windows 내장 RPC 필터 파일에는 RpcPlatformFilterSet 문서가 필요합니다 (RpcRuleSet)",
-             PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET},
             {ldap(""), ""},
             {rpc(""), ""},
-            {platform_filter(""), "", PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET},
     });
 }

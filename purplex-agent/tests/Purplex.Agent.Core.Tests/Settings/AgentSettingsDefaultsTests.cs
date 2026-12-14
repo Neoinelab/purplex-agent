@@ -19,7 +19,6 @@ public sealed class AgentSettingsDefaultsTests
     [InlineData("ProtectionMode", "Both")]
     [InlineData("LdapRulesPath", @"D:\pd\rules\ldap-rules.json")]
     [InlineData("RpcRulesPath", @"D:\pd\rules\rpc-rules.json")]
-    [InlineData("RpcPlatformFiltersPath", @"D:\pd\rules\rpc-platform-filters.json")]
     [InlineData("LdapHookDllPath", @"D:\pf\purplex-ldap.dll")]
     [InlineData("RpcHookDllPath", @"D:\pf\purplex-rpc.dll")]
     [InlineData("LogLevel", "Information")]

@@ -32,7 +32,6 @@
 | `ProtectionMode` | `Both` | `Ldap, Rpc, Both` (대소문자 무관) | 시작 로그, LDAP·RPC 보호 켜기(RPC-004 3.1절, 아래 "RPC 보호 시작과 멈춤") |
 | `LdapRulesPath` | `<ProgramData>\rules\ldap-rules.json` | 절대 경로 | `Ldap`·`Both` 모드의 서비스가 시작 때 읽고 감시함(LDAP-001·LDAP-002) |
 | `RpcRulesPath` | `<ProgramData>\rules\rpc-rules.json` | 절대 경로 | `Rpc`·`Both` 모드의 서비스가 시작 때 읽고 감시함(RPC-004) |
-| `RpcPlatformFiltersPath` | `<ProgramData>\rules\rpc-platform-filters.json` | 절대 경로 | `Rpc`·`Both` 모드의 서비스가 Windows 내장 RPC 필터로 적용하고 감시함, `Ldap` 모드는 우리 필터를 지움(RPC-005, 아래 "Windows 내장 RPC 필터" 절) |
 | `LdapHookDllPath` | `<ProgramFiles>\purplex-ldap.dll` | 절대 경로 | `Ldap`·`Both` 모드의 서비스가 LSASS에 넣는 DLL(LDAP-002) |
 | `RpcHookDllPath` | `<ProgramFiles>\purplex-rpc.dll` | 절대 경로 | 읽고 검증만 |
 | `SymbolSearchPath` | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 공백만이 아닌 글자 | 서비스 시작 때 함수 위치 계산에 사용 |
@@ -353,7 +352,18 @@ RPC 통로가 준비되면 주입과 조사 작업이 함께 시작합니다(RPC
 
 ## Windows 내장 RPC 필터 (Phase 4)
 
-Windows에는 RPC 호출을 운영체제가 직접 검사해 막는 필터 기능이 있습니다. 이 기능을 WFP(Windows Filtering Platform)라고 합니다. 에이전트는 운영자가 쓴 `rpc-platform-filters.json`(설정 키 `RpcPlatformFiltersPath`)을 읽어 이 Windows 필터를 만들고, 바꾸고, 지웁니다. Windows가 판정하므로 `purplex-rpc.dll`이 들어가지 않은 프로세스도 막을 수 있습니다. 그래서 이 필터는 DLL 보호를 받쳐 주는 두 번째 층입니다. 파일 형식은 PRD 5.3.5절과 부록 A.5에 있고, 동작의 기준 문서는 스펙 RPC-005입니다.
+Windows에는 RPC 호출을 운영체제가 직접 검사해 막는 필터 기능이 있습니다. 이 기능을 WFP(Windows Filtering Platform)라고 합니다. 에이전트는 `rpc-rules.json`(설정 키 `RpcRulesPath`)에서 `target`이 `platform`이나 `both`인 규칙을 읽어 이 Windows 필터를 만들고, 바꾸고, 지웁니다. Windows가 판정하므로 `purplex-rpc.dll`이 들어가지 않은 프로세스도 막을 수 있습니다. 그래서 이 필터는 DLL 보호를 받쳐 주는 두 번째 층입니다. 파일 형식은 PRD 5.3.5절과 부록 A.5에 있고, 동작의 기준 문서는 스펙 RPC-005입니다.
+
+**규칙을 적는 방법(RPC-006)**: 규칙마다 `"target"`을 적습니다. `"dll"`(생략하면 이 값)은 `purplex-rpc.dll`만, `"platform"`은 Windows 필터만, `"both"`는 둘 다 씁니다. `both` 규칙에는 `"protocol": "remote"`를 쓸 수 없습니다.
+
+**옛 파일에서 옮기기**: 에이전트는 옛 `rpc-platform-filters.json`을 더는 읽지 않습니다. 옮기지 않으면 업그레이드 뒤 첫 시작에서 우리 Windows 필터가 지워집니다. 아래 순서로 합니다.
+
+1. 옛 파일의 규칙을 `rpc-rules.json`의 `rules`로 옮긴 문서를 미리 준비합니다. 옮긴 규칙마다 `"target": "platform"`을 붙입니다.
+2. 업그레이드 **직전에** 그 문서를 `rpc-rules.json`에 저장합니다. 옛 버전은 `target`을 몰라 이 문서를 거부하고 이전 규칙을 계속 씁니다. 그래서 이때 경고가 나오는 것은 정상입니다.
+3. 업그레이드합니다. 새 에이전트가 시작하면서 Windows 필터를 새 문서대로 만듭니다.
+4. 서버를 재부팅합니다. 재부팅 전에는 RPC 프로세스에 옛 `purplex-rpc.dll`이 남아 있습니다. 옛 DLL은 `target`이 든 문서를 알 수 없는 키로 거부하고 이전 규칙을 계속 씁니다. 그동안 에이전트 상태는 `warn`입니다.
+
+**포털 배포 주의**: 포털 배포는 `rpc-rules.json` 전체를 바꿉니다. 배포 문서에 `platform`·`both` 규칙이 없으면 Windows 필터가 지워지고, 포털에는 성공으로 답합니다.
 
 이 절에서 쓰는 말은 다음과 같습니다. 자세한 뜻은 [용어집](glossary.md)에 있습니다.
 
@@ -503,7 +513,7 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 **지운 필터가 다시 생기는 경우**: 서비스가 `Rpc`·`Both` 모드로 돌고 있으면, 다음 파일 변경이나 서비스 재시작 때 에이전트가 파일대로 필터를 다시 만듭니다. 필터를 계속 없애려면 아래 중 하나를 합니다.
 
 - 서비스를 멈춘 뒤 `filters remove`를 실행합니다. 서비스를 다시 시작하면 필터가 다시 생깁니다.
-- `rpc-platform-filters.json`을 지우거나 `rules: []`로 둡니다. 서비스가 우리 필터를 지우고 다시 만들지 않습니다.
+- `rpc-rules.json`에서 `target`이 `platform`·`both`인 규칙을 모두 뺍니다. 서비스가 우리 필터를 지우고 다시 만들지 않습니다.
 
 ### 두 명령의 실패와 종료 코드
 

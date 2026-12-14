@@ -518,3 +518,4 @@ INS-001 문서는 이 스펙 범위가 아닙니다. 승인 뒤 메인 세션이
 | 2026-12-10 | BR-63: 서비스 지연 시작·복구 설정을 `sc.exe`로 바꿈. `ServiceConfig` 계열 요소 삭제, `CustomAction` 8개. S-30·S-31 갱신 | 사용자 보고: 설치 중 "Service Purplex Agent could not be configured"(오류 1939) |
 | 2026-12-10 | BR-64 추가(`CLEAN_INSTALL`, `clean-data`), S-53·S-54 | 사용자 지시와 확인 답변("데이터도 모두 삭제") |
 | 2026-12-14 | 새로 만드는 `ldap-rules.json`의 내용을 `contracts/rules/ldap-install-default.json`(`settings.inputLimits` 기본값 6개 포함)으로 바꿈. 정규화 바이트와 해시는 빈 규칙과 같음 | LDAP-008 승인 |
+| 2026-12-14 | RPC-006으로 대체된 부분이 있습니다: 내장 필터 파일과 `RpcPlatformFilterSet` 종류가 없어지고 `rpc-rules.json` 규칙의 `target`을 씁니다(RPC-006 10.1절) | 사용자 요청 |

@@ -96,6 +96,14 @@ std::string with_rules(const std::string& rule_text) {
     return text;
 }
 
+// 없어진 문서 종류를 적은 정규화 모양의 문서(RPC-006 BR-9).
+std::string removed_kind_document() {
+    std::string text = fixture("rpc-empty.canonical.json");
+    const std::string current = "RpcRuleSet";
+    text.replace(text.find(current), current.size(), "RpcPlatformFilterSet");
+    return text;
+}
+
 } // namespace
 
 // Scenario: RULE-002/S-03 정규화 문서가 아니거나 kind가 다르면 정책을 만들지 않는다.
@@ -114,10 +122,10 @@ PURPLEX_TEST(input_that_is_not_a_normalized_document_or_has_another_kind_gives_n
              fixture("ldap-empty.canonical.json"),
              2,
              "kind: RPC 규칙 배포에는 RpcRuleSet 문서가 필요합니다 (LdapRuleSet)"},
-            {"platform filter for rpc",
-             fixture("appendix-b/b3.canonical.json"),
+            {"removed platform filter kind",
+             removed_kind_document(),
              2,
-             "kind: RPC 규칙 배포에는 RpcRuleSet 문서가 필요합니다 (RpcPlatformFilterSet)"},
+             "kind: 알 수 없는 문서 종류입니다 (RpcPlatformFilterSet)"},
             {"allow without condition",
              with_rules(R"j({"action":"allow","audit":true})j"),
              1,

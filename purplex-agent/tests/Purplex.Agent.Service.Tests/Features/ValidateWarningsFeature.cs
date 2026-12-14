@@ -57,7 +57,7 @@ public sealed class ValidateWarningsFeature : IDisposable
     // Scenario: RULE-001/S-47 validate 명령은 경고 줄을 더하고 종료 코드는 그대로다
     [Fact]
     [Trait("Scenario", "RULE-001/S-47")]
-    public async Task FilterSetExample_IsAccepted()
+    public async Task PlatformTargetExample_IsAccepted()
     {
         // Given
         var path = _harness.Workspace.Write("rules.json", ContractSamples.ReadText("rules/appendix-b/b3.json"));

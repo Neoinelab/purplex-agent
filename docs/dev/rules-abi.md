@@ -45,7 +45,6 @@ ABI를 왜 이렇게 만들었는지 정리한 표입니다. 표의 말은 다�
 | `PURPLEX_RULES_KIND_ANY` | 0 | 문서가 적은 kind를 그대로 받음(`validate` 명령용) |
 | `PURPLEX_RULES_KIND_LDAP_RULE_SET` | 1 | `LdapRuleSet` |
 | `PURPLEX_RULES_KIND_RPC_RULE_SET` | 2 | `RpcRuleSet` |
-| `PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET` | 3 | `RpcPlatformFilterSet` |
 | `PURPLEX_RULES_KIND_LDAP_HOOK_CONFIG` | 4 | `LdapHookConfig`. 후킹 설정 문서 함수만 받습니다. 검증·정규화 함수에 넘기면 인수 오류입니다 |
 | `PURPLEX_RULES_VERDICT_REJECTED` | 0 | 거부 |
 | `PURPLEX_RULES_VERDICT_ACCEPTED` | 1 | 통과 |
@@ -261,7 +260,7 @@ size_t         purplex_rules_hook_config_rule_set_length(const PurplexRulesHookC
 - **인수 오류**(-1, `result`가 NULL이 아니면 `*result` = NULL): 아래 중 하나에 해당하는 경우입니다.
   - `input`·`result` NULL
   - `bytes`가 NULL인데 `length` > 0
-  - `expected_kind`가 0~3 밖
+  - `expected_kind`가 0~2 밖
 - `bytes` NULL·`length` 0은 정상 호출이며, 빈 문서로 거부합니다.
 - 검증 1~5단계(`docs/dev/rule-format.md` 5절)를 합니다. 길이 0은 `offset 0: 문서가 비어 있습니다`, 1MB 초과는 `offset 1048576: 문서 크기가 상한 1048576바이트를 넘었습니다 (<length>바이트)` 하나입니다.
 - 결과에는 판정·오류·경고·요약(kind·version·규칙 수)·조회 목록이 있습니다. 정규화 바이트·해시는 NULL·0입니다.
@@ -296,7 +295,7 @@ size_t         purplex_rules_hook_config_rule_set_length(const PurplexRulesHookC
 - **인수 오류**(-1, `*result`·`*policy` = NULL): 아래 중 하나에 해당하는 경우입니다.
   - `input`·`result`·`policy` NULL
   - `input`이 검증 인수 오류에 해당
-  - `expected_kind`가 1·2가 아님(`RpcPlatformFilterSet`은 컴파일하지 않음)
+  - `expected_kind`가 1·2가 아님. `target`이 `platform`인 규칙은 컴파일 결과에서 allow에도 block에도 넣지 않음(규칙 번호는 그대로, RPC-006 BR-10·BR-11)
 - 컴파일은 입력이 정규화 문서인지 먼저 재읽기로 확인합니다. 재읽기는 받은 문서를 다시 해석해 확인하는 일입니다. 빈 SID 표와 기본 시각 0으로 다시 정규화해 봅니다. 거부되거나 한 바이트라도 다르면 정책을 만들지 않고, 그 이유를 결과 오류로 둡니다(`문서: 정규화 문서가 아닙니다 (offset <n>에서 다름)` 등).
 - 상태 0이면 `*result`는 언제나 있고, `*policy`는 통과일 때만 NULL이 아닙니다. 둘은 따로 해제합니다. 통과 결과의 경고·요약·해시는 정규화 결과와 같고, 정규화 바이트는 NULL·0입니다.
 - 정책 해시는 입력 바이트 전체의 FNV-1a 64입니다. 이 값은 에이전트가 정규화 결과에서 받은 해시와 같습니다.

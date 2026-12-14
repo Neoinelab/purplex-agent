@@ -127,7 +127,7 @@
 
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| RPC-005/S-47 | Windows 내장 필터 차단 | 1) 에이전트를 `Both` 모드로 돌리고 `rpc-platform-filters.json`을 b3 파일로 둡니다. 2) 시험 PC에서 EFSRPC(`df1941c5-fe89-4e79-bf10-463657acf44d`)를 named pipe와 TCP로 부릅니다. 3) DC 안에서 같은 인터페이스를 로컬 RPC로 부릅니다. 4) 우리 필터를 확인합니다 | 원격 호출 둘은 접근 거부, 로컬 호출은 막히지 않습니다. `filters` 출력이 RPC-005 4.5절 예와 같습니다 |
+| RPC-005/S-47 | Windows 내장 필터 차단 | 1) 에이전트를 `Both` 모드로 돌리고 `rpc-rules.json`을 b3 파일로 둡니다. 2) 시험 PC에서 EFSRPC(`df1941c5-fe89-4e79-bf10-463657acf44d`)를 named pipe와 TCP로 부릅니다. 3) DC 안에서 같은 인터페이스를 로컬 RPC로 부릅니다. 4) 우리 필터를 확인합니다 | 원격 호출 둘은 접근 거부, 로컬 호출은 막히지 않습니다. `filters` 출력이 RPC-005 4.5절 예와 같습니다 |
 | RPC-005/S-48 | 허용 우선 | S-47 상태에서 10.0.70.5와 다른 주소의 시험 PC가 원격 레지스트리를 TCP로 부릅니다 | 10.0.70.5의 호출은 성공하고, 다른 주소의 호출은 접근 거부입니다 |
 | RPC-005/S-49 | ip 조건과 named pipe | 규칙이 `block uuid=338cd001-2244-31f1-aaaa-900038001003 ip=<시험 PC 주소>` 하나인 파일을 적용하고, 그 시험 PC에서 원격 레지스트리를 TCP와 named pipe로 부릅니다 | TCP 호출은 접근 거부, named pipe 호출은 성공합니다 |
 | RPC-005/S-50 | 재부팅 뒤 유지 | S-47처럼 적용하고 에이전트 서비스 시작 유형을 "사용 안 함"으로 바꾼 뒤 재부팅합니다. 우리 필터를 확인하고 EFSRPC를 원격으로 부릅니다 | `filters` 출력이 재부팅 전과 같고, EFSRPC 원격 호출은 접근 거부입니다 |
@@ -165,7 +165,7 @@ RPC-002/S-79는 설치 전 스냅샷이 있는 WS2022·WS2016 테스트 DC에서
 | 시나리오 ID | 영역 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
 | PORTAL-002/S-61 | LDAP 규칙 배포와 조회 | 1) 포털에서 `ms-Mcs-AdmPwd` 속성 검색을 막는 LDAP 규칙을 배포합니다. 2) 다른 PC에서 `ms-Mcs-AdmPwd` 속성을 검색합니다. 3) 포털에서 이 에이전트의 LDAP 규칙을 조회합니다 | 포털이 성공 응답 `Configuration updated successfully`를 보여 줍니다. 다른 PC의 검색이 막힙니다. 조회 결과의 `ruleUpdated`가 `true`, `message`가 빈 글자이고 `document`가 배포한 글자와 같습니다 |
-| PORTAL-002/S-62 | RPC 배포가 내장 필터를 다시 적용 | 1) `purplex-agent.exe filters remove`로 우리 필터를 지우고, `rpc-platform-filters.json`에 규칙이 있는지 확인합니다. 2) 포털에서 RPC 규칙을 배포합니다. 3) `purplex-agent.exe filters`를 실행합니다. 4) 포털에서 RPC 규칙을 조회합니다 | 포털이 성공 응답 `RPC rules updated successfully`를 보여 줍니다. `filters` 출력에 `rpc-platform-filters.json`의 규칙이 다시 보입니다. 조회 결과의 `ruleUpdated`는 RPC 프로세스가 적용을 보고한 뒤 `true`가 됩니다 |
+| PORTAL-002/S-62 | RPC 배포가 내장 필터를 다시 적용 | 1) `purplex-agent.exe filters remove`로 우리 필터를 지우고, `rpc-rules.json`에 `target`이 `platform`인 규칙이 있는지 확인합니다. 배포할 문서에도 그 규칙을 넣습니다. 2) 포털에서 RPC 규칙을 배포합니다. 3) `purplex-agent.exe filters`를 실행합니다. 4) 포털에서 RPC 규칙을 조회합니다 | 포털이 성공 응답 `RPC rules updated successfully`를 보여 줍니다. `filters` 출력에 배포한 문서의 `platform`·`both` 규칙이 다시 보입니다. 조회 결과의 `ruleUpdated`는 RPC 프로세스가 적용을 보고한 뒤 `true`가 됩니다 |
 | PORTAL-002/S-63 | 서비스가 꺼진 동안 바뀐 규칙 | 1) PurplexAgent 서비스를 멈춥니다. 2) 포털에서 LDAP·RPC 규칙을 바꿉니다. 3) 서비스를 시작합니다. 4) 에이전트 로그와 두 규칙 파일을 봅니다 | 로그에 LDAP·RPC 모두 `포털에서 규칙을 미리 받습니다`와 `포털에서 미리 받은 규칙을 적용했습니다`가 남습니다. 두 규칙 파일이 포털의 새 문서와 같습니다. 그 뒤에 포털 연결 로그가 남습니다 |
 
 ### PORTAL-003 포털 로그 제어와 Collector 목록
@@ -328,3 +328,13 @@ S-10~S-12는 개발 PC에서 설치 없이, S-13~S-20과 S-22는 설치 전 스�
 | LDAP-008/S-19 | 범위 밖 상한 문서는 배포에서 거부되고 이전 보호가 남는다 (S-18의 `maxFilterDepth` 8 문서가 적용된 테스트 DC) | `maxFilterDepth` 33이 든 문서를 포털로 배포합니다 | 포털은 검증 실패 응답을 받고 오류에 `settings.inputLimits.maxFilterDepth: 8~32 범위를 벗어났습니다 (33)`가 있습니다. `ldap-rules.json`과 DLL의 해시는 바뀌지 않고 깊이 9 검색은 여전히 결과가 0건입니다 |
 | LDAP-008/S-20 | 업그레이드 뒤 재부팅 전의 옛 DLL은 상한 문서를 거부하고 이전 규칙으로 보호한다 (이 스펙 이전 버전으로 LDAP 보호 중인 테스트 VM) | 1) 재부팅 없이 새 버전으로 업그레이드합니다. 2) `maxFilterDepth` 8이 든 문서를 배포합니다. 3) 이전 규칙에 걸리는 요청을 보냅니다. 4) 상한을 적지 않은 문서(또는 기본값만 적은 문서)를 배포합니다. 5) 재부팅한 뒤 2)의 문서를 다시 배포합니다 | 2)는 `config_rejected`(사유 `settings.inputLimits: 알 수 없는 키입니다`)가 오고 상태는 `warn`입니다. 3)은 이전 규칙대로 막힙니다. 4)와 5)는 `config_updated`가 옵니다 |
 | LDAP-008/S-21 | 새 설치는 기본값이 적힌 규칙 파일로 보호를 시작한다 (규칙 폴더가 없는 테스트 VM) | MSI로 새로 설치합니다 | `C:\ProgramData\PurpleXAgent\rules\ldap-rules.json`의 바이트가 `contracts/rules/ldap-install-default.json`과 같습니다. LDAP DLL의 첫 `config_updated` 해시는 `contracts/rules/ldap-empty.hash`와 같습니다. `rules\samples\b1-1.json`에 `inputLimits` 기본값 여섯 개가 있습니다 |
+
+### RPC-006 RPC 규칙 파일 하나와 규칙별 target
+
+아래 시험은 설치 전 스냅샷이 있는 테스트 DC에서 사람이 합니다. 개발 PC에서는 영구 필터를 만들지 않고 주입하지도 않습니다. `target`은 RPC 규칙 하나가 어느 층에 쓰이는지 적는 키입니다(`dll`은 주입한 DLL만, `platform`은 Windows 내장 RPC 필터만, `both`는 둘 다). "섞은 파일"은 `contracts/rules/extra/rpc-target-mixed.json`, "b3 파일"은 `contracts/rules/appendix-b/b3.json`이고, "우리 필터 확인"은 관리자 명령 프롬프트에서 `purplex-agent.exe filters`를 실행하는 것입니다. 시험할 때마다 Windows 버전과 opnum 판별 결과를 적습니다.
+
+| 시나리오 ID | 영역 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| RPC-006/S-21 | 섞은 파일에서 DCSync는 DLL이, EFSRPC 원격 호출은 Windows가 막는다 | 1) RPC DLL이 주입된 테스트 DC에서 `rpc-rules.json`을 섞은 파일로 둡니다. 2) DC가 아닌 PC에서 DCSync(인터페이스 `e3514235-4b06-11d1-ab04-00c04fc2dcd2`, opnum 3)를 시도합니다. 3) 같은 PC에서 EFSRPC를 원격으로 부릅니다. 4) 우리 필터를 확인합니다 | DCSync는 막히고 RPC 이벤트의 규칙 이름은 `DCSync 차단`입니다. EFSRPC 원격 호출은 막힙니다. `filters`에는 판정 필터 3개만 있고 `DCSync 차단`은 없습니다 |
+| RPC-006/S-22 | 업그레이드 뒤 옛 파일은 읽지 않는다 | 1) 이전 버전에서 옛 b3 형식의 `rpc-platform-filters.json`으로 필터 3개를 만들고, `rpc-rules.json`에는 `target`이 `platform`이나 `both`인 규칙이 없게 둡니다. 2) 새 MSI로 업그레이드하고 서비스가 시작하기를 기다립니다. 3) 우리 필터, 옛 파일, 에이전트 로그를 확인합니다 | `filters`의 머리줄은 `decision=0 audit=0`입니다. 옛 파일은 바이트가 그대로 남아 있습니다. 에이전트 로그에 원인이 `규칙 없음`인 `Windows 내장 RPC 필터를 모두 지웠습니다` 줄이 있습니다. 재부팅 전에 `target`이 든 문서를 저장하면 RPC 프로세스의 옛 DLL은 거부하고 상태가 `warn`이며, 재부팅하면 적용됩니다 |
+| RPC-006/S-23 | Windows 대상 규칙이 없는 포털 배포는 Windows 필터를 지운다 | 1) b3 파일을 적용해 판정 필터 3개와 기록 필터 3개가 있게 합니다. 2) 관리자가 포털에서 `target`이 `platform`이나 `both`인 규칙이 없는 RPC 규칙을 배포합니다. 3) 우리 필터를 확인합니다 | 포털은 성공 응답 `RPC rules updated successfully`를 보여 줍니다. `filters`의 머리줄은 `decision=0 audit=0`입니다 |

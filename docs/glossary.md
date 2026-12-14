@@ -91,7 +91,9 @@ LDAP, 주입, 큐, 설치처럼 제품 자체의 용어는 PRD 13장에 더 자�
 
 ## Windows 내장 RPC 필터
 
-에이전트가 `rpc-platform-filters.json`으로 Windows 필터를 만들 때 쓰는 말입니다(스펙 RPC-005, 운영 방법은 `docs/operations.md`).
+RPC 규칙의 `target` 키는 어느 "층"이 규칙을 쓰는지 정합니다. 층은 RPC 호출을 판정하는 자리입니다. `dll`은 `purplex-rpc.dll`(DLL 층), `platform`은 Windows 내장 RPC 필터(Windows 층), `both`는 두 층 모두입니다(스펙 RPC-006).
+
+에이전트가 `rpc-rules.json`의 `platform`·`both` 규칙으로 Windows 필터를 만들 때 쓰는 말입니다(스펙 RPC-005·RPC-006, 운영 방법은 `docs/operations.md`).
 
 | 말 | 뜻 |
 | --- | --- |

@@ -20,21 +20,15 @@ constexpr std::array<std::string_view, 5> kTopKeys = {"apiVersion", "kind", "met
 constexpr std::array<std::string_view, 3> kMetadataKeys = {"version", "updatedAt", "description"};
 constexpr std::array<std::string_view, 2> kSettingsKeys = {"debug", "inputLimits"};
 constexpr std::array<std::string_view, 6> kLdapRuleKeys = {"name", "description", "action", "audit", "match", "except"};
-constexpr std::array<std::string_view, 6> kRpcRuleKeys = {"name", "description", "action", "audit", "match", "verbose"};
-constexpr std::array<std::string_view, 5> kFilterRuleKeys = {"name", "description", "action", "audit", "match"};
-constexpr std::array<std::string_view, 1> kVerboseOnly = {"verbose"};
+constexpr std::array<std::string_view, 7> kRpcRuleKeys = {
+        "name", "description", "action", "audit", "match", "verbose", "target"
+};
+constexpr std::array<std::string_view, 2> kRpcOnly = {"verbose", "target"};
 constexpr std::array<std::string_view, 1> kExceptOnly = {"except"};
-constexpr std::array<std::string_view, 2> kExceptAndVerbose = {"except", "verbose"};
 constexpr std::string_view kEmpty = "빈 문자열은 사용할 수 없습니다";
 
 KeyRules rule_keys(std::int32_t kind) {
-    if (kind == kKindLdap) {
-        return KeyRules{kLdapRuleKeys, kVerboseOnly};
-    }
-    if (kind == kKindRpc) {
-        return KeyRules{kRpcRuleKeys, kExceptOnly};
-    }
-    return KeyRules{kFilterRuleKeys, kExceptAndVerbose};
+    return kind == kKindLdap ? KeyRules{kLdapRuleKeys, kRpcOnly} : KeyRules{kRpcRuleKeys, kExceptOnly};
 }
 
 KeyRules settings_keys(std::int32_t kind) {
@@ -144,6 +138,7 @@ class DocumentReader {
         if (!require_type(scope_, slot, JsonType::Object)) {
             return;
         }
+        rule.target = peek_rule_target(scope_.tree, slot.value);
         visit_members(scope_, MemberWalk{slot, rule_keys(scope_.kind)}, [&](std::string_view key, const Slot& member) {
             read_rule_member(key, member, rule);
         });
@@ -164,11 +159,13 @@ class DocumentReader {
             if (require_type(scope_, slot, JsonType::Boolean)) {
                 rule.verbose = scope_.tree.at(slot.value).truth;
             }
+        } else if (key == "target") {
+            check_rule_target(scope_, slot);
         } else if (key == "match" && optional_object(slot)) {
             if (scope_.kind == kKindLdap) {
                 read_ldap_match(scope_, slot, rule.ldap);
             } else {
-                read_rpc_match(scope_, slot, rule.rpc);
+                read_rpc_match(scope_, slot, rule);
             }
         } else if (key == "except" && optional_object(slot)) {
             read_ldap_except(scope_, slot, rule.except);

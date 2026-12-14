@@ -19,7 +19,7 @@ bool is_valid_document(const PurplexRulesInput& input) {
         return false;
     }
     return input.expected_kind >= PURPLEX_RULES_KIND_ANY &&
-           input.expected_kind <= PURPLEX_RULES_KIND_RPC_PLATFORM_FILTER_SET;
+           input.expected_kind <= PURPLEX_RULES_KIND_RPC_RULE_SET;
 }
 
 std::span<const std::uint8_t> document_bytes(const PurplexRulesInput& input) {

@@ -79,7 +79,6 @@ public sealed class InstallSetupFeature : IDisposable
         Assert.Equal(0, JsonDocument.Parse(File.ReadAllBytes(ldapPath)).RootElement.GetProperty("rules").GetArrayLength());
         Assert.Equal(operatorRules, File.ReadAllBytes(Path.Combine(rules, "rpc-rules.json")));
         Assert.Equal(operatorBackup, File.ReadAllBytes(Path.Combine(rules, "rpc-rules.json.bak")));
-        Assert.False(File.Exists(Path.Combine(rules, "rpc-platform-filters.json")));
         Assert.Contains("완료: 빈 규칙 파일 (만든 파일 1개)", _rig.LogLines());
     }
 

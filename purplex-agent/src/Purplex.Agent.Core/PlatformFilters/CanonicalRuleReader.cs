@@ -15,14 +15,16 @@ public sealed record CanonicalRule(int Index, string Name, bool IsAllow, bool Au
     public string Location => $"rules[{Index}]";
 }
 
-/// <summary>정규화 문서 읽기 결과. 읽지 못하면 <see cref="ErrorLocation"/>에 어긋난 자리(예: <c>rules[2].match.opnum</c>)가 있다.</summary>
+/// <summary>정규화 문서 읽기 결과. <see cref="Rules"/>에는 Windows 대상 규칙만 파일 순서대로 있다. 읽지 못하면 <see cref="ErrorLocation"/>에 어긋난 자리(예: <c>rules[2].match.opnum</c>)가 있다.</summary>
 public sealed record CanonicalRuleSet(IReadOnlyList<CanonicalRule> Rules, string? ErrorLocation)
 {
     public bool Readable => ErrorLocation is null;
 }
 
 /// <summary>
-/// 정규화 문서에서 name·action·audit·match(uuid, opnum, ip, protocol, sid)만 읽는다(BR-2·BR-3).
+/// 정규화 문서에서 Windows 대상 규칙(<c>target</c>이 <c>platform</c>·<c>both</c>)만 골라
+/// name·action·audit·match(uuid, opnum, ip, protocol, sid)를 읽는다(RPC-005 BR-2·BR-3, RPC-006 BR-14).
+/// DLL 전용 규칙은 <c>protocol</c>이 아무 글자나 될 수 있어 <c>target</c> 말고는 읽지 않는다.
 /// 값을 다시 해석하지 않는다. 정규화가 이미 정리한 모양이라는 약속에 기댄다.
 /// </summary>
 public static class CanonicalRuleReader
@@ -48,9 +50,27 @@ public static class CanonicalRuleReader
         }
 
         var result = new List<CanonicalRule>();
+        var index = -1;
         foreach (var element in rules.EnumerateArray())
         {
-            var rule = ReadRule(element, result.Count, out var location);
+            index++;
+            var prefix = $"rules[{index}]";
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                return Failed(prefix);
+            }
+
+            if (!TryTarget(element, out var usesWindows))
+            {
+                return Failed(prefix + ".target");
+            }
+
+            if (!usesWindows)
+            {
+                continue;
+            }
+
+            var rule = ReadRule(element, index, out var location);
             if (rule is null)
             {
                 return Failed(location);
@@ -62,15 +82,24 @@ public static class CanonicalRuleReader
         return new CanonicalRuleSet(result, null);
     }
 
+    /// <summary>키가 없으면 <c>dll</c>이다. 아는 값이 아니면 실패한다.</summary>
+    private static bool TryTarget(JsonElement rule, out bool usesWindows)
+    {
+        usesWindows = false;
+        if (!rule.TryGetProperty("target", out var element))
+        {
+            return true;
+        }
+
+        var target = element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+        usesWindows = target is "platform" or "both";
+        return usesWindows || target == "dll";
+    }
+
     private static CanonicalRule? ReadRule(JsonElement element, int index, out string location)
     {
         var prefix = $"rules[{index}]";
         location = prefix;
-        if (element.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
         if (!TryString(element, "name", out var name))
         {
             location = prefix + ".name";

@@ -61,7 +61,7 @@ public sealed class PlatformFilterRig : IDisposable
 
     public IServiceProvider? Provider { get; private set; }
 
-    public string FilePath => _harness.Workspace.PathOf(Path.Combine("rules", "rpc-platform-filters.json"));
+    public string FilePath => _harness.Workspace.PathOf(Path.Combine("rules", "rpc-rules.json"));
 
     public string ProgramDataDirectory => _harness.ProgramDataDirectory;
 
@@ -115,7 +115,7 @@ public sealed class PlatformFilterRig : IDisposable
         var values = new Dictionary<string, string?>
         {
             [SettingKeys.Prefix + SettingKeys.ProtectionMode] = Mode.ToString(),
-            [SettingKeys.Prefix + SettingKeys.RpcPlatformFiltersPath] = FilePath,
+            [SettingKeys.Prefix + SettingKeys.RpcRulesPath] = FilePath,
         };
         _validator = new NativeRuleDocumentValidator(_harness.ApplicationDirectory);
         services.AddSingleton(_harness.CreateEnvironment());
@@ -138,7 +138,7 @@ public sealed class PlatformFilterRig : IDisposable
     {
         var normalized = _validator!.Normalize(
             new System.Text.UTF8Encoding(false).GetBytes(text),
-            RuleKind.RpcPlatformFilterSet,
+            RuleKind.RpcRuleSet,
             new RuleNormalizationContext(FileTime, new Dictionary<string, string>()));
         return normalized.Hash.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
     }

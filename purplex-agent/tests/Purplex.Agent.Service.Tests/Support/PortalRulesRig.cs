@@ -235,7 +235,10 @@ public sealed class PortalRulesRig : IDisposable
         services.AddSingleton<IRuleFileSystem>(Disk);
         services.AddSingleton<IHookDocumentSink>(provider => _sink = new RecordingHookSink(provider.GetRequiredService<ApplyTracker>()));
         services.AddSingleton<IRuleExportSource>(Export);
-        services.AddSingleton<IPlatformFilterReprocessor>(Filters);
+        if (!_options.RealPlatformFilters)
+        {
+            services.AddSingleton<IPlatformFilterReprocessor>(Filters);
+        }
     }
 
     // 운영 조립이 만든 쓰기 경로를 그대로 쓰고 공유 메모리 이름만 시험용으로 바꾼다. RPC는 호스트 Fake가 덮은 LDAP 적용 효과와 RPC 적용기를 운영 등록으로 되돌린다.

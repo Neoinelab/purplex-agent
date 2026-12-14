@@ -19,6 +19,9 @@ public sealed record PortalRulesOptions
 
     public string? RpcFile { get; init; }
 
+    /// <summary>참이면 내장 필터 다시 처리를 가짜로 바꾸지 않고 운영 조립을 쓴다. Windows 필터 엔진은 여전히 가짜다.</summary>
+    public bool RealPlatformFilters { get; init; }
+
     /// <summary>계정 조회 대역. 없으면 어떤 이름도 풀지 못한다.</summary>
     public ISidResolver? SidResolver { get; init; }
 

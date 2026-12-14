@@ -22,9 +22,9 @@ public sealed class PlatformFilterStopOrderFeature
         // Given
         using var rig = new StartPathRig(new RigOptions { Mode = "Both", RealRules = true });
         var engine = rig.PlatformFilters.Engine.WithOwn(PlatformFilterPlanner.Create(PlatformFilterRig.B3CanonicalBytes(), windowsAcceptsOpnum: true));
-        Directory.CreateDirectory(Path.GetDirectoryName(rig.PlatformFiltersPath)!);
-        File.WriteAllBytes(rig.PlatformFiltersPath, PlatformFilterRig.B3Bytes());
-        File.SetLastWriteTimeUtc(rig.PlatformFiltersPath, PlatformFilterRig.FileTime.UtcDateTime);
+        Directory.CreateDirectory(Path.GetDirectoryName(rig.RpcRulesPath)!);
+        File.WriteAllBytes(rig.RpcRulesPath, PlatformFilterRig.B3Bytes());
+        File.SetLastWriteTimeUtc(rig.RpcRulesPath, PlatformFilterRig.FileTime.UtcDateTime);
         engine.HoldNextCommit();
         await rig.StartAsync();
         rig.WaitForPaths();

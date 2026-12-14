@@ -103,8 +103,8 @@ public sealed class FakePlatformFilterEngine : IPlatformFilterEngine
         lock (_gate)
         {
             var filter = PlatformFilterPlanner.Create(
-                System.Text.Encoding.UTF8.GetBytes("{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcPlatformFilterSet\",\"metadata\":{},\"rules\":[{\"name\":\"" + name
-                    + "\",\"action\":\"block\",\"audit\":false,\"match\":{\"uuid\":\"367abb81-9844-35f1-ad32-98f038001003\"}}]}"),
+                System.Text.Encoding.UTF8.GetBytes("{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcRuleSet\",\"metadata\":{},\"rules\":[{\"name\":\"" + name
+                    + "\",\"action\":\"block\",\"audit\":false,\"target\":\"platform\",\"match\":{\"uuid\":\"367abb81-9844-35f1-ad32-98f038001003\"}}]}"),
                 windowsAcceptsOpnum: true).Decisions[0];
             _foreign.Add((Guid.NewGuid(), filter));
         }

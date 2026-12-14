@@ -33,9 +33,9 @@ internal static class PlatformFilterSupport
     /// <summary>시험용 정규화 문서에서 계획을 만든다. 규칙은 (이름, 동작, audit, match JSON) 순서다.</summary>
     public static PlatformFilterPlan Plan(params (string Name, string Action, bool Audit, string Match)[] rules)
     {
-        var json = "{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcPlatformFilterSet\",\"metadata\":{},\"rules\":["
+        var json = "{\"apiVersion\":\"purplex/v1\",\"kind\":\"RpcRuleSet\",\"metadata\":{},\"rules\":["
             + string.Join(",", rules.Select(rule => "{\"name\":\"" + rule.Name + "\",\"action\":\"" + rule.Action
-                + "\",\"audit\":" + (rule.Audit ? "true" : "false") + ",\"match\":" + rule.Match + "}")) + "]}";
+                + "\",\"audit\":" + (rule.Audit ? "true" : "false") + ",\"target\":\"platform\",\"match\":" + rule.Match + "}")) + "]}";
         return PlatformFilterPlanner.Create(new UTF8Encoding(false).GetBytes(json), windowsAcceptsOpnum: true);
     }
 

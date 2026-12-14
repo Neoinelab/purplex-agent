@@ -1,4 +1,4 @@
-// RpcRuleSet과 RpcPlatformFilterSet의 "match" 값(RULE-001 BR-30, BR-41 ~ BR-46).
+// RpcRuleSet의 "target"(RPC-006 BR-1 ~ BR-5)과 "match" 값(RULE-001 BR-30, BR-41 ~ BR-46).
 #include "condition_reader.h"
 #include "rule_kinds.h"
 #include "utf8_text.h"
@@ -8,6 +8,7 @@ namespace purplex_rules {
 
 namespace {
 
+// Windows 층이 받는 protocol 값이다.
 constexpr std::array<std::string_view, 5> kPlatformProtocols = {
         "ncacn_ip_tcp", "ncacn_np", "ncacn_http", "ncalrpc", "remote"};
 
@@ -73,13 +74,27 @@ void read_ip(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
     }
 }
 
-void read_protocol(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+std::optional<RuleTarget> target_from(std::string_view text) {
+    const std::string lowered = ascii_lower(text);
+    if (lowered == "dll") {
+        return RuleTarget::Dll;
+    }
+    if (lowered == "platform") {
+        return RuleTarget::Platform;
+    }
+    if (lowered == "both") {
+        return RuleTarget::Both;
+    }
+    return std::nullopt;
+}
+
+void read_protocol(const ReadScope& scope, const Slot& slot, RuleEntry& rule) {
     const std::optional<std::string_view> text = rpc_text(scope, slot);
     if (!text) {
         return;
     }
     std::string lowered = ascii_lower(*text);
-    if (scope.kind == kKindPlatformFilter && !contains_key(kPlatformProtocols, lowered)) {
+    if (rule.target != RuleTarget::Dll && !contains_key(kPlatformProtocols, lowered)) {
         scope.error(
                 slot.value,
                 slot.path,
@@ -87,7 +102,12 @@ void read_protocol(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
         );
         return;
     }
-    match.protocol = std::move(lowered);
+    // BR-5: DLL은 호출의 프로토콜 이름에서 값을 찾으므로 remote는 어떤 호출에도 맞지 않는다.
+    if (rule.target == RuleTarget::Both && lowered == "remote") {
+        scope.error(slot.value, slot.path, "target이 both인 규칙에는 remote를 쓸 수 없습니다 (platform으로 쓰세요)");
+        return;
+    }
+    rule.rpc.protocol = std::move(lowered);
 }
 
 void read_sid(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
@@ -106,7 +126,32 @@ void read_sid(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
 
 } // namespace
 
-void read_rpc_match(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
+RuleTarget peek_rule_target(const JsonTree& tree, NodeIndex rule) {
+    for (NodeIndex key = first_child(rule); key < tree.at(rule).next; key = tree.at(key + 1).next) {
+        if (tree.text(key) != "target") {
+            continue;
+        }
+        // 키가 겹치면 visit_members처럼 첫 값만 본다.
+        if (tree.at(key + 1).type != JsonType::String) {
+            break;
+        }
+        return target_from(tree.text(key + 1)).value_or(RuleTarget::Dll);
+    }
+    return RuleTarget::Dll;
+}
+
+void check_rule_target(const ReadScope& scope, const Slot& slot) {
+    if (!require_type(scope, slot, JsonType::String)) {
+        return;
+    }
+    const std::string_view text = scope.tree.text(slot.value);
+    if (!target_from(text)) {
+        scope.error(slot.value, slot.path, with_value("dll, platform, both 중 하나여야 합니다", text));
+    }
+}
+
+void read_rpc_match(const ReadScope& scope, const Slot& slot, RuleEntry& rule) {
+    RpcMatch& match = rule.rpc;
     const MemberWalk walk{slot, KeyRules{kRpcMatchKeys, kLdapMatchKeys}};
     visit_members(scope, walk, [&](std::string_view key, const Slot& member) {
         if (key == "uuid") {
@@ -116,7 +161,7 @@ void read_rpc_match(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
         } else if (key == "ip") {
             read_ip(scope, member, match);
         } else if (key == "protocol") {
-            read_protocol(scope, member, match);
+            read_protocol(scope, member, rule);
         } else {
             read_sid(scope, member, match);
         }

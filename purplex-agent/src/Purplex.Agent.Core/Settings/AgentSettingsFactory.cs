@@ -31,7 +31,6 @@ public static class AgentSettingsFactory
             ProtectionMode = reader.Enumeration(SettingKeys.ProtectionMode, defaults.ProtectionMode),
             LdapRulesPath = reader.FullPath(SettingKeys.LdapRulesPath, defaults.LdapRulesPath),
             RpcRulesPath = reader.FullPath(SettingKeys.RpcRulesPath, defaults.RpcRulesPath),
-            RpcPlatformFiltersPath = reader.FullPath(SettingKeys.RpcPlatformFiltersPath, defaults.RpcPlatformFiltersPath),
             LdapHookDllPath = reader.FullPath(SettingKeys.LdapHookDllPath, defaults.LdapHookDllPath),
             RpcHookDllPath = reader.FullPath(SettingKeys.RpcHookDllPath, defaults.RpcHookDllPath),
             LogLevel = reader.Enumeration(SettingKeys.LogLevel, defaults.LogLevel),

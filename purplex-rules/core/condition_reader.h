@@ -18,7 +18,12 @@ inline constexpr std::array<std::string_view, 5> kRpcMatchKeys = {"uuid", "opnum
 void read_ldap_match(const ReadScope& scope, const Slot& slot, LdapMatch& match);
 void read_ldap_except(const ReadScope& scope, const Slot& slot, LdapExcept& except);
 
-// RpcRuleSet과 RpcPlatformFilterSet은 키를 공유하며 scope.kind가 프로토콜 규칙을 정한다(BR-44).
-void read_rpc_match(const ReadScope& scope, const Slot& slot, RpcMatch& match);
+// "target"이 "match"보다 뒤에 있어도 결과가 같도록 규칙 객체에서 먼저 읽는다(RPC-006 BR-4).
+// 값이 틀리면 dll로 보고, 오류는 check_rule_target이 낸다.
+RuleTarget peek_rule_target(const JsonTree& tree, NodeIndex rule);
+void check_rule_target(const ReadScope& scope, const Slot& slot);
+
+// rule.target이 protocol 검증을 정하므로 target을 먼저 채운 규칙을 받는다.
+void read_rpc_match(const ReadScope& scope, const Slot& slot, RuleEntry& rule);
 
 } // namespace purplex_rules

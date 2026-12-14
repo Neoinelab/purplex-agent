@@ -10,7 +10,6 @@ public static class SettingKeys
     public const string ProtectionMode = "ProtectionMode";
     public const string LdapRulesPath = "LdapRulesPath";
     public const string RpcRulesPath = "RpcRulesPath";
-    public const string RpcPlatformFiltersPath = "RpcPlatformFiltersPath";
     public const string LdapHookDllPath = "LdapHookDllPath";
     public const string RpcHookDllPath = "RpcHookDllPath";
     public const string LogLevel = "LogLevel";
@@ -77,7 +76,6 @@ public static class SettingKeys
         ProtectionMode,
         LdapRulesPath,
         RpcRulesPath,
-        RpcPlatformFiltersPath,
         LdapHookDllPath,
         RpcHookDllPath,
         LogLevel,

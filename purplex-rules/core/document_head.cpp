@@ -41,14 +41,8 @@ std::array<HeadMember, 3> find_head_members(const JsonTree& tree) {
 }
 
 std::string_view kind_mismatch(std::int32_t expected_kind) {
-    switch (expected_kind) {
-    case kKindLdap:
-        return "LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다";
-    case kKindRpc:
-        return "RPC 규칙 배포에는 RpcRuleSet 문서가 필요합니다";
-    default:
-        return "Windows 내장 RPC 필터 파일에는 RpcPlatformFilterSet 문서가 필요합니다";
-    }
+    return expected_kind == kKindLdap ? "LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다"
+                                      : "RPC 규칙 배포에는 RpcRuleSet 문서가 필요합니다";
 }
 
 class HeadChecker {

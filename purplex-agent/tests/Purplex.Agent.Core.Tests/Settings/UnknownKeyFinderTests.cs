@@ -29,4 +29,22 @@ public sealed class UnknownKeyFinderTests
         Assert.Equal(["Agent:RestHeartbeatIntervalSec"], result.UnknownKeys);
         Assert.Equal(60, result.Settings!.HealthCheckIntervalSec);
     }
+
+    // Scenario: RPC-006/S-15 옛 설정 키는 알 수 없는 키로 무시된다
+    [Fact]
+    [Trait("Scenario", "RPC-006/S-15")]
+    public void Create_RemovedPlatformFiltersPathKey_IsIgnoredAsUnknown()
+    {
+        // Given
+        var values = new Dictionary<string, string?>
+        {
+            ["Agent:RpcPlatformFiltersPath"] = @"D:\pd\rules\rpc-platform-filters.json",
+        };
+        // When
+        var result = AgentSettingsFactory.Create(values, Context);
+        // Then
+        Assert.Empty(result.Errors);
+        Assert.NotNull(result.Settings);
+        Assert.Equal(["Agent:RpcPlatformFiltersPath"], result.UnknownKeys);
+    }
 }

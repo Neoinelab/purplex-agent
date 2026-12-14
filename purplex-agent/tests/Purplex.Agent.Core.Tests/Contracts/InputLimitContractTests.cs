@@ -35,7 +35,6 @@ public sealed class InputLimitContractTests : IDisposable
     [Trait("Scenario", "LDAP-008/S-10")]
     [InlineData("ldap-input-limits-rejected")]
     [InlineData("rpc-input-limits")]
-    [InlineData("platform-input-limits")]
     public void Validate_RejectedInputLimitSample_HasRecordedErrorsAndNoBytes(string id)
     {
         // Given
