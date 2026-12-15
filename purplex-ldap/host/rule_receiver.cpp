@@ -44,6 +44,8 @@ ReceiveStatus RuleReceiver::poll(bool first) {
     attempted_hash_ = 0;
     attempted_applied_ = false;
     if (!open()) { return ReceiveStatus::waiting; }
+    const purplex_hostkit::MemoryWindow window{static_cast<const std::uint8_t*>(view_.get()), purplex_hostkit::kSharedTotalSize};
+    state_.debug_logging.store(purplex_hostkit::debug_logging_requested(window), std::memory_order_relaxed);
     std::vector<std::uint8_t> bytes;
     const auto read = purplex_hostkit::read_shared_document({
         {static_cast<const std::uint8_t*>(view_.get()), purplex_hostkit::kSharedTotalSize}, sequence_, nullptr}, bytes);

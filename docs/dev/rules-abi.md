@@ -27,7 +27,7 @@ ABI를 왜 이렇게 만들었는지 정리한 표입니다. 표의 말은 다�
 | 결과 메모리 소유권 | DLL이 결과 개체·정책을 할당하고 호출자는 `purplex_rules_result_free`·`purplex_rules_policy_free`로만 해제 | CRT가 정적이라 DLL과 호출자의 힙이 다릅니다. 해제 함수를 DLL에 두면 힙이 섞이지 않습니다. 길이가 변하는 결과를 한 번 호출로 받습니다 |
 | 오류 표현 | 상태 코드(호출 실패) + 결과 개체 안의 판정·오류 문자열(문서 거부) | 문서 거부는 호출 실패가 아닙니다. 결과를 JSON 문자열 하나로 돌려주면 양쪽에 파서가 하나 더 생깁니다 |
 | 입력 전달 | 입력 구조체 포인터 하나 | 파라미터 수 제한(R2)을 지키기 위해 정한 모양입니다. 구조체 배치가 ABI의 일부입니다 |
-| ABI 버전 | `purplex_rules_abi_version()` = 1, 에이전트는 같음만 확인 | 설치 폴더에 다른 빌드의 DLL이 남은 경우를 바로 드러냅니다. Phase 1과 LDAP-001은 함수만 **추가**하고 기존 시그니처를 바꾸지 않아 1을 유지했습니다(RULE-001 Q13, LDAP-001 4.2절). 새 함수가 없는 옛 DLL은 C#이 내보내기를 찾을 때 드러납니다. LDAP-008도 구조체 하나·함수 하나(`purplex_rules_policy_ldap_input_limits`)만 더해 1을 유지했습니다(LDAP-008 BR-15). COLL-001은 `purplex_rules_policy_rule_json` 하나를 없앴지만 1을 유지했습니다. 에이전트(C#)는 이 함수를 부르지 않고, 세 DLL은 한 MSI로 함께 바뀌기 때문입니다(COLL-001 BR-6, Q2) |
+| ABI 버전 | `purplex_rules_abi_version()` = 1, 에이전트는 같음만 확인 | 설치 폴더에 다른 빌드의 DLL이 남은 경우를 바로 드러냅니다. Phase 1과 LDAP-001은 함수만 **추가**하고 기존 시그니처를 바꾸지 않아 1을 유지했습니다(RULE-001 Q13, LDAP-001 4.2절). 새 함수가 없는 옛 DLL은 C#이 내보내기를 찾을 때 드러납니다. LDAP-008도 구조체 하나·함수 하나(`purplex_rules_policy_ldap_input_limits`)만 더해 1을 유지했습니다(LDAP-008 BR-15). COLL-001은 `purplex_rules_policy_rule_json` 하나를 없앴지만 1을 유지했습니다. 에이전트(C#)는 이 함수를 부르지 않고, 세 DLL은 한 MSI로 함께 바뀌기 때문입니다(COLL-001 BR-6, Q2). DIAG-001도 같은 이유로 `purplex_rules_policy_debug`·`purplex_rules_policy_rule_verbose`를 없애고 1을 유지했습니다 |
 | SID 변환 | DLL은 OS 조회를 하지 않음. 검증 결과의 조회 목록 → 에이전트가 OS 조회 → 정규화 호출에 SID 표 | 규칙 해석 DLL을 순수 로직으로 유지합니다(FR-RULE-10·34, D-25). 콜백보다 경계가 단순합니다 |
 | 판정 위치 | 판정은 이 DLL의 C ABI로 내보내고 후킹 DLL이 부름. 에이전트는 판정 함수를 바인딩하지 않음 | 판정 코드가 한 바이너리에만 있어 버전 어긋남이 없습니다(D-1·D-11, RULE-002 Q1) |
 | 후킹 설정 문서 위치 | 만들기와 해석을 모두 이 DLL에 둠. 에이전트는 만들기만 부름 | 만드는 코드와 해석하는 코드가 한 곳에 있어 형식이 어긋나지 않습니다(LDAP-001 Q19) |
@@ -215,10 +215,8 @@ void           purplex_rules_policy_free(PurplexRulesPolicy* policy);
 uint64_t       purplex_rules_policy_hash(const PurplexRulesPolicy* policy);
 size_t         purplex_rules_policy_rule_count(const PurplexRulesPolicy* policy);
 int32_t        purplex_rules_policy_kind(const PurplexRulesPolicy* policy);
-int32_t        purplex_rules_policy_debug(const PurplexRulesPolicy* policy);                     /* LDAP settings.debug, 그 밖 0 */
 int32_t        purplex_rules_policy_ldap_input_limits(const PurplexRulesPolicy* policy, PurplexRulesLdapInputLimits* out); /* LDAP 유효 상한, 그 밖 -1 */
 const char*    purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index);   /* 이름 없으면 "", 범위 밖 NULL */
-int32_t        purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index);/* RPC verbose, 그 밖·범위 밖 0 */
 int32_t        purplex_rules_evaluate_ldap(const PurplexRulesPolicy* policy, const PurplexRulesLdapRequest* request, PurplexRulesDecision* decision);
 int32_t        purplex_rules_evaluate_rpc(const PurplexRulesPolicy* policy, const PurplexRulesRpcCall* call, PurplexRulesDecision* decision);
 

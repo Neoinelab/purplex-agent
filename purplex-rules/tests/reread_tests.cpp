@@ -71,10 +71,10 @@ PURPLEX_TEST(bytes_that_are_not_the_canonical_form_are_refused_with_the_first_di
     // When kind 1로 다시 읽으면, Then 처음 다른 바이트를 짚어 거부된다.
     check_reread_cases({
             {fixture("appendix-b/b1-1.json"), 1, different_at(1)},
-            {empty + "\n", 1, different_at(149)},
+            {empty + "\n", 1, different_at(122)},
             {swapped, 1, different_at(2)},
-            {with_rules(empty, no_condition_rule), 1, different_at(177)},
-            {with_rules(empty, R"j({"action":"BLOCK","audit":true})j"), 1, different_at(158)},
+            {with_rules(empty, no_condition_rule), 1, different_at(150)},
+            {with_rules(empty, R"j({"action":"BLOCK","audit":true})j"), 1, different_at(131)},
             {with_rules(empty, R"j({"action":"allow","audit":true})j"), 1,
              "rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다"},
     });
@@ -86,7 +86,7 @@ PURPLEX_TEST(re_read_accepts_unresolved_ldap_group_names_but_not_unresolved_rpc_
     const std::string ldap_empty = fixture("ldap-empty.canonical.json");
     const std::string rpc_empty = fixture("rpc-empty.canonical.json");
     const std::string group_rule = R"j({"action":"block","audit":true,"match":{"groups":[")j" + sid_of(1105) + R"j("]}})j";
-    const std::string rpc_rule = R"j({"action":"block","audit":true,"verbose":false,"match":{"sid":")j";
+    const std::string rpc_rule = R"j({"action":"block","audit":true,"match":{"sid":")j";
     // When 다시 읽으면, Then LDAP 그룹 이름은 통과하고 RPC 별칭은 거부된다.
     check_reread_cases({
             {fixture("extra/ldap-unresolved-group.canonical.json"), 1, ""},

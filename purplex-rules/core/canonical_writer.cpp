@@ -57,10 +57,7 @@ class CanonicalWriter {
         append_json_string(top.key("kind"), kind_name(document_.kind));
         write_metadata(top.key("metadata"));
         if (document_.kind == kKindLdap) {
-            ObjectWriter settings(top.key("settings"));
-            settings.key("debug").append(document_.debug ? "true" : "false");
-            write_input_limits(settings);
-            settings.close();
+            write_settings(top);
         }
         BoundedText& rules = top.key("rules");
         rules.append("[");
@@ -85,11 +82,12 @@ class CanonicalWriter {
   private:
     // 기본값과 다른 항목만 적고 없으면 키째 뺀다. 그래야 생략한 문서와 기본값만 적은 문서의
     // 바이트·해시가 지금과 같다(LDAP-008 BR-11, BR-12).
-    void write_input_limits(ObjectWriter& settings) {
+    void write_settings(ObjectWriter& top) {
         const InputLimitValues defaults = default_input_limits();
         if (document_.input_limits == defaults) {
             return;
         }
+        ObjectWriter settings(top.key("settings"));
         ObjectWriter limits(settings.key("inputLimits"));
         for (std::size_t index = 0; index < defaults.size(); ++index) {
             if (document_.input_limits[index] != defaults[index]) {
@@ -97,6 +95,7 @@ class CanonicalWriter {
             }
         }
         limits.close();
+        settings.close();
     }
 
     void write_metadata(BoundedText& out) {
@@ -125,7 +124,6 @@ class CanonicalWriter {
         append_json_string(object.key("action"), rule.allow ? "allow" : "block");
         object.key("audit").append(rule.audit ? "true" : "false");
         if (document_.kind == kKindRpc) {
-            object.key("verbose").append(rule.verbose ? "true" : "false");
             write_target(object, rule.target);
         }
         if (document_.kind == kKindLdap) {

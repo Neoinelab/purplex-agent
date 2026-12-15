@@ -2,7 +2,6 @@
   "apiVersion": "purplex/v1",
   "kind": "LdapRuleSet",
   "settings": {
-    "debug": false,
     "inputLimits": {
       "maxFieldBytes": 1048576,
       "maxFilterDepth": 32,

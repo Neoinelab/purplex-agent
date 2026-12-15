@@ -12,6 +12,9 @@ public static class SharedRuleLayout
 
     /// <summary>머리말의 누적 수 보고 주기(초) 위치. 4바이트 little-endian.</summary>
     public const int ReportIntervalOffset = 24;
+
+    /// <summary>머리말의 진단 표시 위치(DIAG-001). 4바이트 little-endian, 1이면 켬.</summary>
+    public const int DebugLoggingOffset = 28;
     public const uint FormatVersion = 1;
 
     private const int FirstSlotInfoOffset = 32;

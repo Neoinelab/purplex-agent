@@ -106,7 +106,7 @@ PURPLEX_TEST(sid_table_replaces_resolved_names_and_keeps_unresolved_ones_with_a_
     expect_equal(
             "alias",
             rules_of(alias.canonical),
-            R"j({"action":"block","audit":true,"verbose":false,"match":{"sid":")j" + sid_of(516) + R"j("}})j"
+            R"j({"action":"block","audit":true,"match":{"sid":")j" + sid_of(516) + R"j("}})j"
     );
 }
 

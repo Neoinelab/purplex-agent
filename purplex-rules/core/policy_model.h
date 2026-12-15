@@ -21,7 +21,6 @@ namespace purplex_rules {
 struct RuleFacts {
     std::string name; // 이름이 없으면 "".
     bool audit = true;
-    bool verbose = false;
 };
 
 // 모든 조건 종류는 그것을 쓰지 않는 규칙을 가진다. 요청 값과 무관하게 통과한다.
@@ -116,7 +115,6 @@ struct RpcAxes {
 
 struct CompiledRules {
     std::int32_t kind = 0;
-    bool debug = false;
     InputLimitValues input_limits = default_input_limits(); // LDAP 유효 상한(LDAP-008 BR-15).
     std::uint64_t hash = 0;
     std::size_t words = 0;

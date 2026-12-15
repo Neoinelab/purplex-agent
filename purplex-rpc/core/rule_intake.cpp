@@ -60,6 +60,7 @@ IntakeResult RuleIntake::check_once(const purplex_hostkit::MemoryWindow& window)
 }
 
 IntakeOutcome RuleIntake::take(const purplex_hostkit::MemoryWindow& window) {
+    state_.debug_logging.store(purplex_hostkit::debug_logging_requested(window), std::memory_order_relaxed);
     const purplex_hostkit::SharedReadResult read =
             purplex_hostkit::read_shared_document({window, last_sequence_, nullptr}, document_);
     if (read.kind != purplex_hostkit::SharedReadKind::rejected &&

@@ -194,3 +194,17 @@ PURPLEX_TEST(a_changed_first_document_byte_is_rejected_by_the_hash_check) {
     // Then 결과는 거부이고 이유는 문서 해시 불일치이다.
     expect_rejected(image, "문서 해시가 머리말과 다릅니다");
 }
+
+// Scenario: DIAG-001/S-04 DLL은 머리말의 진단 표시를 읽는다.
+PURPLEX_TEST(the_debug_flag_is_on_only_when_the_header_word_is_one) {
+    // Given 모두 0인 공유 메모리.
+    std::vector<std::uint8_t> image(purplex_hostkit::kSharedTotalSize, 0);
+    const purplex_hostkit::MemoryWindow window{image.data(), image.size()};
+    check_that(!purplex_hostkit::debug_logging_requested(window));
+    // When 진단 표시에 1을 적는다. Then 켬이다.
+    image[purplex_hostkit::kSharedDebugOffset] = 1;
+    check_that(purplex_hostkit::debug_logging_requested(window));
+    // 1이 아닌 값은 끔이다.
+    image[purplex_hostkit::kSharedDebugOffset] = 2;
+    check_that(!purplex_hostkit::debug_logging_requested(window));
+}

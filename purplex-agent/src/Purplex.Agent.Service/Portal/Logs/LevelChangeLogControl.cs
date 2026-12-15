@@ -1,5 +1,6 @@
 using Purplex.Agent.Core.Portal.Logs;
 using Purplex.Agent.Core.Settings;
+using Purplex.Agent.Core.SharedMemory;
 
 namespace Purplex.Agent.Service.Portal.Logs;
 
@@ -11,10 +12,12 @@ public sealed class LevelChangeLogControl : ILogLevelControl
 {
     private readonly ILogLevelControl _inner;
     private readonly PortalLogger _log;
+    private readonly IEnumerable<IHookDebugTarget> _debugTargets;
     private string? _logged;
 
-    public LevelChangeLogControl(ILogLevelControl inner, PortalLogger log)
+    public LevelChangeLogControl(ILogLevelControl inner, PortalLogger log, IEnumerable<IHookDebugTarget> debugTargets)
     {
+        _debugTargets = debugTargets;
         _inner = inner;
         _log = log;
     }
@@ -31,6 +34,10 @@ public sealed class LevelChangeLogControl : ILogLevelControl
         }
 
         _inner.Apply(level);
+        foreach (var target in _debugTargets)
+        {
+            target.PublishDebugFlag();
+        }
     }
 
     /// <summary>이번 요청에서 먼저 남긴 L301 글자를 꺼내고 지운다. 없으면 null이다.</summary>

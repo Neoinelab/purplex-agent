@@ -26,7 +26,7 @@ std::string document_of(const RpcValue& row) {
 
 std::string expected_rule(const RpcValue& row) {
     const std::string target = row.is_filter ? R"j("target":"platform",)j" : "";
-    return R"j({"action":"block","audit":true,"verbose":false,)j" + target + R"j("match":{)j" + row.result + "}}";
+    return R"j({"action":"block","audit":true,)j" + target + R"j("match":{)j" + row.result + "}}";
 }
 
 std::string path_error(const std::string& key, const std::string& reason) {

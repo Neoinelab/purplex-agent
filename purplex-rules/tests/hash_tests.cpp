@@ -18,10 +18,10 @@ PURPLEX_TEST(core_document_hash_matches_the_fnv_1a_64_reference_vectors) {
 // Scenario: RULE-001/S-30 결과 해시는 정규화 바이트 전체의 FNV-1a이고 16자리 소문자로 적는다.
 PURPLEX_TEST(result_hash_is_fnv_1a_of_the_whole_canonical_bytes_written_as_16_lowercase_hex_digits) {
     // Given 빈 LDAP fixture와 공유 컨텍스트.
-    // When 정규화하면, Then 해시는 정규화 바이트 149개를 따로 계산한 FNV-1a와 같다.
+    // When 정규화하면, Then 해시는 정규화 바이트 122개를 따로 계산한 FNV-1a와 같다.
     const Outcome outcome = run_normalize(fixture("ldap-empty.json"), standard_context());
     expect_errors("ldap-empty", outcome, "");
-    expect_equal("canonical length", std::to_string(outcome.canonical.size()), "149");
+    expect_equal("canonical length", std::to_string(outcome.canonical.size()), "122");
     expect_equal("hash value", hex16(outcome.hash), hex16(reference_fnv1a(outcome.canonical)));
     expect_equal("hash text", hex16(outcome.hash), fixture("ldap-empty.hash"));
 }

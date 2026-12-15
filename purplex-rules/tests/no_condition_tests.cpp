@@ -39,7 +39,7 @@ PURPLEX_TEST(no_condition_notations_disappear_from_the_normalized_rule) {
             {ldap(R"j({"action":"block","except":{"users":[],"groups":null,"ips":["*"]}})j"), kBlockOnly},
             {ldap(R"j({"action":"block","except":{}})j"), kBlockOnly},
             {rpc(R"j({"action":"block","match":{"opnum":3,"ip":null}})j"),
-             R"j({"action":"block","audit":true,"verbose":false,"match":{"opnum":3}})j"},
+             R"j({"action":"block","audit":true,"match":{"opnum":3}})j"},
     };
     const NormalizeContext context = standard_context();
     for (const RuleCase& row : cases) {

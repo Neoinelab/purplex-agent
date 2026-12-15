@@ -18,7 +18,6 @@ struct CompileRow {
     std::string document;
     std::int32_t kind;
     std::size_t count;
-    std::int32_t debug;
     std::string warnings;
 };
 
@@ -44,11 +43,6 @@ void check_compiled_row(const CompileRow& row) {
             std::to_string(purplex_rules_policy_kind(policy.get())),
             std::to_string(row.kind)
     );
-    expect_equal(
-            row.label + " (debug)",
-            std::to_string(purplex_rules_policy_debug(policy.get())),
-            std::to_string(row.debug)
-    );
     expect_equal(row.label + " (warnings)", joined(policy.outcome().warnings), row.warnings);
     const Outcome again = run_normalize(normalized.canonical, standard_context());
     expect_equal(
@@ -65,15 +59,15 @@ void check_compiled_row(const CompileRow& row) {
 } // namespace
 
 // Scenario: RULE-002/S-01 정규화 문서는 정책이 된다.
-PURPLEX_TEST(a_normalized_document_compiles_into_a_policy_with_the_same_hash_count_kind_and_debug_flag) {
+PURPLEX_TEST(a_normalized_document_compiles_into_a_policy_with_the_same_hash_count_and_kind) {
     // Given 공유 컨텍스트로 정규화한 문서 다섯 개, When 그 정규화 바이트를 컴파일하면,
     // Then 정책과 결과가 정규화 결과와 일치한다.
     const std::vector<CompileRow> rows = {
-            {"ldap-empty", fixture("ldap-empty.json"), 1, 0, 0, ""},
-            {"b1-1", fixture("appendix-b/b1-1.json"), 1, 2, 0, ""},
-            {"ghost group with debug", kGhostDocument, 1, 1, 1, kGhostWarning},
-            {"b2-1", fixture("appendix-b/b2-1.json"), 2, 2, 0, ""},
-            {"rpc-empty", fixture("rpc-empty.json"), 2, 0, 0, ""},
+            {"ldap-empty", fixture("ldap-empty.json"), 1, 0, ""},
+            {"b1-1", fixture("appendix-b/b1-1.json"), 1, 2, ""},
+            {"ghost group", kGhostDocument, 1, 1, kGhostWarning},
+            {"b2-1", fixture("appendix-b/b2-1.json"), 2, 2, ""},
+            {"rpc-empty", fixture("rpc-empty.json"), 2, 0, ""},
     };
     for (const CompileRow& row : rows) {
         check_compiled_row(row);

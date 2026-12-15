@@ -66,7 +66,6 @@
   "apiVersion": "purplex/v1",
   "kind": "LdapRuleSet",
   "metadata": { "version": "2026.11.02-1", "updatedAt": "2026-11-02T09:00:00Z", "description": "..." },
-  "settings": { "debug": false },
   "rules": [ { "name": "...", "action": "block", "audit": true, "match": { }, "except": { } } ]
 }
 ```
@@ -89,11 +88,11 @@
 | `metadata` | `version`, `updatedAt`, `description` | 같음 |
 | `settings` | `debug`, `inputLimits` | (키 없음) |
 | `settings.inputLimits` | `maxFieldBytes`, `maxFilterDepth`, `maxFilterItems`, `maxFilterBytes`, `maxAttributeCount`, `maxAttributeBytes` | — |
-| 규칙 | `name`, `description`, `action`, `audit`, `match`, `except` | `name`, `description`, `action`, `audit`, `match`, `verbose`, `target` |
+| 규칙 | `name`, `description`, `action`, `audit`, `match`, `except` | `name`, `description`, `action`, `audit`, `match`, `target` |
 | `match` | `operations`, `ips`, `users`, `groups`, `dn`, `attributes`, `oid`, `filter`, `scope` | `uuid`, `opnum`, `ip`, `protocol`, `sid` |
 | `except` | `users`, `groups`, `ips` | — |
 
-- 표에 없는 키는 "알 수 없는 키"입니다. 같은 자리에서 다른 종류에만 있는 키(예: `RpcRuleSet`의 `except`, `LdapRuleSet`의 `verbose`, `RpcRuleSet`의 `settings.inputLimits`)는 "`<kind>`에서는 사용할 수 없는 키"입니다. 두 경우 모두 그 키의 값은 더 검사하지 않습니다 (BR-17).
+- 표에 없는 키는 "알 수 없는 키"입니다. 같은 자리에서 다른 종류에만 있는 키(예: `RpcRuleSet`의 `except`, `LdapRuleSet`의 `target`, `RpcRuleSet`의 `settings.inputLimits`)는 "`<kind>`에서는 사용할 수 없는 키"입니다. 두 경우 모두 그 키의 값은 더 검사하지 않습니다 (BR-17).
 - 한 객체 안에 같은 키가 두 번 이상 나오면 두 번째부터 오류이고, 그 값은 더 검사하지 않습니다. 키를 비교할 때는 대소문자를 구분합니다 (BR-18).
 
 ### 3.2 타입과 `null`
@@ -106,7 +105,7 @@
 | LDAP 목록 조건 `operations`·`ips`·`users`·`groups`·`attributes`, `except`의 세 키 | 문자열 배열 |
 | LDAP 문자열 조건 `dn`·`oid`·`filter`·`scope`, RPC `uuid`·`ip`·`protocol`·`sid`, `name`, `description`, `action`, `metadata.*` | 문자열 |
 | `opnum`, `settings.inputLimits`의 여섯 키 | 정수 |
-| `debug`, `verbose` | 불리언 |
+| `debug`, `verbose` | 불리언(받되 쓰지 않음, DIAG-001) |
 | `audit` | 3.3절 값 규칙 |
 
 - `null`을 쓰면 키에 따라 결과가 갈립니다 (BR-19·20).
@@ -127,9 +126,9 @@
 | `description`, `metadata.description` | 문자열(빈 문자열 허용) | 없음 | 쓴 그대로 |
 | `metadata.version` | 문자열(숫자 `1.10`은 타입 오류), 빈 문자열 거부 | — | 없으면 `null` (BR-25) |
 | `metadata.updatedAt` | RFC 3339 date-time, 빈 문자열 거부 | — | 6.2절 시각 형식, 없으면 기본 시각 (BR-26·55) |
-| `settings.debug` (LDAP) | 불리언 | `false` | 항상 적음 |
+| `settings.debug` (LDAP) | 불리언 | 없음 | 적지 않음. 받되 쓰지 않음(DIAG-001) |
 | `settings.inputLimits` (LDAP) | 객체, 아래 표의 키만 | 여섯 항목 모두 기본값 | 기본값과 다른 항목만 적음. 없으면 키째 뺌 (LDAP-008 BR-11) |
-| `verbose` (RPC) | 불리언 | `false` | 항상 적음 |
+| `verbose` (RPC) | 불리언 | 없음 | 적지 않음. 받되 쓰지 않음(DIAG-001) |
 
 - `metadata.updatedAt`의 형식은 `YYYY-MM-DDTHH:MM:SS`입니다. 그 뒤에 선택 소수 초 1~9자리를 붙일 수 있고, 끝은 `Z` 또는 `±HH:MM`입니다 (BR-26).
   - `T`·`Z`는 대문자만 받습니다.
@@ -218,7 +217,7 @@ IP 조건에는 주소 하나나 CIDR을 씁니다. CIDR은 주소와 접두 길
 | `protocol` (`target` `platform`·`both`) | `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote`(대소문자 무관) | 소문자 (BR-44) |
 | `sid` | SID 문자열 또는 SDDL 별칭(대문자 두 글자, 대소문자 구분) | SID 표준형. 별칭은 SID 표로 바꾸고, 못 바꾸면 문서 거부 (BR-46·54) |
 
-- 규칙 키 `target`(`dll`·`platform`·`both`, 대소문자 무관, 생략하면 `dll`)은 누가 판정할지 정합니다. 정규화 문서는 `dll`이 아닐 때만 `verbose` 뒤에 적습니다. `both`의 `protocol` `remote`와 틀린 `target` 값은 거부합니다(RPC-006 BR-1~BR-8).
+- 규칙 키 `target`(`dll`·`platform`·`both`, 대소문자 무관, 생략하면 `dll`)은 누가 판정할지 정합니다. 정규화 문서는 `dll`이 아닐 때만 `audit` 뒤에 적습니다. `both`의 `protocol` `remote`와 틀린 `target` 값은 거부합니다(RPC-006 BR-1~BR-8).
 - `target`이 `platform`·`both`인 규칙의 조건을 에이전트가 어떤 Windows 필터 조건으로 옮기고 Windows가 어떻게 판정하는지는 스펙 RPC-005 3.2절(BR-7)과 4.3절에 있습니다.
 - RPC 문자열 조건(`uuid`, `ip`, `protocol`, `sid`)에 공백 문자(U+0020, U+0009, U+000A, U+000D)가 있으면 형식 검사 전에 거부합니다 (BR-43).
 - **SID 문자열**의 형식은 `S-1-<식별자 권한>(-<하위 권한>){1,15}`입니다. 첫 글자는 `S`/`s`이고, 식별자 권한은 0~2^48−1, 하위 권한은 0~4294967295입니다. 숫자는 모두 앞자리 0 없는 십진수입니다. 정규화 문서에는 `S`를 대문자로 적습니다 (BR-45).
@@ -281,7 +280,7 @@ IP 조건에는 주소 하나나 CIDR을 씁니다. CIDR은 주소와 접두 길
 | `metadata` | `version`, `updatedAt`, `description` | `version`(문자열 또는 `null`)·`updatedAt`은 항상, `description`은 있을 때만 |
 | `settings` | `debug`, `inputLimits` | `LdapRuleSet`은 `debug`를 항상(기본 `false`), `inputLimits`는 기본값과 다른 항목이 있을 때만 |
 | `settings.inputLimits` | `maxFieldBytes`, `maxFilterDepth`, `maxFilterItems`, `maxFilterBytes`, `maxAttributeCount`, `maxAttributeBytes` | 기본값과 다른 항목만. 입력의 키 순서와 상관없음 (LDAP-008 BR-12) |
-| 규칙 | `name`, `description`, `action`, `audit`, `verbose`, `match`, `except` | `name`·`description`은 있을 때만, `action`·`audit`은 항상, `verbose`는 `RpcRuleSet`만 항상(기본 `false`), `match`·`except`는 남은 조건이 있을 때만 |
+| 규칙 | `name`, `description`, `action`, `audit`, `match`, `except` | `name`·`description`은 있을 때만, `action`·`audit`은 항상, `match`·`except`는 남은 조건이 있을 때만 |
 | LDAP `match` | `operations`, `ips`, `users`, `groups`, `dn`, `attributes`, `oid`, `filter`, `scope` | 남은 조건만 |
 | RPC `match` | `uuid`, `opnum`, `ip`, `protocol`, `sid` | 남은 조건만 |
 | `except` | `users`, `groups`, `ips` | 남은 항목만 |
@@ -298,7 +297,7 @@ IP 조건에는 주소 하나나 CIDR을 씁니다. CIDR은 주소와 접두 길
 기본 시각 `1793750400`(= `2026-11-04T00:00:00Z`)으로 `contracts/rules/ldap-empty.json`을 정규화하면 아래 바이트가 나옵니다(149바이트).
 
 ```json
-{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[]}
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"rules":[]}
 ```
 
 `contracts/rules/ldap-install-default.json`(설치 때 만드는 `ldap-rules.json`, 기본값 여섯 개를 모두 적음)도 같은 149바이트가 됩니다. 기본값과 같은 항목은 정규화 문서에 적지 않기 때문입니다 (LDAP-008 BR-11).
@@ -306,7 +305,7 @@ IP 조건에는 주소 하나나 CIDR을 씁니다. CIDR은 주소와 접두 길
 같은 기본 시각으로 `contracts/rules/extra/ldap-input-limits.json`(`maxAttributeBytes` 8388608, `maxFilterDepth` 16, `maxFilterItems` 65536을 이 순서로 적음)을 정규화하면 아래 바이트가 나옵니다. `maxFilterItems`는 기본값이라 빠지고, 남은 두 키는 정해진 순서로 적힙니다.
 
 ```json
-{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false,"inputLimits":{"maxFilterDepth":16,"maxAttributeBytes":8388608}},"rules":[]}
+{"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"inputLimits":{"maxFilterDepth":16,"maxAttributeBytes":8388608}},"rules":[]}
 ```
 
 같은 기본 시각으로 `contracts/rules/rpc-empty.json`을 정규화하면 아래 바이트가 나옵니다.

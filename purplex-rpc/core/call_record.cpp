@@ -59,8 +59,7 @@ void append_field(std::string& line, std::string_view key, std::string_view valu
 } // namespace
 
 void CallFlow::record(const CallRecord& record, CallerToken& token) {
-    const bool verbose =
-            record.policy != nullptr && record.policy->rule_verbose(record.decision.matched_rule);
+    const bool verbose = state_.debug_logging.load(std::memory_order_relaxed) && record.decision.matched_rule >= 0;
     const bool audit = record.decision.audit != 0;
     if (!audit && !verbose) {
         return;

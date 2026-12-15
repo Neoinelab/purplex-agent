@@ -21,6 +21,7 @@
 | LDAP 첫 문서 대기 10초 | 2026-12-10(사용자 결정): LDAP DLL의 첫 후킹 설정 문서 대기를 25초에서 10초로, 사유 글자 `(10초)`. 에이전트는 옛 `(25초)`도 `time_over`로 읽음. 빈 규칙 문서로도 후킹하고 전부 허용·기록(스펙 LDAP-003). 테스트 DC 확인은 남음 |
 | LDAP 입력 상한 설정 | 2026-12-14: 스펙 LDAP-008을 반영함. LDAP DLL의 입력 상한(요청 하나에서 읽는 양의 최대치) 여섯 개를 LDAP 규칙 문서의 `settings.inputLimits`로 지정할 수 있음. 적지 않으면 지금 기본값 그대로임. FR-LDAP-16, FR-RULE-11, 5.3절, 5.11절, 부록 A.2·A.4.4·A.10·B.1.1, D-42, D-57을 맞춤. 테스트 DC 확인은 남음 |
 | RPC 규칙 파일 통합 | 2026-12-14: 스펙 RPC-006을 반영함. RPC 규칙 파일이 `rpc-rules.json` 하나가 되고 규칙별 `target`(`dll`·`platform`·`both`)으로 DLL과 Windows 내장 필터를 고름. FR-RPC-04·05, FR-RULE-19, 5.3.5절, 부록 A.5·B.3, D-12를 맞춤. 테스트 DC 확인은 남음 |
+| 진단 옵션 제거 | 2026-12-15: 스펙 DIAG-001을 반영함. 규칙 파일의 `settings.debug`·`verbose`를 없애고 에이전트 로그 수준 `Debug`가 DLL 진단 기록을 켬. FR-LOG-03, 5.3절, 부록 A를 맞춤 |
 
 > **이 문서를 읽는 방법**
 >
@@ -126,7 +127,7 @@ LSASS 안의 DLL과 에이전트 서비스는 서로 다른 프로세스입니�
 
 - **즉시 반영**: 에이전트는 새 규칙을 다 쓴 뒤 변경 알림 이벤트를 켭니다. DLL의 규칙 수신 스레드는 이 이벤트를 **확인 주기**(`RuleCheckIntervalSec`, 기본 1초)만큼 기다립니다. 이벤트가 켜지면 바로 읽고, 주기가 지나면 일련번호만 확인합니다. 그래서 정상일 때는 1초 안에 반영되고, 알림을 놓쳐도 확인 주기 안에 반영됩니다.
 - **찢어진 읽기 방지(이중 버퍼)**: 찢어진 읽기는 쓰는 도중의 문서를 읽어 앞뒤가 맞지 않는 내용을 받는 문제입니다. 이를 막으려고 공유 메모리 안에 규칙 칸을 두 개 둡니다. 에이전트는 **지금 쓰지 않는 칸**에 새 문서를 다 쓴 뒤, 머리말의 일련번호를 바꿉니다. 현재 칸은 일련번호의 홀짝으로 정합니다. DLL은 머리말을 읽고, 문서를 자기 메모리로 복사하고, 다시 머리말을 읽어 일련번호가 그대로인지 봅니다. 바뀌었으면 복사를 버리고 다시 읽습니다. 마지막으로 칸 정보의 해시와 복사한 문서의 해시가 맞는지 확인합니다.
-- **머리말과 칸 정보**: 머리말에는 형식 식별자, 형식 버전, 일련번호, 누적 수 보고 주기(`DllCounterReportIntervalSec`, 위치 +24의 4바이트, LDAP-005)가 들어갑니다. 에이전트는 문서를 쓸 때마다 보고 주기를 적고, DLL은 새 문서를 적용할 때 그 값을 씁니다. 값이 0이거나 3600을 넘으면 DLL은 30초를 쓰고, 이 값 때문에 문서를 거부하지는 않습니다. 칸마다 있는 칸 정보에는 일련번호, 문서 길이, 문서 해시(FNV-1a 64비트), 확인 주기(초), 이벤트 큐 줄 상한이 들어갑니다. 확인 주기와 줄 상한을 여기에 두는 이유는 DLL이 에이전트 설정 파일을 읽지 않기 때문입니다. 문서 칸의 크기 상한은 1MB입니다. 기존 제품의 RPC 공유 메모리는 64KB(0xFFFF)였으나, LDAP 규칙도 같은 통로로 오므로 문서 상한(1MB)에 맞춥니다.
+- **머리말과 칸 정보**: 머리말에는 형식 식별자, 형식 버전, 일련번호, 누적 수 보고 주기(`DllCounterReportIntervalSec`, 위치 +24의 4바이트, LDAP-005), 진단 표시(위치 +28의 4바이트, 에이전트 로그 수준이 `Debug`이면 1, DIAG-001)가 들어갑니다. DLL은 진단 표시를 규칙을 확인할 때마다 읽습니다. 에이전트는 문서를 쓸 때마다 보고 주기를 적고, DLL은 새 문서를 적용할 때 그 값을 씁니다. 값이 0이거나 3600을 넘으면 DLL은 30초를 쓰고, 이 값 때문에 문서를 거부하지는 않습니다. 칸마다 있는 칸 정보에는 일련번호, 문서 길이, 문서 해시(FNV-1a 64비트), 확인 주기(초), 이벤트 큐 줄 상한이 들어갑니다. 확인 주기와 줄 상한을 여기에 두는 이유는 DLL이 에이전트 설정 파일을 읽지 않기 때문입니다. 문서 칸의 크기 상한은 1MB입니다. 기존 제품의 RPC 공유 메모리는 64KB(0xFFFF)였으나, LDAP 규칙도 같은 통로로 오므로 문서 상한(1MB)에 맞춥니다.
 - **접근 권한**: 공유 메모리와 이벤트는 **SYSTEM만 쓸 수 있고**, 읽는 쪽에는 **읽기와 기다리기 권한만** 줍니다. LDAP 객체는 SYSTEM만 읽고, RPC 객체는 RPC 이벤트 파이프와 같은 주체(SYSTEM, Administrators, `NT SERVICE\ALL SERVICES`)가 읽습니다. RPC 객체의 읽는 쪽 권한 값은 공유 메모리가 `0x00020004`(매핑 읽기 + 보안 정보 읽기), 변경 알림이 `0x00120000`(기다리기 + 보안 정보 읽기)입니다. 보안 정보 읽기는 서비스 계정으로 도는 DLL이 객체의 소유자와 권한 목록을 확인하는 데 필요하고, 이 권한으로 권한 목록을 바꿀 수는 없습니다(RPC-001 4.1절). **NULL DACL(누구나 쓸 수 있는 권한)은 금지**합니다. 기존 제품의 RPC 공유 메모리는 NULL DACL로 만들어져, 아무 프로세스나 규칙을 바꿔 쓸 수 있었습니다.
 - **먼저 만드는 쪽**: 에이전트가 시작할 때 이 객체들을 만듭니다. 같은 이름의 객체가 이미 있는데 **에이전트가 만든 권한이 아니면**(다른 프로세스가 먼저 만들어 둔 경우) 에이전트는 그 객체를 쓰지 않고 오류로 보고합니다.
 - **적용 결과 보고**: DLL은 새 문서를 적용하면 이벤트 파이프로 `config_updated`(일련번호, 문서 해시, 규칙 묶음 해시, 규칙 수)를, 거부하면 `config_rejected`(일련번호, 문서 해시, 이유)를 보냅니다. 에이전트는 이것으로 "DLL이 실제로 적용했는지"를 압니다(5.3.8절). 포털 배포가 LDAP DLL에서 거부되거나 LDAP DLL의 보고가 없으면(같은 문서를 3번 더 쓴 뒤에도, FR-RULE-32c) 에이전트는 규칙 파일과 공유 메모리를 이전 문서로 되돌립니다(FR-RULE-32a). RPC DLL의 거부는 되돌리지 않고 상태로만 알립니다(D-36).
@@ -562,7 +563,6 @@ Windows 내장 RPC 필터는 우리 DLL이 아니라 Windows가 직접 판정하
     "updatedAt": "2026-11-02T09:00:00Z",
     "description": "본사 DC 기본 정책"
   },
-  "settings": { "debug": false },
   "rules": [
     {
       "name": "규칙 이름",
@@ -579,11 +579,11 @@ Windows 내장 RPC 필터는 우리 DLL이 아니라 Windows가 직접 판정하
 - `apiVersion`·`kind`는 필수이고, `metadata`·`settings`·`except`는 선택입니다.
 - `kind`는 `LdapRuleSet` / `RpcRuleSet` 중 하나입니다.
 - `rules`는 빈 배열(`[]`)을 허용합니다.
-- `except`는 LDAP만, `verbose`는 RPC만 씁니다.
+- `except`는 LDAP만 씁니다.
 
 | ID | 요구사항 | 우선순위 |
 | --- | --- | --- |
-| FR-RULE-11 | LDAP 규칙, RPC 규칙, Windows 내장 RPC 필터는 모두 위의 **같은 문서 구조**(`apiVersion`, `kind`, `metadata`, `settings`, `rules`)로 정의합니다. 규칙 항목의 공통 키(`name`, `description`, `action`, `audit`, `match`)도 같습니다. 종류마다 다른 것은 `match` 안의 조건 키와 `kind`별 추가 키(`except`, `verbose`, `settings.debug`, `settings.inputLimits`)뿐입니다. | M |
+| FR-RULE-11 | LDAP 규칙, RPC 규칙, Windows 내장 RPC 필터는 모두 위의 **같은 문서 구조**(`apiVersion`, `kind`, `metadata`, `settings`, `rules`)로 정의합니다. 규칙 항목의 공통 키(`name`, `description`, `action`, `audit`, `match`)도 같습니다. 종류마다 다른 것은 `match` 안의 조건 키와 `kind`별 추가 키(`except`, `target`, `settings.inputLimits`)뿐입니다. | M |
 | FR-RULE-12 | 파일은 UTF-8(BOM 허용)이고 **표준 JSON(RFC 8259)** 문법을 따릅니다. BOM은 파일 맨 앞에 붙는 인코딩 표시입니다. 주석, 후행 쉼표(trailing comma, 마지막 항목 뒤에 붙은 쉼표), `NaN`·`Infinity` 같은 확장은 허용하지 않습니다. 파일에는 문서 하나만 담고, 문서 크기 상한은 1MB입니다. | M |
 | FR-RULE-13 | 검증기는 문서를 **엄격하게 읽습니다.** 검증기는 다음을 만나면 문서 전체를 거부합니다. 모르는 키(예: `atributes` 오타. 그냥 무시하면 조건이 빠져 규칙이 조용히 넓어지기 때문입니다), 같은 객체 안의 중복 키, 타입 불일치(문자열 자리에 숫자 등), 값 형식 오류, 주석·후행 쉼표입니다. | M |
 | FR-RULE-14 | 값 형식은 이렇습니다. `action`은 `allow`/`block`입니다. 대소문자를 가리지 않고 받아 소문자로 통일합니다. `deny`는 `block`으로 바꾸고 경고합니다. 생략하면 `allow`입니다. `audit`는 불리언 `true`/`false`이며, 익숙함을 위해 문자열 `"on"`/`"off"`도 받습니다. 생략하면 `true`입니다. 검증기는 그 밖의 값을 거부합니다. | M |
@@ -620,7 +620,6 @@ LDAP 전용 키:
 | 위치 | 키 | 뜻 |
 | --- | --- | --- |
 | 규칙 | `except` | `{users: [...], groups: [...], ips: [...]}`. **이 규칙에서만** 빼 줄 대상입니다. block 규칙에서만 쓸 수 있습니다(D-27). 지정한 항목끼리는 모두 맞아야 면제되고, 각 목록 안은 하나만 맞으면 됩니다. 아무것도 안 쓰거나 `"*"`만 쓰면 아무도 면제하지 않습니다(실수로 규칙 전체가 꺼지는 것을 막기 위해서입니다). except는 allow의 조건으로 치지 않습니다 |
-| 문서 | `settings.debug` | 불리언. `true`면 DLL이 상세 진단 로그(`ldap-hook.log`)를 남깁니다. 생략하면 `false` |
 | 문서 | `settings.inputLimits` | 객체. DLL이 요청 하나에서 읽는 양의 상한을 정합니다. 키와 기본값(허용 범위)은 `maxFieldBytes` 1048576(65536~4194304), `maxFilterDepth` 32(8~32), `maxFilterItems` 65536(512~262144), `maxFilterBytes` 1048576(65536~4194304), `maxAttributeCount` 65536(1024~262144), `maxAttributeBytes` 4194304(65536~16777216)입니다. 적지 않은 키는 기본값이고, 범위 밖의 값이 있으면 문서 전체를 거부합니다(부록 A.4.4) |
 
 추가 규칙:
@@ -646,7 +645,6 @@ RPC 전용 키:
 
 | 위치 | 키 | 뜻 |
 | --- | --- | --- |
-| 규칙 | `verbose` | 불리언. `true`면 이 규칙이 적용되는 프로세스에서 DLL이 상세 디버그 출력을 남깁니다(문제 진단용). 판정에는 영향이 없습니다. 생략하면 `false` |
 
 추가 규칙:
 
@@ -661,7 +659,7 @@ RPC 전용 키:
 
 Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows Filtering Platform의 일부)을 쓰는 규칙입니다. 우리 DLL이 아니라 Windows가 판정하므로, DLL이 주입되지 않은 프로세스까지 막을 수 있다는 장점이 있습니다.
 
-- 규칙은 `rpc-rules.json`에 적고 `target`을 `platform`이나 `both`로 둡니다(부록 A.5). `match` 키는 `uuid`, `opnum`, `ip`, `protocol`, `sid`입니다. `verbose`는 쓰지 않습니다.
+- 규칙은 `rpc-rules.json`에 적고 `target`을 `platform`이나 `both`로 둡니다(부록 A.5). `match` 키는 `uuid`, `opnum`, `ip`, `protocol`, `sid`입니다.
 - `protocol`은 부분 일치가 아니라 **정확한 이름**만 씁니다. 쓸 수 있는 이름은 `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote`(ncalrpc를 뺀 전부)입니다.
 - `ip` 조건은 named pipe 호출에는 block·allow **모두** 맞지 않습니다. Windows가 IP를 모르기 때문입니다. 그래서 IP로 좁힌 block은 named pipe 호출을 막지 못합니다.
 - `opnum` 조건은 이를 지원하는 Windows 버전에서만 필터가 만들어집니다.
@@ -704,7 +702,7 @@ Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows 
 | 설명 | LDAP: `info` | 둘 다 `description` |
 | 조건 위치 | 규칙 최상위에 섞여 있음 | `match` 아래로 모음 |
 | audit 값 | LDAP: `"on"/"off"` 문자열, RPC: 불리언 | 둘 다 불리언(`"on"`/`"off"` 문자열도 받음) |
-| LDAP debug | `"on"/"off"` 문자열 | `settings.debug` 불리언 |
+| LDAP debug | `"on"/"off"` 문자열 | 키 없음. 에이전트 로그 수준이 `Debug`이면 진단을 남김(FR-LOG-03) |
 | RPC 키 이름 | `opNum`, `addr` | `opnum`, `ip` |
 | 모르는 키 | 무시 | 거부(오타로 규칙이 넓어지는 것을 막기 위해) |
 | 목록 안에 `"*"`와 실제 값을 섞음 | 목록 전체가 "모든 값"(검증기는 실제 값이 있다고 보고 allow를 통과시켜, 조건 없는 allow가 들어갈 수 있었음) | 거부 **(D-22)** |
@@ -945,7 +943,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | --- | --- | --- |
 | FR-LOG-01 | 에이전트는 주 로그를 날짜별 파일(`LogPath`, 예 `agent-20261102.log`)로 남깁니다(Serilog 라이브러리 사용). 수준은 `LogLevel`(Debug/Information/Warning/Error)이며, 포털의 `log_level_change`로 실행 중에 바꿀 수 있습니다. 바꾼 수준은 메모리에만 있어 서비스를 다시 시작하면 설정 값으로 돌아가고, 프레임워크 범주 규칙은 그대로 유지합니다. `DEBUG`는 로그 드라이브 사용률이 `LogDiskThresholdPercent` 이상이면 거부합니다(PORTAL-003 BR-12~BR-17). | M |
 | FR-LOG-02 | 에이전트는 로그를 보관하고 정리합니다. `LogRetentionDays`(30일)가 지나면 삭제하고, `LogCompressAfterDays`(7일)가 지나면 gzip으로 압축합니다. 나이는 파일 이름의 날짜로 세고(오늘 − 파일 날짜), 나이가 설정보다 클 때 처리하며, 오늘 파일은 어떤 경우에도 건드리지 않습니다. 로그 드라이브의 사용률이 `LogDiskThresholdPercent`(95%)에 이르면 압축과 삭제를 더 적극적으로 하고(오래된 것부터 하나씩 지우며 사용률을 다시 확인), 기준 아래가 되면 멈춥니다. 정리 대상은 주 로그 폴더와 `sent-logs` 폴더입니다. 정리 작업은 서비스 모드 호스트에서만 시작 60초 뒤 첫 회차, 이후 앞 회차가 끝난 때부터 한 시간마다 돕니다(LOG-001). | M |
-| FR-LOG-03 | DLL은 LDAP 후킹 상세 로그를 `settings.debug: true`일 때만 후킹 설정의 로그 경로(기본 `<ProgramData>\ldap-hook.log`)에 남깁니다. 민감한 검색 내용이 들어갈 수 있기 때문입니다. 요청 경로는 상한 있는 진단 큐에 넣기만 하고 배경 스레드가 UTF-8 파일을 씁니다. 새 파일은 SYSTEM·Administrators 전용이며 기존 파일도 소유자·권한·실제 경로를 확인한 뒤 씁니다. 진단을 기록하지 못해도 요청 판정은 유지합니다(LDAP-003 BR-31). | S |
+| FR-LOG-03 | DLL은 에이전트의 로그 수준이 `Debug`일 때만 진단 기록을 남깁니다(DIAG-001). LDAP은 후킹 설정의 로그 경로(기본 `<ProgramData>\ldap-hook.log`)에 쓰고, RPC는 규칙에 맞은 호출마다 Windows 디버그 출력에 씁니다. 에이전트가 실행 중에 수준을 바꾸면 DLL에도 바로 알립니다. 규칙 파일의 옛 `settings.debug`·`verbose` 키는 받되 쓰지 않습니다. LDAP 기록에는 민감한 검색 내용이 들어갈 수 있으므로 진단할 때만 켭니다. 요청 경로는 상한 있는 진단 큐에 넣기만 하고 배경 스레드가 UTF-8 파일을 씁니다. 새 파일은 SYSTEM·Administrators 전용이며 기존 파일도 소유자·권한·실제 경로를 확인한 뒤 씁니다. 진단을 기록하지 못해도 요청 판정은 유지합니다(LDAP-003 BR-31). | S |
 | FR-LOG-04 | 사람이 읽는 로그, 문서, 주석은 한국어로 씁니다. 코드 식별자와 커밋 제목의 기술 용어는 영어를 허용합니다. | S |
 | FR-LOG-05 | 에이전트와 DLL은 토큰, 개인키, 큐 안의 이벤트 내용을 로그나 진단 수집에 절대 포함하지 않습니다. | M |
 | FR-LOG-06 | 에이전트는 규칙 문서를 거부했을 때 `validation_errors` 전체를 경고 로그에 남깁니다. 운영자가 문서를 직접 편집했을 때 원인을 찾을 수 있게 하려는 것입니다. | M |
@@ -1187,7 +1185,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | 이벤트 파이프라인·장애 내성 | DLL 값이 그대로 전달됨, 여러 프로세스가 RPC 파이프에 동시 접속, 노드가 종료되거나 응답이 없으면 다른 노드로 넘어감, 모두 꺼지면 WAL이 늘고 복구 후 줄어듦, 소리 없는 네트워크 끊김 측정, 디스크 95%에서 Critical, 전원 차단 후 복구, 긴 검색 조건 분할·조립, 버퍼 가득·처리량 제한 복귀, 부하 |
 | 하트비트·상태 | 24시간 failedCount, 장애가 풀린 뒤 복귀, RPC 처리 건수를 세는 시점 |
 | 규칙 배포/조회(JSON) | 정상 push·pull(JSON 문서 왕복), 조건 없는 allow 거부와 기존 규칙 유지, 모르는 키·중복 키·주석·후행 쉼표 거부, `kind` 불일치 거부, 검증 오류에 경로 포함, `updatedAt` UTC 채움, RPC 실패 원인별 메시지, 직접 편집 감지(LDAP·RPC 모두), 직접 편집에 오류가 있으면 이전 규칙 유지, Windows 내장 필터 파일이 RPC 배포 뒤에도 유지 |
-| 실제 트래픽 판정 | 허용 우선과 Overrode, 안 맞으면 허용하고 기록, except 면제, 검색 조건·범위·그룹·`"*"`/null/[] 표기, RPC 차단 → ACCESS_DENIED, Windows 내장 필터의 허용 우선과 opnum, verbose |
+| 실제 트래픽 판정 | 허용 우선과 Overrode, 안 맞으면 허용하고 기록, except 면제, 검색 조건·범위·그룹·`"*"`/null/[] 표기, RPC 차단 → ACCESS_DENIED, Windows 내장 필터의 허용 우선과 opnum, debug 모드의 진단 출력 |
 | 운영 기능 | 로그 제어, 로그 디스크 보호와 보관, 정상 종료 시 상태 전송과 큐 이어짐 |
 
 ---
@@ -1674,7 +1672,6 @@ DLL이 들어가지 않으면 그 대상은 보호되지 않습니다. 아래 �
 | `audit` | 아니오 | 불리언 | `true` | `true`면 맞은 요청을 기록. `"on"`/`"off"` 문자열도 받음 |
 | `match` | 아니오 | 객체 | 조건 없음 | 판정 조건. 키는 종류별로 다름(A.4, A.5). 생략하거나 비우면 "조건 없음" |
 | `except` | 아니오 | 객체 | 면제 없음 | `LdapRuleSet`만. A.4.2 |
-| `verbose` | 아니오 | 불리언 | `false` | `RpcRuleSet`만. 상세 디버그 출력 |
 
 > **주의**: `action`을 생략하면 allow입니다. 조건 없는 allow는 거부됩니다. 그래서 조건 없이 `action`까지 빠뜨린 규칙(예: 이름만 있는 규칙)이 있으면 문서 전체가 거부됩니다.
 
@@ -1728,9 +1725,9 @@ DLL이 들어가지 않으면 그 대상은 보호되지 않습니다. 아래 �
 - 아무 항목도 없거나 `"*"`만 쓰면 아무도 면제하지 않습니다.
 - 면제되면 그 규칙의 audit 값과 상관없이 기록됩니다.
 
-#### A.4.3 `settings.debug`
+#### A.4.3 진단 기록(debug 모드)
 
-`true`면 DLL이 판정 과정을 `ldap-hook.log`에 자세히 남깁니다. 이 로그에는 검색 조건 같은 민감한 내용이 들어가므로 진단할 때만 켭니다.
+규칙 파일에는 진단 옵션이 없습니다. 에이전트의 로그 수준을 `Debug`로 바꾸면 DLL이 진단 기록을 남깁니다. LDAP 진단 로그에는 검색 조건 같은 민감한 내용이 들어가므로 진단할 때만 켭니다.
 
 #### A.4.4 `settings.inputLimits`
 
@@ -1746,7 +1743,7 @@ LDAP DLL은 요청 하나에서 읽는 양에 상한을 둡니다. 요청이 상
 | `maxAttributeBytes` | 속성 이름 길이의 합(바이트) | 4194304 | 65536~16777216 |
 
 ```json
-"settings": { "debug": false, "inputLimits": { "maxFilterDepth": 16 } }
+"settings": { "inputLimits": { "maxFilterDepth": 16 } }
 ```
 
 위 예는 검색 조건의 깊이 상한만 16으로 낮춥니다. 나머지 다섯 항목은 기본값입니다.
@@ -1771,7 +1768,6 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 
 - 허용 우선은 같은 곳을 대상으로 하는 규칙끼리만 따집니다. `platform` allow는 `dll` block을 풀지 못합니다.
 - `platform`·`both` 규칙의 `protocol`은 정확한 이름만 씁니다. `both`에는 `remote`를 쓸 수 없습니다. DLL에는 이 이름에 맞는 호출이 없기 때문입니다.
-- `verbose`는 DLL만 씁니다.
 
 #### A.5.1 `match` 키
 
@@ -1882,7 +1878,6 @@ IP와 CIDR 값의 형식은 포털과 같게 맞춥니다.
   "apiVersion": "purplex/v1",
   "kind": "LdapRuleSet",
   "metadata": { "version": "1.0", "updatedAt": "2026-07-22T09:00:00Z" },
-  "settings": { "debug": false },
   "rules": [
     {
       "name": "block-password-attribute-search",
@@ -1949,7 +1944,7 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
 | `sid:` | `match.sid` |
 | `action:` | `action` |
 | `audit:` | `audit` |
-| `verbose:true` | `"verbose": true` |
+| `verbose:true` | 키 없음(에이전트 로그 수준 `Debug`) |
 | `; name:` 줄 | `name` |
 | `; meta version=… updatedAt=…` 줄 | `metadata.version`, `metadata.updatedAt` |
 | `flt:` 줄 | `rpc-rules.json`의 `"target": "platform"` 규칙 |
@@ -1985,7 +1980,6 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
     "apiVersion": "purplex/v1",
     "kind": "LdapRuleSet",
     "metadata": { "version": "2026.11.02-1", "updatedAt": "2026-11-02T09:00:00Z" },
-    "settings": { "debug": false },
     "rules": [
       {
         "name": "LAPS 비밀번호 읽기 차단",
@@ -2027,7 +2021,6 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
     "description": "본사 DC 기본 LDAP 보호 정책"
   },
   "settings": {
-    "debug": false,
     "inputLimits": {
       "maxFieldBytes": 1048576,
       "maxFilterDepth": 32,
@@ -2355,7 +2348,7 @@ Netlogon 호출을 막지 않고 이름표(B.1.8)를 붙여 기록합니다.
 ```json
 {
   "rules": [
-    { "name": "관찰 - Netlogon 인증 요청", "action": "allow", "audit": true, "verbose": true,
+    { "name": "관찰 - Netlogon 인증 요청", "action": "allow", "audit": true,
       "match": { "uuid": "12345678-1234-abcd-ef00-01234567cffb", "opnum": 26 } },
     { "name": "관찰 - Netlogon 비밀번호 설정", "action": "allow", "audit": true,
       "match": { "uuid": "12345678-1234-abcd-ef00-01234567cffb", "opnum": 30 } }
@@ -2363,7 +2356,7 @@ Netlogon 호출을 막지 않고 이름표(B.1.8)를 붙여 기록합니다.
 }
 ```
 
-> `opnum` 26은 NetrServerAuthenticate3, 30은 NetrServerPasswordSet2입니다. `"verbose": true`는 진단 중에만 켜세요. 켜면 DLL 디버그 출력이 늘어납니다. Netlogon은 DC 운영에 필수라 차단하지 않고 관찰만 합니다. allow는 같은 opnum의 block을 모두 무력화합니다.
+> `opnum` 26은 NetrServerAuthenticate3, 30은 NetrServerPasswordSet2입니다. 진단 출력이 필요하면 에이전트 로그 수준을 잠시 `Debug`로 바꿉니다. Netlogon은 DC 운영에 필수라 차단하지 않고 관찰만 합니다. allow는 같은 opnum의 block을 모두 무력화합니다.
 
 #### B.2.8 기록 줄이기: 로컬 RPC는 기록하지 않음
 

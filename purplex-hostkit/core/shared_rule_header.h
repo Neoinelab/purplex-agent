@@ -19,6 +19,7 @@ inline constexpr std::size_t kSharedSequenceOffset = 16;
 inline constexpr std::size_t kSharedSlotInfoSize = 32;
 inline constexpr std::size_t kSharedReportIntervalOffset = 24;
 inline constexpr std::uint32_t kDefaultReportIntervalSec = 30;
+inline constexpr std::size_t kSharedDebugOffset = 28;
 
 // 별도의 "현재 칸" 필드를 두지 않아 일련번호와 칸이 어긋나는 상태가 생기지 않습니다(BR-2).
 constexpr unsigned slot_of(std::uint64_t sequence) {
@@ -44,6 +45,16 @@ class DocumentCopier {
     virtual ~DocumentCopier() = default;
     virtual void copy(std::uint8_t* destination, const std::uint8_t* source, std::size_t length) = 0;
 };
+
+// 에이전트가 debug 모드이면 1입니다. 문서와 따로 바뀌므로 확인할 때마다 읽습니다(DIAG-001 BR-5).
+// 1이 아닌 값과 읽을 수 없는 구간은 끔입니다.
+inline bool debug_logging_requested(const MemoryWindow& window) {
+    if (window.base == nullptr || window.size < kSharedHeaderSize) {
+        return false;
+    }
+    const std::uint8_t* at = window.base + kSharedDebugOffset;
+    return at[0] == 1 && at[1] == 0 && at[2] == 0 && at[3] == 0;
+}
 
 struct SharedReadRequest {
     MemoryWindow window;

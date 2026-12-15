@@ -49,7 +49,6 @@ class RpcPolicy {
     }
     // 대표 규칙 번호의 이름이다. 번호가 없거나(-1) 범위 밖이면 빈 글자다.
     std::string_view rule_name(std::int32_t index) const;
-    bool rule_verbose(std::int32_t index) const;
 
   private:
     std::unique_ptr<PurplexRulesPolicy, PolicyRelease> handle_;

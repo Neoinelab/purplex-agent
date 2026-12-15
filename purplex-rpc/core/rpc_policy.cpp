@@ -63,9 +63,4 @@ std::string_view RpcPolicy::rule_name(std::int32_t index) const {
     return name == nullptr ? std::string_view() : std::string_view(name);
 }
 
-bool RpcPolicy::rule_verbose(std::int32_t index) const {
-    return index >= 0 &&
-           purplex_rules_policy_rule_verbose(handle_.get(), static_cast<std::size_t>(index)) != 0;
-}
-
 } // namespace purplex_rpc

@@ -54,16 +54,16 @@ std::int32_t normalize_status_of_kind_three(const std::string& input, bool& clea
 // Scenario: RPC-006/S-01 target은 대소문자 없이 받고 dll이 아닐 때만 verbose 뒤에 적는다.
 PURPLEX_TEST(target_is_case_insensitive_and_written_after_verbose_only_when_not_dll) {
     // Given target이 없거나, dll이거나, 대소문자를 섞어 적었거나, match 뒤에 적은 규칙.
-    const std::string plain = R"j({"action":"block","audit":true,"verbose":false,)j" + kEfsMatch + "}";
+    const std::string plain = R"j({"action":"block","audit":true,)j" + kEfsMatch + "}";
     const std::vector<TargetRow> rows = {
             {R"j({"action":"block",)j" + kEfsMatch + "}", plain},
             {R"j({"action":"block","target":"dll",)j" + kEfsMatch + "}", plain},
             {R"j({"action":"block","target":"platform",)j" + kEfsMatch + "}",
-             R"j({"action":"block","audit":true,"verbose":false,"target":"platform",)j" + kEfsMatch + "}"},
+             R"j({"action":"block","audit":true,"target":"platform",)j" + kEfsMatch + "}"},
             {R"j({"action":"block","target":"BOTH",)j" + kEfsMatch + "}",
-             R"j({"action":"block","audit":true,"verbose":false,"target":"both",)j" + kEfsMatch + "}"},
+             R"j({"action":"block","audit":true,"target":"both",)j" + kEfsMatch + "}"},
             {"{" + kEfsMatch + R"j(,"target":"Platform","verbose":true,"action":"block"})j",
-             R"j({"action":"block","audit":true,"verbose":true,"target":"platform",)j" + kEfsMatch + "}"},
+             R"j({"action":"block","audit":true,"target":"platform",)j" + kEfsMatch + "}"},
     };
     const NormalizeContext context = standard_context();
     for (const TargetRow& row : rows) {

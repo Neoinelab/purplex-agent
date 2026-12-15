@@ -145,15 +145,14 @@ PURPLEX_TEST(an_event_carries_the_entry_name_the_bare_exe_name_and_the_policy_ha
     check_that(text_of(lines[0], "RulesetHash") == hash_text(t.state().policy.get()->hash()));
 }
 
-// Scenario: RPC-003/S-39 대표 규칙이 verbose인 호출만 상한 있는 진단 큐에 들어간다.
-PURPLEX_TEST(only_verbose_rule_calls_enter_the_bounded_diagnostics_queue_without_changing_decisions) {
-    // Given verbose true인 audit false allow 규칙 하나와 verbose false인 규칙 하나.
+// Scenario: RPC-003/S-39 debug 모드에서 규칙에 맞은 호출만 상한 있는 진단 큐에 들어간다.
+// Scenario: DIAG-001/S-05 진단 표시가 켜진 RPC DLL은 규칙에 맞은 호출의 진단 줄을 만든다.
+PURPLEX_TEST(only_matched_calls_in_debug_mode_enter_the_bounded_diagnostics_queue_without_changing_decisions) {
+    // Given debug 모드이고 audit false allow 규칙 하나.
     CallRig t;
-    t.use_rules(
-            {rule("verbose-allow", "allow", rpc_test::drs_match(), false, true),
-             rule("quiet-allow", "allow", "{\"opnum\":9}", false, false)}
-    );
-    // When verbose 규칙에 맞는 호출 1,025개와 다른 규칙에 맞는 호출 1개를 처리한다.
+    t.use_rules({rule("matched", "allow", rpc_test::drs_match(), false)});
+    t.state().debug_logging.store(true);
+    // When 규칙에 맞는 호출 1,025개와 안 맞는 호출 1개를 처리한다.
     for (int at = 0; at < 1025; ++at) {
         t.call();
     }
@@ -167,5 +166,6 @@ PURPLEX_TEST(only_verbose_rule_calls_enter_the_bounded_diagnostics_queue_without
     check_that(first != nullptr && first->rfind("[purplex-rpc 812] ", 0) == 0);
     // And 모든 호출의 판정은 진단이 없을 때와 같다.
     check_that(t.original_calls == 1026);
-    check_that(t.events().empty());
+    // 안 맞은 호출 1개만 기본 기록으로 이벤트가 남고 진단 줄은 없습니다.
+    check_that(t.events().size() == 1);
 }

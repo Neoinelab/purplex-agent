@@ -84,7 +84,7 @@ Observed handle(const purplex_ldap::PolicyDocument& document, int operation) {
                                     const purplex_ldap::EnforcementDecision enforcement{
                                             seen.decision.action == PURPLEX_RULES_ACTION_BLOCK,
                                             operation == PURPLEX_RULES_LDAP_SEARCH,
-                                            seen.decision.audit != 0 || document.debug
+                                            seen.decision.audit != 0
                                     };
                                     return purplex_ldap::RequestVerdict{
                                             enforcement, std::move(request.event)
@@ -108,7 +108,6 @@ void check_empty_policy_allows_and_records(int operation) {
     check_that(read.document != nullptr);
     check_that(read.reason.empty());
     check_that(read.document->rule_count == 0);
-    check_that(!read.document->debug);
     // When 그 정책으로 요청 하나를 판정하고 집행하면,
     const Observed seen = handle(*read.document, operation);
     // Then 판정은 allow, 대표 규칙 -1, 기록 1이다.

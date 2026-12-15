@@ -52,10 +52,9 @@ void HostRuntime::audit(RequestEvent& event) {
 }
 
 void HostRuntime::diagnostic(const PolicyDocument& document, RequestEvent& event) {
-    if (!document.debug) { return; }
     const auto* path = purplex_rules_hook_config_log_path(document.config.get());
     event.timestamp = clock.now_unix_ms();
-    diagnostics.record({document.debug, path == nullptr ? std::string_view{} : std::string_view(path)}, event);
+    diagnostics.record({true, path == nullptr ? std::string_view{} : std::string_view(path)}, event);
 }
 
 std::string utf8_text(std::wstring_view text) {

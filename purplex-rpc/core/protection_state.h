@@ -32,6 +32,8 @@ class ProtectionState {
 
     // 후킹 확정 뒤 protection_added와 config_updated를 넣은 다음에만 켭니다. 꺼져 있으면 후킹 본문은 원래 함수만 부릅니다(BR-11, BR-42).
     std::atomic<bool> protection_started{false};
+    // 에이전트가 debug 모드인지입니다. 규칙 받기 스레드가 쓰고 호출 경로가 읽습니다(DIAG-001 BR-7).
+    std::atomic<bool> debug_logging{false};
     // policy보다 먼저 선언해야 합니다. policy가 생성될 때 이 객체를 참조합니다.
     purplex_hostkit::ActiveReaders readers;
     purplex_hostkit::QuiescentValue<RpcPolicy> policy;

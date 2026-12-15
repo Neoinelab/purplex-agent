@@ -7,7 +7,7 @@ namespace Purplex.Agent.Core.SharedMemory;
 /// 문서, 칸 정보, 일련번호, 알림 순서로 쓴다(BR-5). 일련번호가 마지막에 공개되므로 중간에 실패해도 DLL은 이전 문서를 읽는다.
 /// 쓰기는 한 번에 하나만 일어난다(BR-9).
 /// </summary>
-public sealed class SharedRuleDocumentWriter : ISharedRuleWriter
+public sealed class SharedRuleDocumentWriter : ISharedRuleWriter, IHookDebugTarget
 {
     private readonly object _gate = new();
     private readonly ISharedRuleWindow _window;
@@ -42,6 +42,34 @@ public sealed class SharedRuleDocumentWriter : ISharedRuleWriter
         }
     }
 
+    public void PublishDebugFlag()
+    {
+        lock (_gate)
+        {
+            try
+            {
+                if (SharedRuleHeader.Prepare(_window) is null)
+                {
+                    WriteDebugFlag();
+                    NotifyOrWarn();
+                }
+            }
+            catch (IOException)
+            {
+                // 다음 문서 쓰기가 표시를 다시 적는다. 진단 표시 때문에 수준 변경을 실패시키지 않는다.
+            }
+        }
+    }
+
+    private byte[] DebugFlag()
+    {
+        var flag = new byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(flag, _settings.DebugLogging() ? 1u : 0u);
+        return flag;
+    }
+
+    private void WriteDebugFlag() => _window.Write(SharedRuleLayout.DebugLoggingOffset, DebugFlag());
+
     private static SharedRuleWriteResult Failed(string error) => new(false, 0, error);
 
     private SharedRuleWriteResult WriteLocked(ReadOnlySpan<byte> document)
@@ -56,7 +84,8 @@ public sealed class SharedRuleDocumentWriter : ISharedRuleWriter
         var slot = (int)(sequence % SharedRuleLayout.SlotCount);
         _window.Write(SharedRuleLayout.DocumentOffset(slot), document);
         _window.Write(SharedRuleLayout.SlotInfoOffset(slot), SlotInfo(sequence, document));
-        _window.Write(SharedRuleLayout.ReportIntervalOffset, ReportInterval());
+        // +24의 보고 주기와 +28의 진단 표시는 이어진 칸이라 한 번에 쓴다.
+        _window.Write(SharedRuleLayout.ReportIntervalOffset, [.. ReportInterval(), .. DebugFlag()]);
         _window.PublishSequence(sequence);
         return new SharedRuleWriteResult(true, sequence, null) { Warning = NotifyOrWarn() };
     }

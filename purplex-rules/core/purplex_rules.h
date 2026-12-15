@@ -227,9 +227,6 @@ PURPLEX_RULES_API size_t PURPLEX_RULES_CALL purplex_rules_policy_rule_count(cons
 
 PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_policy_kind(const PurplexRulesPolicy* policy);
 
-/* LDAP settings.debug 입니다. 그 밖은 0 입니다. */
-PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_policy_debug(const PurplexRulesPolicy* policy);
-
 /* x64 에서 24바이트입니다. 키 순서는 settings.inputLimits 의 정규화 순서와 같습니다(LDAP-008 BR-12). */
 typedef struct PurplexRulesLdapInputLimits {
     uint32_t max_field_bytes;     /* 0   maxFieldBytes. */
@@ -249,10 +246,6 @@ PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_policy_ldap_input_lim
 /* 이름이 없으면 "", 범위 밖이면 NULL 입니다. */
 PURPLEX_RULES_API const char* PURPLEX_RULES_CALL
 purplex_rules_policy_rule_name(const PurplexRulesPolicy* policy, size_t index);
-
-/* RPC verbose 입니다. 그 밖·범위 밖은 0 입니다. */
-PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL
-purplex_rules_policy_rule_verbose(const PurplexRulesPolicy* policy, size_t index);
 
 PURPLEX_RULES_API int32_t PURPLEX_RULES_CALL purplex_rules_evaluate_ldap(
         const PurplexRulesPolicy* policy,

@@ -597,17 +597,17 @@ Feature: RPC DLL은 이벤트를 진짜 에이전트에만 보낸다
 Feature: 운영자는 verbose 규칙으로 특정 호출의 상세 진단을 본다
 
   @RPC-003/S-39 @unit @native
-  Scenario: 대표 규칙이 verbose인 호출만 상한 있는 진단 큐에 들어간다
-    Given verbose true인 audit false allow 규칙 하나와 verbose false인 규칙 하나
-    When verbose 규칙에 맞는 호출 1,025개와 다른 규칙에 맞는 호출 1개를 처리한다
+  Scenario: debug 모드에서 규칙에 맞은 호출만 상한 있는 진단 큐에 들어간다
+    Given debug 모드이고 audit false allow 규칙 하나 (DIAG-001)
+    When 규칙에 맞는 호출 1,025개와 안 맞는 호출 1개를 처리한다
     Then 진단 큐에는 1,024줄이 있고 유실 수는 1이다
     And 진단 줄은 "[purplex-rpc <PID>] "로 시작한다
     And 모든 호출의 판정은 진단이 없을 때와 같다
 
   @RPC-003/S-40 @manual @native
-  Scenario: 실제 서버에서 verbose를 켜고 끄면 디버그 출력이 따라 바뀐다
-    Given PRD B.2.7 규칙(Netlogon 관찰, verbose true)과 디버그 출력 보기 도구가 있는 테스트 DC
-    When verbose를 켠 문서와 끈 문서를 차례로 배포하며 Netlogon 인증을 실행한다
+  Scenario: 실제 서버에서 debug 모드를 켜고 끄면 디버그 출력이 따라 바뀐다
+    Given PRD B.2.7 규칙(Netlogon 관찰)과 디버그 출력 보기 도구가 있는 테스트 DC
+    When 에이전트 로그 수준을 Debug와 Information으로 차례로 바꾸며 Netlogon 인증을 실행한다
     Then 켠 동안에만 "[purplex-rpc <PID>] "로 시작하는 줄이 보인다
     And 줄에 토큰이나 호출 인자 바이트가 없다
     And 판정과 이벤트는 두 경우가 같다

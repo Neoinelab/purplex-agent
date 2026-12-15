@@ -7,7 +7,6 @@
     "description": "본사 DC 기본 LDAP 보호 정책"
   },
   "settings": {
-    "debug": false,
     "inputLimits": {
       "maxFieldBytes": 1048576,
       "maxFilterDepth": 32,

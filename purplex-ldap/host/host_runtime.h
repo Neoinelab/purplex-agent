@@ -40,6 +40,8 @@ class HostRuntime {
     purplex_hostkit::EventQueue events;
     DiagnosticJournal diagnostics;
     std::atomic<bool> ready{false};
+    // 에이전트가 debug 모드인지(DIAG-001 BR-6). 규칙 받기 스레드가 쓴다.
+    std::atomic<bool> debug_logging{false};
     std::atomic<bool> stopping{false};
     std::atomic<std::uint64_t> extra_lost{0};
     KernelResource changed;

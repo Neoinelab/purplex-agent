@@ -20,10 +20,9 @@ inline std::string
 rule(const std::string& name,
      const std::string& action,
      const std::string& match_json,
-     bool audit = true,
-     bool verbose = false) {
+     bool audit = true) {
     return "{\"name\":\"" + name + "\",\"action\":\"" + action +
-           "\",\"audit\":" + (audit ? "true" : "false") + ",\"verbose\":" + (verbose ? "true" : "false") +
+           "\",\"audit\":" + (audit ? "true" : "false") +
            ",\"match\":" + match_json + "}";
 }
 

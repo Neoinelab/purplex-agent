@@ -9,7 +9,7 @@ namespace Purplex.Agent.Communication.SharedMemory;
 /// 규칙 공유 메모리와 변경 알림을 프로필대로 열고 문서를 쓴다. 먼저 있던 객체는 소유자, DACL, 크기를 확인한 뒤에만 쓴다(BR-16).
 /// 이 클래스가 직접 만든 객체는 소유자 확인을 하지 않는다. 자기 토큰이 소유자이기 때문이다.
 /// </summary>
-public sealed class SharedRuleWriter : ISharedRuleWriter, IDisposable
+public sealed class SharedRuleWriter : ISharedRuleWriter, IHookDebugTarget, IDisposable
 {
     private const uint FileMapWrite = 0x0002;
 
@@ -56,6 +56,8 @@ public sealed class SharedRuleWriter : ISharedRuleWriter, IDisposable
     }
 
     public SharedRuleWriteResult Write(ReadOnlySpan<byte> document) => _writer.Write(document);
+
+    public void PublishDebugFlag() => _writer.PublishDebugFlag();
 
     public void Dispose()
     {

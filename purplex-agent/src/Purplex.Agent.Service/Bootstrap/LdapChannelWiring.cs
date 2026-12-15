@@ -89,9 +89,10 @@ public static class LdapChannelWiring
     {
         services.AddSingleton<RuleFileBaseline>();
         services.AddSingleton(ChannelProfiles.LdapProduction);
-        services.AddSingleton(provider => ToSlotSettings(provider.GetRequiredService<AgentSettings>()));
+        services.AddSingleton(provider => ToSlotSettings(provider.GetRequiredService<AgentSettings>()) with { DebugLogging = DebugMode.Of(provider) });
         services.AddSingleton<LazySharedRuleWriter>();
         services.AddSingleton<ISharedRuleWriter>(provider => provider.GetRequiredService<LazySharedRuleWriter>());
+        services.AddSingleton<IHookDebugTarget>(provider => provider.GetRequiredService<LazySharedRuleWriter>());
         services.AddSingleton<RulesetHashWatch>();
         services.AddSingleton<IApplyEffects, ApplyEffects>();
         services.AddSingleton(provider => new ApplyTrackerOptions

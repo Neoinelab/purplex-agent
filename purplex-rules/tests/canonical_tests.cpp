@@ -8,10 +8,10 @@ using namespace rules_test;
 
 namespace {
 
-const std::string kLdapEmptyCanonical = R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[]})j";
+const std::string kLdapEmptyCanonical = R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"rules":[]})j";
 const std::string kRpcEmptyCanonical = R"j({"apiVersion":"purplex/v1","kind":"RpcRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"rules":[]})j";
-const std::string kB11Canonical = R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":"2026.11.02-1","updatedAt":"2026-11-02T09:00:00Z","description":"본사 DC 기본 LDAP 보호 정책"},"settings":{"debug":false},"rules":[{"name":"LAPS 비밀번호 읽기 차단","description":"LAPS 관리자 그룹만 로컬 관리자 비밀번호를 읽을 수 있다","action":"block","audit":true,"match":{"operations":["search"],"attributes":["ms-Mcs-AdmPwd","msLAPS-Password","msLAPS-EncryptedPassword"]},"except":{"groups":["S-1-5-21-1111111111-2222222222-3333333333-1105"]}},{"name":"Shadow Credentials 차단","description":"msDS-KeyCredentialLink 변경은 Entra Connect 서비스 계정만 허용","action":"block","audit":true,"match":{"operations":["modify"],"attributes":["msDS-KeyCredentialLink"]},"except":{"users":["CORP\\svc-entraconnect"]}}]})j";
-const std::string kB21Canonical = R"j({"apiVersion":"purplex/v1","kind":"RpcRuleSet","metadata":{"version":"2026.11.02-1","updatedAt":"2026-11-04T00:00:00Z","description":"복제 요청은 도메인 컨트롤러끼리만"},"rules":[{"name":"DRSUAPI 복제 허용 - 도메인 컨트롤러","action":"allow","audit":false,"verbose":false,"match":{"uuid":"e3514235-4b06-11d1-ab04-00c04fc2dcd2","opnum":3,"sid":"S-1-5-21-1111111111-2222222222-3333333333-516"}},{"name":"DCSync 차단","action":"block","audit":true,"verbose":false,"match":{"uuid":"e3514235-4b06-11d1-ab04-00c04fc2dcd2","opnum":3}}]})j";
+const std::string kB11Canonical = R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":"2026.11.02-1","updatedAt":"2026-11-02T09:00:00Z","description":"본사 DC 기본 LDAP 보호 정책"},"rules":[{"name":"LAPS 비밀번호 읽기 차단","description":"LAPS 관리자 그룹만 로컬 관리자 비밀번호를 읽을 수 있다","action":"block","audit":true,"match":{"operations":["search"],"attributes":["ms-Mcs-AdmPwd","msLAPS-Password","msLAPS-EncryptedPassword"]},"except":{"groups":["S-1-5-21-1111111111-2222222222-3333333333-1105"]}},{"name":"Shadow Credentials 차단","description":"msDS-KeyCredentialLink 변경은 Entra Connect 서비스 계정만 허용","action":"block","audit":true,"match":{"operations":["modify"],"attributes":["msDS-KeyCredentialLink"]},"except":{"users":["CORP\\svc-entraconnect"]}}]})j";
+const std::string kB21Canonical = R"j({"apiVersion":"purplex/v1","kind":"RpcRuleSet","metadata":{"version":"2026.11.02-1","updatedAt":"2026-11-04T00:00:00Z","description":"복제 요청은 도메인 컨트롤러끼리만"},"rules":[{"name":"DRSUAPI 복제 허용 - 도메인 컨트롤러","action":"allow","audit":false,"match":{"uuid":"e3514235-4b06-11d1-ab04-00c04fc2dcd2","opnum":3,"sid":"S-1-5-21-1111111111-2222222222-3333333333-516"}},{"name":"DCSync 차단","action":"block","audit":true,"match":{"uuid":"e3514235-4b06-11d1-ab04-00c04fc2dcd2","opnum":3}}]})j";
 
 struct TextPair {
     std::string input;
@@ -20,7 +20,7 @@ struct TextPair {
 
 const std::string kBaseRule = R"j({"name":"속성 차단","action":"block","match":{"operations":["search"],"attributes":["unicodePwd"]}})j";
 const std::string kBaseCanonical =
-        R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[{"name":"속성 차단","action":"block","audit":true,"match":{"operations":["search"],"attributes":["unicodePwd"]}}]})j";
+        R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"rules":[{"name":"속성 차단","action":"block","audit":true,"match":{"operations":["search"],"attributes":["unicodePwd"]}}]})j";
 
 std::string with_head(const std::string& rule_members) {
     return R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","rules":[)j" + rule_members + "]}";
@@ -138,7 +138,7 @@ PURPLEX_TEST(normalized_output_over_one_mebibyte_is_rejected_with_its_real_lengt
     }
     const std::string document = ldap(R"j({"action":"block","match":{"groups":[)j" + names + "]}}");
     const std::string canonical_head =
-            R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"settings":{"debug":false},"rules":[{"action":"block","audit":true,"match":{"groups":[)j";
+            R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":null,"updatedAt":"2026-11-04T00:00:00Z"},"rules":[{"action":"block","audit":true,"match":{"groups":[)j";
     const std::size_t canonical_length = canonical_head.size() + sids.size() + std::string("]}}]}").size();
     // When 정규화하면, Then 단일 오류가 만들어졌을 출력의 길이를 담는다.
     check_that(document.size() <= 1048576);
@@ -147,4 +147,21 @@ PURPLEX_TEST(normalized_output_over_one_mebibyte_is_rejected_with_its_real_lengt
     expect_errors("30000 groups", outcome,
                   "정규화 문서: 크기가 상한 1048576바이트를 넘었습니다 (" + std::to_string(canonical_length) + "바이트)");
     expect_that("no bytes of a rejected document", !outcome.has_canonical && outcome.hash == 0);
+}
+
+// Scenario: DIAG-001/S-01 옛 debug·verbose 키는 받되 정규화 문서에 남기지 않는다.
+PURPLEX_TEST(old_debug_and_verbose_keys_are_accepted_and_left_out_of_the_canonical_bytes) {
+    // Given settings.debug가 true인 LDAP 문서와 verbose가 true인 RPC 문서.
+    const std::vector<std::string> inputs = {
+            R"j({"apiVersion":"purplex/v1","kind":"LdapRuleSet","settings":{"debug":true},"rules":[]})j",
+            R"j({"apiVersion":"purplex/v1","kind":"RpcRuleSet","rules":[{"action":"block","verbose":true,"match":{"opnum":3}}]})j",
+    };
+    for (const std::string& input : inputs) {
+        // When 정규화한다.
+        const Outcome outcome = run_normalize(input, standard_context());
+        // Then 통과하고 결과에 debug와 verbose 글자가 없다.
+        expect_errors(input, outcome, "");
+        check_that(outcome.canonical.find("debug") == std::string::npos);
+        check_that(outcome.canonical.find("verbose") == std::string::npos);
+    }
 }

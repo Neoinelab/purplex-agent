@@ -11,7 +11,6 @@ public static class EmptyRuleDocuments
     // 상한 기본값의 기준은 네이티브다. 여기서는 관리자가 고칠 수 있게 보여 주려고 적는다(LDAP-008 BR-27).
     private const string LdapSettings =
         "  \"settings\": {\n"
-        + "    \"debug\": false,\n"
         + "    \"inputLimits\": {\n"
         + "      \"maxFieldBytes\": 1048576,\n"
         + "      \"maxFilterDepth\": 32,\n"

@@ -74,7 +74,6 @@ struct RuleEntry {
     std::optional<std::string> description;
     bool allow = true;
     bool audit = true;
-    bool verbose = false;
     RuleTarget target = RuleTarget::Dll;
     LdapMatch ldap;
     LdapExcept except;
@@ -86,7 +85,6 @@ struct RuleDocument {
     std::optional<std::string> version;
     std::optional<std::int64_t> updated_at; // 문서가 썼으면 Unix 초(UTC).
     std::optional<std::string> description;
-    bool debug = false;
     InputLimitValues input_limits = default_input_limits(); // LDAP 만 쓴다(LDAP-008 BR-1).
     std::vector<RuleEntry> rules;
 };

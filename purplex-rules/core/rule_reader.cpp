@@ -118,8 +118,9 @@ class DocumentReader {
                 if (optional_object(member)) {
                     read_input_limits(scope_, member, document_.input_limits);
                 }
-            } else if (require_type(scope_, member, JsonType::Boolean)) {
-                document_.debug = scope_.tree.at(member.value).truth;
+            } else {
+                // debug 는 받기만 하고 쓰지 않는다. 옛 규칙 파일이 거부되지 않게 한다(DIAG-001 BR-1).
+                require_type(scope_, member, JsonType::Boolean);
             }
         });
     }
@@ -156,9 +157,8 @@ class DocumentReader {
         } else if (key == "audit") {
             read_audit(slot, rule);
         } else if (key == "verbose") {
-            if (require_type(scope_, slot, JsonType::Boolean)) {
-                rule.verbose = scope_.tree.at(slot.value).truth;
-            }
+            // 받기만 하고 쓰지 않는다(DIAG-001 BR-1).
+            require_type(scope_, slot, JsonType::Boolean);
         } else if (key == "target") {
             check_rule_target(scope_, slot);
         } else if (key == "match" && optional_object(slot)) {

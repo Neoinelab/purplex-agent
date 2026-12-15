@@ -60,22 +60,23 @@ class RequestWork {
         if (purplex_rules_evaluate_ldap(policy_->policy.get(), &rules_request, &decision_) != 0) { throw std::runtime_error("LDAP 판정 오류"); }
         oversized_ = request.oversized_attributes;
         const EnforcementDecision enforcement{decision_.action == PURPLEX_RULES_ACTION_BLOCK,
-            input_.operation == PURPLEX_RULES_LDAP_SEARCH, decision_.audit != 0 || policy_->debug};
+            input_.operation == PURPLEX_RULES_LDAP_SEARCH, decision_.audit != 0 || debug()};
         // 판정이 끝났으므로 이벤트를 복사하지 않고 옮긴다. 규칙 함수에 넘긴 글자 참조는 더 쓰지 않는다.
         return RequestVerdict{enforcement, std::move(event)};
     }
+    bool debug() const { return state_.debug_logging.load(std::memory_order_relaxed); }
     void record(RequestEvent& event) {
         if (!event.input_limit.empty()) {
             // 상한 초과 이벤트는 audit 값과 상관없이 보낸다(LDAP-004 BR-3). RulesetHash 는 core 가 읽기에 쓴 정책으로 채웠다.
             fill_origin(event, OriginUse::kLimitExceeded);
             state_.audit(event);
-            if (policy_->debug) { state_.diagnostic(*policy_, event); }
+            if (debug()) { state_.diagnostic(*policy_, event); }
             return;
         }
         if (oversized_) { state_.count_lost(); return; }
         fill_event_from_decision(event, *policy_, decision_);
         if (decision_.audit != 0) { state_.audit(event); }
-        if (policy_->debug) { state_.diagnostic(*policy_, event); }
+        if (debug()) { state_.diagnostic(*policy_, event); }
     }
     void mask_search() {
         const EmptySearchSelection empty;

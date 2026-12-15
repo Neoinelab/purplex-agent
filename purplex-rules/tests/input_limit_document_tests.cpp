@@ -51,7 +51,7 @@ struct SampleCase {
 
 // Scenario: LDAP-008/S-01 기본값과 다른 항목만 정해진 순서로 정규화 문서에 남는다.
 PURPLEX_TEST(only_limits_that_differ_from_the_default_stay_in_the_canonical_bytes_in_fixed_order) {
-    const std::string plain = R"j({"debug":false})j";
+    const std::string plain;
     // Given 입력 문서와 공유 문맥.
     const std::vector<SettingsCase> cases = {
             {ldap_settings(""), plain},
@@ -60,15 +60,15 @@ PURPLEX_TEST(only_limits_that_differ_from_the_default_stay_in_the_canonical_byte
             {with_limits(""), plain},
             {with_limits(kSixDefaults), plain},
             {with_limits(R"j("maxFilterDepth":16)j"),
-             R"j({"debug":false,"inputLimits":{"maxFilterDepth":16}})j"},
+             R"j({"inputLimits":{"maxFilterDepth":16}})j"},
             {with_limits(R"j("maxAttributeBytes":8388608,"maxFilterDepth":16,"maxFilterItems":65536)j"),
-             R"j({"debug":false,"inputLimits":{"maxFilterDepth":16,"maxAttributeBytes":8388608}})j"},
+             R"j({"inputLimits":{"maxFilterDepth":16,"maxAttributeBytes":8388608}})j"},
             {ldap_settings(R"j({"inputLimits":{"maxFieldBytes":65536},"debug":true})j"),
-             R"j({"debug":true,"inputLimits":{"maxFieldBytes":65536}})j"},
+             R"j({"inputLimits":{"maxFieldBytes":65536}})j"},
             {with_limits(
                      R"j("maxAttributeBytes":65536,"maxAttributeCount":1024,"maxFilterBytes":65536,"maxFilterItems":512,"maxFilterDepth":8,"maxFieldBytes":65536)j"
              ),
-             R"j({"debug":false,"inputLimits":{"maxFieldBytes":65536,"maxFilterDepth":8,"maxFilterItems":512,"maxFilterBytes":65536,"maxAttributeCount":1024,"maxAttributeBytes":65536}})j"},
+             R"j({"inputLimits":{"maxFieldBytes":65536,"maxFilterDepth":8,"maxFilterItems":512,"maxFilterBytes":65536,"maxAttributeCount":1024,"maxAttributeBytes":65536}})j"},
     };
     const NormalizeContext context = standard_context();
     for (const SettingsCase& row : cases) {
@@ -77,7 +77,8 @@ PURPLEX_TEST(only_limits_that_differ_from_the_default_stay_in_the_canonical_byte
         // Then 통과하고 정규화 바이트는 앞부분 뒤에 settings 와 빈 rules 가 붙은 바이트다.
         expect_errors(row.input, outcome, "");
         expect_equal(
-                row.input, outcome.canonical, kHead + R"j("settings":)j" + row.settings + R"j(,"rules":[]})j"
+                row.input, outcome.canonical,
+                kHead + (row.settings.empty() ? "" : R"j("settings":)j" + row.settings + ",") + R"j("rules":[]})j"
         );
     }
 }

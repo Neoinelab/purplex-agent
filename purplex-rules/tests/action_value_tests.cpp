@@ -67,7 +67,7 @@ PURPLEX_TEST(action_and_audit_accept_the_documented_values_and_write_lowercase_d
     }
     const Outcome rpc_default = run_normalize(rpc(R"j({"action":"block","match":{"opnum":3}})j"), context);
     expect_equal("rpc defaults", rules_of(rpc_default.canonical),
-                 R"j({"action":"block","audit":true,"verbose":false,"match":{"opnum":3}})j");
+                 R"j({"action":"block","audit":true,"match":{"opnum":3}})j");
 }
 
 // Scenario: RULE-001/S-08 action·audit의 받는 값과 정규화 값.
