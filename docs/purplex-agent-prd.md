@@ -23,6 +23,7 @@
 | RPC 규칙 파일 통합 | 2026-12-14: 스펙 RPC-006을 반영함. RPC 규칙 파일이 `rpc-rules.json` 하나가 되고 규칙별 `target`(`dll`·`platform`·`both`)으로 DLL과 Windows 내장 필터를 고름. FR-RPC-04·05, FR-RULE-19, 5.3.5절, 부록 A.5·B.3, D-12를 맞춤. 테스트 DC 확인은 남음 |
 | 진단 옵션 제거 | 2026-12-15: 스펙 DIAG-001을 반영함. 규칙 파일의 `settings.debug`·`verbose`를 없애고 에이전트 로그 수준 `Debug`가 DLL 진단 기록을 켬. FR-LOG-03, 5.3절, 부록 A를 맞춤 |
 | 색인 설명 보강 | 2026-12-15: FR-RULE-23~25에 비트 묶음 설명과 예를 넣고, FR-RULE-25의 "규칙 256개까지"를 구현대로 "규칙 최대 8,192개까지 판정 중 메모리를 요청하지 않음"으로 고침(RULE-002 BR-38). 동작은 그대로 |
+| 사용률 실패 값 | 2026-12-15: FR-PORTAL-06의 CPU·디스크·메모리 사용률을 구하지 못할 때 0 대신 -1을 보냄. 갱신 시점과 부하 설명을 넣음 |
 
 > **이 문서를 읽는 방법**
 >
@@ -783,7 +784,7 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | --- | --- | --- |
 | FR-PORTAL-04 | 지원하는 messageType은 다음과 같습니다: `register`(에이전트→포털, `{status:"running", startedAt}`), `unregister`(제거할 때만 보냄, 빈 payload), `heartbeat`(주기적으로 보냄), `health`, `log_level_change`, `ldap_config_push`, `ldap_config_pull`, `rpc_config_push`, `rpc_config_pull`, `log_runtime`, `log_runtime_stop`, `log_file_list`, `log_file_download`. 모르는 타입은 경고 로그만 남기고 무시합니다(응답하지 않습니다). 포털이 쓰는 이름은 이 목록과 `log_runtime_appended`(에이전트→포털, 실시간 로그 추가분)가 전부입니다. 기존 제품의 옛 이름(`health_request`, `rule_config_pull`, `config_pull`, `config_request`, `log_download`)과 `event_failure`는 받지도 보내지도 않습니다(D-46).. | M |
 | FR-PORTAL-05 | `heartbeat`(에이전트가 살아 있음을 알리는 생존 신호)의 payload는 `{status, startedAt, message, eventsPerSecond, eventsPerMinute, eventsPerHour, acceptedPerDay, failedCount, pendingQueueCount}`입니다. message는 status가 fail·warn·off일 때만 채웁니다. 규칙 갱신 실패 사유 앞에는 `규칙 갱신 실패: `를 붙이고, DLL 주입 실패 사유에는 실패 이유를 담습니다(FR-HEALTH-01). 모든 유실은 최근 24시간의 `failedCount` 하나로 보고합니다. 전송 간격은 `HeartbeatIntervalSec`(기본 30초)입니다. 필드는 이 순서로 보냅니다. `startedAt`은 서비스를 시작한 시각(UTC, `yyyy-MM-ddTHH:mm:ssZ`)이며 `register`·`health`도 같은 값을 씁니다. 서비스가 멈출 때 보내는 종료 heartbeat는 `status`가 `off`, `message`가 `graceful shutdown`입니다. 다섯 숫자는 1초마다 읽은 누적 수로 셉니다: `eventsPerSecond`(최근 1초), `eventsPerMinute`(60초), `eventsPerHour`(3,600초), `acceptedPerDay`·`failedCount`(최근 24시간). 유실은 수신 버퍼 가득 참, 읽지 못한 줄, 초당 처리 상한 초과, 메모리 큐 가득 참, 전송 창구 실패 다섯 가지의 합입니다. 원본의 `droppedCount`는 보내지 않습니다. 포털에 연결돼 있지 않은 차례는 건너뛰고 나중에 몰아 보내지 않습니다(PORTAL-001 BR-43~BR-45, BR-47, BR-50~BR-53). | M |
-| FR-PORTAL-06 | `health` 응답의 payload는 heartbeat 필드에 `cpuUsage, diskUsage, memoryUsage`와 `header{success, message}`를 더한 것입니다. 필드는 이 순서입니다: `header`, `status`, `message`, 다섯 숫자, `pendingQueueCount`, `cpuUsage`, `diskUsage`, `memoryUsage`, `startedAt`. 세 사용률은 0~100이고 소수 둘째 자리까지 적습니다(셋째 자리에서 반올림). 에이전트 프로세스의 CPU 시간 비율, `<ProgramData>` 드라이브 사용률, 프로세스 작업 집합 대비 전체 메모리 비율이며, 구하지 못하면 0입니다(PORTAL-001 BR-46·BR-48). | M |
+| FR-PORTAL-06 | `health` 응답의 payload는 heartbeat 필드에 `cpuUsage, diskUsage, memoryUsage`와 `header{success, message}`를 더한 것입니다. 필드는 이 순서입니다: `header`, `status`, `message`, 다섯 숫자, `pendingQueueCount`, `cpuUsage`, `diskUsage`, `memoryUsage`, `startedAt`. 세 사용률은 0~100이고 소수 둘째 자리까지 적습니다(셋째 자리에서 반올림). 에이전트 프로세스의 CPU 시간 비율, `<ProgramData>` 드라이브 사용률, 프로세스 작업 집합 대비 전체 메모리 비율이며, 구하지 못하면 **-1**입니다. 0은 실제 사용률이 0%라는 뜻이므로 둘을 구분합니다(PORTAL-001 BR-46). **언제 구하는가**: 따로 도는 수집 작업은 없습니다. 포털이 `health`를 물을 때 그 자리에서 구하고, 상태 파일용으로는 `HealthCheckIntervalSec`(30초)마다 구합니다. CPU는 직전에 구한 때부터 지금까지의 평균입니다(처음에는 프로세스 시작부터). **부하**: 운영체제에 이미 있는 값 몇 개를 읽는 일이라 부하는 작다고 봅니다. 따로 측정하지는 않았습니다. | M |
 
 #### 규칙 받기/보내기
 

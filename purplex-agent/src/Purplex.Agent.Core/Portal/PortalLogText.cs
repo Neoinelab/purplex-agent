@@ -64,7 +64,7 @@ public static class PortalLogText
     public static string UsageUnavailable(string item, Exception failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        return $"{item} 사용률을 구하지 못해 0으로 보냅니다: {failure.GetType().Name}";
+        return $"{item} 사용률을 구하지 못해 -1로 보냅니다: {failure.GetType().Name}";
     }
 
     public static string UnregisterFailed(string cause) => $"포털에 unregister를 보내지 못했습니다: {cause}";

@@ -4,7 +4,7 @@ using Purplex.Agent.Core.Tests.Fakes.Portal;
 
 namespace Purplex.Agent.Core.Tests.Portal;
 
-/// <summary>CPU·디스크·메모리 사용률 계산식과 구하지 못할 때의 0(PORTAL-001 BR-48).</summary>
+/// <summary>CPU·디스크·메모리 사용률 계산식과 구하지 못할 때의 -1(PORTAL-001 BR-48).</summary>
 public sealed class PortalUsageTests
 {
     private const long Mega = 1024L * 1024;
@@ -46,10 +46,28 @@ public sealed class PortalUsageTests
         Assert.Equal(expected, usage);
     }
 
-    // Scenario: PORTAL-001/S-53 사용률을 구하지 못하면 0을 보내고 경고는 다시 성공할 때까지 한 번만 남긴다
+    // Scenario: PORTAL-001/S-52 사용률은 정해진 식으로 구하고 둘째 자리까지 반올림한다
+    [Theory]
+    [Trait("Scenario", "PORTAL-001/S-52")]
+    [InlineData(-1, -1)]
+    [InlineData(0, 0)]
+    public void Round_UnavailableAndZero_StayDistinct(double value, double expected)
+    {
+        Assert.Equal(expected, PortalUsageMath.Round(value));
+    }
+
+    // Scenario: PORTAL-001/S-52 사용률은 정해진 식으로 구하고 둘째 자리까지 반올림한다
+    [Fact]
+    [Trait("Scenario", "PORTAL-001/S-52")]
+    public void Cpu_NoElapsedTime_ReturnsUnavailable()
+    {
+        Assert.Equal(PortalUsageMath.Unavailable, PortalUsageMath.Cpu(TimeSpan.FromSeconds(1), TimeSpan.Zero, 4));
+    }
+
+    // Scenario: PORTAL-001/S-53 사용률을 구하지 못하면 -1을 보내고 경고는 다시 성공할 때까지 한 번만 남긴다
     [Fact]
     [Trait("Scenario", "PORTAL-001/S-53")]
-    public void Sample_DiskFailsThenRecovers_SendsZeroAndWarnsOncePerFailureRun()
+    public void Sample_DiskFailsThenRecovers_SendsMinusOneAndWarnsOncePerFailureRun()
     {
         var meter = new FakeResourceMeter { DiskScript = [new IOException("busy"), new IOException("busy"), new DiskSpace(100 * Giga, 25 * Giga), new IOException("busy")] };
         var log = new ListAgentLog();
@@ -57,8 +75,8 @@ public sealed class PortalUsageTests
 
         var disks = Enumerable.Range(0, 4).Select(_ => sampler.Sample().Disk).ToArray();
 
-        Assert.Equal([0d, 0d, 75d, 0d], disks);
-        var expected = "디스크 사용률을 구하지 못해 0으로 보냅니다: IOException";
+        Assert.Equal([-1d, -1d, 75d, -1d], disks);
+        var expected = "디스크 사용률을 구하지 못해 -1로 보냅니다: IOException";
         Assert.Equal([expected, expected], log.Warnings);
     }
 }

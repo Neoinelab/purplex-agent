@@ -617,7 +617,7 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 - `acceptedPerDay`: 최근 24시간에 처리한 수, `failedCount`: 같은 24시간에 잃은 수입니다. 서비스를 다시 시작하면 0부터 다시 셉니다.
 - 잃은 수는 수신 버퍼 가득 참, 읽지 못한 줄, 초당 처리 상한 초과, 메모리 큐 가득 참, 그리고 Collector로 보내지도 WAL에 보관하지도 못한 이벤트의 합입니다. WAL에 들어간 이벤트는 잃은 수가 아닙니다(아래 "이벤트 보관의 상태 사유와 숫자"). DLL 안에서 잃은 수는 넣지 않고 경고 로그로 드러납니다.
 - `pendingQueueCount`: 아직 Collector에 가지 않은 이벤트 수입니다. 메모리 큐, 두 WAL 쓰기 대기열, 두 WAL의 못 보낸 이벤트를 더합니다.
-- `cpuUsage`, `diskUsage`, `memoryUsage`(`health`만): 0~100의 백분율이고 소수 둘째 자리까지 적습니다. 구하지 못하면 0을 보내고 경고 L20을 남깁니다.
+- `cpuUsage`, `diskUsage`, `memoryUsage`(`health`만): 0~100의 백분율이고 소수 둘째 자리까지 적습니다. 구하지 못하면 -1을 보내고 경고 L20을 남깁니다.
 
 ### 포털에서 규칙 배포와 조회 (PORTAL-002)
 

@@ -2,7 +2,7 @@ using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Portal;
 
-/// <summary>health 응답 때 사용률 세 개를 구한다. 구하지 못한 값은 0이고, 경고는 성공할 때까지 항목마다 한 번만 남긴다(BR-48).</summary>
+/// <summary>health 응답 때 사용률 세 개를 구한다. 구하지 못한 값은 -1이고, 경고는 성공할 때까지 항목마다 한 번만 남긴다(BR-48).</summary>
 public sealed class PortalUsageSampler
 {
     private readonly object _gate = new();
@@ -61,7 +61,7 @@ public sealed class PortalUsageSampler
                 _log.Warning(PortalLogText.UsageUnavailable(item, exception));
             }
 
-            return 0;
+            return PortalUsageMath.Unavailable;
         }
     }
 }
