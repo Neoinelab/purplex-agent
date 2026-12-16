@@ -34,13 +34,13 @@ Row ip_row(const std::string& address, const std::string& decision) {
 
 } // namespace
 
-// Scenario: RULE-002/S-13 ips는 숫자로 비교하고, IP를 모르는 요청은 block 쪽이다.
-PURPLEX_TEST(ips_are_compared_as_numbers_and_an_unknown_address_matches_block_rules_only) {
+// Scenario: RULE-002/S-13 ips는 숫자로 비교하고, IP를 모르는 요청은 어떤 ips 조건에도 맞지 않는다.
+PURPLEX_TEST(ips_are_compared_as_numbers_and_an_unknown_address_matches_no_ips_condition) {
     // Given IPv4, IPv6, CIDR 값에 대한 block 규칙,
     const CompiledPolicy policy = policy_of(ldap(kIpBlock));
     const std::string blocked = "block a1 o0 m0 e-1";
     const std::string allowed = "allow a1 o0 m-1 e-1";
-    // When 주소 표기가 다른 요청을 판정하면, Then 숫자가 판정하고 모르는 주소는 막힌다.
+    // When 주소 표기가 다른 요청을 판정하면, Then 숫자가 판정하고 모르는 주소는 막히지 않는다.
     check_rows(
             "ips block",
             policy,
@@ -58,13 +58,13 @@ PURPLEX_TEST(ips_are_compared_as_numbers_and_an_unknown_address_matches_block_ru
                     ip_row("::a00:5", allowed),
                     ip_row("fe80::1%12", blocked),
                     ip_row("fe80::2%12", allowed),
-                    ip_row("", blocked),
-                    ip_row("010.0.0.5", blocked),
-                    ip_row("dc01.corp.local", blocked),
-                    ip_row("10.0.0.5:389", blocked),
+                    ip_row("", allowed),
+                    ip_row("010.0.0.5", allowed),
+                    ip_row("dc01.corp.local", allowed),
+                    ip_row("10.0.0.5:389", allowed),
             }
     );
-    // And ips에 대한 allow 규칙은 모르는 주소에 맞지 않으므로 block 규칙이 판정한다.
+    // And ips에 대한 allow 규칙도 모르는 주소에 맞지 않으므로 search를 막는 block 규칙이 판정한다.
     const CompiledPolicy allow_policy = policy_of(ldap(kIpAllowThenBlock));
     check_rows(
             "ips allow",

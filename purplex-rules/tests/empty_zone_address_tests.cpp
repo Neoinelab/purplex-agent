@@ -28,8 +28,8 @@ PURPLEX_TEST(ipv6_address_with_empty_zone_is_an_unknown_ip_for_ldap_and_rpc_poli
     ));
     // When 요청을 판정하면 Then 존이 빈 주소는 존을 떼지 않고 IP를 모르는 요청이다(%12 행은 대조).
     check_rows("ZB", zb, std::vector<Row>{
-            {"op=search ip=fe80::1%", "block a1 o0 m0 e-1"},
-            {"op=search ip=fe80::2%", "block a1 o0 m0 e-1"},
+            {"op=search ip=fe80::1%", "allow a1 o0 m-1 e-1"},
+            {"op=search ip=fe80::2%", "allow a1 o0 m-1 e-1"},
             {"op=search ip=fe80::2%12", "allow a1 o0 m-1 e-1"},
     });
     check_rows("ZA", za, std::vector<Row>{

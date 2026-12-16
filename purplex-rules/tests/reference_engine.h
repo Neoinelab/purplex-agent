@@ -71,7 +71,7 @@ inline bool range_contains(const std::string& value, const RefIp& ip) {
     return true;
 }
 
-// 모르는 주소는 block 규칙의 목록에는 맞고 allow 규칙의 목록과 면제에는 맞지 않는다(Q4).
+// 모르는 주소가 목록에 맞는지는 호출하는 쪽이 정한다. RPC는 block 규칙에만 맞고, LDAP은 어디에도 맞지 않는다.
 inline bool
 ips_match(const std::vector<std::string>& values, const std::string& address, bool unknown_matches) {
     const RefIp ip = reference_ip(address);
@@ -157,7 +157,7 @@ inline bool ldap_conditions_match(const LdapConditions& c, const LdapSpec& r, Ro
     if (!c.dn.empty() && (r.dn.empty() || !ends_with_folded(r.dn, c.dn))) {
         return false;
     }
-    if (!c.ips.empty() && !ips_match(c.ips, r.ip, role == Role::kBlockRule)) {
+    if (!c.ips.empty() && !ips_match(c.ips, r.ip, false)) {
         return false;
     }
     if (!attributes_match(c, r)) {

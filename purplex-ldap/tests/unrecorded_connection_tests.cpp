@@ -80,8 +80,8 @@ PURPLEX_TEST(the_unrecorded_request_count_is_written_into_the_dll_counters_line)
     );
 }
 
-// Scenario: LDAP-007/S-13 기록 없는 연결의 판정은 지금과 같다.
-PURPLEX_TEST(a_request_from_an_unrecorded_connection_is_judged_as_an_unknown_ip_and_blocked) {
+// Scenario: LDAP-007/S-13 기록 없는 연결의 요청은 IP를 모르는 요청이며 ips 조건에 맞지 않는다.
+PURPLEX_TEST(a_request_from_an_unrecorded_connection_is_an_unknown_ip_and_is_not_blocked) {
     // Given ips가 ["10.0.0.0/8"]인 block 규칙과 연결 기록이 없는 요청이 있다.
     const purplex_ldap::PolicyDocument document = block_by_ips_policy();
     check_that(document.policy != nullptr);
@@ -96,7 +96,7 @@ PURPLEX_TEST(a_request_from_an_unrecorded_connection_is_judged_as_an_unknown_ip_
     PurplexRulesDecision decision{};
     // When 그 요청을 판정하면,
     const std::int32_t status = purplex_rules_evaluate_ldap(document.policy.get(), &request, &decision);
-    // Then IP를 모르는 요청으로 보아 차단된다.
+    // Then IP를 모르는 요청으로 보아 ips 조건에 맞지 않으므로 차단하지 않는다.
     check_that(status == 0);
-    check_that(decision.action == PURPLEX_RULES_ACTION_BLOCK);
+    check_that(decision.action == PURPLEX_RULES_ACTION_ALLOW);
 }

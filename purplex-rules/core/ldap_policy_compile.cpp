@@ -161,10 +161,7 @@ void add_match(LdapBuilders& axes, std::uint16_t rule, const RuleEntry& entry) {
     for (const std::string& ip : match.ips) {
         axes.ips.add(rule, ip);
     }
-    // BR-17 (Q4): 알 수 없는 요청 주소는 차단 쪽이다.
-    if (!match.ips.empty() && !entry.allow) {
-        axes.ips.match_unknown(rule);
-    }
+    // 알 수 없는 요청 주소는 ips 조건에 맞지 않는다(2026-12-16). 출처를 모르면 막지 않는 쪽이 정상 요청을 덜 해친다.
     for (const std::string& attribute : match.attributes) {
         axes.attributes.add(rule, attribute);
     }
