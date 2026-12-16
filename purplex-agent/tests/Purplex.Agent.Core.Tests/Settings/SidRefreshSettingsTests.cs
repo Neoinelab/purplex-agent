@@ -29,7 +29,7 @@ public sealed class SidRefreshSettingsTests
     [Theory]
     [Trait("Scenario", "AGT-002/S-18")]
     [InlineData(null, 600)]
-    [InlineData("60", 60)]
+    [InlineData("10", 10)]
     [InlineData("3600", 3600)]
     public void Create_AcceptedValue_IsRead(string? value, int expected)
     {
@@ -42,12 +42,12 @@ public sealed class SidRefreshSettingsTests
     // Scenario: AGT-002/S-18 다시 조회 주기의 기본값은 600초다
     [Theory]
     [Trait("Scenario", "AGT-002/S-18")]
-    [InlineData("59")]
+    [InlineData("9")]
     [InlineData("3601")]
     public void Create_OutOfRange_ReportsOneError(string value)
     {
         var result = Create(value);
 
-        Assert.Equal($"설정 오류: Agent:{Key} 값 '{value}'이(가) 올바르지 않습니다 (허용: 60~3600)", Assert.Single(result.Errors));
+        Assert.Equal($"설정 오류: Agent:{Key} 값 '{value}'이(가) 올바르지 않습니다 (허용: 10~3600)", Assert.Single(result.Errors));
     }
 }

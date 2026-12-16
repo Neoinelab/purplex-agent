@@ -76,7 +76,7 @@
 | `DllCounterReportIntervalSec` | `30` | `1~3600` | DLL이 누적 수 보고(`dll_counters`)를 확인하는 주기(초)입니다. 에이전트가 공유 메모리로 LDAP·RPC DLL에 함께 전달합니다. 바꾸면 에이전트를 다시 시작한 뒤 DLL이 다음 규칙 문서를 적용할 때 반영됩니다. 범위 밖이면 다른 키처럼 설정 오류로 시작하지 않습니다 |
 | `RuleCheckIntervalSec` | `1` | `1 이상의 정수` | DLL이 새 규칙을 확인하는 주기(초)입니다. 에이전트가 공유 메모리로 DLL에 전달합니다 |
 | `LdapRuleApplyTimeoutSec` | `10` | `RuleCheckIntervalSec보다 큰 정수` | 에이전트가 규칙을 쓴 뒤 DLL의 적용 보고를 기다리는 시간(초)입니다. DLL이 연결돼 있는 동안만 잽니다. 보고가 없으면 같은 규칙을 3번 더 쓰므로 되돌리기까지는 이 값의 4배(기본 40초)가 걸립니다 |
-| `SidRefreshIntervalSec` | `600` | `60~3600` | LDAP 규칙에 적힌 그룹 이름의 SID(Windows가 계정마다 붙이는 고유 번호)를 다시 조회하는 주기(초)입니다. 아래 "그룹 SID 다시 조회"를 봅니다 |
+| `SidRefreshIntervalSec` | `600` | `10~3600` | LDAP 규칙에 적힌 그룹 이름의 SID(Windows가 계정마다 붙이는 고유 번호)를 다시 조회하는 주기(초)입니다. 아래 "그룹 SID 다시 조회"를 봅니다 |
 
 `LdapRuleApplyTimeoutSec`은 다른 키와의 관계로 검사하므로 오류 문구가 두 가지입니다.
 
