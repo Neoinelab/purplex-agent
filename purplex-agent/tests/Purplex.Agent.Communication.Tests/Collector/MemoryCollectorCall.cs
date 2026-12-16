@@ -34,6 +34,12 @@ public sealed class MemoryCollectorCall
         get { lock (_gate) { return _end; } }
     }
 
+    /// <summary>시험이 기다릴 수 있는 닫기 응답 작업. 호출을 연 쪽이 응답을 받는 일과 같다.</summary>
+    public Task? Response { get; internal set; }
+
+    /// <summary>Collector가 먼저 닫은 것처럼 닫기 응답을 돌려준다.</summary>
+    public void CloseFromServer() => Complete();
+
     /// <summary>호출을 놓았는가(닫기 응답을 받은 뒤든, 기다리지 않고 버린 것이든).</summary>
     public bool Released => _abandoned.Task.IsCompleted;
 

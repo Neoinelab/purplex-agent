@@ -39,8 +39,15 @@ internal sealed class CollectorStream
         Written++;
     }
 
-    /// <summary>오류가 난 스트림을 응답을 기다리지 않고 버린다. 연결도 더 쓰지 않는다(BR-52).</summary>
-    public void Drop() => Finish(broken: true);
+    /// <summary>
+    /// 오류가 난 스트림을 응답을 기다리지 않고 버린다. 연결도 더 쓰지 않는다(BR-52).
+    /// Collector가 먼저 닫아 닫기 응답이 이미 와 있으면 쓴 수와 비교해, 받지 못한 이벤트가 있으면 경고한다.
+    /// </summary>
+    public void Drop(IAgentLog log)
+    {
+        WarnIfShort(log);
+        Finish(broken: true);
+    }
 
     /// <summary>멈출 때 닫기 응답을 더 기다리지 않는다. 실패로 세지 않고 로그도 남기지 않는다(BR-78).</summary>
     public void GiveUp()
@@ -77,6 +84,22 @@ internal sealed class CollectorStream
         finally
         {
             Finish(broken: false);
+        }
+    }
+
+    private void WarnIfShort(IAgentLog log)
+    {
+        var response = _call.ResponseAsync;
+        if (!response.IsCompletedSuccessfully)
+        {
+            return;
+        }
+
+        var summary = response.Result;
+        var tally = new CollectorStreamTally(Written, summary.AcceptedCount, summary.FailedCount);
+        if (tally.IsShort)
+        {
+            log.Warning(CollectorLogText.StreamShort(Channel, Address, tally));
         }
     }
 

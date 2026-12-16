@@ -117,9 +117,11 @@ public sealed class MemoryCollectorLinks : ICollectorLinkFactory
         {
             var stream = _node.Open(method.FullName);
             var writer = new MemoryWriter<TRequest>(stream, method.RequestMarshaller, options.CancellationToken);
+            var response = ResponseAsync(stream, method.ResponseMarshaller, options.CancellationToken);
+            stream.Response = response;
             return new AsyncClientStreamingCall<TRequest, TResponse>(
                 writer,
-                ResponseAsync(stream, method.ResponseMarshaller, options.CancellationToken),
+                response,
                 Task.FromResult(new Metadata()),
                 () => Status.DefaultSuccess,
                 () => [],

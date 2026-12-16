@@ -1,3 +1,4 @@
+using Grpc.Core;
 using Purplex.Agent.Core.Collector;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Tests.Collector;
@@ -73,6 +74,42 @@ public sealed class CollectorStreamTests
         Assert.Equal(start, node.Streams[1].OpenedAt);
         Assert.Equal("e2", AsLdap(Assert.Single(node.Streams[1].Messages)).Dn);
         Assert.All(results, result => Assert.Equal(SendResultKind.Sent, result.Kind));
+    }
+
+    // Scenario: COLL-001/S-41 닫기 응답에 따라 경고하고 닫기는 보내기를 막지 않는다
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-41")]
+    public async Task SendAsync_CollectorClosedFirstAndWriteFails_WarnsWithCountsAndResendsToNextNode()
+    {
+        await using var rig = new TransportRig(Settings(maxMessages: 100));
+        rig.Targets(CollectorChannel.Ldap, A);
+        var node = rig.Links.Node(A);
+        await rig.SendAsync(Ldap(0));
+        node.Summary = (0, 0);
+        node.Streams[0].CloseFromServer();
+        await node.Streams[0].Response!;
+        node.WriteFailure = new RpcException(new Status(StatusCode.Unavailable, "server closed"));
+
+        var result = await rig.SendAsync(Ldap(1));
+
+        Assert.Equal(SendResultKind.Retryable, result.Kind);
+        Assert.Contains($"Collector가 일부 이벤트를 받지 못했습니다: LDAP gRPC {A} (보냄 1, 받음 0, 실패 0)", rig.Log.Warnings);
+    }
+
+    // Scenario: COLL-001/S-41 닫기 응답에 따라 경고하고 닫기는 보내기를 막지 않는다
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-41")]
+    public async Task SendAsync_WriteFailsBeforeAnyCloseAnswer_DoesNotWarnAboutCounts()
+    {
+        await using var rig = new TransportRig(Settings(maxMessages: 100));
+        rig.Targets(CollectorChannel.Ldap, A);
+        var node = rig.Links.Node(A);
+        await rig.SendAsync(Ldap(0));
+        node.WriteFailure = new IOException("reset");
+
+        await rig.SendAsync(Ldap(1));
+
+        Assert.DoesNotContain(rig.Log.Warnings, line => line.StartsWith("Collector가 일부 이벤트를 받지 못했습니다", StringComparison.Ordinal));
     }
 
     // Scenario: COLL-001/S-41 닫기 응답에 따라 경고하고 닫기는 보내기를 막지 않는다

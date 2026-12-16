@@ -43,7 +43,7 @@ internal sealed class CollectorStreamSet
     public void Drop(CollectorStream stream)
     {
         Detach(stream);
-        stream.Drop();
+        stream.Drop(_log);
     }
 
     /// <summary>스트림을 목록에서 빼고 배경에서 닫는다. 다음 이벤트는 새 스트림을 연다.</summary>
