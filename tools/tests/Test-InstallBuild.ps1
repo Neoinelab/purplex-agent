@@ -462,7 +462,7 @@ try
 	$propertyGroups = @(Get-Nodes $proj 'PropertyGroup')
 	Assert-True ($propertyGroups.Count -eq 1) 'S-37 PropertyGroup은 하나' "개수 $($propertyGroups.Count)"
 	$propertyNames = @(if ($propertyGroups.Count -ge 1) { @($propertyGroups[0].ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName } | Sort-Object) } else { @('<없음>') })
-	Assert-SameLines @('DefineConstants', 'InstallerPlatform', 'OutputName') $propertyNames 'S-37 PropertyGroup의 자식은 InstallerPlatform, OutputName, DefineConstants 셋뿐'
+	Assert-SameLines @('Cultures', 'DefineConstants', 'InstallerPlatform', 'OutputName') $propertyNames 'S-37 PropertyGroup의 자식은 InstallerPlatform, OutputName, DefineConstants, Cultures 넷뿐'
 	Assert-True (@(Get-Nodes $proj 'OutputName' | Where-Object { $_.InnerText -ceq 'PurplexAgent-$(PurplexVersion)' }).Count -eq 1) 'S-37 OutputName은 PurplexAgent-$(PurplexVersion)'
 	Assert-True (@(Get-Nodes $proj 'DefineConstants' | Where-Object { $_.InnerText -ceq 'ProductVersion=$(PurplexVersion)' }).Count -eq 1) 'S-37 DefineConstants는 ProductVersion=$(PurplexVersion)'
 
@@ -474,8 +474,8 @@ try
 		$underOutput = @($segments | Select-Object -SkipLast 1 | Where-Object { $_ -in 'publish', 'bin', 'obj' }).Count -gt 0
 		if (-not $underOutput -and $_.Extension -in '.wxs', '.wxl', '.wxi') { $relative }
 	})
-	# 기대값 변경(INS-005 승인): 화면 정의 파일 PurplexAgentScreens.wxs가 더해진다.
-	Assert-SameLines @('PurplexAgent.wxs', 'PurplexAgentScreens.wxs') @($definitionFiles | Sort-Object) 'S-38 install 아래 정의 파일(.wxs .wxl .wxi)은 둘'
+	# 기대값 변경(INS-005): 화면 정의와 설치·제거 공통 재부팅 안내 문구를 함께 확인한다.
+	Assert-SameLines @('PurplexAgent.wxl', 'PurplexAgent.wxs', 'PurplexAgentScreens.wxs') @($definitionFiles | Sort-Object) 'S-38 install 아래 정의 파일(.wxs .wxl .wxi)은 셋'
 
 	# Scenario: INS-001/S-40 제품 버전의 원본은 version.props 하나다
 	$versionGroups = @(Get-Nodes $versionDoc 'PropertyGroup')
@@ -1954,6 +1954,18 @@ try
 	$otherVersion = @{ WIX_UPGRADE_DETECTED = '{11111111-1111-1111-1111-111111111111}' }
 	$sameProduct = @{ Installed = '00:00:00' }
 
+	Invoke-Case '설치와 제거 완료 화면의 재부팅 안내' {
+		$localizationPath = Join-Path $repoRoot 'install\PurplexAgent.wxl'
+		Assert-True (Test-Path -LiteralPath $localizationPath) '완료 화면의 안내 문구 파일이 있음'
+		if (-not (Test-Path -LiteralPath $localizationPath)) { return }
+		[xml]$localization = [IO.File]::ReadAllText($localizationPath)
+		Assert-True ($localization.DocumentElement.NamespaceURI -ceq 'http://wixtoolset.org/schemas/v4/wxl') 'WiX 5의 문구 파일 이름공간'
+		Assert-True ($localization.DocumentElement.GetAttribute('Culture') -ceq 'en-US') '현재 설치 화면과 같은 영어 문구'
+		$messages = @($localization.SelectNodes("//*[local-name()='String' and @Id='ExitDialogDescription']"))
+		$expected = 'Restart this server after installing or uninstalling Purplex Agent. Restart is not automatic. Click Finish to exit.'
+		Assert-True ($messages.Count -eq 1 -and $messages[0].GetAttribute('Value') -ceq $expected) '설치와 제거에 공통으로 쓰는 완료 본문에 재부팅 필요와 자동 재부팅 안 함을 안내'
+	}
+
 	# Scenario: INS-005/S-01 WiX 프로젝트는 UI 확장 하나만 더한다
 	Invoke-Case 'INS-005 S-01' {
 		$children = @(if ($proj) { Get-ElementChildren $proj.DocumentElement })
@@ -1964,12 +1976,13 @@ try
 		Assert-SameLines @('PackageReference') @(Get-ElementChildren $itemGroup | ForEach-Object { $_.LocalName }) 'INS-005 S-01 ItemGroup에는 PackageReference만 있음'
 		Assert-True ($proj -and $proj.DocumentElement.GetAttribute('Sdk') -ceq 'WixToolset.Sdk/5.0.2') 'INS-005 S-01 Sdk는 WixToolset.Sdk/5.0.2'
 		$group = @(Get-Nodes $proj 'PropertyGroup') | Select-Object -First 1
-		Assert-SameLines @('DefineConstants', 'InstallerPlatform', 'OutputName') @(Get-ElementChildren $group | ForEach-Object { $_.LocalName } | Sort-Object) 'INS-005 S-01 PropertyGroup의 자식은 셋 그대로'
+		Assert-SameLines @('Cultures', 'DefineConstants', 'InstallerPlatform', 'OutputName') @(Get-ElementChildren $group | ForEach-Object { $_.LocalName } | Sort-Object) 'INS-005 S-01 PropertyGroup은 기본 속성과 문구 언어 묶음을 가짐'
+		Assert-True (@(Get-Nodes $proj 'Cultures' | Where-Object { $_.InnerText -ceq 'neutral,en-US' }).Count -eq 1) '공통 안내 문구와 영어 기본 문구를 합쳐 기존 MSI 경로로 빌드'
 	}
 
-	# Scenario: INS-005/S-02 정의 파일은 둘이고 이름공간과 WixUI 흐름이 정해져 있다
+	# Scenario: INS-005/S-02 정의 파일은 셋이고 이름공간과 WixUI 흐름이 정해져 있다
 	Invoke-Case 'INS-005 S-02' {
-		Assert-SameLines @('PurplexAgent.wxs', 'PurplexAgentScreens.wxs') @($definitionFiles | Sort-Object) 'INS-005 S-02 정의 파일은 둘'
+		Assert-SameLines @('PurplexAgent.wxl', 'PurplexAgent.wxs', 'PurplexAgentScreens.wxs') @($definitionFiles | Sort-Object) 'INS-005 S-02 정의 파일은 셋'
 		Assert-SameLines @() @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens)) 'INS-005 S-02 이름공간은 WiX 기본과 ui뿐'
 		Assert-True ($pkg -and $pkg.DocumentElement.GetAttribute('xmlns') -ceq $wixNamespace -and $pkg.DocumentElement.GetAttribute('xmlns:ui') -ceq $wixUiNamespace) 'INS-005 S-02 패키지 파일의 루트는 두 이름공간을 선언'
 		Assert-True ($screens -and $screens.DocumentElement.GetAttribute('xmlns') -ceq $wixNamespace) 'INS-005 S-02 화면 파일의 기본 이름공간은 WiX'

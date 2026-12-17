@@ -19,7 +19,7 @@
 
 ## 공통 준비
 
-- **두 정의 파일**: `install/PurplexAgent.wxs`(패키지)와 `install/PurplexAgentScreens.wxs`(화면)입니다. 허용 목록과 개수 검사는 두 파일을 합쳐서 봅니다.
+- **두 화면·패키지 정의 파일과 문구 파일**: `install/PurplexAgent.wxs`(패키지)와 `install/PurplexAgentScreens.wxs`(화면)입니다. 화면·패키지 허용 목록은 두 wxs 파일을 봅니다. 파일 개수 검사에는 완료 안내 문구 파일 `install/PurplexAgent.wxl`도 포함합니다.
 - **시험 토큰 T**: `tok-INS005-xyz`입니다. 기록 검사는 이 글자가 어디에도 없는지 봅니다.
 - **VM 기록**: 화면 설치도 `msiexec /i <MSI> /l*v <기록 파일>`로 시작해 MSI 자세한 기록을 남깁니다(화면은 그대로 나옴).
 
@@ -37,14 +37,15 @@ Feature: 설치 화면을 더해도 패키지 정의는 정해진 모양만 갖�
     When 프로젝트의 자식 요소와 PackageReference를 읽는다
     Then Project의 자식은 Import, PropertyGroup, ItemGroup 하나씩이다
     And PackageReference는 하나이고 Include="WixToolset.UI.wixext", Version="5.0.2"다
-    And Sdk는 WixToolset.Sdk/5.0.2이고 PropertyGroup의 자식은 InstallerPlatform, OutputName, DefineConstants 셋 그대로다
+    And Sdk는 WixToolset.Sdk/5.0.2이고 PropertyGroup의 자식은 InstallerPlatform, OutputName, DefineConstants, Cultures 넷이다
+    And Cultures는 neutral,en-US여서 공통 안내 문구와 영어 기본 문구를 함께 쓴다
 
   # 위치: tools/tests/Test-InstallBuild.ps1 (install 폴더 목록, 두 wxs 읽기)
   @INS-005/S-02 @unit @powershell
-  Scenario: 정의 파일은 둘이고 이름공간과 WixUI 흐름이 정해져 있다
+  Scenario: 정의 파일은 셋이고 이름공간과 WixUI 흐름이 정해져 있다
     Given install 폴더(publish, bin, obj 아래 제외)
-    When .wxs, .wxl, .wxi 파일과 두 파일의 루트 이름공간을 읽는다
-    Then 정의 파일은 PurplexAgent.wxs와 PurplexAgentScreens.wxs 둘이다
+    When .wxs, .wxl, .wxi 파일과 두 wxs 파일의 루트 이름공간을 읽는다
+    Then 정의 파일은 PurplexAgent.wxs, PurplexAgentScreens.wxs, PurplexAgent.wxl 셋이다
     And 이름공간 선언은 http://wixtoolset.org/schemas/v4/wxs와 ui=http://wixtoolset.org/schemas/v4/wxs/ui뿐이다
     And WixUI 요소는 하나이고 Id="WixUI_InstallDir", InstallDirectory="INSTALLFOLDER"다
     And UIRef는 하나이고 Id="PurplexScreenFlow"이며, UI Id="PurplexScreenFlow"는 PurplexAgentScreens.wxs에 있다

@@ -344,7 +344,7 @@ INS-003 4.4절까지의 행은 그대로 두고 아래를 바꿉니다. 허용 �
 - 금지 요소는 `Binary`, `RegistryKey`, `RegistryValue`, `ScheduleReboot`, `ForceReboot`, `Environment`입니다(`UI`, `UIRef`, `RegistrySearch`는 금지에서 빠짐).
 - `Component` 30개는 지금처럼 속성이 없습니다. `ComponentSearch`, `CreateFolder`, `PermissionEx`는 쓰지 않습니다.
 - 루트 이름공간은 WiX 기본과 `ui` 둘뿐입니다(`util` 등 다른 확장은 없음).
-- `install/` 아래 정의 파일(`.wxs`·`.wxl`·`.wxi`, `publish`·`bin`·`obj` 밖)은 `PurplexAgent.wxs`와 `PurplexAgentScreens.wxs` 둘입니다.
+- `install/` 아래 정의 파일(`.wxs`·`.wxl`·`.wxi`, `publish`·`bin`·`obj` 밖)은 `PurplexAgent.wxs`, `PurplexAgentScreens.wxs`, `PurplexAgent.wxl` 셋입니다.
 - 우리 컨트롤 ID·속성 이름·Custom Action 이름은 참조 제품의 이름과 달라야 합니다. 게이트 `cleanroom`이 잡도록 참조 제품의 화면 이름을 금지어에 더합니다(10장).
 
 ## 5. 비기능·안전
@@ -484,3 +484,9 @@ C# 코드(`purplex-agent/`)와 네이티브 모듈은 바뀌지 않습니다(cor
 | 2026-12-10 | 서버 연결 화면의 토큰 입력란과 안내·입력 알림(토큰)을 빼고 아래 컨트롤을 위로 올림. S-06, S-08, S-11, S-13, S-14, S-19 기대값 변경 | 사용자 지시("입력란 빼줘"). 원본 제품도 토큰을 묻지 않음 |
 | 2026-12-10 | S-03: `Property` 19, `CustomAction` 6, `RunAgentSetup` 조건에 `TOKEN_ONLY` 제외, 허용 요소에 `Launch` 추가 | INS-002 BR-62 |
 | 2026-12-10 | 기존 설치 화면 설명 두 줄 변경, Reinstall이 `CLEAN_INSTALL=1`을 둠(INS-002 BR-64) | 사용자 지시 |
+
+### 2026-12-17 완료 화면 안내 개정
+
+사용자 요청에 따라 설치와 제거의 완료 화면에 서버 재부팅 안내를 추가합니다. `PurplexAgent.wxl`은 공통 완료 본문 `ExitDialogDescription`만 바꿉니다. 문구는 `Restart this server after installing or uninstalling Purplex Agent. Restart is not automatic. Click Finish to exit.`입니다. 처음 설치에서만 보이는 선택 문구 대신 설치와 제거에서 모두 보이는 본문을 사용합니다.
+
+프로젝트의 `Cultures`는 `neutral,en-US`입니다. 공통 안내 문구와 기본 영어 문구를 함께 사용하며, MSI 산출물 경로는 기존 `install/bin/Release/PurplexAgent-<버전>.msi`입니다. 따라서 S-01과 INS-001/S-37의 프로젝트 속성은 넷이고, S-02와 INS-001/S-38의 정의 파일 수는 셋입니다. 자동 재부팅 억제와 종료 코드는 바꾸지 않습니다. `/qn`은 화면 없이 실행하므로 운영 문서에서 수동 재부팅을 안내합니다.

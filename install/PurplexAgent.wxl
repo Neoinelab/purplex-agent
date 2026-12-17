@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US">
+  <!-- 완료 본문은 설치와 제거에서 모두 보인다. OptionalText는 처음 설치에서만 보여 쓰지 않는다. -->
+  <String Id="ExitDialogDescription" Value="Restart this server after installing or uninstalling Purplex Agent. Restart is not automatic. Click Finish to exit." />
+</WixLocalization>

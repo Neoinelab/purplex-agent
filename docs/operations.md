@@ -1464,6 +1464,10 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 
 ### 재부팅 억제
 
+설치나 제거가 끝나면 운영자가 서버를 재부팅해야 합니다. 완료 화면에는 `Restart this server after installing or uninstalling Purplex Agent. Restart is not automatic. Click Finish to exit.`라는 안내가 나옵니다. 뜻은 "Purplex Agent 설치 또는 제거 후 서버를 재부팅하세요. 자동으로 재부팅하지 않습니다. Finish를 눌러 종료하세요"입니다.
+
+`/qn` 무인 실행은 완료 화면이 없습니다. 운영자는 설치나 제거가 끝난 뒤 서버를 직접 재부팅합니다. 이 안내는 종료 코드가 0이어도 적용됩니다. 기존 종료 코드 판정과 자동 재부팅 억제는 바꾸지 않습니다.
+
 MSI는 `MSIRESTARTMANAGERCONTROL=Disable`과 `REBOOT=ReallySuppress`를 두어, 설치가 다른 프로그램을 멈추거나 DC를 재부팅하지 않게 합니다. 쓰고 있어서 바꾸지 못한 파일(예: LSASS 안의 `purplex-ldap.dll`)은 다음 부팅 때 바뀌도록 예약되고, 설치는 종료 코드 3010("성공, 재부팅 필요")으로 끝납니다. 3010은 성공입니다.
 
 ## 제거 (Phase 8, INS-003)
