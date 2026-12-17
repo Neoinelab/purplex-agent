@@ -991,14 +991,20 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | RpcPipeMaxInstances | 32 | RPC 파이프 서버 개수이자 파이프의 최대 인스턴스 수. 허용 1~254(Windows가 255를 "제한 없음"이라는 특별한 값으로 씀) |
 | MaxEventsPerSecond | 0 | 초당 처리 상한(0=없음) |
 | MaxDiskUsagePercent | 95 | 이 사용률에 이르면 WAL 쓰기 중단. 허용 1~100 |
-| FasterLogProducerCapacity / CommitBatchSize / CommitIntervalMs / MaxRecordBytes / FailurePendingThreshold / SegmentSizeMB / ConsumerRetryMs | 32768 / 256 / 20 / 500 / 10000 / 1024 / 1000 | WAL 세부 조정값. 허용 1~1048576 / 1~65536 / 1~10000 / 128~65535 / 1~100000000 / 1~4096 / 100~600000(PIPE-001 4.7절). 이름의 `FasterLog`는 저장 방식과 관계없이 "WAL 세부 조정값"을 뜻합니다. FASTER Log 전용이던 `FasterLogPageSizeMB`·`FasterLogMemorySizeMB`는 두지 않으며, 설정 파일에 있으면 모르는 키로 경고합니다(PIPE-001 BR-71, Q2·Q3) |
+| FasterLogProducerCapacity | 32768 | 채널별 WAL 쓰기 대기열 크기(이벤트 수). 허용 1~1048576 |
+| FasterLogCommitBatchSize | 256 | WAL에 한 번에 기록할 이벤트 수. 허용 1~65536 |
+| FasterLogCommitIntervalMs | 20 | 첫 이벤트가 대기열에 든 뒤 묶음을 쓰기까지 기다리는 시간(밀리초). 허용 1~10000 |
+| FasterLogMaxRecordBytes | 500 | WAL 레코드 하나의 상한(바이트). 큰 이벤트는 여러 레코드로 나눠 씁니다. 허용 128~65535 |
+| FasterLogFailurePendingThreshold | 10000 | 상태 사유를 켜는 못 보낸 이벤트 수. 허용 1~100000000 |
+| FasterLogSegmentSizeMB | 1024 | WAL 파일(세그먼트) 하나의 크기 상한(MB). 허용 1~4096 |
+| FasterLogConsumerRetryMs | 1000 | WAL 소비자가 처리 실패 뒤 다시 시도하는 간격(밀리초). 허용 100~600000 |
 | GrpcStreamMaxMessages / GrpcStreamMaxAgeMinutes | 10,000 / 60 | 스트림 교체 기준. 허용 1~1,000,000 / 1~1440 |
 | GrpcTls / PortalTls | false / true | 암호화 사용 여부. 포털은 실제 암호화를 주소 방식이 정하며, `PortalTls`가 주소와 어긋나면 경고만 남기고 주소를 따름 |
 | GrpcTlsCertPath / GrpcTlsKeyPath / GrpcTlsCaCertPath | "" (설치 시 certs 경로로 채움) | Collector 인증서 파일. 빈 값 또는 절대 경로. 새 연결마다 다시 읽음 |
 | GrpcInsecureSkipVerify / PortalInsecureSkipVerify | false / true | 인증서 검증 생략. 기본값은 원본 제품과 같음 |
 | TlsCertPath / TlsKeyPath | "" | 포털 WebSocket의 클라이언트 인증서. gRPC 경로가 비면 대신 씀 |
 | TlsCaCertPath | "" | 포털 TLS 검증용 CA. 빈 값 또는 절대 경로 |
-| HeartbeatIntervalSec / HealthCheckIntervalSec / RestHeartbeatIntervalSec | 30 / 30 / 5 | 각종 주기(초). `HeartbeatIntervalSec`(1~3600)은 Phase 5가 읽고, `HealthCheckIntervalSec`(허용 1~3600의 정수)은 Phase 7a가 읽음(판정 주기, 서비스 시작 때 한 번 읽음, 허용 밖이면 설정 오류로 시작하지 않음, HEALTH-001 BR-4). `RestHeartbeatIntervalSec`는 쓰는 단계에서 더함(지금은 모르는 키로 경고) |
+| HeartbeatIntervalSec / HealthCheckIntervalSec | 30 / 30 | 각종 주기(초). `HeartbeatIntervalSec`(1~3600)은 Phase 5가 읽고, `HealthCheckIntervalSec`(허용 1~3600의 정수)은 Phase 7a가 읽음(판정 주기, 서비스 시작 때 한 번 읽음, 허용 밖이면 설정 오류로 시작하지 않음, HEALTH-001 BR-4). |
 | RpcInjectionProbeIntervalSec | 60 | RPC 주입 조사 주기(0 이하면 끔, 상한 86400) |
 | SymbolSearchPath | `srv*C:\Symbols*https://msdl.microsoft.com/download/symbols` | 함수 주소를 찾을 때 쓰는 심볼 경로. 공백만 있는 값은 거부. 폐쇄망에서는 미리 받아 둔 캐시 폴더로 바꿈 |
 | RuleCheckIntervalSec | 1 | DLL이 변경 알림을 놓쳤을 때를 대비해 일련번호를 확인하는 주기(초). 공유 메모리 칸 정보로 DLL에 전달. 1 이상 |
@@ -1009,7 +1015,88 @@ DLL은 "정책이 옳은가"(조건 없는 allow 같은 판단)는 따지지 않
 | LogLevel / LogPath / LogRetentionDays / LogCompressAfterDays / LogDiskThresholdPercent | Information / `…\logs\agent-.log` / 30 / 7 / 95 | 로그. `LogRetentionDays`·`LogCompressAfterDays`는 1~3650(LOG-001). `LogDiskThresholdPercent`는 1~100이며 포털에서 `DEBUG`로 바꾸는 것을 막는 기준(PORTAL-003)이자 로그 적극 정리 기준(LOG-001) |
 | SentEventLogEnabled / WriteToEventLog | false / false | 선택 기능. `SentEventLogEnabled`는 Collector로 보낸 이벤트 기록(FR-COLLECT-12). `WriteToEventLog`는 Windows 이벤트 로그 출력(FR-PIPE-13). 실시간 로그 전송 키 `EnableLogStreaming`은 두지 않음(포털이 `log_runtime`으로 켬, PORTAL-003 Q1) |
 | MetricsPort | 9101 (Production 0) | Prometheus 포트. 0이면 열지 않음. 1~65535이면 판정을 하는 서비스 모드 호스트에서 루프백 주소(`localhost`, `127.0.0.1`)에서만 받음(HEALTH-001 BR-44·BR-45) |
-| NtdsaiOffsets | (키 없음) | 설정 키를 만들지 않습니다. 설치 때 계산한 값(`RUN_OFFSET_EXTRACTION=1`)은 `install-setup.log`에만 남기고, 실제 후킹에는 쓰지 않습니다(매번 새로 계산, INS-002 BR-40) |
+
+
+`FasterLog`로 시작하는 위 7개 키는 WAL(전송할 이벤트를 디스크에 보관하는 기록)의 세부 조정값입니다. 이름은 저장 방식과 관계없이 유지합니다(PIPE-001 4.7절). `FasterLogPageSizeMB`와 `FasterLogMemorySizeMB`는 없앤 키입니다. 설정 파일에 남아 있으면 모르는 키로 경고합니다(PIPE-001 BR-71, Q2·Q3).
+
+`RestHeartbeatIntervalSec`는 현재 지원하는 키가 아닙니다. 설정 파일에 넣으면 모르는 키로 경고합니다. `NtdsaiOffsets`도 설정 키를 만들지 않습니다. 설치 때 계산한 함수 위치(`RUN_OFFSET_EXTRACTION=1`)는 `install-setup.log`에만 남깁니다. 실제 후킹 때는 매번 새로 계산합니다(INS-002 BR-40).
+
+#### appsettings.override.json 전체 샘플
+
+아래 예시는 `Agent` 구역에서 설정할 수 있는 현재 59개 항목을 모두 담았습니다. 값은 코드의 기본값을 기준으로 합니다. `AgentId`는 `auto`로 적어 실제 컴퓨터 이름을 사용합니다. 경로는 기본 설치 폴더와 데이터 폴더를 기준으로 적었습니다.
+
+운영자는 설치 폴더의 `appsettings.override.json`에서 필요한 항목만 바꿉니다. 기존 파일에 설치 때 정한 주소나 인증서 경로가 있으면 그 값을 유지합니다. 예시의 포털 주소와 빈 인증서 경로는 실제 환경에 맞게 바꿉니다. 설정 값을 바꾸면 `PurplexAgent` 서비스를 다시 시작해야 합니다.
+
+```json
+{
+  "Agent": {
+    "AgentId": "auto",
+    "ProtectionMode": "Both",
+    "LdapRulesPath": "C:\\ProgramData\\PurpleXAgent\\rules\\ldap-rules.json",
+    "RpcRulesPath": "C:\\ProgramData\\PurpleXAgent\\rules\\rpc-rules.json",
+    "LdapHookDllPath": "C:\\Program Files\\PurpleXAgent\\purplex-ldap.dll",
+    "RpcHookDllPath": "C:\\Program Files\\PurpleXAgent\\purplex-rpc.dll",
+    "LogLevel": "Information",
+    "LogPath": "C:\\ProgramData\\PurpleXAgent\\logs\\agent-.log",
+    "MetricsPort": 9101,
+    "PipeEventBufferCapacity": 8192,
+    "MaxQueueItems": 100000,
+    "MaxEventsPerSecond": 0,
+    "NativeEventQueueMaxLines": 65536,
+    "RuleCheckIntervalSec": 1,
+    "LdapRuleApplyTimeoutSec": 10,
+    "SymbolSearchPath": "srv*C:\\Symbols*https://msdl.microsoft.com/download/symbols",
+    "RpcEventBufferCapacity": 10000,
+    "RpcPipeMaxInstances": 32,
+    "RpcNativeEventQueueMaxLines": 8192,
+    "RpcInjectionProbeIntervalSec": 60,
+    "DllCounterReportIntervalSec": 30,
+    "ServerPortalUrl": "https://mgmt-server:443",
+    "WebSocketPath": "/ws/agent",
+    "PortalTls": true,
+    "PortalInsecureSkipVerify": true,
+    "TlsCaCertPath": "",
+    "TlsCertPath": "",
+    "TlsKeyPath": "",
+    "HeartbeatIntervalSec": 30,
+    "ReconnectInitialDelaySec": 1,
+    "ReconnectMaxDelaySec": 60,
+    "LogDiskThresholdPercent": 95,
+    "LogRetentionDays": 30,
+    "LogCompressAfterDays": 7,
+    "ClusterDiscoveryIntervalSec": 10,
+    "TopologyRefreshIntervalSec": 60,
+    "GrpcStreamMaxMessages": 10000,
+    "GrpcStreamMaxAgeMinutes": 60,
+    "GrpcTls": false,
+    "GrpcTlsCertPath": "",
+    "GrpcTlsKeyPath": "",
+    "GrpcTlsCaCertPath": "",
+    "GrpcInsecureSkipVerify": false,
+    "SentEventLogEnabled": false,
+    "QueueDirectory": "C:\\ProgramData\\PurpleXAgent\\ldap-queue",
+    "RpcQueueDirectory": "C:\\ProgramData\\PurpleXAgent\\rpc-queue",
+    "MaxDiskUsagePercent": 95,
+    "FasterLogProducerCapacity": 32768,
+    "FasterLogCommitBatchSize": 256,
+    "FasterLogCommitIntervalMs": 20,
+    "FasterLogMaxRecordBytes": 500,
+    "FasterLogFailurePendingThreshold": 10000,
+    "FasterLogSegmentSizeMB": 1024,
+    "FasterLogConsumerRetryMs": 1000,
+    "WriteToEventLog": false,
+    "HealthCheckIntervalSec": 30,
+    "SidRefreshIntervalSec": 600,
+    "LdapCollectorUrls": [],
+    "RpcCollectorUrls": []
+  }
+}
+```
+
+- 예시의 `MetricsPort: 9101`은 코드의 기본값입니다. Production 프로필은 원래 0이지만, override 파일에 9101을 적으면 9101이 적용됩니다.
+- `PortalInsecureSkipVerify: true`는 포털 인증서 검증을 생략하는 현재 기본값입니다. `GrpcTls: false`는 Collector 통신에 TLS를 사용하지 않는 현재 기본값입니다.
+- `LdapCollectorUrls`와 `RpcCollectorUrls`는 포털에서 찾은 Collector 목록이 비었을 때만 쓰는 비상 주소입니다. 기본값은 빈 배열입니다.
+- `PURPLEX_PROFILE`은 환경 변수이고, 포털 토큰은 별도 토큰 파일로 관리합니다. 둘 다 위 JSON의 `Agent` 설정 항목에는 넣지 않습니다.
 
 ### 5.10 설치와 배포 (FR-INSTALL)
 
