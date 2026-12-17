@@ -677,6 +677,18 @@ Collector 전송은 서비스 모드에서 보호가 하나라도 켜졌을 때�
 - `GrpcOutputMode` 키는 없앴습니다. 설정 파일에 남아 있으면 모르는 키 경고만 남기고 쓰지 않습니다. LDAP 메시지는 늘 모든 필드를 채웁니다.
 - 포털 설정 키의 `ReconnectInitialDelaySec`·`ReconnectMaxDelaySec`은 실패한 Collector 노드의 쉬는 시간에도 씁니다.
 
+`GrpcStreamMaxMessages`는 설치 폴더의 `appsettings.json` 또는 `appsettings.override.json`에서 바꿀 수 있습니다. 예를 들어 스트림당 최대 2,500건을 보내려면 `Agent` 구역에 아래 값을 넣고 서비스를 다시 시작합니다. 기존 설정이 있으면 같은 `Agent` 구역에 이 항목을 추가합니다.
+
+```json
+{
+  "Agent": {
+    "GrpcStreamMaxMessages": 2500
+  }
+}
+```
+
+`GrpcStreamMaxAgeMinutes`의 시간 기준은 함께 적용됩니다. 건수와 시간 중 먼저 도달한 기준으로 스트림을 교체합니다.
+
 ### 전송 대상을 정하는 순서
 
 에이전트는 Collector 주소를 설치 때 받지 않습니다. 포털이 실행 중인 노드 목록을 알려 주고, 에이전트는 마지막으로 받은 목록을 "찾은 목록"으로 기억합니다. LDAP과 RPC는 같은 찾은 목록을 씁니다.

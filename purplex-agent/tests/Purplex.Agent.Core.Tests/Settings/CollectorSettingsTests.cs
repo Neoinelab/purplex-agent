@@ -21,6 +21,19 @@ public sealed class CollectorSettingsTests
     private static string Error(string key, string value, string allowed) =>
         $"설정 오류: Agent:{key} 값 '{value}'이(가) 올바르지 않습니다 (허용: {allowed})";
 
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("2500", 2500)]
+    [InlineData("1000000", 1000000)]
+    public void Create_StreamMaxMessagesConfigured_UsesValueFromSettings(string value, int expected)
+    {
+        var result = Create(("GrpcStreamMaxMessages", value));
+
+        Assert.Empty(result.Errors);
+        Assert.Empty(result.UnknownKeys);
+        Assert.Equal(expected, result.Settings!.GrpcStreamMaxMessages);
+    }
+
     // Scenario: COLL-001/S-22 ClusterDiscoveryIntervalSec 값 규칙
     [Theory]
     [Trait("Scenario", "COLL-001/S-22")]
@@ -81,6 +94,7 @@ public sealed class CollectorSettingsTests
     [Trait("Scenario", "COLL-001/S-58")]
     [InlineData("TopologyRefreshIntervalSec", "5", "10~3600 정수")]
     [InlineData("GrpcStreamMaxMessages", "0", "1~1000000 정수")]
+    [InlineData("GrpcStreamMaxMessages", "1000001", "1~1000000 정수")]
     [InlineData("GrpcStreamMaxAgeMinutes", "1441", "1~1440 정수")]
     [InlineData("GrpcTls", "yes", "true, false")]
     [InlineData("GrpcTlsCertPath", @"certs\a.crt", "빈 값 또는 절대 경로")]
