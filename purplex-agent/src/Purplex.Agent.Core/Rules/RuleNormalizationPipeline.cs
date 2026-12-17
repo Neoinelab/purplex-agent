@@ -25,21 +25,29 @@ public sealed class RuleNormalizationPipeline
             return new RuleNormalizationResult(false, validation.Errors);
         }
 
-        var sidTable = Resolve(validation.Lookups);
+        var sidTable = Resolve(validation.Lookups, out var failures);
         var normalized = _normalizer.Normalize(document, kind, new RuleNormalizationContext(defaultUpdatedAt, sidTable));
-        return normalized with { Lookups = validation.Lookups, SidTable = sidTable };
+        return normalized with
+        {
+            Lookups = validation.Lookups, SidTable = sidTable,
+            UserSidFailure = failures.Count > 0,
+            UserSidNameNotFound = failures.Count > 0 && failures.Values.All(status => status == SidLookupStatus.NameNotFound),
+            Errors = normalized.Errors.Select(error => Explain(error, failures)).ToArray(),
+        };
     }
 
     // 풀지 못한 이름은 표에서 뺀다(BR-64). 대소문자만 다른 이름은 한 번만 묻는다(AGT-002 BR-3, BR-21).
-    private Dictionary<string, string> Resolve(IReadOnlyList<RuleLookup> lookups)
+    private Dictionary<string, string> Resolve(IReadOnlyList<RuleLookup> lookups, out Dictionary<string, SidLookupStatus> failures)
     {
-        var answers = new Dictionary<string, SidLookupResult>(StringComparer.OrdinalIgnoreCase);
+        failures = new Dictionary<string, SidLookupStatus>(StringComparer.OrdinalIgnoreCase);
+        var answers = new Dictionary<(RuleLookupKind Kind, string Name), SidLookupResult>();
         var table = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var lookup in lookups)
         {
-            if (!answers.TryGetValue(lookup.Value, out var answer))
+            var key = (lookup.Kind, lookup.Value.ToUpperInvariant());
+            if (!answers.TryGetValue(key, out var answer))
             {
-                answers[lookup.Value] = answer = _sids.Resolve(lookup);
+                answers[key] = answer = _sids.Resolve(lookup);
             }
 
             if (answer.Sid is { } sid)
@@ -48,6 +56,28 @@ public sealed class RuleNormalizationPipeline
             }
         }
 
+        // 같은 이름이 그룹과 사용자 양쪽에 있어도 그룹의 이전 SID가 사용자 실패를 숨기지 않는다.
+        foreach (var lookup in lookups.Where(item => item.Kind == RuleLookupKind.UserName))
+        {
+            var answer = answers[(lookup.Kind, lookup.Value.ToUpperInvariant())];
+            if (answer.Sid is null)
+            {
+                table.Remove(lookup.Value);
+                failures[lookup.Value] = answers[(lookup.Kind, lookup.Value.ToUpperInvariant())].Status;
+            }
+            else
+            {
+                table[lookup.Value] = answer.Sid;
+            }
+        }
+
         return table;
+    }
+
+    private static string Explain(string error, Dictionary<string, SidLookupStatus> failures)
+    {
+        var failed = failures.FirstOrDefault(item => error.EndsWith("(" + item.Key + ")", StringComparison.OrdinalIgnoreCase));
+        return failed.Key is null ? error : error + (failed.Value == SidLookupStatus.NameNotFound
+            ? " (계정을 찾지 못했습니다)" : " (계정 조회에 실패했습니다)");
     }
 }

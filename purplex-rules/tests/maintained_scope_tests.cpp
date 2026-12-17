@@ -18,8 +18,8 @@ PURPLEX_TEST(decisions_that_the_previous_product_made_the_same_way_stay_unchange
     const std::string dd_alias = rpc(R"j({"action":"block","match":{"sid":"DD"}})j");
     const std::string tcp = rpc(R"j({"action":"block","match":{"protocol":"ip_tcp"}})j");
     check_doc_rows({
-            {"allow after block", allow_after_block, {R"(op=search user=CORP\a)", "allow a1 o1 m1 e-1"}},
-            {"no rule matches", allow_after_block, {R"(op=modify user=CORP\b)", "allow a1 o0 m-1 e-1"}},
+            {"allow after block", allow_after_block, {R"(op=search user=CORP\a sidUser=S-1-5-21-1-2-3-1403)", "allow a1 o1 m1 e-1"}},
+            {"no rule matches", allow_after_block, {R"(op=modify user=CORP\b sidUser=S-1-5-21-1-2-3-1404)", "allow a1 o0 m-1 e-1"}},
             {"silent block",
              ldap(R"j({"action":"block","audit":false,"match":{"operations":["delete"]}})j"),
              {"op=delete", "block a0 o0 m0 e-1"}},
@@ -41,12 +41,12 @@ PURPLEX_TEST(decisions_that_the_previous_product_made_the_same_way_stay_unchange
              ldap(
                      R"j({"action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\svc"],"ips":["10.0.20.5"]}})j"
              ),
-             {R"(op=delete user=CORP\svc ip=10.0.20.6)", "block a1 o0 m0 e-1"}},
+             {R"(op=delete user=CORP\svc sidUser=S-1-5-21-1-2-3-1405 ip=10.0.20.6)", "block a1 o0 m0 e-1"}},
             {"exemption is recorded without audit",
              ldap(
                      R"j({"action":"block","audit":false,"match":{"operations":["delete"]},"except":{"users":["CORP\\svc"]}})j"
              ),
-             {R"(op=delete user=CORP\svc)", "allow a1 o0 m-1 e0"}},
+             {R"(op=delete user=CORP\svc sidUser=S-1-5-21-1-2-3-1405)", "allow a1 o0 m-1 e0"}},
             {"filter order and extra conditions",
              ldap(R"j({"action":"block","match":{"filter":"(&(a=1)(b=2))"}})j"),
              {"op=search filter=(&(b=2)(a=1)(c=3))", "block a1 o0 m0 e-1"}},

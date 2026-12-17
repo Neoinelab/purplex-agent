@@ -11,8 +11,9 @@ public sealed class UserSidContractTests : IDisposable
 {
     private readonly NativeRuleDocumentValidator _validator = new(AppContext.BaseDirectory);
 
-    // Scenario: LDAP-007/S-03 except.users도 같게 정규화되고 DLL이 같은 문서를 읽는다
+    // Scenario: LDAP-009/S-01 사용자와 예외 사용자 정규화에는 SID만 남는다
     [Fact]
+    [Trait("Scenario", "LDAP-009/S-01")]
     [Trait("Scenario", "LDAP-007/S-03")]
     public void Normalize_UsersAndExceptUsersByName_ReturnsRecordedBytesHashAndLookups()
     {

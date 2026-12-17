@@ -338,3 +338,7 @@ S-10~S-12는 개발 PC에서 설치 없이, S-13~S-20과 S-22는 설치 전 스�
 | RPC-006/S-21 | 섞은 파일에서 DCSync는 DLL이, EFSRPC 원격 호출은 Windows가 막는다 | 1) RPC DLL이 주입된 테스트 DC에서 `rpc-rules.json`을 섞은 파일로 둡니다. 2) DC가 아닌 PC에서 DCSync(인터페이스 `e3514235-4b06-11d1-ab04-00c04fc2dcd2`, opnum 3)를 시도합니다. 3) 같은 PC에서 EFSRPC를 원격으로 부릅니다. 4) 우리 필터를 확인합니다 | DCSync는 막히고 RPC 이벤트의 규칙 이름은 `DCSync 차단`입니다. EFSRPC 원격 호출은 막힙니다. `filters`에는 판정 필터 3개만 있고 `DCSync 차단`은 없습니다 |
 | RPC-006/S-22 | 업그레이드 뒤 옛 파일은 읽지 않는다 | 1) 이전 버전에서 옛 b3 형식의 `rpc-platform-filters.json`으로 필터 3개를 만들고, `rpc-rules.json`에는 `target`이 `platform`이나 `both`인 규칙이 없게 둡니다. 2) 새 MSI로 업그레이드하고 서비스가 시작하기를 기다립니다. 3) 우리 필터, 옛 파일, 에이전트 로그를 확인합니다 | `filters`의 머리줄은 `decision=0 audit=0`입니다. 옛 파일은 바이트가 그대로 남아 있습니다. 에이전트 로그에 원인이 `규칙 없음`인 `Windows 내장 RPC 필터를 모두 지웠습니다` 줄이 있습니다. 재부팅 전에 `target`이 든 문서를 저장하면 RPC 프로세스의 옛 DLL은 거부하고 상태가 `warn`이며, 재부팅하면 적용됩니다 |
 | RPC-006/S-23 | Windows 대상 규칙이 없는 포털 배포는 Windows 필터를 지운다 | 1) b3 파일을 적용해 판정 필터 3개와 기록 필터 3개가 있게 합니다. 2) 관리자가 포털에서 `target`이 `platform`이나 `both`인 규칙이 없는 RPC 규칙을 배포합니다. 3) 우리 필터를 확인합니다 | 포털은 성공 응답 `RPC rules updated successfully`를 보여 줍니다. `filters`의 머리줄은 `decision=0 audit=0`입니다 |
+
+## LDAP-009 사용자 SID 전용 판정
+
+- LDAP-009/S-07: 테스트 DC에서 사용자 차단과 `except.users` 규칙을 적용합니다. 이름 캐시가 빈 상태에서 해당 계정과 다른 계정으로 요청합니다. 로그인 방식과 표시 이름에 관계없이 토큰의 사용자 SID가 같은 경우만 차단하거나 면제되는지 확인합니다.

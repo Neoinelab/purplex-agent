@@ -34,6 +34,7 @@
 
 /* 조회 목록 원소 종류 (int32_t), RULE-001 4.1절. */
 #define PURPLEX_RULES_LOOKUP_ACCOUNT_NAME 1 /* LDAP groups·except.groups 의 이름. */
+#define PURPLEX_RULES_LOOKUP_USER_NAME 3 /* LDAP users·except.users 의 이름. */
 #define PURPLEX_RULES_LOOKUP_SDDL_ALIAS 2   /* RPC sid 의 SDDL 별칭. */
 
 /* 판정 값, LDAP 작업 종류, LDAP 검색 범위 (int32_t), RULE-002 4.1절. */

@@ -32,7 +32,7 @@ public sealed class GroupSidMemory : ISidResolver
     public SidLookupResult Resolve(RuleLookup lookup)
     {
         ArgumentNullException.ThrowIfNull(lookup);
-        if (lookup.Kind != RuleLookupKind.AccountName)
+        if (lookup.Kind is not (RuleLookupKind.AccountName or RuleLookupKind.UserName))
         {
             return _resolver.Resolve(lookup);
         }
@@ -55,7 +55,7 @@ public sealed class GroupSidMemory : ISidResolver
             }
 
             Record(lookup.Value, result);
-            return OrRememberedLocked(lookup.Value, result);
+            return lookup.Kind == RuleLookupKind.UserName ? result : OrRememberedLocked(lookup.Value, result);
         }
     }
 
@@ -101,6 +101,16 @@ public sealed class GroupSidMemory : ISidResolver
         lock (_gate)
         {
             return OrRememberedLocked(name, result);
+        }
+    }
+
+    internal SidLookupResult UserResult(string name)
+    {
+        lock (_gate)
+        {
+            return _states.TryGetValue(name, out var state) && !state.IsFailing && state.Sid is { } sid
+                ? new SidLookupResult(SidLookupStatus.Resolved, sid)
+                : new SidLookupResult(SidLookupStatus.TransientFailure, null);
         }
     }
 

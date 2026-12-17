@@ -28,6 +28,9 @@ internal static class PortalRuleWiring
     {
         AddFileParts(services);
         AddTurns(services);
+        services.AddSingleton<IUserSidRetryPublisher>(provider => new UserSidRetryPublisher(
+            new RuleDocumentSaver(provider.GetRequiredService<RuleFileStore>(), provider.GetRequiredService<RuleFileBaseline>()),
+            provider.GetRequiredService<IHookDocumentSink>(), provider.GetRequiredService<RuleFileBaseline>()));
         services.AddSingleton(provider => CreateDeployers(provider));
         services.AddSingleton<IRuleExportSource, HttpRuleExportSource>();
         services.AddSingleton<RuleDeployWaiting>();
@@ -71,7 +74,13 @@ internal static class PortalRuleWiring
             provider.GetRequiredService<RuleApplyHistoryStore>(),
             provider.GetRequiredService<LsassInjectionJournal>(),
             new LdapApplyView(provider.GetService<ApplyTracker>(), provider.GetRequiredService<StatusReasons>()));
-        return RulePullSource.ForLdap(provider.GetRequiredService<RuleFileStore>(), state, settings);
+        var updates = provider.GetService<UserSidUpdates>();
+        var tracker = provider.GetService<ApplyTracker>();
+        return RulePullSource.ForLdap(provider.GetRequiredService<RuleFileStore>(), state, settings) with
+        {
+            UserSidFailure = () => updates?.FailureFor(tracker?.LastApplied),
+            RejectedUserSidFile = () => updates?.RejectedFile,
+        };
     }
 
     private static RulePullSource RpcPull(IServiceProvider provider, AgentSettings settings, bool assembled)
@@ -117,11 +126,15 @@ internal static class PortalRuleWiring
         return new RuleTurns(ldap, rpc);
     }
 
-    // 배포 검증은 내보내는 조회가 아니다. 배포 한 번이 이름마다 한 번만 세게 한다(AGT-002 BR-21).
-    private static RuleCheckResult LdapCheck(HookDocumentFactory factory, GroupSidMemory memory, RuleFileContent file)
+    // LDAP-009: 한 번 조회해 만든 문서를 저장과 전달까지 함께 쓴다.
+    private static RuleCheckResult LdapCheck(HookDocumentFactory factory, RuleFileContent file)
     {
-        var outcome = factory.CreateWith(file, memory.Peek);
-        return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], outcome.OffsetsUnavailable) { UpdatedAt = outcome.Document?.UpdatedAt };
+        var outcome = factory.Create(file);
+        return new RuleCheckResult(outcome.Document is null ? outcome.Errors : [], outcome.OffsetsUnavailable)
+        {
+            UpdatedAt = outcome.Document?.UpdatedAt,
+            PreparedLdap = outcome.Document,
+        };
     }
 
     private static RuleCheckResult RpcCheck(RpcDocumentFactory factory, RuleFileContent file)
@@ -144,11 +157,11 @@ internal static class PortalRuleWiring
     private static RuleKindDeploy CreateLdap(IServiceProvider provider)
     {
         var factory = provider.GetRequiredService<HookDocumentFactory>();
-        var memory = provider.GetRequiredService<GroupSidMemory>();
 
         var saver = new RuleDocumentSaver(provider.GetRequiredService<RuleFileStore>(), provider.GetRequiredService<RuleFileBaseline>());
         var sink = provider.GetRequiredService<IHookDocumentSink>();
-        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, memory, file)), saver, new LdapRuleDelivery(factory, sink));
+        var pipeline = new RuleDeployPipeline(new RuleDocumentCheck(file => LdapCheck(factory, file)), saver,
+            new LdapRuleDelivery(sink));
         return new RuleKindDeploy(pipeline, saver);
     }
 

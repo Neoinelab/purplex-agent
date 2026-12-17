@@ -6,3 +6,12 @@ sid	DA	S-1-5-21-1111111111-2222222222-3333333333-512
 sid	DD	S-1-5-21-1111111111-2222222222-3333333333-516
 sid	CORP\alice	S-1-5-21-1-2-3-1105
 sid	CORP\bob	S-1-5-21-1-2-3-1106
+sid	CORP\svc-backup	S-1-5-21-1-2-3-1201
+sid	CORP\svc-deploy	S-1-5-21-1-2-3-1202
+sid	CORP\svc-entraconnect	S-1-5-21-1-2-3-1203
+sid	CORP\Åsa	S-1-5-21-1-2-3-1300
+sid	CORP\laps-reader	S-1-5-21-1-2-3-1401
+sid	CORP\ops	S-1-5-21-1-2-3-1402
+sid	CORP\a	S-1-5-21-1-2-3-1403
+sid	CORP\b	S-1-5-21-1-2-3-1404
+sid	CORP\svc	S-1-5-21-1-2-3-1405

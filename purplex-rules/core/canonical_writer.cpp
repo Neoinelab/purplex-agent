@@ -249,6 +249,8 @@ class CanonicalWriter {
 
 CanonicalOutput write_canonical(const RuleDocument& document, const NormalizeContext& context) {
     CanonicalOutput output;
+    check_resolved_users(document, context, output.errors);
+    if (!output.errors.empty()) { return output; }
     CanonicalWriter writer(document, context, output);
     writer.write();
     if (output.errors.empty()) {

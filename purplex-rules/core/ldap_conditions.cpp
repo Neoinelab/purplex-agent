@@ -78,6 +78,13 @@ void read_plain_list(const ReadScope& scope, const Slot& slot, std::vector<std::
     each_item(scope, slot, [&](const ListItem& item) { values.emplace_back(item.text); });
 }
 
+void read_users(const ReadScope& scope, const Slot& slot, std::vector<std::string>& values) {
+    each_item(scope, slot, [&](const ListItem& item) {
+        const auto sid = canonical_sid(item.text);
+        values.push_back(sid ? *sid : std::string(item.text));
+    });
+}
+
 void read_operations(const ReadScope& scope, const Slot& slot, std::vector<std::string>& values) {
     each_item(scope, slot, [&](const ListItem& item) {
         std::string lowered = ascii_lower(item.text);
@@ -157,7 +164,7 @@ void read_ldap_match(const ReadScope& scope, const Slot& slot, LdapMatch& match)
         } else if (key == "ips") {
             read_ips(scope, member, match.ips);
         } else if (key == "users") {
-            read_plain_list(scope, member, match.users);
+            read_users(scope, member, match.users);
         } else if (key == "groups") {
             read_groups(scope, member, match.groups);
         } else if (key == "attributes") {
@@ -177,7 +184,7 @@ void read_ldap_match(const ReadScope& scope, const Slot& slot, LdapMatch& match)
 void read_ldap_except(const ReadScope& scope, const Slot& slot, LdapExcept& except) {
     visit_members(scope, MemberWalk{slot, KeyRules{kExceptKeys, {}}}, [&](std::string_view key, const Slot& member) {
         if (key == "users") {
-            read_plain_list(scope, member, except.users);
+            read_users(scope, member, except.users);
         } else if (key == "groups") {
             read_groups(scope, member, except.groups);
         } else {

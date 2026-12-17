@@ -78,34 +78,19 @@ PURPLEX_TEST(ips_are_compared_as_numbers_and_an_unknown_address_matches_no_ips_c
     );
 }
 
-// Scenario: RULE-002/S-14 users는 대소문자 무시, 완전히 같아야 맞는다.
-PURPLEX_TEST(users_condition_needs_the_whole_name_equal_ignoring_case) {
-    // Given 계정 이름 둘, SID 글, 비ASCII 글자가 든 이름을 가진 block 규칙,
+// Scenario: LDAP-009/S-03 표시 이름이 같아도 사용자 SID만 비교한다.
+// Scenario: RULE-002/S-14 사용자 조건은 요청자 SID로 비교한다.
+PURPLEX_TEST(users_condition_compares_only_the_requester_sid) {
     const CompiledPolicy policy = policy_of(ldap(
-            R"j({"action":"block","match":{"users":["CORP\\alice","S-1-5-21-1111111111-2222222222-3333333333-1500","CORP\\Åsa"]}})j"
+        R"j({"action":"block","match":{"users":["CORP\\alice","S-1-5-21-1-2-3-1500"]}})j"
     ));
-    const std::string blocked = "block a1 o0 m0 e-1";
-    const std::string allowed = "allow a1 o0 m-1 e-1";
-    // When 사용자 이름을 판정하면, Then 같음은 대소문자(ASCII 밖 포함)를 무시하되 그 밖에는 아무것도 무시하지 않는다.
-    check_rows(
-            "users",
-            policy,
-            {
-                    {R"(op=search user=CORP\alice)", blocked},
-                    {R"(op=search user=corp\ALICE)", blocked},
-                    {R"(op=search user=CORP\alice2)", allowed},
-                    {R"(op=search user=CORP\ali)", allowed},
-                    {"op=search", allowed},
-                    {"op=search user=s-1-5-21-1111111111-2222222222-3333333333-1500", blocked},
-                    {R"(op=search user=corp\åSA)", blocked},
-            }
-    );
-    // And 앞에 공백이 있는 이름은 다른 이름이다.
-    if (policy_is_usable("users", policy)) {
-        LdapSpec spec = ldap_request("op=search");
-        spec.user = R"( CORP\alice)";
-        expect_equal("leading space", evaluated_text(evaluate(policy.get(), spec), false), allowed);
-    }
+    check_rows("users SID only", policy, {
+        {R"(op=search user=CORP\alice)", "allow a1 o0 m-1 e-1"},
+        {"op=search user=S-1-5-21-1-2-3-1105 groups=fail", "allow a1 o0 m-1 e-1"},
+        {"op=search user=renamed sidUser=S-1-5-21-1-2-3-1105", "block a1 o0 m0 e-1"},
+        {"op=search sidUser=S-1-5-21-1-2-3-1500", "block a1 o0 m0 e-1"},
+        {"op=search sidUser=S-1-5-21-1-2-3-1501", "allow a1 o0 m-1 e-1"},
+    });
 }
 
 // Scenario: RULE-002/S-17 dn은 대소문자 무시 접미사다.

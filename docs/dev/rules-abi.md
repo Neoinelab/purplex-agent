@@ -50,6 +50,7 @@ ABI를 왜 이렇게 만들었는지 정리한 표입니다. 표의 말은 다�
 | `PURPLEX_RULES_VERDICT_ACCEPTED` | 1 | 통과 |
 | `PURPLEX_RULES_LOOKUP_ACCOUNT_NAME` | 1 | 조회 목록 원소: LDAP `groups`·`except.groups`의 계정 이름 |
 | `PURPLEX_RULES_LOOKUP_SDDL_ALIAS` | 2 | 조회 목록 원소: RPC·내장 필터 `sid`의 SDDL 별칭 |
+| `PURPLEX_RULES_LOOKUP_USER_NAME` | 3 | LDAP `users`·`except.users`의 이름. 이전 SID로 조회 실패를 숨기지 않음 |
 | `PURPLEX_RULES_ACTION_ALLOW` / `_BLOCK` | 1 / 2 | 판정 값 |
 | `PURPLEX_RULES_LDAP_ADD` … `_EXTENDED` | 1~7 | LDAP 작업: add 1, delete 2, modify 3, modifydn 4, search 5, compare 6, extended 7 |
 | `PURPLEX_RULES_SCOPE_NONE` … `_SUBTREE` | 0~3 | 검색 범위: 없음 0, base 1, one 2, subtree 3 |
@@ -285,7 +286,7 @@ size_t         purplex_rules_hook_config_rule_set_length(const PurplexRulesHookC
   - 검증 결과: 문서에 값이 있으면 글자이고, 없으면 NULL입니다.
   - 거부된 결과와 NULL 결과: NULL입니다.
 - **흐름**: 에이전트는 다음 순서로 정규화합니다.
-  1. `validate`(또는 빈 표로 `normalize`)를 불러 조회 목록을 얻습니다.
+  1. `validate`를 불러 조회 목록을 얻습니다. 사용자 이름이 있으면 빈 SID 표의 `normalize`는 실패합니다.
   2. 에이전트가 OS로 조회합니다. 조회 실패한 이름은 표에서 뺍니다.
   3. SID 표를 넣어 `normalize`를 부르고, 나온 정규화 바이트·해시를 공유 메모리에 씁니다.
 

@@ -17,7 +17,7 @@ public static partial class RuleResponses
     /// <summary>M18. 검증을 통과하지 못한 파일도 내용 그대로 돌려주고 ruleUpdated는 false이다.</summary>
     public static RuleResponse PullInvalid(RulePullInput input, int errorCount)
     {
-        var message = $"규칙 파일이 검증을 통과하지 못했습니다 (오류 {errorCount.ToString(CultureInfo.InvariantCulture)}개)";
+        var message = input.UserSidFailure ?? $"규칙 파일이 검증을 통과하지 못했습니다 (오류 {errorCount.ToString(CultureInfo.InvariantCulture)}개)";
         return PullBody(input with { Summary = null, RuleUpdated = false, ApplyFailure = message, NotInjected = [] }, message) is var response && response.Pull is { } pull
             ? response with { Pull = pull with { NotInjected = [.. input.NotInjected.OrderBy(item => item.ProcessId).Take(ItemLimit)] } }
             : response;
@@ -35,7 +35,7 @@ public static partial class RuleResponses
         var time = input.Summary?.UpdatedAt is { } written && written > input.FileModified ? written : input.FileModified;
         var text = Utf8.GetString(WithoutBom(input.FileBytes.Span));
         // 잘라 낸 항목까지 세어야 하므로 ruleUpdated는 자르기 전의 목록으로 정한다.
-        var updated = input.RuleUpdated && input.NotInjected.Count == 0;
+        var updated = input.RuleUpdated && input.NotInjected.Count == 0 && input.UserSidFailure is null;
         var fields = new RulePullFields(text, input.Summary?.Version, PortalTimestamp.StartedAt(time), updated)
         {
             Message = RuleUpdateMessage.Of(input, updated),

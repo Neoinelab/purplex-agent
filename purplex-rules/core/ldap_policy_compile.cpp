@@ -71,74 +71,41 @@ void add_groups(ValueAxisBuilder& axis, std::uint16_t rule, const std::vector<Gr
     }
 }
 
-// LDAP-007 BR-7: 모든 항목은 글자로, SID 글자인 항목은 이진 SID로도 색인한다.
-class UserAxisBuilder {
-  public:
-    explicit UserAxisBuilder(std::size_t count) :
-        text_(KeyMatch::Folded, count),
-        sids_(KeyMatch::Exact, count),
-        by_sid_(count) {}
-
-    void add(std::uint16_t rule, const std::vector<std::string>& users) {
-        for (const std::string& user : users) {
-            text_.add(rule, user);
-            const std::optional<std::string> sid = canonical_sid(user);
-            const std::optional<std::string> binary = sid ? binary_sid(*sid) : std::nullopt;
-            if (binary) {
-                sids_.add(rule, *binary);
-                by_sid_.mark(rule);
-            }
-        }
+// LDAP-009: 전달 문서의 사용자 SID만 색인한다.
+void add_users(ValueAxisBuilder& axis, std::uint16_t rule, const std::vector<std::string>& users) {
+    for (const auto& user : users) {
+        if (const auto sid = binary_sid(user)) { axis.add(rule, *sid); }
+        else { axis.mark(rule); }
     }
-
-    UserAxis finish(std::size_t words) {
-        UserAxis axis;
-        axis.text = text_.finish(words);
-        axis.sid_used = by_sid_.any();
-        axis.sids = sids_.finish(words).values;
-        if (axis.sid_used) {
-            axis.by_sid = by_sid_.marked(words);
-            axis.kept = axis.text.open;
-            for (std::size_t word = 0; word < words; ++word) {
-                axis.kept[word] |= axis.by_sid[word];
-            }
-        }
-        return axis;
-    }
-
-  private:
-    ValueAxisBuilder text_;
-    ValueAxisBuilder sids_;
-    RuleMarks by_sid_;
-};
+}
 
 struct LdapBuilders {
     explicit LdapBuilders(std::size_t count) :
         operations(count),
         scopes(count),
         oid(KeyMatch::Exact, count),
-        users(count),
+        users(KeyMatch::Exact, count),
         dn(count),
         ips(count),
         attributes(KeyMatch::Folded, count),
         filter(count),
         groups(KeyMatch::Exact, count),
         with_except(count),
-        except_users(count),
+        except_users(KeyMatch::Exact, count),
         except_ips(count),
         except_groups(KeyMatch::Exact, count) {}
 
     ChoiceAxisBuilder operations;
     ChoiceAxisBuilder scopes;
     ValueAxisBuilder oid;
-    UserAxisBuilder users;
+    ValueAxisBuilder users;
     SuffixAxisBuilder dn;
     AddressAxisBuilder ips;
     ValueAxisBuilder attributes;
     FilterAxisBuilder filter;
     ValueAxisBuilder groups;
     RuleMarks with_except;
-    UserAxisBuilder except_users;
+    ValueAxisBuilder except_users;
     AddressAxisBuilder except_ips;
     ValueAxisBuilder except_groups;
 };
@@ -154,7 +121,7 @@ void add_match(LdapBuilders& axes, std::uint16_t rule, const RuleEntry& entry) {
     if (match.oid) {
         axes.oid.add(rule, *match.oid);
     }
-    axes.users.add(rule, match.users);
+    add_users(axes.users, rule, match.users);
     if (match.dn) {
         axes.dn.add(rule, *match.dn);
     }
@@ -177,7 +144,7 @@ void add_except(LdapBuilders& axes, std::uint16_t rule, const LdapExcept& except
         return;
     }
     axes.with_except.mark(rule);
-    axes.except_users.add(rule, except.users);
+    add_users(axes.except_users, rule, except.users);
     for (const std::string& ip : except.ips) {
         axes.except_ips.add(rule, ip);
     }

@@ -12,6 +12,7 @@ namespace purplex_rules {
 
 inline constexpr std::int32_t kLookupAccountName = 1;
 inline constexpr std::int32_t kLookupSddlAlias = 2;
+inline constexpr std::int32_t kLookupUserName = 3;
 
 struct LookupEntry {
     std::string value;

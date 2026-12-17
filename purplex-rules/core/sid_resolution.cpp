@@ -40,24 +40,33 @@ std::string_view resolved_group(const GroupValue& group, const NormalizeContext&
 }
 
 std::vector<std::string_view> resolved_users(const std::vector<std::string>& users, const NormalizeContext& context) {
-    std::vector<std::string> listed_sids;
-    for (const std::string& user : users) {
-        if (std::optional<std::string> sid = canonical_sid(user)) {
-            listed_sids.push_back(std::move(*sid));
-        }
-    }
     std::vector<std::string_view> written;
     for (const std::string& user : users) {
-        written.emplace_back(user);
-        const auto found = canonical_sid(user) ? context.sids.end() : context.sids.find(user);
-        if (found == context.sids.end() ||
-            std::find(listed_sids.begin(), listed_sids.end(), found->second) != listed_sids.end()) {
-            continue;
+        const auto found = context.sids.find(user);
+        const std::string_view sid = canonical_sid(user) ? std::string_view(user)
+            : found == context.sids.end() ? std::string_view{} : std::string_view(found->second);
+        if (!sid.empty() && std::find(written.begin(), written.end(), sid) == written.end()) {
+            written.push_back(sid);
         }
-        listed_sids.push_back(found->second);
-        written.emplace_back(found->second);
     }
     return written;
+}
+
+void check_resolved_users(const RuleDocument& document, const NormalizeContext& context, MessageList& errors) {
+    for (std::size_t index = 0; index < document.rules.size(); ++index) {
+        const auto& rule = document.rules[index];
+        const std::string path = "rules[" + std::to_string(index) + "]";
+        const auto check = [&](const std::vector<std::string>& users, std::string_view section) {
+            for (std::size_t at = 0; at < users.size(); ++at) {
+                if (!canonical_sid(users[at]) && !context.sids.contains(users[at])) {
+                    errors.add(0, path + std::string(section) + ".users[" + std::to_string(at) + "]: " +
+                        with_value("사용자 이름을 SID로 바꾸지 못했습니다", users[at]));
+                }
+            }
+        };
+        check(rule.ldap.users, ".match");
+        check(rule.except.users, ".except");
+    }
 }
 
 void add_unresolved_group_warnings(

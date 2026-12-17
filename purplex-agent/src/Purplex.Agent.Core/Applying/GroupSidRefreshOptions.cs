@@ -5,6 +5,9 @@ namespace Purplex.Agent.Core.Applying;
 
 public sealed record GroupSidRefreshOptions
 {
+    public Purplex.Agent.Core.Hook.UserSidUpdates? UserSids { get; init; }
+
+    public Purplex.Agent.Core.Hook.IUserSidRetryPublisher? UserSidPublisher { get; init; }
     public required GroupSidMemory Memory { get; init; }
 
     public required TimeProvider Clock { get; init; }

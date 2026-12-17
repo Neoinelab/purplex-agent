@@ -86,7 +86,8 @@ inline PurplexRulesDecision reference_rpc(const std::vector<RpcRuleSpec>& rules,
 
 inline bool uses_groups(const std::vector<LdapRuleSpec>& rules) {
     return std::any_of(rules.begin(), rules.end(), [](const LdapRuleSpec& rule) {
-        return !rule.match.groups.empty() || !rule.exempt.groups.empty();
+        return !rule.match.groups.empty() || !rule.exempt.groups.empty() ||
+            !rule.match.users.empty() || !rule.exempt.users.empty();
     });
 }
 

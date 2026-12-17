@@ -17,6 +17,8 @@ internal static class RuleUpdateMessage
             return string.Empty;
         }
 
+        if (input.UserSidFailure is { } sidFailure) { return Error(sidFailure); }
+
         if (input.FilterFailure is { } filter)
         {
             return Error(filter);

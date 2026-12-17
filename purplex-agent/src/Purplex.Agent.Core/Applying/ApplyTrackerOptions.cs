@@ -6,6 +6,7 @@ namespace Purplex.Agent.Core.Applying;
 
 public sealed record ApplyTrackerOptions
 {
+    public Purplex.Agent.Core.Hook.UserSidUpdates? UserSids { get; init; }
     public required StatusReasons Reasons { get; init; }
 
     public required TimeProvider Clock { get; init; }

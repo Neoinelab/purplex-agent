@@ -9,7 +9,7 @@ public sealed record RuleDeployJob(RuleDeployKind Kind, byte[] Document, DateTim
 /// <summary>검증과 저장을 마친 문서를 DLL 쪽으로 내보내고 결과를 응답으로 바꾸는 일. 서비스가 멈추면 null이다(응답하지 않음).</summary>
 public interface IRuleDelivery
 {
-    void Deliver(RuleFileContent file, CancellationToken cancellationToken);
+    void Deliver(RuleFileContent file, RuleCheckResult check, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -57,7 +57,7 @@ public sealed class RuleDeployPipeline
         }
 
         // 응답은 저장 결과만 알린다. DLL 적용 여부는 포털이 조회의 ruleUpdated로 확인한다(BR-12).
-        _delivery.Deliver(file, stop);
+        _delivery.Deliver(file, checkResult, stop);
         return RuleResponses.Applied(job.Kind);
     }
 

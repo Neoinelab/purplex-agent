@@ -35,6 +35,10 @@ public sealed record RulePullSource
 
     public Func<string?> ApplyFailure { get; init; } = static () => null;
 
+    public Func<string?> UserSidFailure { get; init; } = static () => null;
+
+    public Func<RuleFileContent?> RejectedUserSidFile { get; init; } = static () => null;
+
     public static RulePullSource ForLdap(RuleFileStore store, LdapPullState state, AgentSettings settings) => new()
     {
         Kind = RuleDeployKind.Ldap,
@@ -97,6 +101,11 @@ public sealed class RulePullReader
             return RuleResponses.PullUnreadable(_source.Path, exception.GetType().Name);
         }
 
+        if (file is null && _source.RejectedUserSidFile() is { } rejected && _source.UserSidFailure() is { } failure)
+        {
+            return RuleResponses.Pulled(new RulePullInput(rejected.Bytes, rejected.Modified, null, false) { UserSidFailure = failure });
+        }
+
         return file is null ? RuleResponses.PullMissing(_source.Path) : Answer(file);
     }
 
@@ -107,6 +116,14 @@ public sealed class RulePullReader
             var normalized = _pipeline.Run(file.Bytes.Span, _source.DocumentKind, file.Modified);
             if (!normalized.Accepted)
             {
+                if (normalized.UserSidFailure)
+                {
+                    return RuleResponses.PullInvalid(new RulePullInput(file.Bytes, file.Modified, null, false)
+                    {
+                        NotInjected = _source.NotInjected(), UserSidFailure = string.Join("; ", normalized.Errors),
+                    }, normalized.Errors.Count);
+                }
+
                 return Invalid(file, normalized.Errors.Count);
             }
 
@@ -116,6 +133,7 @@ public sealed class RulePullReader
                 NotInjected = _source.NotInjected(),
                 FilterFailure = _source.FilterFailure(),
                 ApplyFailure = ApplyFailure(),
+                UserSidFailure = _source.UserSidFailure(),
             };
             return RuleResponses.Pulled(input);
         }

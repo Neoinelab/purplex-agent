@@ -18,16 +18,16 @@ PURPLEX_TEST(laps_example_and_search_without_attribute_list_follow_the_prd_5_3_1
             "LAPS",
             policy,
             {
-                    {R"(op=search user=CORP\alice attrs=[ms-Mcs-AdmPwd])", "block a1 o0 m0 e-1"},
-                    {R"(op=search user=CORP\laps-reader attrs=[ms-Mcs-AdmPwd])", "allow a1 o1 m1 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[cn])", "allow a1 o0 m-1 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[MS-MCS-ADMPWD])", "block a1 o0 m0 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[])", "block a1 o0 m0 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[*])", "block a1 o0 m0 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[cn, *])", "block a1 o0 m0 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[+])", "allow a1 o0 m-1 e-1"},
-                    {R"(op=search user=CORP\alice attrs=[1.1])", "allow a1 o0 m-1 e-1"},
-                    {R"(op=search user=CORP\laps-reader attrs=[])", "allow a1 o1 m1 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[ms-Mcs-AdmPwd])", "block a1 o0 m0 e-1"},
+                    {R"(op=search user=CORP\laps-reader sidUser=S-1-5-21-1-2-3-1401 attrs=[ms-Mcs-AdmPwd])", "allow a1 o1 m1 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[cn])", "allow a1 o0 m-1 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[MS-MCS-ADMPWD])", "block a1 o0 m0 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[])", "block a1 o0 m0 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[*])", "block a1 o0 m0 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[cn, *])", "block a1 o0 m0 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[+])", "allow a1 o0 m-1 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[1.1])", "allow a1 o0 m-1 e-1"},
+                    {R"(op=search user=CORP\laps-reader sidUser=S-1-5-21-1-2-3-1401 attrs=[])", "allow a1 o1 m1 e-1"},
             }
     );
 }
@@ -47,13 +47,13 @@ PURPLEX_TEST(the_audit_flag_is_audit_or_overrode_or_exempted) {
             "audit",
             policy,
             {
-                    {R"(op=delete user=CORP\alice)", "block a0 o0 m0 e-1"},
-                    {R"(op=delete user=CORP\ops)", "allow a1 o1 m1 e-1"},
-                    {R"(op=compare user=CORP\ops)", "allow a0 o0 m2 e-1"},
-                    {R"(op=modify user=CORP\ops)", "allow a1 o0 m-1 e3"},
-                    {R"(op=modify user=CORP\alice)", "block a0 o0 m3 e-1"},
-                    {R"(op=add user=CORP\alice)", "block a1 o0 m4 e-1"},
-                    {R"(op=search user=CORP\alice)", "allow a1 o0 m-1 e-1"},
+                    {R"(op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", "block a0 o0 m0 e-1"},
+                    {R"(op=delete user=CORP\ops sidUser=S-1-5-21-1-2-3-1402)", "allow a1 o1 m1 e-1"},
+                    {R"(op=compare user=CORP\ops sidUser=S-1-5-21-1-2-3-1402)", "allow a0 o0 m2 e-1"},
+                    {R"(op=modify user=CORP\ops sidUser=S-1-5-21-1-2-3-1402)", "allow a1 o0 m-1 e3"},
+                    {R"(op=modify user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", "block a0 o0 m3 e-1"},
+                    {R"(op=add user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", "block a1 o0 m4 e-1"},
+                    {R"(op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", "allow a1 o0 m-1 e-1"},
             }
     );
 }
@@ -92,7 +92,7 @@ PURPLEX_TEST(empty_policies_allow_with_record_and_an_unconditional_block_blocks_
     std::vector<Row> block_rows;
     for (const char* operation : {"add", "delete", "modify", "modifydn", "search", "compare", "extended"}) {
         const std::string request = std::string("op=") + operation;
-        empty_rows.push_back({request + R"( user=CORP\alice groups=[-512])", "allow a1 o0 m-1 e-1", 0});
+        empty_rows.push_back({request + R"( user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 groups=[-512])", "allow a1 o0 m-1 e-1", 0});
         block_rows.push_back({request, "block a1 o0 m0 e-1", 0});
     }
     // When 각 operation을 판정하면, Then SID 제공 콜백 함수 호출은 없고 판정은 문서화된 그대로다.
@@ -113,10 +113,10 @@ PURPLEX_TEST(conditions_of_a_rule_are_anded_and_values_inside_a_list_are_ored) {
             "and/or",
             policy,
             {
-                    {R"(op=search user=CORP\a)", "block a1 o0 m0 e-1"},
-                    {R"(op=compare user=CORP\b)", "block a1 o0 m0 e-1"},
+                    {R"(op=search user=CORP\a sidUser=S-1-5-21-1-2-3-1403)", "block a1 o0 m0 e-1"},
+                    {R"(op=compare user=CORP\b sidUser=S-1-5-21-1-2-3-1404)", "block a1 o0 m0 e-1"},
                     {R"(op=search user=CORP\c)", "allow a1 o0 m-1 e-1"},
-                    {R"(op=modify user=CORP\a)", "allow a1 o0 m-1 e-1"},
+                    {R"(op=modify user=CORP\a sidUser=S-1-5-21-1-2-3-1403)", "allow a1 o0 m-1 e-1"},
             }
     );
 }

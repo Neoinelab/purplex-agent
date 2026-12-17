@@ -21,8 +21,7 @@ class LdapDecider {
         sids_(request.identity),
         narrowing_(rules.words),
         matched_(rules.words, UnsetBits{}),
-        exempted_(rules.words, UnsetBits{}),
-        pending_(rules.words, UnsetBits{}) {}
+        exempted_(rules.words, UnsetBits{}) {}
 
     PurplexRulesDecision decide() {
         matched_.assign(axes_.operations[static_cast<std::size_t>(request_.operation)]);
@@ -30,7 +29,6 @@ class LdapDecider {
             matched_.keep(axes_.scopes[static_cast<std::size_t>(request_.scope)]); // BR-24.
         }
         narrowing_.by_value(axes_.oid, text_of(request_.oid), matched_);
-        narrow_by_user_text(axes_.users, matched_);
         narrowing_.by_suffix(axes_.dn, text_of(request_.dn), matched_);
         if (axes_.ips.used || axes_.except_ips.used) {
             address_ = request_address(text_of(request_.client_address));
@@ -104,41 +102,16 @@ class LdapDecider {
         narrowing_.finish(matched_);
     }
 
-    // LDAP-007 BR-7: 사용자 글자로 좁힌다. 글자로 못 맞은 SID 항목 규칙은 남겨 두고 pending_에 적는다.
-    void narrow_by_user_text(const UserAxis& axis, RuleBits& rules) noexcept {
-        if (!axis.text.used) {
-            return;
-        }
-        const std::string_view user = text_of(request_.user);
-        const RuleSet* listed = user.empty() ? nullptr : axis.text.values.find(user);
-        if (!axis.sid_used) {
-            rules.keep_open_or(axis.text.open, listed);
-            return;
-        }
-        pending_.assign(axis.by_sid);
-        pending_.keep(rules);
-        if (listed != nullptr) {
-            pending_.remove(*listed);
-        }
-        rules.keep_open_or(axis.kept, listed);
-    }
-
-    // LDAP-007 BR-8 ~ BR-10: 다른 조건을 모두 맞춘 남은 규칙이 있을 때만 요청자 SID를 묻는다.
-    // SID가 없거나 SID 항목에 없으면 그 규칙은 빠진다.
-    void narrow_by_user_sid(const UserAxis& axis, RuleBits& rules) {
-        if (!axis.text.used || !axis.sid_used) {
-            return;
-        }
-        pending_.keep(rules);
-        if (!pending_.any()) {
-            return;
-        }
+    // LDAP-009: 표시 이름 대신 요청자 SID만 비교한다.
+    void narrow_by_user_sid(const ValueAxis& axis, RuleBits& rules) {
+        if (!axis.used || !rules.has_outside(axis.open)) { return; }
+        PassingRules& passing = narrowing_.start(axis.open);
         if (const PurplexRulesSidSet* set = sids_.get()) {
-            if (const RuleSet* listed = user_listed(*set, axis.sids)) {
-                pending_.remove(*listed);
+            if (const RuleSet* listed = user_listed(*set, axis.values)) {
+                passing.unite(*listed);
             }
         }
-        rules.remove(pending_);
+        narrowing_.finish(rules);
     }
 
     // BR-25, BR-13: 매치된 규칙은 except의 모든 항목이 성립하면 예외 처리된다. except가 있는
@@ -149,7 +122,6 @@ class LdapDecider {
         }
         exempted_.assign(axes_.with_except);
         exempted_.keep(matched_);
-        narrow_by_user_text(axes_.except_users, exempted_);
         narrowing_.by_address(axes_.except_ips, address_, exempted_);
         narrowing_.by_groups(axes_.except_groups, sids_, exempted_);
         narrow_by_user_sid(axes_.except_users, exempted_);
@@ -164,7 +136,6 @@ class LdapDecider {
     std::optional<IpAddress> address_;
     RuleBits matched_;
     RuleBits exempted_;
-    RuleBits pending_; // users 글자로는 못 맞고 요청자 SID 비교를 기다리는 규칙.
 };
 
 } // namespace

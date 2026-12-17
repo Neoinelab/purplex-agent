@@ -177,7 +177,8 @@ LDAP 규칙의 조건입니다. 표의 SID는 Windows가 사용자와 그룹을 
 | --- | --- | --- |
 | `operations` | `add`, `delete`, `modify`, `modifydn`, `search`, `compare`, `extended`(대소문자 무관) | 소문자 (BR-31) |
 | `scope` | `base`, `one`, `subtree`(대소문자 무관). `one level` 같은 값은 거부 | 소문자 (BR-32) |
-| `users`, `attributes`, `dn`, `oid` | 빈 문자열이 아니면 형식을 따지지 않음 | 쓴 그대로 (BR-33) |
+| `users` | 계정 이름 또는 SID | 이름은 SID로 바꾸고 중복을 없앰. 하나라도 변환 실패하면 문서 전체 갱신 거부(LDAP-009) |
+| `attributes`, `dn`, `oid` | 빈 문자열이 아니면 형식을 따지지 않음 | 쓴 그대로 (BR-33) |
 | `groups`, `except.groups` | SID 문자열(4.3절) 또는 계정 이름. SDDL 별칭은 별칭으로 보지 않음 | SID는 표준형, 이름은 SID 표로 바꾼 SID(못 바꾸면 이름 그대로 + 경고) (BR-34·53) |
 | `filter` | RFC 4515 검색 조건식. 해석하지 못해도 거부하지 않고 경고 | 쓴 그대로 (BR-35) |
 | `ips`, `except.ips` | 4.2절 IP·CIDR | 4.2절 표준 표기 |
@@ -422,3 +423,7 @@ ABI(컴파일이 끝난 프로그램끼리 함수를 부를 때 지키는 약속
 | `문서` | `경고가 100개를 넘어 나머지를 생략했습니다 (모두 <n>개)` |
 
 `purplex-agent validate <파일>`은 정규화·OS 조회 없이 검증만 합니다. 그래서 SID 경고는 나오지 않습니다. 이 명령은 경고마다 `  경고: <경고>`(공백 2칸) 줄을 오류 줄 뒤에 더합니다. 종료 코드는 경고와 관계없습니다 (BR-71).
+
+### 사용자 SID 변환 실패
+
+LDAP `match.users`와 `except.users`는 정규화 뒤 SID만 포함합니다. DLL은 표시 이름을 비교하지 않습니다. 그룹의 이전 SID 재사용과 달리, 사용자 조회는 이번에 실패하면 이전 SID로 대신하지 않습니다. config pull은 실패 위치·계정·이유를 `payload.message`에 담고 `ruleUpdated`를 false로 둡니다.

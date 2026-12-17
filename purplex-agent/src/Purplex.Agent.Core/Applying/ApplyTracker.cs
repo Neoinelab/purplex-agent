@@ -112,16 +112,23 @@ public sealed partial class ApplyTracker : IHookDocumentSink, IApplyReportHandle
 
     public ApplyOutcome HandleReport(LdapEventEntry entry)
     {
+        ApplyOutcome outcome;
+        HookDocument? applied;
         lock (_gate)
         {
             var sequence = (ulong)Math.Max(entry.ConfigSequence, 0);
-            return entry.Operation switch
+            outcome = entry.Operation switch
             {
                 "config_updated" => OnUpdated(entry, sequence),
                 "config_rejected" => OnRejected(entry, sequence),
                 _ => new ApplyOutcome(ApplyResult.None),
             };
+            applied = _lastApplied;
         }
+
+        // 재시도 쓰기와 잠금 순서가 뒤집히지 않게 적용 추적 잠금 밖에서 확인한다.
+        _options.UserSids?.FailureFor(applied);
+        return outcome;
     }
 
     /// <summary>기다림이 끝났으면 다시 쓴다. 3번 다시 쓴 뒤에도 보고가 없을 때만 <see cref="ApplyResult.TimedOut"/>(응답 없음)이다.</summary>

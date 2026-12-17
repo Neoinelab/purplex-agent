@@ -140,7 +140,7 @@ inline bool attributes_match(const LdapConditions& c, const LdapSpec& r) {
 enum class Role { kAllowRule, kBlockRule, kExemption };
 
 // 값싼 조건을 먼저: 규칙 8,192개 곱하기 요청 2,000개가 빨라야 한다.
-inline bool ldap_conditions_match(const LdapConditions& c, const LdapSpec& r, Role role) {
+inline bool ldap_conditions_match(const LdapConditions& c, const LdapSpec& r, Role) {
     if (!c.operations.empty() &&
         std::find(c.operations.begin(), c.operations.end(), r.operation) == c.operations.end()) {
         return false;
@@ -151,7 +151,10 @@ inline bool ldap_conditions_match(const LdapConditions& c, const LdapSpec& r, Ro
     if (!c.oid.empty() && (r.oid.empty() || r.oid != c.oid)) {
         return false;
     }
-    if (!c.users.empty() && (r.user.empty() || !contains_text(c.users, r.user))) {
+    if (!c.users.empty() && (r.identity.mode != SupplyMode::kProvide ||
+        !std::any_of(c.users.begin(), c.users.end(), [&](const std::string& sid) {
+            return sid_binary(sid) == r.identity.user_sid;
+        }))) {
         return false;
     }
     if (!c.dn.empty() && (r.dn.empty() || !ends_with_folded(r.dn, c.dn))) {

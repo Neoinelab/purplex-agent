@@ -104,6 +104,9 @@ inline LdapSpec random_ldap_request(Rng& rng, const Pools& pools) {
         );
     }
     spec.identity = random_identity(rng);
+    if (rng.chance(60)) {
+        spec.identity.user_sid = sid_binary("S-1-5-21-1-2-3-" + std::to_string(2000 + rng.below(pools.users)));
+    }
     return spec;
 }
 

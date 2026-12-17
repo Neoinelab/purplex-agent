@@ -38,7 +38,7 @@ LdapSpec with_filter(const std::string& base, const std::string& filter) {
 
 std::vector<HostileCase> hostile_cases() {
     std::vector<HostileCase> cases;
-    const std::string deletion = R"(op=delete user=CORP\svc-deploy ip=10.0.20.5)";
+    const std::string deletion = R"(op=delete user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202 ip=10.0.20.5)";
     LdapSpec long_dn = ldap_request(deletion);
     long_dn.dn = std::string(kMebibyte - kDnTail.size(), 'x') + kDnTail;
     LdapSpec short_dn = ldap_request(deletion);

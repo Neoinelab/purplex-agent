@@ -177,7 +177,7 @@ inline LdapConditions random_ldap_conditions(Rng& rng, const Pools& pools) {
     }
     if (rng.chance(pools.user_list)) {
         c.users = pick_list(rng, pools.max_list, [&]() {
-            return "CORP\\u" + std::to_string(rng.below(pools.users));
+            return "S-1-5-21-1-2-3-" + std::to_string(2000 + rng.below(pools.users));
         });
     }
     if (rng.chance(pools.ip_list)) {
@@ -210,7 +210,7 @@ inline LdapConditions random_exemption(Rng& rng, const Pools& pools) {
     LdapConditions c;
     if (rng.chance(50)) {
         c.users = pick_list(rng, pools.max_list, [&]() {
-            return "CORP\\u" + std::to_string(rng.below(pools.users));
+            return "S-1-5-21-1-2-3-" + std::to_string(2000 + rng.below(pools.users));
         });
     }
     if (rng.chance(40)) {
@@ -229,7 +229,7 @@ inline LdapRuleSpec random_ldap_rule(Rng& rng, const Pools& pools) {
     rule.audit = rng.chance(60);
     rule.match = random_ldap_conditions(rng, pools);
     if (rule.allow && rule.match.users.empty() && rule.match.groups.empty() && rule.match.ips.empty()) {
-        rule.match.users = {"CORP\\u" + std::to_string(rng.below(pools.users))};
+        rule.match.users = {"S-1-5-21-1-2-3-" + std::to_string(2000 + rng.below(pools.users))};
     }
     if (!rule.allow && rng.chance(pools.except_rule) && rule.match.any()) {
         rule.exempt = random_exemption(rng, pools);

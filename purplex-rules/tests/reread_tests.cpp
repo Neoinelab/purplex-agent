@@ -70,7 +70,7 @@ PURPLEX_TEST(bytes_that_are_not_the_canonical_form_are_refused_with_the_first_di
     const std::string no_condition_rule = R"j({"action":"block","audit":true,"match":{"users":["*"]}})j";
     // When kind 1로 다시 읽으면, Then 처음 다른 바이트를 짚어 거부된다.
     check_reread_cases({
-            {fixture("appendix-b/b1-1.json"), 1, different_at(1)},
+            {std::string(" ") + fixture("appendix-b/b1-1.canonical.json"), 1, different_at(0)},
             {empty + "\n", 1, different_at(122)},
             {swapped, 1, different_at(2)},
             {with_rules(empty, no_condition_rule), 1, different_at(150)},

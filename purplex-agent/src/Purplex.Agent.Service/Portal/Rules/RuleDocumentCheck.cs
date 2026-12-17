@@ -5,6 +5,7 @@ namespace Purplex.Agent.Service.Portal.Rules;
 /// <summary>배포 문서를 검증·정규화한 결과. 오류가 없으면 통과이다. 함수 위치를 구하지 못한 경우는 따로 표시한다.</summary>
 public sealed record RuleCheckResult(IReadOnlyList<string> Errors, bool OffsetsUnavailable)
 {
+    public Purplex.Agent.Core.Hook.HookDocument? PreparedLdap { get; init; }
     /// <summary>정규화한 문서의 갱신 시각. 저장한 파일의 수정 시각을 여기에 맞춘다.</summary>
     public DateTimeOffset? UpdatedAt { get; init; }
 }

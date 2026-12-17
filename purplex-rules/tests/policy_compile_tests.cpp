@@ -107,7 +107,7 @@ PURPLEX_TEST(input_that_is_not_a_normalized_document_or_has_another_kind_gives_n
             {"original b1-1 text",
              fixture("appendix-b/b1-1.json"),
              1,
-             "문서: 정규화 문서가 아닙니다 (offset 1에서 다름)"},
+             "rules[1].except.users[0]: 사용자 이름을 SID로 바꾸지 못했습니다 (CORP\\svc-entraconnect)"},
             {"rpc document for ldap",
              fixture("rpc-empty.canonical.json"),
              1,

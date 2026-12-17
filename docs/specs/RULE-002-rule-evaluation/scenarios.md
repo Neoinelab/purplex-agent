@@ -165,16 +165,16 @@ Feature: allow가 이기고, 같은 쪽은 앞 규칙이 대표이며, 안 맞�
     Then 상태 0이고 판정은 <decision>이다
     Examples:
       | 구분 | request | decision |
-      | 유지 | user=CORP\alice attrs=[ms-Mcs-AdmPwd] | block a1 o0 m0 e-1 |
-      | 유지 | user=CORP\laps-reader attrs=[ms-Mcs-AdmPwd] | allow a1 o1 m1 e-1 |
-      | 유지 | user=CORP\alice attrs=[cn] | allow a1 o0 m-1 e-1 |
-      | 유지 | user=CORP\alice attrs=[MS-MCS-ADMPWD] | block a1 o0 m0 e-1 |
-      | 변경(D-26) | user=CORP\alice attrs=[] | block a1 o0 m0 e-1 |
-      | 변경(D-26) | user=CORP\alice attrs=[*] | block a1 o0 m0 e-1 |
-      | 변경(D-26) | user=CORP\alice attrs=[cn, *] | block a1 o0 m0 e-1 |
-      | 유지 | user=CORP\alice attrs=[+] | allow a1 o0 m-1 e-1 |
-      | 유지 | user=CORP\alice attrs=[1.1] | allow a1 o0 m-1 e-1 |
-      | 변경(D-26) | user=CORP\laps-reader attrs=[] | allow a1 o1 m1 e-1 |
+      | 유지 | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[ms-Mcs-AdmPwd] | block a1 o0 m0 e-1 |
+      | 유지 | user=CORP\laps-reader sidUser=S-1-5-21-1-2-3-1401 attrs=[ms-Mcs-AdmPwd] | allow a1 o1 m1 e-1 |
+      | 유지 | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[cn] | allow a1 o0 m-1 e-1 |
+      | 유지 | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[MS-MCS-ADMPWD] | block a1 o0 m0 e-1 |
+      | 변경(D-26) | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[] | block a1 o0 m0 e-1 |
+      | 변경(D-26) | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[*] | block a1 o0 m0 e-1 |
+      | 변경(D-26) | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[cn, *] | block a1 o0 m0 e-1 |
+      | 유지 | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[+] | allow a1 o0 m-1 e-1 |
+      | 유지 | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 attrs=[1.1] | allow a1 o0 m-1 e-1 |
+      | 변경(D-26) | user=CORP\laps-reader sidUser=S-1-5-21-1-2-3-1401 attrs=[] | allow a1 o1 m1 e-1 |
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-002/S-08 @unit @native
@@ -184,13 +184,13 @@ Feature: allow가 이기고, 같은 쪽은 앞 규칙이 대표이며, 안 맞�
     Then 판정은 <decision>이다
     Examples:
       | request | decision |
-      | op=delete user=CORP\alice | block a0 o0 m0 e-1 |
-      | op=delete user=CORP\ops | allow a1 o1 m1 e-1 |
-      | op=compare user=CORP\ops | allow a0 o0 m2 e-1 |
-      | op=modify user=CORP\ops | allow a1 o0 m-1 e3 |
-      | op=modify user=CORP\alice | block a0 o0 m3 e-1 |
-      | op=add user=CORP\alice | block a1 o0 m4 e-1 |
-      | op=search user=CORP\alice | allow a1 o0 m-1 e-1 |
+      | op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | block a0 o0 m0 e-1 |
+      | op=delete user=CORP\ops sidUser=S-1-5-21-1-2-3-1402 | allow a1 o1 m1 e-1 |
+      | op=compare user=CORP\ops sidUser=S-1-5-21-1-2-3-1402 | allow a0 o0 m2 e-1 |
+      | op=modify user=CORP\ops sidUser=S-1-5-21-1-2-3-1402 | allow a1 o0 m-1 e3 |
+      | op=modify user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | block a0 o0 m3 e-1 |
+      | op=add user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | block a1 o0 m4 e-1 |
+      | op=search user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | allow a1 o0 m-1 e-1 |
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-002/S-09 @unit @native
@@ -213,7 +213,7 @@ Feature: allow가 이기고, 같은 쪽은 앞 규칙이 대표이며, 안 맞�
     Then 판정은 <decision>이고 calls=<calls>다
     Examples:
       | policy | request | decision | calls |
-      | P(ldap-empty.json) | user=CORP\alice groups=[-512], 7가지 작업 각각 | allow a1 o0 m-1 e-1 | 0 |
+      | P(ldap-empty.json) | user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 groups=[-512], 7가지 작업 각각 | allow a1 o0 m-1 e-1 | 0 |
       | P(rpc-empty.json) | uuid=e3514235-4b06-11d1-ab04-00c04fc2dcd2 opnum=3 | allow a1 o0 m-1 e-1 | 0 |
       | P(b1-10) | 7가지 작업 각각 | block a1 o0 m0 e-1 | 0 |
       | P(RPC[{"action":"block","audit":false}]) | uuid=e3514235-4b06-11d1-ab04-00c04fc2dcd2 opnum=3 | block a0 o0 m0 e-1 | 0 |
@@ -226,10 +226,10 @@ Feature: allow가 이기고, 같은 쪽은 앞 규칙이 대표이며, 안 맞�
     Then 판정은 <decision>이다
     Examples:
       | request | decision |
-      | op=search user=CORP\a | block a1 o0 m0 e-1 |
-      | op=compare user=CORP\b | block a1 o0 m0 e-1 |
+      | op=search user=CORP\a sidUser=S-1-5-21-1-2-3-1403 | block a1 o0 m0 e-1 |
+      | op=compare user=CORP\b sidUser=S-1-5-21-1-2-3-1404 | block a1 o0 m0 e-1 |
       | op=search user=CORP\c | allow a1 o0 m-1 e-1 |
-      | op=modify user=CORP\a | allow a1 o0 m-1 e-1 |
+      | op=modify user=CORP\a sidUser=S-1-5-21-1-2-3-1403 | allow a1 o0 m-1 e-1 |
 ```
 
 ## 3. LDAP 조건
@@ -315,21 +315,17 @@ Feature: LDAP 요청의 조건 9가지와 except는 정해진 비교 방법으�
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-002/S-14 @unit @native
-  Scenario Outline: users는 대소문자 무시, 완전히 같아야 맞는다
-    Given 정책 P(LDAP[{"action":"block","match":{"users":["CORP\\alice","S-1-5-21-1111111111-2222222222-3333333333-1500","CORP\\Åsa"]}}])
-    When op=search user=<user> 요청을 판정한다
+  Scenario Outline: 사용자 조건은 요청자 SID로 비교한다
+    Given 정책의 사용자 조건이 S-1-5-21-1-2-3-1105 또는 S-1-5-21-1-2-3-1500이다
+    When <request> 요청을 판정한다
     Then 판정은 <decision>이다
     Examples:
-      | 구분 | user | decision |
-      | 유지 | CORP\alice | block a1 o0 m0 e-1 |
-      | 유지 | corp\ALICE | block a1 o0 m0 e-1 |
-      | 유지 | CORP\alice2 | allow a1 o0 m-1 e-1 |
-      | 유지 | CORP\ali | allow a1 o0 m-1 e-1 |
-      | 유지 | (공백)CORP\alice | allow a1 o0 m-1 e-1 |
-      | 유지 | (없음) | allow a1 o0 m-1 e-1 |
-      | 유지 | s-1-5-21-1111111111-2222222222-3333333333-1500 | block a1 o0 m0 e-1 |
-      | 신규 | corp\åSA | block a1 o0 m0 e-1 |
-    # 마지막 행은 Q8 권장안(Unicode 단순 대소문자 접기).
+      | request | decision |
+      | op=search user=CORP\alice | allow a1 o0 m-1 e-1 |
+      | op=search user=S-1-5-21-1-2-3-1105 groups=fail | allow a1 o0 m-1 e-1 |
+      | op=search user=renamed sidUser=S-1-5-21-1-2-3-1105 | block a1 o0 m0 e-1 |
+      | op=search sidUser=S-1-5-21-1-2-3-1500 | block a1 o0 m0 e-1 |
+      | op=search sidUser=S-1-5-21-1-2-3-1501 | allow a1 o0 m-1 e-1 |
 
   # 위치: purplex-rules-tests (ABI로)
   @RULE-002/S-15 @unit @native
@@ -496,16 +492,16 @@ Feature: LDAP 요청의 조건 9가지와 except는 정해진 비교 방법으�
       | 신규 | P(b1-1) | op=search attrs=[ms-Mcs-AdmPwd] groups=[-1105 deny] | block a1 o0 m0 e-1 |
       | 유지 | P(b1-1) | op=search attrs=[ms-Mcs-AdmPwd] groups=실패 | block a1 o0 m0 e-1 |
       | 유지 | P(b1-1) | op=search attrs=[ms-Mcs-AdmPwd] groups=[-513] | block a1 o0 m0 e-1 |
-      | 유지 | P(b1-1) | op=modify attrs=[msDS-KeyCredentialLink] user=CORP\svc-entraconnect | allow a1 o0 m-1 e1 |
-      | 유지 | P(b1-1) | op=modify attrs=[msDS-KeyCredentialLink] user=corp\SVC-EntraConnect | allow a1 o0 m-1 e1 |
-      | 유지 | P(b1-1) | op=modify attrs=[msDS-KeyCredentialLink] user=CORP\alice | block a1 o0 m1 e-1 |
+      | 유지 | P(b1-1) | op=modify attrs=[msDS-KeyCredentialLink] user=CORP\svc-entraconnect sidUser=S-1-5-21-1-2-3-1203 | allow a1 o0 m-1 e1 |
+      | 유지 | P(b1-1) | op=modify attrs=[msDS-KeyCredentialLink] user=corp\SVC-EntraConnect sidUser=S-1-5-21-1-2-3-1203 | allow a1 o0 m-1 e1 |
+      | 유지 | P(b1-1) | op=modify attrs=[msDS-KeyCredentialLink] user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | block a1 o0 m1 e-1 |
       | 유지 | P(b1-1) | op=search attrs=[cn] groups=[-1105] | allow a1 o0 m-1 e-1 |
-      | 유지 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\svc-deploy ip=10.0.20.5 | allow a1 o0 m-1 e0 |
-      | 유지 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\svc-deploy ip=10.0.20.6 | block a1 o0 m0 e-1 |
-      | 유지 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\alice ip=10.0.20.5 | block a1 o0 m0 e-1 |
-      | 신규 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\svc-deploy ip=(없음) | block a1 o0 m0 e-1 |
-      | 유지 | P(b1-6) | op=modifydn dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\alice | block a1 o0 m0 e-1 |
-      | 유지 | P(LDAP[{"action":"block","match":{"operations":["delete"]},"except":{"users":["*"]}}]) | op=delete user=CORP\alice | block a1 o0 m0 e-1 |
+      | 유지 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202 ip=10.0.20.5 | allow a1 o0 m-1 e0 |
+      | 유지 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202 ip=10.0.20.6 | block a1 o0 m0 e-1 |
+      | 유지 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=10.0.20.5 | block a1 o0 m0 e-1 |
+      | 신규 | P(b1-6) | op=delete dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202 ip=(없음) | block a1 o0 m0 e-1 |
+      | 유지 | P(b1-6) | op=modifydn dn=CN=s1,OU=Servers,DC=corp,DC=local user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | block a1 o0 m0 e-1 |
+      | 유지 | P(LDAP[{"action":"block","match":{"operations":["delete"]},"except":{"users":["*"]}}]) | op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 | block a1 o0 m0 e-1 |
     # 둘째 행: 차단 전용 그룹은 면제에도 쓰지 않는다. ip=(없음) 행은 Q4 권장안(IP를 모르면 except.ips로 면제 안 함).
 
   # 위치: purplex-rules-tests (ABI로)
@@ -516,11 +512,11 @@ Feature: LDAP 요청의 조건 9가지와 except는 정해진 비교 방법으�
     Then 판정은 <decision>이다
     Examples:
       | request | decision |
-      | op=delete user=CORP\alice ip=10.0.0.5 | allow a1 o0 m0 e1 |
-      | op=delete user=CORP\bob ip=10.0.0.5 | block a1 o0 m1 e2 |
-      | op=delete user=CORP\alice ip=192.168.0.1 | allow a1 o1 m0 e1 |
-      | op=modify user=CORP\bob ip=10.0.0.5 | allow a1 o0 m-1 e3 |
-      | op=delete user=CORP\bob ip=192.168.0.1 | block a1 o0 m1 e-1 |
+      | op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=10.0.0.5 | allow a1 o0 m0 e1 |
+      | op=delete user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=10.0.0.5 | block a1 o0 m1 e2 |
+      | op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=192.168.0.1 | allow a1 o1 m0 e1 |
+      | op=modify user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=10.0.0.5 | allow a1 o0 m-1 e3 |
+      | op=delete user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=192.168.0.1 | block a1 o0 m1 e-1 |
     # Q3. 첫째 행: block-ex1·block-ex2가 함께 면제되어 앞 번호가 대표다. 둘째 행: block-ex1은 유효, block-ex2는 면제. 셋째 행: allow-a는 유효, block-ex1은 면제, block-ex2는 유효 → Overrode.
 ```
 
@@ -627,8 +623,8 @@ Feature: 원본과 같은 판정은 그대로 두고, PRD가 일부러 바꾼 �
     Then 판정은 <decision>이다 (원본과 같음)
     Examples:
       | 사례 | doc | request | decision |
-      | allow는 목록 뒤에 있어도 이김 | LDAP[{"action":"block","match":{"operations":["search"]}},{"action":"allow","match":{"users":["CORP\\a"]}}] | op=search user=CORP\a | allow a1 o1 m1 e-1 |
-      | 안 맞으면 허용·기록 | 같은 문서 | op=modify user=CORP\b | allow a1 o0 m-1 e-1 |
+      | allow는 목록 뒤에 있어도 이김 | LDAP[{"action":"block","match":{"operations":["search"]}},{"action":"allow","match":{"users":["CORP\\a"]}}] | op=search user=CORP\a sidUser=S-1-5-21-1-2-3-1403 | allow a1 o1 m1 e-1 |
+      | 안 맞으면 허용·기록 | 같은 문서 | op=modify user=CORP\b sidUser=S-1-5-21-1-2-3-1404 | allow a1 o0 m-1 e-1 |
       | audit false block은 조용히 | LDAP[{"action":"block","audit":false,"match":{"operations":["delete"]}}] | op=delete | block a0 o0 m0 e-1 |
       | CIDR 범위 | LDAP[{"action":"block","match":{"ips":["10.0.0.0/24"]}}] | op=search ip=10.0.0.200 | block a1 o0 m0 e-1 |
       | CIDR 범위 밖 | 같은 문서 | op=search ip=10.0.1.1 | allow a1 o0 m-1 e-1 |
@@ -636,8 +632,8 @@ Feature: 원본과 같은 판정은 그대로 두고, PRD가 일부러 바꾼 �
       | users는 정확히 일치 | LDAP[{"action":"block","match":{"users":["CORP\\alice"]}}] | op=search user=CORP\alice2 | allow a1 o0 m-1 e-1 |
       | 요청에 범위가 없으면 scope 통과 | LDAP[{"action":"block","match":{"scope":"one"}}] | op=modify | block a1 o0 m0 e-1 |
       | delete는 attributes 통과 | LDAP[{"action":"block","match":{"attributes":["unicodePwd"]}}] | op=delete | block a1 o0 m0 e-1 |
-      | except 항목은 AND | LDAP[{"action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\svc"],"ips":["10.0.20.5"]}}] | op=delete user=CORP\svc ip=10.0.20.6 | block a1 o0 m0 e-1 |
-      | 면제는 audit과 상관없이 기록 | LDAP[{"action":"block","audit":false,"match":{"operations":["delete"]},"except":{"users":["CORP\\svc"]}}] | op=delete user=CORP\svc | allow a1 o0 m-1 e0 |
+      | except 항목은 AND | LDAP[{"action":"block","match":{"operations":["delete"]},"except":{"users":["CORP\\svc"],"ips":["10.0.20.5"]}}] | op=delete user=CORP\svc sidUser=S-1-5-21-1-2-3-1405 ip=10.0.20.6 | block a1 o0 m0 e-1 |
+      | 면제는 audit과 상관없이 기록 | LDAP[{"action":"block","audit":false,"match":{"operations":["delete"]},"except":{"users":["CORP\\svc"]}}] | op=delete user=CORP\svc sidUser=S-1-5-21-1-2-3-1405 | allow a1 o0 m-1 e0 |
       | filter 순서 무관·조건 추가 | LDAP[{"action":"block","match":{"filter":"(&(a=1)(b=2))"}}] | op=search filter=(&(b=2)(a=1)(c=3)) | block a1 o0 m0 e-1 |
       | filter 문법 오류는 글자 비교 | LDAP[{"action":"block","match":{"filter":"(cn=a"}}] | op=search filter=(&(cn=a)(x=1)) | block a1 o0 m0 e-1 |
       | RPC protocol 부분 일치 | RPC[{"action":"block","match":{"protocol":"ip_tcp"}}] | proto=ncacn_ip_tcp | block a1 o0 m0 e-1 |
@@ -662,7 +658,7 @@ Feature: 원본과 같은 판정은 그대로 두고, PRD가 일부러 바꾼 �
       | D-25 그룹 SID 변환 위치 | LDAP[{"action":"block","match":{"groups":["CORP\\Ghost Group"]}}] | op=search groups=[-1200] | DLL이 LSASS에서 이름을 조회해 맞으면 block | allow a1 o0 m-1 e-1 (에이전트가 못 바꾼 이름은 아무에게도 안 맞음) |
       | FR-RULE-14 action 대소문자 | LDAP[{"action":"Block","match":{"operations":["delete"]}}] | op=delete | allow(`Block`을 block으로 보지 않음) | block a1 o0 m0 e-1 |
       | RPC audit 기본값 | RPC[{"action":"block","match":{"opnum":3}}] | opnum=3 | block, 기록 0 | block a1 o0 m0 e-1 |
-      | D-22 `"*"` 섞기 | LDAP[{"action":"allow","match":{"users":["CORP\\alice","*"]}},{"action":"block"}] | op=search user=CORP\bob | allow(모든 사용자) | 문서 거부, 이전 정책 유지(RULE-001 S-11) |
+      | D-22 `"*"` 섞기 | LDAP[{"action":"allow","match":{"users":["CORP\\alice","*"]}},{"action":"block"}] | op=search user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 | allow(모든 사용자) | 문서 거부, 이전 정책 유지(RULE-001 S-11) |
       | D-22 dn 빈 문자열 | LDAP[{"action":"block","match":{"operations":["delete"],"dn":""}}] | op=delete | block(조건 없음) | 문서 거부(RULE-001 S-12) |
       | 모르는 작업 | LDAP[{"action":"block","match":{"operations":["bind"]}}] | op=search | block(모르는 작업을 버려 조건 없음) | 문서 거부(RULE-001 S-09) |
       | scope 표기 | LDAP[{"action":"block","match":{"operations":["search"],"scope":"one level"}}] | op=search scope=one | block | 문서 거부(RULE-001 S-09) |

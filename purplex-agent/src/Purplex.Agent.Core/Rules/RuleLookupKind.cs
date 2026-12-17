@@ -5,4 +5,5 @@ public enum RuleLookupKind
 {
     AccountName = 1,
     SddlAlias = 2,
+    UserName = 3,
 }

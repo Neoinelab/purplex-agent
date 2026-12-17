@@ -28,9 +28,9 @@ PURPLEX_TEST(except_is_looked_at_only_after_the_rule_matched_and_its_items_are_a
                     {laps_read + " groups=[-1105 deny]", kBlocked},
                     {laps_read + " groups=fail", kBlocked},
                     {laps_read + " groups=[-513]", kBlocked},
-                    {key_write + R"( user=CORP\svc-entraconnect)", "allow a1 o0 m-1 e1"},
-                    {key_write + R"( user=corp\SVC-EntraConnect)", "allow a1 o0 m-1 e1"},
-                    {key_write + R"( user=CORP\alice)", "block a1 o0 m1 e-1"},
+                    {key_write + R"( user=CORP\svc-entraconnect sidUser=S-1-5-21-1-2-3-1203)", "allow a1 o0 m-1 e1"},
+                    {key_write + R"( user=corp\SVC-EntraConnect sidUser=S-1-5-21-1-2-3-1203)", "allow a1 o0 m-1 e1"},
+                    {key_write + R"( user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", "block a1 o0 m1 e-1"},
                     {"op=search attrs=[cn] groups=[-1105]", "allow a1 o0 m-1 e-1"},
             }
     );
@@ -38,18 +38,18 @@ PURPLEX_TEST(except_is_looked_at_only_after_the_rule_matched_and_its_items_are_a
             "b1-6",
             deletion,
             {
-                    {"op=delete " + dn + R"( user=CORP\svc-deploy ip=10.0.20.5)", "allow a1 o0 m-1 e0"},
-                    {"op=delete " + dn + R"( user=CORP\svc-deploy ip=10.0.20.6)", kBlocked},
-                    {"op=delete " + dn + R"( user=CORP\alice ip=10.0.20.5)", kBlocked},
-                    {"op=delete " + dn + R"( user=CORP\svc-deploy)", kBlocked},
-                    {"op=modifydn " + dn + R"( user=CORP\alice)", kBlocked},
+                    {"op=delete " + dn + R"( user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202 ip=10.0.20.5)", "allow a1 o0 m-1 e0"},
+                    {"op=delete " + dn + R"( user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202 ip=10.0.20.6)", kBlocked},
+                    {"op=delete " + dn + R"( user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=10.0.20.5)", kBlocked},
+                    {"op=delete " + dn + R"( user=CORP\svc-deploy sidUser=S-1-5-21-1-2-3-1202)", kBlocked},
+                    {"op=modifydn " + dn + R"( user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", kBlocked},
             }
     );
     // And "*"만으로 된 except는 면제가 없다는 뜻이다.
     const CompiledPolicy star = policy_of(
             ldap(R"j({"action":"block","match":{"operations":["delete"]},"except":{"users":["*"]}})j")
     );
-    check_rows("except users *", star, {{R"(op=delete user=CORP\alice)", kBlocked}});
+    check_rows("except users *", star, {{R"(op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105)", kBlocked}});
 }
 
 // Scenario: RULE-002/S-24 면제 대표는 면제된 규칙 중 앞 번호.
@@ -66,11 +66,11 @@ PURPLEX_TEST(the_exempted_representative_is_the_earliest_exempted_rule) {
             "exempted representative",
             policy,
             {
-                    {R"(op=delete user=CORP\alice ip=10.0.0.5)", "allow a1 o0 m0 e1"},
-                    {R"(op=delete user=CORP\bob ip=10.0.0.5)", "block a1 o0 m1 e2"},
-                    {R"(op=delete user=CORP\alice ip=192.168.0.1)", "allow a1 o1 m0 e1"},
-                    {R"(op=modify user=CORP\bob ip=10.0.0.5)", "allow a1 o0 m-1 e3"},
-                    {R"(op=delete user=CORP\bob ip=192.168.0.1)", "block a1 o0 m1 e-1"},
+                    {R"(op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=10.0.0.5)", "allow a1 o0 m0 e1"},
+                    {R"(op=delete user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=10.0.0.5)", "block a1 o0 m1 e2"},
+                    {R"(op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=192.168.0.1)", "allow a1 o1 m0 e1"},
+                    {R"(op=modify user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=10.0.0.5)", "allow a1 o0 m-1 e3"},
+                    {R"(op=delete user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=192.168.0.1)", "block a1 o0 m1 e-1"},
             }
     );
 }

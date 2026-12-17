@@ -17,7 +17,7 @@ bool has_condition(const RuleEntry& rule, std::int32_t kind) {
 class LookupCollector {
   public:
     void add(const std::string& value, std::int32_t kind) {
-        if (seen_.insert(value).second) {
+        if (seen_.insert(std::to_string(kind) + ":" + value).second) {
             entries_.push_back(LookupEntry{value, kind});
         }
     }
@@ -26,7 +26,7 @@ class LookupCollector {
     void add_users(const std::vector<std::string>& users) {
         for (const std::string& user : users) {
             if (!canonical_sid(user)) {
-                add(user, kLookupAccountName);
+                add(user, kLookupUserName);
             }
         }
     }

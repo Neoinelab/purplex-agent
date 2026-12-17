@@ -20,7 +20,7 @@ public sealed class RpcRuleDelivery : IRuleDelivery
         _filters = filters;
     }
 
-    public void Deliver(RuleFileContent file, CancellationToken cancellationToken)
+    public void Deliver(RuleFileContent file, RuleCheckResult check, CancellationToken cancellationToken)
     {
         // 서비스가 멈추기 시작했으면 공유 메모리까지만 마치고 내장 필터는 다음 시작의 처리에 맡긴다(BR-29).
         if (_applier.Apply(file, ApplyOrigin.PortalDeploy).Applied && !cancellationToken.IsCancellationRequested)

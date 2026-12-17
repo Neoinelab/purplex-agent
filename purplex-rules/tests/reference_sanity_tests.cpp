@@ -59,13 +59,13 @@ PURPLEX_TEST(the_reference_engine_gives_the_decisions_of_the_scenario_tables_it_
     check_reference(order, "op=delete ip=10.1.2.3", "allow a1 o0 m3 e-1");
     const std::int32_t del = PURPLEX_RULES_LDAP_DELETE;
     const std::vector<LdapRuleSpec> exempted = {
-            rule(true, only_users({R"(CORP\alice)"})),
-            rule(false, ops_ips({del}, {}), only_users({R"(CORP\alice)"})),
+            rule(true, only_users({"S-1-5-21-1-2-3-1105"})),
+            rule(false, ops_ips({del}, {}), only_users({"S-1-5-21-1-2-3-1105"})),
             rule(false, ops_ips({del}, {}), only_ips({"10.0.0.0/8"})),
     };
-    check_reference(exempted, R"(op=delete user=CORP\alice ip=10.0.0.5)", "allow a1 o0 m0 e1");
-    check_reference(exempted, R"(op=delete user=CORP\bob ip=10.0.0.5)", "block a1 o0 m1 e2");
-    check_reference(exempted, R"(op=delete user=CORP\alice ip=192.168.0.1)", "allow a1 o1 m0 e1");
+    check_reference(exempted, R"(op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=10.0.0.5)", "allow a1 o0 m0 e1");
+    check_reference(exempted, R"(op=delete user=CORP\bob sidUser=S-1-5-21-1-2-3-1106 ip=10.0.0.5)", "block a1 o0 m1 e2");
+    check_reference(exempted, R"(op=delete user=CORP\alice sidUser=S-1-5-21-1-2-3-1105 ip=192.168.0.1)", "allow a1 o1 m0 e1");
     // And 주소에 대해: 범위, 매핑된 IPv4, 모르는 주소는 block·allow 규칙 모두에 맞지 않음.
     const std::vector<LdapRuleSpec> by_address = {rule(false, only_ips({"10.0.0.5", "2001:db8:100::/40"}))};
     check_reference(by_address, "op=search ip=::ffff:10.0.0.5", "block a1 o0 m0 e-1");

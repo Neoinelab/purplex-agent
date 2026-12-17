@@ -1,5 +1,7 @@
 # LDAP-007 시나리오
 
+2026-12-17: 사용자 정규화와 이름 비교 시나리오는 LDAP-009의 승인된 SID 전용 정책으로 개정했습니다.
+
 이 문서는 스펙의 동작을 테스트할 수 있는 예로 적습니다. 처음 보는 개발자도 읽을 수 있게 씁니다(`docs/dev/writing-guide.md` 5.2절).
 
 규칙: 시나리오마다 첫 줄 태그 = ID 하나 + 검증 수준 하나(`@unit` / `@feature` / `@contract` / `@integration` / `@functional` / `@manual`) + 언어(`@csharp` / `@native`).
@@ -13,25 +15,24 @@ When은 하나, Then은 확인할 수 있는 결과만 적습니다. 예에 쓰�
 Feature: LDAP 규칙의 users 이름을 SID로도 적는다
 
   @LDAP-007/S-01 @unit @csharp
-  Scenario: 이름 항목 뒤에 SID 항목이 붙는다
+  Scenario: 이름 항목은 SID로 바뀐다
     Given 계정 조회가 CORP\alice를 S-1-5-21-1-2-3-1105로 돌려준다
     And 규칙의 users가 ["CORP\\alice"]이다
     When 에이전트가 규칙을 정규화한다
-    Then 정규화된 users는 ["CORP\\alice", "S-1-5-21-1-2-3-1105"]이다
+    Then 정규화된 users는 ["S-1-5-21-1-2-3-1105"]이다
 
   @LDAP-007/S-02 @unit @csharp
-  Scenario: 조회에 실패하면 이름만 남고 경고가 나온다
+  Scenario: 조회에 실패하면 문서 전체 갱신을 거부한다
     Given 계정 조회가 CORP\ghost를 찾지 못한다
     And 규칙의 users가 ["CORP\\ghost"]이다
     When 에이전트가 규칙을 정규화한다
-    Then 정규화된 users는 ["CORP\\ghost"]이다
-    And 경고가 하나 남는다
+    Then 문서 전체가 거부되고 실패 계정과 위치가 오류에 있다
 
   @LDAP-007/S-03 @contract @csharp
   Scenario: except.users도 같게 정규화되고 DLL이 같은 문서를 읽는다
     Given contracts의 예시 규칙 문서에 users와 except.users가 이름으로 적혀 있다
     When 에이전트가 규칙을 정규화하고 purplex-rules.dll이 그 바이트를 다시 읽는다
-    Then 두 목록에 SID 항목이 이름 뒤에 있고 재읽기가 통과한다
+    Then 두 목록에는 SID만 있고 재읽기가 통과한다
 ```
 
 ## 2. 판정: users 비교
@@ -42,10 +43,10 @@ Feature: LDAP 규칙의 users 이름을 SID로도 적는다
 Feature: users는 사용자 글자 또는 요청자 SID로 맞는다
 
   @LDAP-007/S-04 @unit @native
-  Scenario: 사용자 글자가 이름 항목과 같으면 맞는다
+  Scenario: 표시 이름이 같아도 사용자 SID만 비교한다
     Given block 규칙의 users가 ["CORP\\alice", "S-1-5-21-1-2-3-1105"]이다
-    When 사용자 글자가 "corp\\ALICE"인 요청을 판정한다
-    Then 차단된다
+    When 사용자 SID가 다르고 표시 이름만 같은 요청을 판정한다
+    Then 사용자 조건에 맞지 않는다
 
   @LDAP-007/S-05 @unit @native
   Scenario: 사용자 글자가 SID 글자여도 요청자 SID로 맞는다
@@ -62,7 +63,7 @@ Feature: users는 사용자 글자 또는 요청자 SID로 맞는다
     Then 차단된다
 
   @LDAP-007/S-07 @unit @native
-  Scenario: 요청자 SID를 못 구하면 글자 비교만 한다
+  Scenario: 요청자 SID를 못 구하면 사용자 조건에 맞지 않는다
     Given block 규칙의 users가 ["CORP\\alice", "S-1-5-21-1-2-3-1105"]이다
     And 요청의 사용자 글자는 "unknown"이다
     When SID 제공 콜백이 실패하는 요청을 판정한다
@@ -76,10 +77,10 @@ Feature: users는 사용자 글자 또는 요청자 SID로 맞는다
     Then 면제되지 않고 차단된다
 
   @LDAP-007/S-09 @unit @native
-  Scenario: SID 항목이 없는 규칙은 콜백을 부르지 않는다
+  Scenario: 사용자 이름이 남은 전달 문서는 거부된다
     Given block 규칙의 users가 ["CORP\\alice"]뿐이다
-    When 사용자 글자가 "CORP\\alice"인 요청을 판정한다
-    Then SID 제공 콜백은 한 번도 불리지 않는다
+    When 이 문서를 전달 문서로 읽는다
+    Then 문서 전체가 거부된다
 ```
 
 ## 3. LDAP DLL의 콜백

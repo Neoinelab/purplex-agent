@@ -53,8 +53,11 @@ public static class LdapChannelWiring
     private static void AddHookDocumentPath(IServiceCollection services)
     {
         services.AddSingleton<IHookConfigBuilder>(provider => new NativeHookConfigBuilder(provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory));
+        services.AddSingleton(provider => new UserSidUpdates(provider.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromSeconds(provider.GetRequiredService<AgentSettings>().SidRefreshIntervalSec)));
         services.AddSingleton(provider => new HookDocumentOptions
         {
+            UserSids = provider.GetRequiredService<UserSidUpdates>(),
             Offsets = provider.GetRequiredService<IHookOffsetsSource>(),
             ProgramDataDirectory = provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory,
         });
@@ -105,6 +108,7 @@ public static class LdapChannelWiring
             NotApplied = provider.GetRequiredService<RuleApplyHistoryStore>(),
             Journal = provider.GetRequiredService<LsassInjectionJournal>(),
             GroupSids = provider.GetRequiredService<GroupSidMemory>(),
+            UserSids = provider.GetRequiredService<UserSidUpdates>(),
         });
         services.AddSingleton<ApplyTracker>();
         services.AddSingleton(provider => new GroupSidRefresher(
@@ -112,6 +116,8 @@ public static class LdapChannelWiring
             provider.GetRequiredService<HookDocumentFactory>(),
             new GroupSidRefreshOptions
             {
+                UserSids = provider.GetRequiredService<UserSidUpdates>(),
+                UserSidPublisher = provider.GetRequiredService<IUserSidRetryPublisher>(),
                 Memory = provider.GetRequiredService<GroupSidMemory>(),
                 Clock = provider.GetRequiredService<TimeProvider>(),
                 Log = provider.GetRequiredService<IAgentLog>(),

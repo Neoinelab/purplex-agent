@@ -11,5 +11,6 @@ internal sealed class RememberedSidResolver : ISidResolver
     }
 
     public SidLookupResult Resolve(RuleLookup lookup) =>
-        _memory.OrRemembered(lookup.Value, new SidLookupResult(SidLookupStatus.TransientFailure, null));
+        lookup.Kind == RuleLookupKind.UserName ? _memory.UserResult(lookup.Value)
+            : _memory.OrRemembered(lookup.Value, new SidLookupResult(SidLookupStatus.TransientFailure, null));
 }

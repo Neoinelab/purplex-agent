@@ -27,7 +27,11 @@ public sealed class GroupSidRefresher
     /// <summary>
     /// 서비스가 멈추기 시작할 때 부른다. 돌아온 뒤에 끝난 조회는 다시 보내지 않는다(BR-22). 진행 중인 조회는 기다리지 않는다.
     /// </summary>
-    public void Stop() => _tracker.StopResending();
+    public void Stop()
+    {
+        _options.UserSids?.Stop();
+        _tracker.StopResending();
+    }
 
     /// <summary>때가 된 조회를 한다. 앞의 호출이 끝나지 않았으면 바로 돌아온다(BR-13).</summary>
     public void RunDue()
@@ -49,6 +53,14 @@ public sealed class GroupSidRefresher
 
     private void RunTurn()
     {
+        if (_options.UserSids?.Due() is { } retry)
+        {
+            var result = _factory.CreateWith(retry.File, _options.Memory);
+            _options.UserSids.RetryCompleted(retry, result,
+                document => PublishRetry(retry, document));
+            return;
+        }
+
         var now = _options.Clock.GetUtcNow();
         var periodic = now >= _nextPeriodic;
         var names = new HashSet<string>(_options.Memory.DueRetries(), StringComparer.OrdinalIgnoreCase);
@@ -67,7 +79,8 @@ public sealed class GroupSidRefresher
 
         foreach (var name in names)
         {
-            _options.Memory.Resolve(new RuleLookup(RuleLookupKind.AccountName, name));
+            var kind = basis?.Groups?.Users.Contains(name) == true ? RuleLookupKind.UserName : RuleLookupKind.AccountName;
+            _options.Memory.Resolve(new RuleLookup(kind, name));
         }
 
         if (basis?.Groups is { Sids.Count: > 0 } use)
@@ -76,11 +89,25 @@ public sealed class GroupSidRefresher
         }
     }
 
+    private RulePublishOutcome PublishRetry(UserSidRetry retry, HookDocument document)
+    {
+        if (_options.UserSidPublisher is { } publisher)
+        {
+            return publisher.Publish(retry.File, document);
+        }
+        else
+        {
+            var sent = _tracker.Publish(document, ApplyOrigin.SidRefresh);
+            return new RulePublishOutcome(sent.Succeeded, sent.Succeeded ? [] : [sent.Error ?? "공유 메모리에 쓰지 못했습니다"]);
+        }
+    }
+
     private void Rebuild(HookDocument basis, GroupSidUse use)
     {
         var rebuilt = _factory.CreateWith(use.Source, _options.Memory.Remembered);
         if (rebuilt.Document is null)
         {
+            _options.UserSids?.RejectRefresh(use.Source, rebuilt);
             _options.Log.Warning("LDAP 문서를 다시 만들지 못해 지금 규칙을 유지합니다");
             return;
         }

@@ -20,7 +20,13 @@ public sealed class HookDocumentFactory
         _options = options;
     }
 
-    public HookDocumentOutcome Create(RuleFileContent file) => Create(_pipeline, file);
+    public HookDocumentOutcome Create(RuleFileContent file)
+    {
+        var generation = _options.UserSids?.Begin();
+        var result = Create(_pipeline, file);
+        _options.UserSids?.Complete(generation!.Value, file, result);
+        return result;
+    }
 
     /// <summary>조회만 바꿔 만든다. 내보내지 않는 검증은 <see cref="GroupSidMemory.Peek"/>를 넘긴다(AGT-002 BR-21).</summary>
     public HookDocumentOutcome CreateWith(RuleFileContent file, ISidResolver sids) => Create(_pipeline.Using(sids), file);
@@ -30,12 +36,16 @@ public sealed class HookDocumentFactory
     private static GroupSidUse GroupsOf(RuleFileContent file, RuleNormalizationResult normalized)
     {
         var sids = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var lookup in normalized.Lookups.Where(lookup => lookup.Kind == RuleLookupKind.AccountName))
+        foreach (var lookup in normalized.Lookups.Where(lookup => lookup.Kind is RuleLookupKind.AccountName or RuleLookupKind.UserName))
         {
             sids[lookup.Value] = normalized.SidTable.GetValueOrDefault(lookup.Value) ?? sids.GetValueOrDefault(lookup.Value);
         }
 
-        return new GroupSidUse(file, sids);
+        return new GroupSidUse(file, sids)
+        {
+            Users = normalized.Lookups.Where(item => item.Kind == RuleLookupKind.UserName)
+                .Select(item => item.Value).ToHashSet(StringComparer.OrdinalIgnoreCase),
+        };
     }
 
     private HookDocumentOutcome Create(RuleNormalizationPipeline pipeline, RuleFileContent file)
@@ -55,7 +65,11 @@ public sealed class HookDocumentFactory
         var normalized = pipeline.Run(file.Bytes.Span, RuleKind.LdapRuleSet, file.Modified);
         if (!normalized.Accepted)
         {
-            return HookDocumentOutcome.Failure(normalized.Errors);
+            return HookDocumentOutcome.Failure(normalized.Errors) with
+            {
+                UserSidFailure = normalized.UserSidFailure,
+                UserSidNameNotFound = normalized.UserSidNameNotFound,
+            };
         }
 
         // 규칙 오류를 먼저 알려야 함수 위치가 없어도 운영자가 파일 문제를 고칠 수 있다(BR-23, BR-55).
