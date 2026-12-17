@@ -32,7 +32,7 @@
 <main>
 
 <h1>Purplex Agent 전환: Collector·포털 변경 안내</h1>
-<p class="meta">2026-12-10 기준 · 비교 대상: 기존 <code>ldapfw-agent-new</code> → 새 <code>purplex-agent</code></p>
+<p class="meta">2026-12-16 기준 · 비교 대상: 기존 <code>ldapfw-agent-new</code> → 새 <code>purplex-agent</code></p>
 
 <p><strong>Collector와 포털 모두 지금 서버 그대로는 새 에이전트와 연동되지 않습니다.</strong> Collector 담당은 <a href="#collector">1장</a>만, 포털 담당은 <a href="#portal">2장</a>만 읽으면 됩니다.</p>
 
@@ -213,6 +213,7 @@ WHERE event_type = 'RPC_CALL' AND action = 'block'</code></pre>
   <li>실패한 노드는 1초부터 두 배씩, 최대 60초까지 쉰 뒤 다시 시도합니다.</li>
   <li>스트림 하나는 10,000건 또는 60분에서 닫고 새로 엽니다. 닫을 때 <code>IngestSummary</code> 응답을 10초까지 기다립니다(기존 30초).</li>
   <li>4 MiB를 넘는 메시지는 보내지 않습니다.</li>
+  <li>이벤트마다 확인 응답이 없는 스트림이라서, Collector가 스트림을 먼저 닫으면 닫기 직전에 쓴 이벤트 몇 개를 처리하지 못했는데도 에이전트는 "보냄"으로 처리할 수 있습니다. 에이전트는 이를 알아내면 로그(<code>Collector가 일부 이벤트를 받지 못했습니다</code>)를 남깁니다. Collector가 유휴 시간 초과나 연결 최대 수명으로 스트림을 스스로 닫는다면 담당자에게 알려 주세요.</li>
   <li>전송에 실패한 이벤트는 나중에 같은 <code>message_id</code>로 다시 보낼 수 있습니다. 중복은 <code>message_id</code>로 거르세요.</li>
 </ul>
 
@@ -232,12 +233,13 @@ WHERE event_type = 'RPC_CALL' AND action = 'block'</code></pre>
 <h3 id="p-todo">2.1 해야 할 일</h3>
 <div class="scroll"><table>
   <tr><th>순서</th><th>할 일</th><th>안 하면 생기는 일</th></tr>
-  <tr><td>1</td><td>규칙을 새 문서 형식으로 만들기(저장된 규칙 변환 포함)</td><td>배포 실패</td></tr>
+  <tr><td>1</td><td>규칙을 새 문서 형식으로 만들기(저장된 규칙 변환 포함). <code>allow</code> 규칙과 조건 없는 <code>block</code> 규칙은 보내지 않기</td><td>배포 실패(문서 전체 거부)</td></tr>
   <tr><td>2</td><td>배포를 <code>data.document</code> 문자열로 보내기</td><td>배포 실패</td></tr>
   <tr><td>3</td><td>조회 응답의 <code>rules</code> 대신 <code>document</code>를 읽기</td><td>규칙 화면이 비어 보임</td></tr>
   <tr><td>4</td><td>배포 성공 뒤 조회의 <code>ruleUpdated</code>와 <code>message</code>로 적용·대기·오류 확인하기</td><td>적용되지 않은 규칙을 적용됐다고 표시</td></tr>
   <tr><td>5</td><td>시작 때 규칙 받기 API가 새 문서를 돌려주기</td><td>에이전트가 규칙을 거부하고 디스크 규칙을 씀</td></tr>
   <tr><td>6</td><td>상태 <code>warn</code>(규칙 갱신 실패 포함), 바뀐 사유 글자, 옛 메시지 이름 정리</td><td>상태 표시 오류, 응답 없는 요청</td></tr>
+  <tr><td>7</td><td><code>health</code> 응답의 사용률이 <code>-1</code>이면 "알 수 없음"으로 표시하기</td><td>-1%로 보이거나 그래프가 깨짐</td></tr>
 </table></div>
 <p>예시 파일 전체는 <code>contracts/portal-ws/</code>, <code>contracts/portal-rest/</code>에 있습니다. 규칙 형식의 전체 설명은 <code>docs/purplex-agent-prd.md</code> 부록 A에 있습니다.</p>
 
@@ -287,12 +289,24 @@ socket.send(JSON.stringify({
 <div class="scroll"><table>
   <tr><th>기존</th><th>새 형식</th></tr>
   <tr><td>규칙에 바로 적던 <code>operations</code>, <code>ips</code>, <code>users</code>, <code>groups</code>, <code>dn</code>, <code>attributes</code>, <code>oid</code>, <code>filter</code>, <code>scope</code></td><td><code>match</code> 안으로 옮김</td></tr>
-  <tr><td>문서의 <code>debug</code>: <code>"on"</code>/<code>"off"</code></td><td><code>settings.debug</code>: <code>true</code>/<code>false</code></td></tr>
+  <tr><td>문서의 <code>debug</code>: <code>"on"</code>/<code>"off"</code></td><td>없앰. 보내도 받아서 무시합니다. 에이전트 로그 수준이 <code>Debug</code>이면 DLL이 진단 기록을 남깁니다(2026-12-15)</td></tr>
   <tr><td><code>info</code></td><td><code>description</code></td></tr>
   <tr><td><code>"dn": ""</code>처럼 빈 문자열</td><td>키를 빼기(빈 문자열은 거부)</td></tr>
   <tr><td><code>"ips": ["*"]</code></td><td>생략해도 같은 뜻</td></tr>
 </table></div>
 <p><code>except</code>는 기존과 모양이 같아 <code>match</code> 밖에 그대로 둡니다. block 규칙에서만 쓸 수 있습니다.</p>
+<p><strong>거부되는 규칙(2026-12-15 변경)</strong>: <code>action</code>이 <code>allow</code>이거나 <code>action</code>을 생략한 규칙, 그리고 조건이 하나도 없는 <code>block</code> 규칙(모든 요청을 막아 DC 복제·로그온까지 막기 때문)이 문서에 하나라도 있으면 문서 전체를 거부합니다. 저장된 규칙에 <code>allow</code>가 있으면 변환할 때 빼거나 <code>block</code>으로 바꾸세요.</p>
+<p><strong>LDAP 입력 상한(선택, 2026-12-14)</strong>: DLL이 요청 하나에서 읽는 양의 상한을 <code>settings.inputLimits</code>로 정할 수 있습니다. 쓰지 않으면 기본값이고, 허용 범위를 벗어나면 문서 전체를 거부합니다. 바꿀 키만 적으면 됩니다. RPC 문서에는 쓸 수 없습니다.</p>
+<div class="scroll"><table>
+  <tr><th>키</th><th>뜻</th><th>기본값</th><th>허용 범위</th></tr>
+  <tr><td><code>maxFieldBytes</code></td><td>문자열 하나의 길이(바이트)</td><td>1048576</td><td>65536~4194304</td></tr>
+  <tr><td><code>maxFilterDepth</code></td><td>검색 조건의 중첩 깊이</td><td>32</td><td>8~32</td></tr>
+  <tr><td><code>maxFilterItems</code></td><td>검색 조건의 항목 수</td><td>65536</td><td>512~262144</td></tr>
+  <tr><td><code>maxFilterBytes</code></td><td>검색 조건을 글자로 만든 길이(바이트)</td><td>1048576</td><td>65536~4194304</td></tr>
+  <tr><td><code>maxAttributeCount</code></td><td>속성 목록의 개수</td><td>65536</td><td>1024~262144</td></tr>
+  <tr><td><code>maxAttributeBytes</code></td><td>속성 이름 길이의 합(바이트)</td><td>4194304</td><td>65536~16777216</td></tr>
+</table></div>
+<p><strong>IP를 모르는 LDAP 요청(2026-12-16 변경)</strong>: 요청이 어느 IP에서 왔는지 모르면(예: DLL을 넣기 전에 열린 연결) <code>ips</code>가 있는 규칙에 맞지 않습니다. 전에는 그런 요청도 <code>ips</code>가 있는 block 규칙에 걸렸습니다. 그 요청은 <code>ips</code> 조건이 없는 규칙에만 맞고, <code>except.ips</code>로 면제되지도 않습니다. RPC는 기존대로 IP를 모르는 호출이 <code>ip</code>가 있는 block 규칙에 맞습니다.</p>
 
 <h4>RPC 규칙 변환</h4>
 <div class="scroll"><table>
@@ -302,9 +316,11 @@ socket.send(JSON.stringify({
   <tr><td><code>addr</code></td><td><code>match.ip</code></td></tr>
   <tr><td><code>protocol</code></td><td><code>match.protocol</code></td></tr>
   <tr><td><code>sid</code></td><td><code>match.sid</code></td></tr>
-  <tr><td><code>action</code>, <code>audit</code>, <code>verbose</code>, <code>name</code></td><td>규칙에 그대로</td></tr>
+  <tr><td><code>action</code>, <code>audit</code>, <code>name</code></td><td>규칙에 그대로</td></tr>
+  <tr><td><code>verbose</code></td><td>없앰. 보내도 받아서 무시합니다. 에이전트 로그 수준이 <code>Debug</code>이면 규칙에 맞은 호출을 기록합니다(2026-12-15)</td></tr>
+  <tr><td>(새로 생김) <code>target</code></td><td><code>dll</code>(생략하면 이 값), <code>platform</code>, <code>both</code>. 규칙을 우리 DLL이 판정할지, Windows 내장 RPC 필터가 판정할지 정합니다(2026-12-14)</td></tr>
 </table></div>
-<p>새 에이전트는 모르는 키가 있으면 문서 전체를 거부합니다. 조건 없는 allow 규칙도 거부합니다.</p>
+<p>새 에이전트는 모르는 키가 있으면 문서 전체를 거부합니다. <code>allow</code> 규칙과 조건 없는 <code>block</code> 규칙도 거부합니다(위 "거부되는 규칙"). RPC 규칙은 이제 <code>rpc-rules.json</code> 하나에 모두 적고, 옛 <code>RpcPlatformFilterSet</code> 문서 종류는 없어졌습니다. RPC 규칙에는 <code>except</code>가 없습니다.</p>
 
 <h4>배포 응답</h4>
 <p>LDAP·RPC 배포 모두 에이전트가 규칙 파일을 저장하면 바로 성공을 보냅니다. <strong>성공은 "저장했다"는 뜻이고 "DLL에 적용했다"는 뜻이 아닙니다.</strong> 적용 여부는 2.3의 조회에서 <code>ruleUpdated</code>로 확인하세요. 값은 <code>true</code>·<code>false</code> 둘뿐입니다. RPC는 Windows 내장 필터가 적용되지 않았을 때도 <code>false</code>입니다. 응답 직후에는 아직 <code>false</code>일 수 있으니 몇 초 간격으로 다시 조회하고, <code>message</code>가 <code>waiting:</code>이면 대기로, <code>error:</code>면 실패로 보여 주세요. RPC는 DLL 보고가 계속 없으면 <code>waiting:</code>이 남을 수 있습니다.</p>
@@ -315,7 +331,7 @@ socket.send(JSON.stringify({
 <pre><code class="json">{"messageType":"ldap_config_push","agentId":"DC01","agentIp":"10.0.70.5",
  "payload":{"header":{"success":false,"message":"Validation failed: 2 errors"},
    "validation_errors":["rules[1].match.atributes: 알 수 없는 키입니다",
-     "rules[3]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다"]}}</code></pre>
+     "rules[3]: allow 규칙은 지금 사용할 수 없습니다. action을 block으로 쓰세요"]}}</code></pre>
 <p>오류 목록 <code>validation_errors</code>는 기존에도 있었습니다. 다만 <code>message</code>에는 이제 오류 개수만 적히므로, 화면에 <code>message</code>만 보여 주던 곳은 <code>validation_errors</code>를 보여 주도록 바꾸세요.</p>
 
 <h3 id="p-pull">2.3 규칙 조회와 시작 때 규칙 받기</h3>
@@ -344,7 +360,7 @@ socket.send(JSON.stringify({
   ] }</code></pre>
 <pre><code>const ruleDocument = JSON.parse(payload.document);
 const rules = ruleDocument.rules;
-const debug = ruleDocument.settings?.debug ?? false;  // payload.debug는 더 없음</code></pre>
+// 문서에 debug 키는 더 없고, payload.debug도 더 없음(에이전트 로그 수준이 대신함)</code></pre>
 <div class="scroll"><table>
   <tr><th>항목</th><th>내용</th></tr>
   <tr><td><code>updatedAt</code></td><td>문서의 <code>metadata.updatedAt</code>과 규칙 파일 수정 시각 중 늦은 것. 서버에서 파일을 직접 고치면 고친 시각이 옴</td></tr>
@@ -393,6 +409,9 @@ Content-Type: application/json
 <p>사유 글자에서 <code>firewall</code>이 <code>protection</code>으로 바뀌었습니다. 예: <code>RPC firewall not injected</code> → <code>RPC protection not injected</code>. 글자를 비교하는 코드가 있으면 고치세요.</p>
 <p><code>startedAt</code>은 연결 시각이 아니라 에이전트 서비스가 시작한 시각입니다.</p>
 
+<h4>사용률 (<code>health</code> 응답)</h4>
+<p><code>cpuUsage</code>, <code>diskUsage</code>, <code>memoryUsage</code>를 구하지 못하면 <strong>0이 아니라 <code>-1</code></strong>을 보냅니다(2026-12-15). 0은 실제로 0%라는 뜻입니다. 화면에서 <code>-1</code>은 "알 수 없음"으로 보여 주세요. CPU·메모리는 서버 전체가 아니라 에이전트 프로세스 하나의 값이고, 디스크는 에이전트 데이터 폴더가 있는 드라이브 전체의 값입니다. <code>health</code>를 받을 때마다 그 자리에서 구하고, CPU는 직전 응답부터의 평균입니다.</p>
+
 <h4>받지 않거나 보내지 않는 이름</h4>
 <div class="scroll"><table>
   <tr><th>기존</th><th>새 에이전트에 보낼 것</th></tr>
@@ -437,6 +456,8 @@ Content-Type: application/json
   <li>상태 <code>warn</code>(규칙 갱신 실패)과 <code>fail</code>(주입 실패) 표시 확인</li>
   <li>조회의 <code>message</code>로 대기와 오류가 구분돼 보이는지 확인</li>
   <li>지금 쓰는 인증서로 연결 확인</li>
+  <li><code>allow</code> 규칙이나 조건 없는 <code>block</code> 규칙을 보내면 검증 오류가 화면에 보이는지 확인</li>
+  <li><code>health</code>의 사용률 <code>-1</code>이 "알 수 없음"으로 보이는지 확인</li>
 </ul>
 
 </main>

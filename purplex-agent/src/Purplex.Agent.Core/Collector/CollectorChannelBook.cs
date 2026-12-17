@@ -8,7 +8,7 @@ public sealed record CollectorChannelSetup(CollectorChannel Channel, int Initial
 public sealed record CollectorAttemptPlan(IReadOnlyList<string> Addresses, string? EmptyCause);
 
 /// <summary>
-/// 채널 하나의 라운드 로빈, 노드 쉬는 시간, 연속 실패 수, 상태 사유(COLL-001 BR-44~BR-49, BR-54~BR-56). 네트워크는 쓰지 않는다.
+/// 채널 하나의 라운드 로빈, 노드 쉬는 시간, 노드별 연속 실패 수, 상태 사유(COLL-001 BR-44~BR-49, BR-54~BR-56). 네트워크는 쓰지 않는다.
 /// 쉬는 시간은 죽은 노드에 이벤트마다 연결을 시도해 시간을 버리지 않으려는 것이다. L403·L404를 남긴다.
 /// </summary>
 public sealed class CollectorChannelBook
@@ -23,7 +23,7 @@ public sealed class CollectorChannelBook
     private readonly Dictionary<string, CollectorNodeTrouble> _troubles = new(StringComparer.Ordinal);
     private IReadOnlyList<string> _targets = [];
     private long _turn;
-    private int _consecutiveFailures;
+    private int _noTargetFailures;
     private string? _lastCause;
 
     public CollectorChannelBook(CollectorChannelSetup setup, TimeProvider clock, IAgentLog log)
@@ -34,19 +34,23 @@ public sealed class CollectorChannelBook
         _pause = new CollectorPauseRule(setup.InitialPauseSec, setup.MaxPauseSec);
     }
 
+    /// <summary>
+    /// 모든 대상 노드가 함께 넘긴 연속 실패 수, 곧 노드별 연속 실패 수 가운데 가장 작은 값.
+    /// 대상이 없으면 보낼 곳이 없어 시도하지 못한 수다.
+    /// </summary>
     public int ConsecutiveFailures
     {
-        get { lock (_gate) { return _consecutiveFailures; } }
+        get { lock (_gate) { return SharedFailures(); } }
     }
 
-    /// <summary>연속 실패가 3번 이상이면 가장 최근 원인을 담은 사유, 아니면 null(BR-55).</summary>
+    /// <summary>모든 대상 노드가 연속 3번 이상 실패했으면 가장 최근 원인을 담은 사유, 아니면 null(BR-55).</summary>
     public string? StatusReason
     {
         get
         {
             lock (_gate)
             {
-                return _consecutiveFailures >= ReasonThreshold
+                return SharedFailures() >= ReasonThreshold
                     ? $"Collector disconnected after 3 consecutive attempts: {CollectorChannelName.Of(_setup.Channel)} - {_lastCause}"
                     : null;
             }
@@ -60,6 +64,11 @@ public sealed class CollectorChannelBook
         lock (_gate)
         {
             _targets = [.. addresses];
+            if (_targets.Count > 0)
+            {
+                _noTargetFailures = 0;
+            }
+
             foreach (var gone in _troubles.Keys.Where(address => !_targets.Contains(address, StringComparer.Ordinal)).ToList())
             {
                 _troubles.Remove(gone);
@@ -69,7 +78,7 @@ public sealed class CollectorChannelBook
 
     /// <summary>
     /// k번째 이벤트는 k mod n번째 노드부터 돌며 쉬는 노드를 건너뛴다(BR-44). 대상이 없으면 시도 한 번으로 센다.
-    /// 모두 쉬는 중이면 세지 않는다. 이미 실패를 센 노드들이기 때문이다(BR-54).
+    /// 모두 쉬는 중이면 시도가 없으므로 세지 않는다(BR-54).
     /// </summary>
     public CollectorAttemptPlan NextPlan()
     {
@@ -77,7 +86,8 @@ public sealed class CollectorChannelBook
         {
             if (_targets.Count == 0)
             {
-                CountFailure(CollectorCause.NoTargets);
+                _noTargetFailures++;
+                _lastCause = CollectorCause.NoTargets;
                 return new CollectorAttemptPlan([], CollectorCause.NoTargets);
             }
 
@@ -96,7 +106,7 @@ public sealed class CollectorChannelBook
         bool announce;
         lock (_gate)
         {
-            CountFailure(cause);
+            _lastCause = cause;
             var before = _troubles.GetValueOrDefault(address);
             var failures = (before?.Failures ?? 0) + 1;
             _troubles[address] = new CollectorNodeTrouble(failures, cause, _clock.GetUtcNow() + _pause.After(failures));
@@ -114,8 +124,7 @@ public sealed class CollectorChannelBook
         bool recovered;
         lock (_gate)
         {
-            _consecutiveFailures = 0;
-            _lastCause = null;
+            _noTargetFailures = 0;
             recovered = _troubles.Remove(address);
         }
 
@@ -134,9 +143,7 @@ public sealed class CollectorChannelBook
         }
     }
 
-    private void CountFailure(string cause)
-    {
-        _consecutiveFailures++;
-        _lastCause = cause;
-    }
+    private int SharedFailures() => _targets.Count == 0
+        ? _noTargetFailures
+        : _targets.Min(address => _troubles.GetValueOrDefault(address)?.Failures ?? 0);
 }

@@ -7,6 +7,7 @@ namespace Purplex.Agent.Core.Tests.Collector;
 public sealed class CollectorChannelBookTests
 {
     private const string A = "http://10.0.80.11:3030";
+    private const string B = "http://10.0.80.12:3030";
     private const string Timeout = "연결 시간 초과 (5000ms)";
     private const string Refused = "gRPC Unavailable: refused";
 
@@ -98,5 +99,53 @@ public sealed class CollectorChannelBookTests
         Assert.Equal("Collector disconnected after 3 consecutive attempts: RPC gRPC - gRPC Unavailable: refused", afterFailure);
         Assert.Null(book.StatusReason);
         Assert.Equal(0, book.ConsecutiveFailures);
+    }
+
+    // Scenario: COLL-001/S-42 연속 실패 3번에서 사유를 켠다
+    [Theory]
+    [Trait("Scenario", "COLL-001/S-42")]
+    [InlineData(3, 0, false)]
+    [InlineData(5, 2, false)]
+    [InlineData(3, 3, true)]
+    public void StatusReason_TwoNodes_TurnsOnOnlyWhenEveryNodeFailedThreeTimes(int failuresOfA, int failuresOfB, bool on)
+    {
+        var book = Book();
+        book.UseTargets([A, B]);
+
+        for (var attempt = 0; attempt < failuresOfA; attempt++)
+        {
+            book.Failed(A, Timeout);
+        }
+
+        for (var attempt = 0; attempt < failuresOfB; attempt++)
+        {
+            book.Failed(B, Timeout);
+        }
+
+        Assert.Equal(on, book.StatusReason is not null);
+    }
+
+    // Scenario: COLL-001/S-43 원인이 바뀌면 사유 글자도 바뀌고 성공하면 꺼진다
+    [Fact]
+    [Trait("Scenario", "COLL-001/S-43")]
+    public void StatusReason_OneNodeSucceeds_ClearsAndKeepsOtherNodeCount()
+    {
+        var book = Book();
+        book.UseTargets([A, B]);
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            book.Failed(A, Timeout);
+            book.Failed(B, Timeout);
+        }
+
+        book.Succeeded(B);
+        var afterSuccess = book.StatusReason;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            book.Failed(B, Refused);
+        }
+
+        Assert.Null(afterSuccess);
+        Assert.NotNull(book.StatusReason);
     }
 }
