@@ -36,7 +36,7 @@ public sealed class PortalCountersFeature
         rig.AdvanceSeconds(30);
         // Then
         Assert.True(PortalRig.WaitUntil(() => rig.Portal.Connections[0].MessageTypes().Contains("heartbeat")));
-        Assert.Equal(PortalLossDriver.ExpectedLosses.ToString(System.Globalization.CultureInfo.InvariantCulture), LastHeartbeat(rig, "failedCount"));
+        Assert.Equal((PortalLossDriver.ExpectedLosses + 5).ToString(System.Globalization.CultureInfo.InvariantCulture), LastHeartbeat(rig, "failedCountHour"));
     }
 
     // Scenario: PORTAL-001/S-57 pendingQueueCount는 보내는 순간 메모리 큐에 든 수이다
@@ -87,6 +87,6 @@ public sealed class PortalCountersFeature
         restarted.AdvanceSeconds(30);
         Assert.True(PortalRig.WaitUntil(() => restarted.Portal.Connections[0].MessageTypes().Contains("heartbeat")));
         Assert.Equal("0", LastHeartbeat(restarted, "acceptedPerDay"));
-        Assert.Equal("0", LastHeartbeat(restarted, "failedCount"));
+        Assert.Equal("0", LastHeartbeat(restarted, "failedCountHour"));
     }
 }

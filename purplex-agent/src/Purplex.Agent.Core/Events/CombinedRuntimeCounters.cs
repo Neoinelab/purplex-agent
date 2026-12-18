@@ -19,6 +19,8 @@ public sealed class CombinedRuntimeCounters
 
     public long Blocked => (_ldap?.Blocked ?? 0) + (_rpc?.Blocked ?? 0);
 
+    public long DllLost => (_ldap?.DllLosses.Total ?? 0) + (_rpc?.DllLosses.Total ?? 0);
+
     public long Allowed => Processed - Blocked;
 
     /// <summary>두 채널의 마지막 처리 시각 중 더 늦은 것. 둘 다 없으면 null.</summary>

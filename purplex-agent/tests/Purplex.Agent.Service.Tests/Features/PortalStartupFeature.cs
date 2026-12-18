@@ -78,7 +78,7 @@ public sealed class PortalStartupFeature
         var heartbeat = connection.Sent[1];
         Assert.Equal("fail", PortalProbe.PayloadText(heartbeat, "status"));
         Assert.Equal(NotSystem, PortalProbe.PayloadText(heartbeat, "message"));
-        foreach (var field in new[] { "eventsPerSecond", "eventsPerMinute", "eventsPerHour", "acceptedPerDay", "failedCount", "pendingQueueCount" })
+        foreach (var field in new[] { "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay", "failedCountHour", "pendingQueueCount" })
         {
             Assert.Equal("0", PortalProbe.PayloadText(heartbeat, field));
         }

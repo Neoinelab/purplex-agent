@@ -39,8 +39,8 @@ public sealed class PortalEventCounterTests
         var atDrop = counter.Read(At("2026-11-20 09:00:00.000"));
         var later = counter.Read(At("2026-11-20 09:30:01.000"));
 
-        Assert.Equal((14, 3, 4), (beforeDrop.AcceptedPerDay, beforeDrop.FailedCount, beforeDrop.EventsPerHour));
-        Assert.Equal((4, 1, 4), (atDrop.AcceptedPerDay, atDrop.FailedCount, atDrop.EventsPerHour));
+        Assert.Equal((14, 0, 4), (beforeDrop.AcceptedPerDay, beforeDrop.FailedCountHour, beforeDrop.EventsPerHour));
+        Assert.Equal((4, 0, 4), (atDrop.AcceptedPerDay, atDrop.FailedCountHour, atDrop.EventsPerHour));
         Assert.Equal(0, later.EventsPerHour);
     }
 }

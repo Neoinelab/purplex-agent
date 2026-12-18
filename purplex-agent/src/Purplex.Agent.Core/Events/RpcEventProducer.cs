@@ -31,8 +31,14 @@ public sealed class RpcEventProducer
         if (entry.Operation == "dll_counters")
         {
             RpcCounterWarning.Check(entry, _stages.CounterLog);
+            _stages.Counters.DllLosses.Observe(entry.ProcessId, entry.EventsLost, entry.OtherLost);
             _queue.Enqueue(EventMessageIds.Assign(normalized));
             return;
+        }
+
+        if (entry.Operation == "protection_added")
+        {
+            _stages.Counters.DllLosses.Started(entry.ProcessId, entry.Timestamp);
         }
 
         ReportSafely(entry);

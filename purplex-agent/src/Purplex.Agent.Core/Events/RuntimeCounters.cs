@@ -23,6 +23,8 @@ public sealed class RuntimeCounters
         _clock = clock;
     }
 
+    public DllEventLossCounter DllLosses { get; } = new();
+
     public long Processed => Interlocked.Read(ref _processed);
 
     public long Blocked => Interlocked.Read(ref _blocked);

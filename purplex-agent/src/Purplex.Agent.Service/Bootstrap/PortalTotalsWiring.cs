@@ -7,7 +7,7 @@ namespace Purplex.Agent.Service.Bootstrap;
 
 /// <summary>
 /// 처리 수·유실 수·대기 수의 원천을 켜진 보호의 부품에서만 모은다(PORTAL-001 BR-50~BR-54).
-/// 켜지지 않은 보호의 부품은 등록되어 있지 않아 0으로 센다. 유실 수는 다섯 가지와 WAL에서 잃은 수의 합이고, 대기 수는 메모리 큐와 WAL의 합이다(BR-52, PIPE-001 BR-39·BR-40).
+/// 켜지지 않은 보호의 부품은 등록되어 있지 않아 0으로 센다. 유실 수는 DLL·에이전트·WAL에서 잃은 이벤트의 합이고, 대기 수는 메모리 큐와 WAL의 합이다(BR-52, PIPE-001 BR-39·BR-40).
 /// </summary>
 public static class PortalTotalsWiring
 {
@@ -25,7 +25,7 @@ public static class PortalTotalsWiring
             var wals = WalTotals.From(provider);
             return new PortalEventTotals(
                 () => counters.Processed,
-                () => ldap.Lost() + rpc.Lost() + (queue?.DroppedCount ?? 0) + (consumer?.FailedCount ?? 0) + wals.Lost(),
+                () => ldap.Lost() + rpc.Lost() + (queue?.DroppedCount ?? 0) + (consumer?.FailedCount ?? 0) + wals.Lost() + counters.DllLost,
                 () => (int)Math.Min(int.MaxValue, (queue?.Count ?? 0) + wals.Pending()));
         });
     }

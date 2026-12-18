@@ -33,6 +33,7 @@ public sealed class EventProducer
         {
             // 누적 수 보고는 적용 보고도 보호 알림도 아니므로 경고 판단 뒤 바로 큐에 넣는다(LDAP-004 BR-28).
             _counterWatch.Observe(entry, _stages.Log);
+            _stages.Counters.DllLosses.Observe(0, entry.EventsLost, entry.OtherLost);
             _queue.Enqueue(EventMessageIds.Assign(normalized));
             return;
         }
@@ -40,6 +41,7 @@ public sealed class EventProducer
         if (entry.Operation == "protection_added")
         {
             _counterWatch.Reset();
+            _stages.Counters.DllLosses.Started(0, entry.Timestamp);
         }
 
         if (EventOperations.CarriesStatus(entry.Operation))

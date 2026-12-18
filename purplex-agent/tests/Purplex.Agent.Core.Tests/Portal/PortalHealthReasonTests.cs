@@ -22,7 +22,7 @@ public sealed class PortalHealthReasonTests
         using var document = JsonDocument.Parse(text);
         var payload = document.RootElement.GetProperty("payload");
         Assert.Equal(
-            ["header", "status", "message", "eventsPerSecond", "eventsPerMinute", "eventsPerHour", "acceptedPerDay", "failedCount",
+            ["header", "status", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay", "failedCountHour",
                 "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt"],
             payload.EnumerateObject().Select(property => property.Name));
         Assert.Equal(("fail", "AD server down: port 445 unreachable"), (payload.GetProperty("status").GetString(), payload.GetProperty("message").GetString()));

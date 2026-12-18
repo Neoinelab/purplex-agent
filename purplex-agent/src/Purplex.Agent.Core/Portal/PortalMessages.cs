@@ -58,11 +58,11 @@ public static class PortalMessages
     private static void WriteCounts(Utf8JsonWriter writer, PortalReport report)
     {
         var counts = report.Counts;
-        writer.WriteNumber("eventsPerSecond", counts.EventsPerSecond);
-        writer.WriteNumber("eventsPerMinute", counts.EventsPerMinute);
-        writer.WriteNumber("eventsPerHour", counts.EventsPerHour);
+        writer.WriteNumber("eventsSecond", counts.EventsPerSecond);
+        writer.WriteNumber("eventsMinute", counts.EventsPerMinute);
+        writer.WriteNumber("eventsHour", counts.EventsPerHour);
         writer.WriteNumber("acceptedPerDay", counts.AcceptedPerDay);
-        writer.WriteNumber("failedCount", counts.FailedCount);
+        writer.WriteNumber("failedCountHour", counts.FailedCountHour);
         writer.WriteNumber("pendingQueueCount", report.PendingQueueCount);
     }
 

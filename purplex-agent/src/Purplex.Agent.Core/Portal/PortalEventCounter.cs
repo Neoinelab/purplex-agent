@@ -1,7 +1,7 @@
 namespace Purplex.Agent.Core.Portal;
 
 /// <summary>
-/// 처리 수·유실 수의 누적 값을 1초 칸 3,600개와 정시 칸으로 센다(BR-50·BR-51). 시계는 호출하는 쪽이 넘긴다.
+/// 처리 수는 1초 칸과 정시 칸으로 세고, 유실 수는 10초 칸으로 센다(PORTAL-005).
 /// 서비스가 시작할 때 누적 값과 칸은 모두 0이다.
 /// </summary>
 public sealed class PortalEventCounter
@@ -13,15 +13,16 @@ public sealed class PortalEventCounter
     private readonly SlotTotals[] _seconds = new SlotTotals[SecondSlots];
     private readonly Dictionary<long, SlotTotals> _hours = [];
     private long _lastProcessed;
-    private long _lastLost;
+    private readonly HourlyLossWindow _losses = new();
 
     /// <summary>지난번보다 늘어난 만큼을 <paramref name="at"/> 바로 앞 1초 칸에 더한다.</summary>
     public void Observe(DateTimeOffset at, long processedTotal, long lostTotal)
     {
         lock (_gate)
         {
-            var added = new SlotTotals(0, Math.Max(0, processedTotal - _lastProcessed), Math.Max(0, lostTotal - _lastLost));
-            (_lastProcessed, _lastLost) = (processedTotal, lostTotal);
+            var added = new SlotTotals(0, Math.Max(0, processedTotal - _lastProcessed), 0);
+            _lastProcessed = processedTotal;
+            _losses.Observe(at, lostTotal);
             var second = at.ToUnixTimeSeconds() - 1;
             var index = (int)(second % SecondSlots);
             var current = _seconds[index].Key == second ? _seconds[index] : default;
@@ -38,7 +39,7 @@ public sealed class PortalEventCounter
             var latest = now.ToUnixTimeSeconds() - 1;
             var nowHour = now.ToUnixTimeSeconds() / SecondSlots;
             var day = SumHours(nowHour);
-            return new PortalCounts(SumSeconds(latest, 1).Processed, SumSeconds(latest, 60).Processed, SumSeconds(latest, SecondSlots).Processed, day.Processed, day.Lost);
+            return new PortalCounts(SumSeconds(latest, 1).Processed, SumSeconds(latest, 60).Processed, SumSeconds(latest, SecondSlots).Processed, day.Processed, _losses.Read(now));
         }
     }
 

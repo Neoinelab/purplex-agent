@@ -59,7 +59,7 @@ public sealed class CollectorTransportFeature : IDisposable
         _rig.Rig.AdvanceSeconds(2);
         // Then
         var health = _rig.AskHealth();
-        Assert.Equal("0", PortalProbe.PayloadText(health, "failedCount"));
+        Assert.Equal("0", PortalProbe.PayloadText(health, "failedCountHour"));
         Assert.Equal("1000", PortalProbe.PayloadText(health, "pendingQueueCount"));
         Assert.Equal(1000, wal.PendingCount);
         Assert.Equal(2, _rig.Log.Warnings.Count(line => line.StartsWith("Collector로 보내지 못했습니다: LDAP gRPC ", StringComparison.Ordinal)));

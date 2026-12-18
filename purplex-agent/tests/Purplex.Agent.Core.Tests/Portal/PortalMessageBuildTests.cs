@@ -30,6 +30,7 @@ public sealed class PortalMessageBuildTests
     // Scenario: PORTAL-001/S-45 상태 사유가 없는 heartbeat가 계약 예시와 같고 droppedCount가 없다
     [Fact]
     [Trait("Scenario", "PORTAL-001/S-45")]
+    [Trait("Scenario", "PORTAL-005/S-03")]
     public void Heartbeat_NoReasons_EqualsFixtureWithoutDroppedCount()
     {
         var text = PortalMessages.Heartbeat(PortalSamples.Identity, PortalSamples.Report(0));
@@ -38,8 +39,8 @@ public sealed class PortalMessageBuildTests
         using var document = JsonDocument.Parse(text);
         string[] expected =
         [
-            "status", "startedAt", "message", "eventsPerSecond", "eventsPerMinute", "eventsPerHour",
-            "acceptedPerDay", "failedCount", "pendingQueueCount",
+            "status", "startedAt", "message", "eventsSecond", "eventsMinute", "eventsHour",
+            "acceptedPerDay", "failedCountHour", "pendingQueueCount",
         ];
         Assert.Equal(expected, Keys(document.RootElement.GetProperty("payload")));
     }
@@ -61,6 +62,7 @@ public sealed class PortalMessageBuildTests
     // Scenario: PORTAL-001/S-47 health 응답이 계약 예시와 같다
     [Fact]
     [Trait("Scenario", "PORTAL-001/S-47")]
+    [Trait("Scenario", "PORTAL-005/S-03")]
     public void Health_ExampleValues_EqualsFixtureAndRoundsMemory()
     {
         var usage = new PortalUsage(1.25, 75, 3.125);
@@ -71,8 +73,8 @@ public sealed class PortalMessageBuildTests
         using var document = JsonDocument.Parse(text);
         string[] expected =
         [
-            "header", "status", "message", "eventsPerSecond", "eventsPerMinute", "eventsPerHour", "acceptedPerDay",
-            "failedCount", "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt",
+            "header", "status", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay",
+            "failedCountHour", "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt",
         ];
         Assert.Equal(expected, Keys(document.RootElement.GetProperty("payload")));
     }

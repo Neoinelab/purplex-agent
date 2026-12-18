@@ -51,7 +51,7 @@ public sealed class HealthCheckFeature
         var payload = PortalProbe.Payload(heartbeat);
         Assert.Equal(("fail", "Queue full 상태로 데이터 전송 불가"), (payload.GetProperty("status").GetString(), payload.GetProperty("message").GetString()));
         Assert.Equal(
-            ["status", "startedAt", "message", "eventsPerSecond", "eventsPerMinute", "eventsPerHour", "acceptedPerDay", "failedCount", "pendingQueueCount"],
+            ["status", "startedAt", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay", "failedCountHour", "pendingQueueCount"],
             payload.EnumerateObject().Select(property => property.Name));
     }
 

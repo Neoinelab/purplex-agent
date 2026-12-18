@@ -82,7 +82,7 @@ public sealed class AgentHealthComposer : IAgentHealthComposer
             EventsPerMinute = counts.EventsPerMinute,
             EventsPerHour = counts.EventsPerHour,
             AcceptedPerDay = counts.AcceptedPerDay,
-            FailedCount = counts.FailedCount,
+            FailedCount = counts.FailedCountHour,
             TotalProcessed = runtime.Processed,
             AllowedCount = runtime.Allowed,
             BlockedCount = runtime.Blocked,

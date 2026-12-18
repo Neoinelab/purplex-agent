@@ -69,7 +69,7 @@ public sealed class EventDurabilityFeature : IDisposable
         PortalLossDriver.EnqueueRpc(rig, 500);
         Assert.True(PortalRig.WaitUntil(() => transport.Received.Count == 1000), "1000건을 보내지 않았습니다");
         rig.AdvanceSeconds(2);
-        var failed = AskHealth(rig, "failedCount");
+        var failed = AskHealth(rig, "failedCountHour");
         await stop.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));
         StopFully(rig);
@@ -144,7 +144,7 @@ public sealed class EventDurabilityFeature : IDisposable
         Assert.Equal(ids.Order(StringComparer.Ordinal), transport.Received.Select(item => item.MessageId).Order(StringComparer.Ordinal));
         Assert.All(ids, id => Assert.Equal(36, id.Length));
         after.AdvanceSeconds(2);
-        Assert.Equal("0", AskHealth(after, "failedCount"));
+        Assert.Equal("0", AskHealth(after, "failedCountHour"));
         await stop.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));
     }
