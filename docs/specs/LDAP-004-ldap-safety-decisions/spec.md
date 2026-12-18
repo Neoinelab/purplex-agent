@@ -26,7 +26,7 @@
 | 리뷰 Major 7·Q6(수동 시험 절차), Q7(승인 기록), Q9(SDK 재배포), 남은 Nit | 따로 | 사용자 입력의 범위 밖입니다(`artifacts/00-input.md`) |
 | RPC DLL이 같은 누적 수 보고를 보낼지 | RPC-003 | 이 스펙은 LDAP DLL만 다룹니다. RPC DLL도 보내기로 했습니다(RPC-003 3.14절, `ProcessID`·`ProcessName` 포함, 번호 518) |
 | 누적 수를 Collector로 보내기, gRPC 필드 번호 | Phase 6 | 지금 Collector 전송은 인터페이스뿐입니다(D-34) |
-| 누적 수를 상태 응답에 보여 주기, `failedCount`에 넣기 | Phase 5·7 | 상태 응답과 포털 응답이 아직 없습니다(D-41) |
+| 누적 수를 포털에 더하기 | PORTAL-005로 구현 | EventsLost·OtherLost 증가분은 failedCountHour에 더하고 진단 유실은 제외합니다 |
 | `recent-events.jsonl`에 `InputLimit` 싣기 | 따로 | 파일 키(LDAP-001 BR-89)를 바꾸는 일이라 이 결정과 묶지 않습니다 |
 | 제거 신호를 켜는 일 | Phase 8 | D-41 그대로입니다 |
 

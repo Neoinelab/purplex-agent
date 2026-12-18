@@ -44,4 +44,19 @@ public sealed class PortalLossWindowTests
 
         Assert.Equal(2, counter.Read(Start.AddSeconds(3620)).FailedCountHour);
     }
+    [Fact]
+    [Trait("Scenario", "PORTAL-005/S-02")]
+    public void Observe_AfterBoundaryAndFurtherLoss_AddsDeltasAcrossBuckets()
+    {
+        var counter = new PortalEventCounter();
+        counter.Observe(Start.AddMilliseconds(1700), 0, 3);
+        counter.Observe(Start.AddMilliseconds(10700), 0, 5);
+        counter.Observe(Start.AddMilliseconds(11700), 0, 6);
+        Assert.Equal(5, counter.Read(Start.AddSeconds(19)).FailedCountHour);
+
+        counter.Observe(Start.AddMilliseconds(20700), 0, 8);
+
+        Assert.Equal(8, counter.Read(Start.AddSeconds(21)).FailedCountHour);
+        Assert.Equal(3, counter.Read(Start.AddSeconds(3610)).FailedCountHour);
+    }
 }

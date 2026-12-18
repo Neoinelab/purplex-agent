@@ -26,9 +26,9 @@ Scenario: 10초마다 유실 수를 합친다
 
 ## S-03 새 포털 필드 이름
 
-같은 예시로 heartbeat와 health의 필드 이름을 확인합니다.
+같은 예시로 heartbeat와 health의 필드 이름을 확인합니다. 포털 읽기 코드는 저장소 밖에 있으므로 기존 PORTAL-001과 같은 C# 단위 검사로 예시를 대조합니다.
 
-@PORTAL-005/S-03 @contract @csharp
+@PORTAL-005/S-03 @unit @csharp
 ```gherkin
 Scenario: 새 필드 이름으로 보고한다
   Given heartbeat와 health 계약 예시가 있다

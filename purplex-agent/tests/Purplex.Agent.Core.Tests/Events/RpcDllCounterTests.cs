@@ -42,6 +42,7 @@ public sealed class RpcDllCounterTests
             "RPC DLL의 유실·오류 수가 늘었습니다 (프로세스 lsass.exe(712), 이벤트 0, 그 밖 1, 진단 3, 잡은 오류 4)"
         },
         { "spoolsv.exe", 1234, [5, 0, 0, 0, 0], null },
+        { "spoolsv.exe", 1234, [0, 0, 0, 5, 0], "RPC DLL의 유실·오류 수가 늘었습니다 (프로세스 spoolsv.exe(1234), 이벤트 0, 그 밖 0, 진단 5, 잡은 오류 0)" },
     };
 
     // 줄바꿈은 6글자 \u000A로 바꾸고, 빈 이름은 ?, 300자는 앞 256자 뒤에 …를 붙인다(RPC-001 BR-54·BR-67).
@@ -121,6 +122,7 @@ public sealed class RpcDllCounterTests
         flow.Receive(RpcEvents.CountersLine(process, Values(values)), (uint)pid);
 
         Assert.Equal(expected is null ? [] : [expected], CounterWarnings(flow));
+        Assert.Equal(values[1] + values[2], flow.Counters.DllLosses.Total);
     }
 
     // Scenario: RPC-003/S-55 RPC 누적 수 경고는 프로세스가 달라도 60초에 한 줄로 묶인다

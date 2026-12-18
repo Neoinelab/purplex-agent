@@ -2,7 +2,7 @@ using Purplex.Agent.Core.Portal;
 
 namespace Purplex.Agent.Service.Portal;
 
-/// <summary>1초마다 누적 수를 칸에 옮기고, 보낼 때 다섯 숫자를 읽는다(BR-50·BR-51).</summary>
+/// <summary>매초 처리 수를 옮기고 유실 수는 10초 경계마다 옮긴다(PORTAL-005).</summary>
 public sealed class PortalCounterSource
 {
     private readonly PortalEventCounter _counter;
@@ -14,6 +14,7 @@ public sealed class PortalCounterSource
         _counter = counter;
         _totals = totals;
         _clock = clock;
+        _counter.Observe(clock.GetUtcNow(), 0, 0);
     }
 
     public int Pending => _totals.Pending;

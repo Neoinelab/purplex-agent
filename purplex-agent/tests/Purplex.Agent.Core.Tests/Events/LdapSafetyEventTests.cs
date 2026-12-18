@@ -68,6 +68,7 @@ public sealed class LdapSafetyEventTests
                     RecentEvents = new NoRecent(),
                     Protection = Protection,
                     Log = Log,
+                    Counters = Counters,
                 },
                 Queue);
         }
@@ -85,6 +86,8 @@ public sealed class LdapSafetyEventTests
         public CountingProtection Protection { get; } = new();
 
         public EventMemoryQueue Queue { get; }
+
+        public RuntimeCounters Counters { get; } = new();
 
         public EventProducer Producer { get; }
 
@@ -162,6 +165,7 @@ public sealed class LdapSafetyEventTests
     [InlineData(true, 0, 2, 0, 0, 0, false, 0, 2, 0, 0, 0, false)]
     [InlineData(true, 0, 2, 0, 0, 0, true, 0, 1, 0, 0, 0, true)]
     [InlineData(true, 5, 2, 0, 0, 0, false, 4, 2, 0, 0, 0, false)]
+    [InlineData(false, 0, 0, 0, 0, 0, false, 3, 5, 2, 7, 4, true)]
     public void Accept_DllCounters_WarnsOnlyWhenAValueGrew(
         bool hasBefore,
         long b1,
@@ -193,6 +197,10 @@ public sealed class LdapSafetyEventTests
 
         var added = flow.CounterWarnings().Skip(baseline).ToList();
         Assert.Equal(expectWarning ? [Warning(n1, n2, n3, n4, n5)] : new List<string>(), added);
+        var before = hasBefore ? b2 + b3 : 0;
+        var events = !protectionAddedBetween && hasBefore && n2 >= b2 ? n2 - b2 : n2;
+        var other = !protectionAddedBetween && hasBefore && n3 >= b3 ? n3 - b3 : n3;
+        Assert.Equal(before + events + other, flow.Counters.DllLosses.Total);
     }
 
     // Scenario: LDAP-004/S-25 값이 잘못된 누적 수 보고 줄은 버린다

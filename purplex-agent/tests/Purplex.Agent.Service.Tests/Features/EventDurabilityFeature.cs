@@ -68,7 +68,7 @@ public sealed class EventDurabilityFeature : IDisposable
         PortalLossDriver.EnqueueLdap(rig, 500);
         PortalLossDriver.EnqueueRpc(rig, 500);
         Assert.True(PortalRig.WaitUntil(() => transport.Received.Count == 1000), "1000건을 보내지 않았습니다");
-        rig.AdvanceSeconds(2);
+        rig.AdvanceSeconds(10);
         var failed = AskHealth(rig, "failedCountHour");
         await stop.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(10));

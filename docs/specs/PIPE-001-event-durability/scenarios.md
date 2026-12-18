@@ -207,7 +207,7 @@ Feature: 보내지 못한 이벤트만 디스크에 남긴다
     When LDAP 이벤트 500개와 RPC 이벤트 500개가 파이프로 들어와 모두 보내진 뒤 서비스를 멈춘다
     # Then
     Then 두 WAL 폴더는 만들어지지 않았다
-    And 포털 상태의 failedCount는 0이다
+    And 포털 상태의 failedCountHour는 0이다
 
   # 위치: Purplex.Agent.Core.Tests(Events/EventConsumerTests.cs)
   @PIPE-001/S-16 @unit @csharp
@@ -504,10 +504,10 @@ Feature: 보관한 이벤트가 너무 많으면 포털 상태가 fail이 된다
 
   # 위치: Purplex.Agent.Service.Tests(Portal/PortalTotalsTests.cs)
   @PIPE-001/S-39 @unit @csharp
-  Scenario: failedCount에는 잃은 이벤트만 더한다
+  Scenario: failedCountHour에는 잃은 이벤트만 더한다
     Given 다시 보낼 수 있음으로 WAL에 들어간 이벤트 50개, 보낼 수 없음 1개, 쓰기 대기열 가득 참 2개, 쓰기 3번 실패 3개, WAL에서 읽을 수 없음 4개, 멈출 때 옮기지 못함 5개
     When heartbeat 숫자를 만든다
-    Then failedCount는 15다
+    Then failedCountHour는 15다
 ```
 
 ## 7. 디스크 보호
@@ -566,7 +566,7 @@ Feature: 서비스를 다시 시작해도 메모리 큐의 이벤트가 이어�
     # Then
     Then 멈출 때 정보 L511 "멈추며 메모리 큐의 이벤트를 WAL에 옮겼습니다: 3개"가 남았다
     And 다시 시작한 뒤 가짜 전송 창구는 세 이벤트를 멈추기 전에 정한 message_id로 받는다
-    And 포털 상태의 failedCount는 0이다
+    And 포털 상태의 failedCountHour는 0이다
 
   # 위치: Purplex.Agent.Core.Tests(Wal/ShutdownSpillTests.cs)
   @PIPE-001/S-44 @unit @csharp
@@ -900,7 +900,7 @@ Feature: 테스트 DC의 에이전트는 Collector가 멈춰도 이벤트를 잃
     When Collector 노드를 모두 10분 동안 멈췄다가 다시 살린다
     Then 멈춘 동안 ldap-queue에 세그먼트가 생기고, 못 보낸 수가 10000을 넘으면 포털 상태가 fail이며 사유는 "agent-fail: unconsumed WAL records … exceed 10000"이다
     And 노드가 돌아오면 사람이 손대지 않아도 사유가 꺼지고 ldap-queue의 파일이 사라진다
-    And 스크립트가 만든 검색 수와 Collector가 저장한 이벤트 수(message_id 기준 중복 제외)가 같고 포털 failedCount는 늘지 않았다
+    And 스크립트가 만든 검색 수와 Collector가 저장한 이벤트 수(message_id 기준 중복 제외)가 같고 포털 failedCountHour는 늘지 않았다
 
   @PIPE-001/S-68 @manual @csharp
   Scenario: Collector가 멈춘 동안 서비스를 다시 시작해도 이어서 보낸다

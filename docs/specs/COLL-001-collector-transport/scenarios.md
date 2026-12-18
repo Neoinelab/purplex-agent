@@ -671,7 +671,7 @@ Feature: 보내지 못한 이벤트 중 다시 보낼 수 없는 것만 세고 �
     # When
     When LDAP 이벤트 1000개가 파이프로 들어와 consumer가 모두 처리하고 쓰기 작업이 모두 쓴다
     # Then
-    Then 포털 상태의 failedCount는 0이고 pendingQueueCount는 1000이다
+    Then 포털 상태의 failedCountHour는 0이고 pendingQueueCount는 1000이다
     And LDAP WAL의 못 보낸 이벤트는 1000개다
     And 로그 파일의 L403은 2줄(A, B 한 번씩)이고 이벤트마다 남는 경고는 없다
 ```

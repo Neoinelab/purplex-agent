@@ -86,3 +86,9 @@ PORTAL-004 추가분 (`portal-ws/`, `agent-health/`, `ldap-event/`, `rpc-event/`
 - 2026-12-10: `*-config-pull*.agent.json`에 `ruleUpdated` 뒤의 `message`를 더했고, 규칙 갱신 실패 사유가 든 heartbeat·상태 파일 예시의 `message`에 `규칙 갱신 실패: `를 붙였습니다(PORTAL-002 BR-48, PORTAL-004 BR-53).
 - `agent-health/agent-status-warn.json`: 상태 `warn`의 상태 파일입니다. `formatVersion`은 1 그대로입니다.
 - `ldap-event/protection-removed-timeout.*`·`rpc-event/protection-removed-timeout.*`: 첫 문서 대기 시간 초과(LDAP 10초, RPC 25초)의 해제 보고입니다. `Reason` 글자를 에이전트가 `time_over`로 나누므로 이 글자가 계약입니다. 네이티브 시험(`purplex-ldap-tests`의 이벤트 줄, `purplex-rpc-tests`의 이벤트 줄과 DLL 시작 판단)과 `Purplex.Agent.Core.Tests`가 함께 읽습니다. LDAP 사유 글자는 `purplex-ldap/core` 상수이고 `purplex-ldap-tests`가 예시 파일과 견줍니다. 에이전트는 옛 LDAP 글자 `(25초)`도 `time_over`로 읽지만 예시 파일은 없습니다.
+
+PORTAL-005 추가분 (`portal-ws/`)
+
+- heartbeat·health는 `eventsSecond`·`eventsMinute`·`eventsHour`·`failedCountHour`를 씁니다. 옛 필드는 함께 보내지 않습니다. `acceptedPerDay`는 유지합니다.
+- `failedCountHour`는 DLL의 `EventsLost + OtherLost` 증가분과 에이전트의 이벤트 유실을 더한 최근 1시간 값입니다. 에이전트는 완료된 10초 칸 360개를 더합니다. 진단 로그 유실은 제외합니다.
+- `agent-health/`의 상태 파일은 기존 필드 이름과 형식 버전을 유지합니다. 상태 파일의 `failedCount`는 포털의 `failedCountHour`와 같은 값입니다. 포털 읽기 코드는 저장소 밖에서 새 필드 이름에 맞춰야 합니다.

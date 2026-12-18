@@ -613,9 +613,10 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 
 ### heartbeat와 health의 숫자
 
-- `eventsPerSecond`, `eventsPerMinute`, `eventsPerHour`: 최근 1초, 60초, 3,600초 동안 처리한 이벤트 수입니다.
-- `acceptedPerDay`: 최근 24시간에 처리한 수, `failedCount`: 같은 24시간에 잃은 수입니다. 서비스를 다시 시작하면 0부터 다시 셉니다.
-- 잃은 수는 수신 버퍼 가득 참, 읽지 못한 줄, 초당 처리 상한 초과, 메모리 큐 가득 참, 그리고 Collector로 보내지도 WAL에 보관하지도 못한 이벤트의 합입니다. WAL에 들어간 이벤트는 잃은 수가 아닙니다(아래 "이벤트 보관의 상태 사유와 숫자"). DLL 안에서 잃은 수는 넣지 않고 경고 로그로 드러납니다.
+- `eventsSecond`, `eventsMinute`, `eventsHour`: 최근 1초, 60초, 3,600초 동안 처리한 이벤트 수입니다.
+- `acceptedPerDay`: 현재 UTC 정시 칸과 그 앞 23개 칸에서 처리한 수입니다.
+- `failedCountHour`: 완료된 최근 10초 칸 360개에서 잃은 이벤트 수입니다. 에이전트는 10초마다 자신의 유실 증가분과 DLL이 보고한 `EventsLost + OtherLost`의 증가분을 합칩니다. 진단 로그 유실(`DiagnosticsLost`)과 연결 거부·잡은 오류·기록 없는 연결 수는 제외합니다. RPC는 프로세스별로 추적하며 같은 보고를 반복해서 더하지 않습니다. DLL 보고 주기는 기본 30초이므로 DLL 유실은 보고를 받은 다음 집계에 반영됩니다. 서비스를 다시 시작하면 집계는 0부터 다시 셉니다. 첫 DLL 보고는 0에서 늘어난 것으로 세므로 이전 서비스 실행 중 DLL이 잃은 수가 포함될 수 있습니다(PORTAL-005).
+- 잃은 수는 수신 버퍼 가득 참, 읽지 못한 줄, 초당 처리 상한 초과, 메모리 큐 가득 참, 그리고 Collector로 보내지도 WAL에 보관하지도 못한 이벤트의 합입니다. WAL에 들어간 이벤트는 잃은 수가 아닙니다(아래 "이벤트 보관의 상태 사유와 숫자"). 이 에이전트 유실에 DLL의 `EventsLost + OtherLost` 증가분도 더합니다. 진단 로그 유실은 더하지 않습니다.
 - `pendingQueueCount`: 아직 Collector에 가지 않은 이벤트 수입니다. 메모리 큐, 두 WAL 쓰기 대기열, 두 WAL의 못 보낸 이벤트를 더합니다.
 - `cpuUsage`, `diskUsage`, `memoryUsage`(`health`만): 0~100의 백분율이고 소수 둘째 자리까지 적습니다. 구하지 못하면 -1을 보내고 경고 L20을 남깁니다.
 
@@ -653,7 +654,7 @@ filters-removed: decision=<d> audit=<a> sublayer=<yes|no> provider=<yes|no>
 Collector 전송은 서비스 모드에서 보호가 하나라도 켜졌을 때만 동작합니다. 서비스 시작은 Collector 연결이나 목록 묻기를 기다리지 않습니다.
 
 - 맞은 규칙의 JSON 한 줄(`matched_rule_json`)은 만들지도 보내지도 않습니다. 맞은 규칙은 이름(`matched_rule_name`)으로만 알립니다(PRD D-47).
-- 보내지 못한 이벤트는 디스크(WAL)에 보관했다가 Collector가 돌아오면 다시 보냅니다(아래 "이벤트 보관과 다시 보내기", PIPE-001). 메시지가 너무 커 보낼 수 없는 이벤트만 잃고, 잃은 수는 포털 상태의 `failedCount`에 들어갑니다.
+- 보내지 못한 이벤트는 디스크(WAL)에 보관했다가 Collector가 돌아오면 다시 보냅니다(아래 "이벤트 보관과 다시 보내기", PIPE-001). 메시지가 너무 커 보낼 수 없는 이벤트만 잃고, 잃은 수는 포털 상태의 `failedCountHour`에 들어갑니다.
 
 ### Collector 설정 키
 
@@ -902,7 +903,7 @@ WAL(Write-Ahead Log)은 끝에 덧붙이기만 하는 디스크 파일입니다.
 - N이 T 이하가 되면 사유는 바로 꺼집니다. 사유가 켜져 있는 동안 글자의 N은 60초에 한 번까지만 새 값으로 바뀝니다. 사유 글자가 바뀔 때마다 경고 로그가 한 줄씩 생기기 때문입니다.
 - 이 사유는 `Collector disconnected: WebSocket` 다음, `RPC injection status unknown: …` 앞에 옵니다.
 - 포털 `pendingQueueCount`는 메모리 큐의 이벤트 수, 두 쓰기 대기열의 이벤트 수, N을 더한 값입니다.
-- 포털 `failedCount`에는 WAL에 들어간 이벤트를 넣지 않습니다. 보낼 수 없음, 쓰기 대기열 가득 참, 쓰기 3번 실패와 디스크 상한, 너무 큰 문서, WAL에서 읽을 수 없음, 멈출 때 옮기지 못함으로 **잃은** 이벤트만 더합니다.
+- 포털 `failedCountHour`에는 WAL에 들어간 이벤트를 넣지 않습니다. 보낼 수 없음, 쓰기 대기열 가득 참, 쓰기 3번 실패와 디스크 상한, 너무 큰 문서, WAL에서 읽을 수 없음, 멈출 때 옮기지 못함으로 **잃은** 이벤트만 더합니다.
 
 ### 디스크 상한
 
@@ -926,7 +927,7 @@ WAL(Write-Ahead Log)은 끝에 덧붙이기만 하는 디스크 파일입니다.
   - 3단계 전부터 쓰기 대기열에 있던 이벤트(보내지 못해 WAL로 가던 이벤트, 2단계에서 전송이 취소된 이벤트): L510·L511의 수에 넣지 않습니다. 이 가운데 쓰지 못한 것은 채널마다 경고 L501 한 줄로 남기고, 원인은 `멈출 때 시간 상한 5000ms`입니다. 이 줄은 60초 제한과 관계없이 3단계가 끝날 때 바로 남깁니다. 쓰지 못한 것이 0개면 남기지 않습니다.
   - 예: 메모리 큐에서 1,000개를 꺼냈고 쓰기 대기열은 비어 있었습니다. 5초까지 512개를 쓰고 셋째 묶음을 쓰는 중이었으면 L510은 "옮김 512개, 잃음 488개"입니다. 쓰는 중이던 묶음 256개도 488개에 들어갑니다.
   - 예: 메모리 큐는 비어 있었고 쓰기 대기열에 300개가 있었는데 하나도 쓰지 못했으면, L510·L511은 없고 `WAL에 쓰지 못해 이벤트를 잃었습니다: LDAP 300개 (멈출 때 시간 상한 5000ms)`(L501)가 남습니다.
-- 메모리 큐가 10만 개로 가득 차 있고 디스크가 느리면 잃을 수 있습니다. 쓰는 중이던 묶음이 실제로는 디스크에 써졌다면 다음 시작이 그 이벤트를 보냅니다. 그래서 로그의 잃은 수가 실제보다 클 수 있습니다. 포털 연결은 이미 멈췄으므로 포털 `failedCount`에는 영향이 없습니다.
+- 메모리 큐가 10만 개로 가득 차 있고 디스크가 느리면 잃을 수 있습니다. 쓰는 중이던 묶음이 실제로는 디스크에 써졌다면 다음 시작이 그 이벤트를 보냅니다. 그래서 로그의 잃은 수가 실제보다 클 수 있습니다. 포털 연결은 이미 멈췄으므로 포털 `failedCountHour`에는 영향이 없습니다.
 - 옮긴 이벤트는 다음 시작 때 보냅니다.
 
 ### AD 정보 보강
@@ -1074,7 +1075,7 @@ LDAP 삭제·수정 이벤트만으로는 지운 것이 사용자인지 OU인지
 
 - 예: LSASS 주입 사유, 포털 연결 사유, LDAP 버퍼 가득 참이 함께 켜지면 메시지는 `DLL not injected into LSASS: …; Collector disconnected: WebSocket; Queue full 상태로 데이터 전송 불가`입니다.
 - 큐 실패의 `<원인>`은 그 사이 마지막 실패의 원인입니다. 디스크 사용률 상한이면 `디스크 사용률 상한`, 예외면 예외 형식 이름(예 `IOException`)입니다. 예외 메시지는 넣지 않습니다.
-- 쓰기 대기열 가득 참, 너무 큰 문서, WAL에서 읽을 수 없음, 멈출 때 옮기지 못함으로 잃은 이벤트는 큐 실패로 보지 않습니다. 이 잃음은 `failedCount`와 경고 로그로 드러납니다.
+- 쓰기 대기열 가득 참, 너무 큰 문서, WAL에서 읽을 수 없음, 멈출 때 옮기지 못함으로 잃은 이벤트는 큐 실패로 보지 않습니다. 이 잃음은 `failedCountHour`와 경고 로그로 드러납니다.
 - 버퍼 가득 참과 큐 실패는 판정 사이에 잠깐 생겼다 사라져도 다음 판정까지 기억해 두었다가(잡아 두기) 한 번 보여 줍니다. 예: 10:00:00과 10:00:30에 판정하고 LDAP 버퍼가 10:00:10~10:00:12에만 가득 찼으면, 10:00:30 판정이 사유를 켜고 그 뒤 다시 가득 차지 않으면 10:01:00 판정이 끕니다.
 - 관리 이벤트 버퍼(1,024개)는 보지 않습니다. 켜지지 않은 보호의 버퍼(예: `Ldap` 모드의 RPC 버퍼)는 없으므로 그 자리도 켜지지 않습니다.
 - 사유가 켜지거나 바뀌면 경고 로그, 꺼지면 정보 로그를 한 번씩 남깁니다(새 자리도 같음).
@@ -1085,7 +1086,7 @@ LDAP 삭제·수정 이벤트만으로는 지운 것이 사용자인지 OU인지
 에이전트는 판정마다 결과를 `<ProgramData>\agent-status.json`(기본 `C:\ProgramData\PurpleXAgent\agent-status.json`)에 씁니다. 같은 폴더의 임시 파일에 다 쓰고 디스크에 내려 쓴 뒤 이름을 바꿔 기존 파일을 한 번에 바꿉니다. 그래서 `status` 명령이 반쯤 쓴 파일을 읽지 않습니다.
 
 - 파일은 UTF-8 JSON 객체 한 줄이고, 필드 34개를 늘 같은 순서로 씁니다(HEALTH-001 4.2절, 예시는 `contracts/agent-health/`). 시각은 UTC `yyyy-MM-ddTHH:mm:ssZ`이고 한글은 그대로 씁니다.
-- 숫자(`pendingQueueCount`, `eventsPerSecond`, `failedCount` 등)는 포털 heartbeat와 같은 원천과 계산을 씁니다(위 "heartbeat와 health의 숫자"). `totalProcessed`, `allowedCount`, `blockedCount`는 서비스 시작부터 센 수입니다.
+- 숫자(`pendingQueueCount`, `eventsPerSecond`, `failedCount` 등)는 포털 heartbeat와 같은 원천과 계산을 씁니다(위 "heartbeat와 health의 숫자"). `totalProcessed`, `allowedCount`, `blockedCount`는 서비스 시작부터 센 수입니다. 상태 파일의 `eventsPerSecond`·`eventsPerMinute`·`eventsPerHour`·`failedCount`는 포털의 `eventsSecond`·`eventsMinute`·`eventsHour`·`failedCountHour`에 각각 대응합니다.
 - `queueSizeMb`는 두 WAL 폴더의 세그먼트 파일 크기 합 ÷ 1,048,576이고 소수 둘째 자리까지 적습니다. 예: LDAP 세그먼트 3,145,728바이트와 RPC 세그먼트 524,288바이트이면 `3.5`입니다.
 - 규칙 수와 버전은 에이전트가 그 채널의 공유 메모리에 마지막으로 쓴 문서의 값입니다. 버전은 문서의 `metadata.version`이고, 없으면 빈 글자입니다.
 - `debugMode`는 에이전트 로그 수준이 `Debug`이면 `true`입니다. 포털이 바꾼 로그 수준도 반영합니다.

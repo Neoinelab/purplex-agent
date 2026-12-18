@@ -599,7 +599,7 @@ Feature: 에이전트는 포털에 정해진 형식으로 상태를 보고한다
     Given 예시 값, 상태 사유 없음, 유실 0
     When 에이전트가 heartbeat 메시지를 만든다
     Then 결과는 heartbeat-running.agent.json과 바이트까지 같다
-    And payload의 키는 차례로 status, startedAt, message, eventsPerSecond, eventsPerMinute, eventsPerHour, acceptedPerDay, failedCount, pendingQueueCount이다
+    And payload의 키는 차례로 status, startedAt, message, eventsSecond, eventsMinute, eventsHour, acceptedPerDay, failedCountHour, pendingQueueCount이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-001/S-46 @unit @csharp
@@ -619,7 +619,7 @@ Feature: 에이전트는 포털에 정해진 형식으로 상태를 보고한다
     Given 예시 값, 상태 사유 없음, CPU 1.25, 디스크 75, 메모리 3.125
     When 에이전트가 health 응답을 만든다
     Then 결과는 health.agent.json과 바이트까지 같다
-    And payload의 키는 차례로 header, status, message, eventsPerSecond, eventsPerMinute, eventsPerHour, acceptedPerDay, failedCount, pendingQueueCount, cpuUsage, diskUsage, memoryUsage, startedAt이다
+    And payload의 키는 차례로 header, status, message, eventsSecond, eventsMinute, eventsHour, acceptedPerDay, failedCountHour, pendingQueueCount, cpuUsage, diskUsage, memoryUsage, startedAt이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-001/S-48 @unit @csharp
@@ -703,26 +703,27 @@ Feature: 에이전트는 처리 수와 유실 수를 시간 칸으로 나눠 센
     Given 서비스가 10:00:00.000에 시작한 숫자 세기와 가짜 시계
     And 10:00:00.2에 처리 수 누적이 3, 10:00:01.5에 5가 된다
     When 10:00:02.1에 다섯 숫자를 읽는다
-    Then eventsPerSecond는 2, eventsPerMinute는 5, eventsPerHour는 5, acceptedPerDay는 5이다
+    Then eventsSecond는 2, eventsMinute는 5, eventsHour는 5, acceptedPerDay는 5이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @PORTAL-001/S-55 @unit @csharp
   Scenario: 시간과 하루 숫자는 창을 벗어난 칸을 뺀다
     Given 서비스가 11월 19일 09:00:00에 시작한 숫자 세기
     And 09:10:00에 처리 10건과 유실 2건, 11월 20일 08:30:00에 처리 4건과 유실 1건이 있었다
+    And 각 유실을 그 다음 10초 경계에서 집계했다
     When 11월 20일 08:59:59, 09:00:00, 09:30:01에 숫자를 읽는다
-    Then 08:59:59에는 acceptedPerDay 14, failedCount 3, eventsPerHour 4이다
-    And 09:00:00에는 acceptedPerDay 4, failedCount 1, eventsPerHour 4이다
-    And 09:30:01에는 eventsPerHour 0이다
+    Then 08:59:59에는 acceptedPerDay 14, failedCountHour 1, eventsHour 4이다
+    And 09:00:00에는 acceptedPerDay 4, failedCountHour 1, eventsHour 4이다
+    And 09:30:01에는 eventsHour 0이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-001/S-56 @feature @csharp
-  Scenario: failedCount는 에이전트 쪽 다섯 가지 유실을 LDAP·RPC 모두 더한다
+  Scenario: failedCountHour는 에이전트와 DLL의 이벤트 유실을 더한다
     Given 연결된 서비스 호스트, 보호 모드 Both
     And LDAP 파이프 수신 버퍼가 가득 차 1건, 읽지 못한 LDAP 줄 1건, 초당 처리 상한 초과 2건, 메모리 큐가 넘쳐 1건, 전송 창구가 보낼 수 없음을 돌려줘 1건, 읽지 못한 RPC 줄 1건을 잃는다
     And LDAP DLL이 dll_counters로 EventsLost 5를 보고한다
     When 가짜 시계를 heartbeat 차례까지 옮긴다
-    Then heartbeat의 failedCount는 7이다
+    Then heartbeat의 failedCountHour는 12이다
 
   # 위치: Purplex.Agent.Service.Tests/Features / 등급: unit
   @PORTAL-001/S-57 @feature @csharp
@@ -738,7 +739,7 @@ Feature: 에이전트는 처리 수와 유실 수를 시간 칸으로 나눠 센
     Given 보호 모드 <모드>인 서비스 호스트에 LDAP 이벤트 4건과 RPC 이벤트 6건이 들어왔다
     When 메모리 모의 포털이 health를 요청한다
     Then 응답의 acceptedPerDay는 <수>이다
-    And 같은 호스트를 멈췄다 다시 시작한 뒤 첫 heartbeat의 acceptedPerDay와 failedCount는 0이다
+    And 같은 호스트를 멈췄다 다시 시작한 뒤 첫 heartbeat의 acceptedPerDay와 failedCountHour는 0이다
 
     Examples:
       | 모드 | 수 |

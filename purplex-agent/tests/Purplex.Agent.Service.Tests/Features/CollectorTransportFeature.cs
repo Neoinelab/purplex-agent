@@ -55,8 +55,8 @@ public sealed class CollectorTransportFeature : IDisposable
             _rig.Rig.Advance(TimeSpan.FromMilliseconds(20));
         }
 
-        // 포털 failedCount는 1초 칸마다 표본을 떠서 세므로(PORTAL-001 BR-50) 표본이 한 번 이상 지나게 시계를 옮긴다.
-        _rig.Rig.AdvanceSeconds(2);
+        // 포털 failedCountHour는 10초마다 집계한다(PORTAL-005).
+        _rig.Rig.AdvanceSeconds(10);
         // Then
         var health = _rig.AskHealth();
         Assert.Equal("0", PortalProbe.PayloadText(health, "failedCountHour"));

@@ -3,7 +3,7 @@ using Purplex.Agent.Core.Portal;
 
 namespace Purplex.Agent.Core.Tests.Portal;
 
-/// <summary>처리 수·유실 수를 1초 칸과 정시 칸으로 세는 방법(PORTAL-001 BR-50~BR-51). 읽는 시각은 호출하는 쪽이 정한다.</summary>
+/// <summary>처리 수는 1초·정시 칸, 유실 수는 10초 칸으로 세는 방법(PORTAL-001 BR-50~BR-51). 읽는 시각은 호출하는 쪽이 정한다.</summary>
 public sealed class PortalEventCounterTests
 {
     private static DateTimeOffset At(string utc) =>
@@ -33,14 +33,16 @@ public sealed class PortalEventCounterTests
     {
         var counter = new PortalEventCounter();
         counter.Observe(At("2026-11-19 09:10:01.000"), 10, 2);
+        counter.Observe(At("2026-11-19 09:10:10.000"), 10, 2);
         counter.Observe(At("2026-11-20 08:30:01.000"), 14, 3);
+        counter.Observe(At("2026-11-20 08:30:10.000"), 14, 3);
 
         var beforeDrop = counter.Read(At("2026-11-20 08:59:59.000"));
         var atDrop = counter.Read(At("2026-11-20 09:00:00.000"));
         var later = counter.Read(At("2026-11-20 09:30:01.000"));
 
-        Assert.Equal((14, 0, 4), (beforeDrop.AcceptedPerDay, beforeDrop.FailedCountHour, beforeDrop.EventsPerHour));
-        Assert.Equal((4, 0, 4), (atDrop.AcceptedPerDay, atDrop.FailedCountHour, atDrop.EventsPerHour));
+        Assert.Equal((14, 1, 4), (beforeDrop.AcceptedPerDay, beforeDrop.FailedCountHour, beforeDrop.EventsPerHour));
+        Assert.Equal((4, 1, 4), (atDrop.AcceptedPerDay, atDrop.FailedCountHour, atDrop.EventsPerHour));
         Assert.Equal(0, later.EventsPerHour);
     }
 }

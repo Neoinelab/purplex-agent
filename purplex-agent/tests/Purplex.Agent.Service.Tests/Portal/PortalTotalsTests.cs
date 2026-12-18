@@ -7,7 +7,7 @@ using Purplex.Agent.Service.Portal;
 
 namespace Purplex.Agent.Service.Tests.Portal;
 
-/// <summary>포털 숫자 pendingQueueCount·failedCount의 원천(PIPE-001 BR-39·BR-40). 실제 큐·WAL·consumer를 컨테이너에 넣고 조립 코드로 숫자를 만든다.</summary>
+/// <summary>포털 숫자 pendingQueueCount·failedCountHour의 원천(PIPE-001 BR-39·BR-40). 실제 큐·WAL·consumer를 컨테이너에 넣고 조립 코드로 숫자를 만든다.</summary>
 public sealed class PortalTotalsTests : IDisposable
 {
     private readonly TempFolder _temp = new();
@@ -53,7 +53,7 @@ public sealed class PortalTotalsTests : IDisposable
         Assert.Equal(115, pending);
     }
 
-    // Scenario: PIPE-001/S-39 failedCount에는 잃은 이벤트만 더한다
+    // Scenario: PIPE-001/S-39 failedCountHour에는 잃은 이벤트만 더한다
     [Fact]
     [Trait("Scenario", "PIPE-001/S-39")]
     public async Task Lost_EachLossKindOnceAndWalEventsNot_SumsToFifteen()
@@ -96,6 +96,28 @@ public sealed class PortalTotalsTests : IDisposable
         Assert.Equal(5, (await spill.WaitAsync(TimeSpan.FromSeconds(10))).Lost);
 
         var lost = Totals(rig).Lost;
+
+        Assert.Equal(15, lost);
+    }
+    [Fact]
+    public void Lost_AgentQueueAndTwoDllChannels_SumsOnlyEventLosses()
+    {
+        var ldap = new RuntimeCounters();
+        var rpc = new RuntimeCounters();
+        ldap.DllLosses.Observe(0, 5, 2);
+        rpc.DllLosses.Observe(10, 3, 1);
+        rpc.DllLosses.Observe(20, 2, 1);
+        var queue = new EventMemoryQueue(1);
+        queue.Enqueue(WalSamples.Ldap("first"));
+        queue.Enqueue(WalSamples.Ldap("second"));
+        var services = new ServiceCollection();
+        services.AddSingleton(ldap);
+        services.AddKeyedSingleton(RpcChannelWiring.ServiceKey, rpc);
+        services.AddSingleton(queue);
+        PortalTotalsWiring.AddTotals(services);
+        using var provider = services.BuildServiceProvider();
+
+        var lost = provider.GetRequiredService<PortalEventTotals>().Lost;
 
         Assert.Equal(15, lost);
     }

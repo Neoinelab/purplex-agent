@@ -20,7 +20,7 @@ public sealed class PortalEventCounter
     {
         lock (_gate)
         {
-            var added = new SlotTotals(0, Math.Max(0, processedTotal - _lastProcessed), 0);
+            var added = new SlotTotals(0, Math.Max(0, processedTotal - _lastProcessed));
             _lastProcessed = processedTotal;
             _losses.Observe(at, lostTotal);
             var second = at.ToUnixTimeSeconds() - 1;
@@ -75,8 +75,8 @@ public sealed class PortalEventCounter
         return total;
     }
 
-    private readonly record struct SlotTotals(long Key, long Processed, long Lost)
+    private readonly record struct SlotTotals(long Key, long Processed)
     {
-        public SlotTotals Add(long key, SlotTotals other) => new(key, Processed + other.Processed, Lost + other.Lost);
+        public SlotTotals Add(long key, SlotTotals other) => new(key, Processed + other.Processed);
     }
 }

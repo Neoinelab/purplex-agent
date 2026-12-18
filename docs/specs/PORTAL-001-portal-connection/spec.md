@@ -237,7 +237,7 @@
 - BR-36: 위 표에 없는 messageType은 모르는 메시지입니다. 에이전트는 경고 L8을 남기고, 응답하지 않고, 연결을 유지합니다(FR-PORTAL-04).
   - 기존 제품의 옛 이름 `health_request`, `rule_config_pull`, `config_pull`, `config_request`, `log_download`도 모르는 메시지입니다. 에이전트는 옛 이름을 새 이름으로 바꿔 처리하지 않습니다(D-46).
   - 빈 글자 `""`도 모르는 메시지입니다.
-- BR-37: 에이전트가 보내는 messageType은 `register`, `unregister`, `heartbeat`, 포털 요청에 대한 같은 이름의 응답, 그리고 PORTAL-003이 보낼 `log_runtime_appended`뿐입니다. `event_failure`는 어떤 경우에도 보내지 않습니다. 처리하지 못한 이벤트는 개별 상세 없이 `failedCount` 하나로만 보고합니다(BR-52, D-46).
+- BR-37: 에이전트가 보내는 messageType은 `register`, `unregister`, `heartbeat`, 포털 요청에 대한 같은 이름의 응답, 그리고 PORTAL-003이 보낼 `log_runtime_appended`뿐입니다. `event_failure`는 어떤 경우에도 보내지 않습니다. 처리하지 못한 이벤트는 개별 상세 없이 `failedCountHour` 하나로만 보고합니다(BR-52, D-46).
 - BR-38: 에이전트는 메시지를 한 번에 하나씩 보냅니다. heartbeat와 응답이 같은 순간에 나가도 두 메시지의 프레임이 섞이지 않습니다. 메시지 하나를 보내는 데는 10초 제한이 있고, 넘으면 끊김으로 다룹니다(BR-19).
 - BR-39: 메시지를 처리하다 예외가 나면 에이전트는 경고 L19를 남기고 연결을 유지합니다. 그 메시지에는 응답하지 않습니다.
 - BR-40: 에이전트는 받은 메시지를 받은 순서대로 하나씩 처리합니다. 앞 메시지의 처리가 끝나야 다음 메시지를 처리합니다.
@@ -256,17 +256,17 @@
   | `status` | 글자 | BR-47 |
   | `startedAt` | 글자 | BR-43 |
   | `message` | 글자 | BR-47 |
-  | `eventsPerSecond` | 정수 | BR-51 |
-  | `eventsPerMinute` | 정수 | BR-51 |
-  | `eventsPerHour` | 정수 | BR-51 |
+  | `eventsSecond` | 정수 | BR-51 |
+  | `eventsMinute` | 정수 | BR-51 |
+  | `eventsHour` | 정수 | BR-51 |
   | `acceptedPerDay` | 정수 | BR-51 |
-  | `failedCount` | 정수 | BR-51 |
+  | `failedCountHour` | 정수 | BR-51 |
   | `pendingQueueCount` | 정수 | BR-53 |
 
 - BR-46: 포털이 `health`를 보내면 에이전트는 받은 내용(data)을 보지 않고 `health`로 한 번 응답합니다. payload는 아래 13개 필드를 이 순서로 가집니다(FR-PORTAL-06, 원본 순서에서 `droppedCount`만 뺌).
   - `header`: `{"success":true,"message":""}`
   - `status`, `message`: BR-47
-  - `eventsPerSecond`, `eventsPerMinute`, `eventsPerHour`, `acceptedPerDay`, `failedCount`, `pendingQueueCount`: heartbeat와 같음
+  - `eventsSecond`, `eventsMinute`, `eventsHour`, `acceptedPerDay`, `failedCountHour`, `pendingQueueCount`: heartbeat와 같음
   - `cpuUsage`, `diskUsage`, `memoryUsage`: BR-48
   - `startedAt`: BR-43
 
@@ -288,20 +288,20 @@
 
 heartbeat와 health의 숫자는 에이전트가 처리한 이벤트의 양과 잃은 이벤트의 양을 보여 줍니다. 세는 방법은 Core의 순수 계산이고 시계를 밖에서 받습니다.
 
-- BR-50: 에이전트는 1초마다 누적 수 두 가지를 읽어, 지난번에 읽은 값보다 늘어난 만큼을 그 앞 1초의 칸에 더합니다. 서비스가 시작할 때 누적 수와 칸은 모두 0입니다.
+- BR-50: 에이전트는 1초마다 처리 누적 수의 증가분을 직전 1초 칸에 더합니다. 유실 누적 수의 증가분은 10초 경계를 처음 지난 집계에서 직전 10초 칸에 더합니다(PORTAL-005 BR-5). 서비스가 시작할 때 누적 수와 칸은 모두 0입니다.
   - **처리 수**: 초당 처리 상한(`MaxEventsPerSecond`)을 통과한 일반 이벤트의 누적 수입니다. LDAP과 RPC의 수를 더합니다(FR-HEALTH-04, 지금의 처리 수와 같은 시점).
   - **유실 수**: BR-52의 누적 수입니다.
 - BR-51: 다섯 숫자는 아래처럼 칸을 더한 값입니다.
-  - `eventsPerSecond`: 가장 최근 1초 칸의 처리 수
-  - `eventsPerMinute`: 최근 60개 1초 칸의 처리 수 합
-  - `eventsPerHour`: 최근 3,600개 1초 칸의 처리 수 합
+  - `eventsSecond`: 가장 최근 1초 칸의 처리 수
+  - `eventsMinute`: 최근 60개 1초 칸의 처리 수 합
+  - `eventsHour`: 최근 3,600개 1초 칸의 처리 수 합
   - `acceptedPerDay`: 최근 24시간의 처리 수 합. 24시간은 지금 시각이 든 UTC 정시 칸과 그 앞 23개 정시 칸입니다
-  - `failedCount`: 같은 24시간의 유실 수 합(FR-HEALTH-03)
+  - `failedCountHour`: 완료된 최근 10초 칸 360개의 유실 수 합(PORTAL-005 BR-6)
 
   서비스가 다시 시작하면 다섯 숫자는 모두 0부터 다시 셉니다.
-  - 예: 10:00:00.2에 3건, 10:00:01.5에 2건이 처리되고 heartbeat를 10:00:02.1에 보내면 `eventsPerSecond`는 2, `eventsPerMinute`는 5입니다. 10:00:00 칸은 10:00:01의 읽기에, 10:00:01 칸은 10:00:02의 읽기에 들어갑니다.
+  - 예: 10:00:00.2에 3건, 10:00:01.5에 2건이 처리되고 heartbeat를 10:00:02.1에 보내면 `eventsSecond`는 2, `eventsMinute`는 5입니다. 10:00:00 칸은 10:00:01의 읽기에, 10:00:01 칸은 10:00:02의 읽기에 들어갑니다.
   - 예: 11월 19일 09:10에 처리된 이벤트는 11월 20일 08:59의 `acceptedPerDay`에 들어가고, 11월 20일 09:00부터는 빠집니다.
-- BR-52: 유실 수는 에이전트가 받았거나 받아야 했지만 전송 창구까지 넘기지 못한 일반 이벤트의 수입니다. 아래 다섯 가지 누적 수를 LDAP·RPC 모두 더합니다(Q13).
+- BR-52: 유실 수는 DLL과 에이전트가 잃은 이벤트 수입니다. 에이전트에서는 아래 다섯 가지 누적 수를 LDAP·RPC 모두 더합니다(Q13).
   1. 파이프 수신 버퍼가 가득 차서 버린 이벤트
   2. 읽지 못한 이벤트 줄
   3. 초당 처리 상한을 넘어 버린 이벤트
@@ -309,7 +309,7 @@ heartbeat와 health의 숫자는 에이전트가 처리한 이벤트의 양과 �
   5. 전송 창구가 받지 못했거나 예외가 난 이벤트
      - PIPE-001로 바뀜: WAL에 들어간 이벤트("다시 보낼 수 있음"과 예외)는 세지 않습니다. 대신 Collector로 보내지도 WAL에 보관하지도 못한 이벤트(보낼 수 없음, WAL 쓰기 대기열 가득 참, WAL 쓰기 3번 실패와 디스크 상한, 너무 큰 문서, WAL에서 읽을 수 없음, 멈출 때 옮기지 못함)를 더합니다(PIPE-001 BR-40).
 
-  DLL 안에서 잃은 수(`dll_counters`의 `EventsLost` 등)는 넣지 않습니다. 그 수는 지금처럼 경고 로그로 드러납니다.
+  DLL 안에서 잃은 이벤트도 더합니다(PORTAL-005). 에이전트는 DLL별 `EventsLost`와 `OtherLost`의 증가분을 더합니다. `DiagnosticsLost`, `ConnectionsDropped`, `FaultsCaught`, `UnrecordedConnections`는 더하지 않습니다. 첫 보고는 0에서 늘어난 것으로 셉니다. RPC는 프로세스 ID별로 기억하고, 새 보호 시작 보고나 누적 값 감소를 받으면 새 기준으로 셉니다.
 - BR-53: `pendingQueueCount`는 보내는 순간 메모리 큐(LDAP·RPC가 함께 쓰는 큐)에 든 이벤트 수입니다. Phase 6에서 WAL(디스크에 남기는 이벤트 기록)이 생기면 WAL 대기 수로 바뀝니다.
   - PIPE-001로 바뀜: 메모리 큐의 이벤트 수, LDAP·RPC 두 WAL 쓰기 대기열의 이벤트 수, 두 WAL의 못 보낸 이벤트 수를 더한 값입니다. 정상일 때는 메모리 큐 수가, Collector 장애 때는 WAL 수가 보입니다(PIPE-001 BR-39, Q5).
 - BR-54: 보호가 하나만 켜졌으면(예: `Ldap` 모드) 켜진 쪽의 수만 셉니다. 보호가 하나도 켜지지 않았으면 다섯 숫자와 `pendingQueueCount`는 0입니다.
@@ -377,11 +377,11 @@ heartbeat와 health의 숫자는 에이전트가 처리한 이벤트의 양과 �
 | 파일 | 내용 |
 | --- | --- |
 | `register.agent.json` | `{"messageType":"register","agentId":"DC01","agentIp":"10.0.70.5","payload":{"status":"running","startedAt":"2026-11-19T01:02:03Z"}}` |
-| `heartbeat-running.agent.json` | `{"messageType":"heartbeat","agentId":"DC01","agentIp":"10.0.70.5","payload":{"status":"running","startedAt":"2026-11-19T01:02:03Z","message":"","eventsPerSecond":3,"eventsPerMinute":120,"eventsPerHour":5400,"acceptedPerDay":86000,"failedCount":0,"pendingQueueCount":2}}` |
-| `heartbeat-fail.agent.json` | 위와 같고 `status`가 `fail`, `message`가 `Collector disconnected: WebSocket`, `failedCount`가 `7` |
+| `heartbeat-running.agent.json` | `{"messageType":"heartbeat","agentId":"DC01","agentIp":"10.0.70.5","payload":{"status":"running","startedAt":"2026-11-19T01:02:03Z","message":"","eventsSecond":3,"eventsMinute":120,"eventsHour":5400,"acceptedPerDay":86000,"failedCountHour":0,"pendingQueueCount":2}}` |
+| `heartbeat-fail.agent.json` | 위와 같고 `status`가 `fail`, `message`가 `Collector disconnected: WebSocket`, `failedCountHour`가 `7` |
 | `heartbeat-fail-korean.agent.json` | `heartbeat-fail`과 같고 `message`만 `LDAP rules file invalid: 빈 규칙으로 시작했습니다; Collector disconnected: WebSocket`. 한글은 BR-27대로 `\uXXXX`로 적힘 |
 | `heartbeat-off.agent.json` | `heartbeat-running`과 같고 `status`가 `off`, `message`가 `graceful shutdown` |
-| `health.agent.json` | `{"messageType":"health","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":true,"message":""},"status":"running","message":"","eventsPerSecond":3,"eventsPerMinute":120,"eventsPerHour":5400,"acceptedPerDay":86000,"failedCount":0,"pendingQueueCount":2,"cpuUsage":1.25,"diskUsage":75,"memoryUsage":3.13,"startedAt":"2026-11-19T01:02:03Z"}}` |
+| `health.agent.json` | `{"messageType":"health","agentId":"DC01","agentIp":"10.0.70.5","payload":{"header":{"success":true,"message":""},"status":"running","message":"","eventsSecond":3,"eventsMinute":120,"eventsHour":5400,"acceptedPerDay":86000,"failedCountHour":0,"pendingQueueCount":2,"cpuUsage":1.25,"diskUsage":75,"memoryUsage":3.13,"startedAt":"2026-11-19T01:02:03Z"}}` |
 | `unregister.agent.json` | `{"messageType":"unregister","agentId":"DC01","agentIp":"10.0.70.5","payload":{}}` |
 | `health-request.portal.json` | `{"messageType":"health"}` (포털이 보내는 요청, data 없음) |
 | `health-request-data.portal.json` | `{"messageType":"health","data":{}}` (포털이 보내는 요청, data 있음) |
@@ -491,7 +491,7 @@ L4의 `<원인>`은 아래 중 하나입니다.
 - AC-11: 에이전트가 보내는 `register`·`heartbeat`·`health`·`unregister`의 글자가 `contracts/portal-ws/` 예시와 바이트까지 같고, 포털 메시지에 `data`가 없으면 객체 전체를 내용으로 읽습니다 → S-31, S-32, S-45, S-46, S-47, S-48, S-63, S-76
 - AC-12: 메시지 종류는 14개이고 각 종류를 BR-34 표대로 다루며, PORTAL-002·003 몫은 처리가 붙기 전까지 L17만 남깁니다 → S-33, S-34, S-39, S-40
 - AC-13: 모르는 메시지, 옛 이름, 읽지 못하는 메시지는 경고만 남기고 연결을 유지하며, 로그의 messageType은 다듬고, 10MB를 넘는 메시지는 연결을 닫고 다시 연결합니다 → S-35, S-36, S-37, S-38, S-42, S-43, S-70
-- AC-14: `event_failure`와 `droppedCount`를 보내지 않고 유실은 `failedCount`로만 보고합니다 → S-41, S-45
+- AC-14: `event_failure`와 `droppedCount`를 보내지 않고 유실은 `failedCountHour`로만 보고합니다 → S-41, S-45
 - AC-15: 메시지는 한 번에 하나씩 보내져 프레임이 섞이지 않습니다 → S-44
 - AC-16: heartbeat는 `HeartbeatIntervalSec`마다 연결돼 있을 때만 나가고, `status`·`message`·`startedAt`이 BR-43·BR-47대로입니다 → S-49, S-50, S-77
 - AC-17: `health` 요청에 같은 이름으로 한 번 응답하고, CPU·디스크·메모리 사용률이 BR-48대로이며, 못 구하면 0과 경고입니다 → S-51, S-52, S-53, S-71
@@ -581,7 +581,7 @@ L4의 `<원인>`은 아래 중 하나입니다.
 - **Q10. `PortalInsecureSkipVerify`의 기본값은 무엇인가요?** PRD 표는 "없음"입니다. 권장: `false`(BR-1). 원본은 공용 키로 넘어갔지만 이 제품에는 그 키가 없습니다.
 - **Q11. `startedAt`은 무엇의 시각인가요?** 원본의 `register`는 연결한 시각을, heartbeat·health는 서비스 시작 시각을 보냈습니다. 권장: 셋 모두 서비스 시작 시각으로 통일합니다(BR-43). 포털 화면에서 "시작 시각"이 재연결마다 바뀌지 않게 하려는 것입니다. 대안: 원본처럼 `register`만 연결 시각을 씁니다.
 - **Q12. `agentIp`를 어떻게 구할까요?** 원본은 `8.8.8.8`로 가는 경로의 로컬 주소를 썼습니다. 인터넷 경로가 없는 DC에서는 `0.0.0.0`이 됩니다. 권장: 포털 호스트로 가는 경로의 로컬 IPv4, 실패하면 `0.0.0.0`(BR-29). 대안: 원본과 같게 `8.8.8.8`을 씁니다.
-- **Q13. `failedCount`에 무엇을 넣을까요?** 권장: 에이전트 쪽 다섯 가지 유실(BR-52)만 넣고 DLL 안의 유실(`dll_counters`)은 넣지 않습니다. DLL 수는 누적 값이라 24시간 창과 섞기 어렵고 이미 경고로 드러납니다. 대안: DLL 수의 증가분도 더합니다.
+- **Q13. `failedCountHour`에 무엇을 넣을까요?** 결정: 에이전트의 이벤트 유실과 DLL의 `EventsLost + OtherLost` 증가분을 더합니다. 진단 로그 유실은 제외합니다. 완료된 10초 칸 360개의 합으로 보고합니다(2026-12-18 사용자 승인, PORTAL-005).
 - **Q14. 언제 포털에 연결할까요?** 권장: 서비스 모드면 안전 잠금 결과와 관계없이 연결합니다(BR-60·BR-61). 보호가 시작하지 못한 DC도 포털에서 `fail`로 보여야 하기 때문입니다. 대안: 두 잠금 중 하나라도 통과할 때만 연결합니다.
 - **Q15. `unregister`는 언제 보낼까요?** 권장: 이 스펙은 "제거 중" 입력과 보내기까지 만들고, 입력을 알아내는 방법은 Phase 8이 정합니다(BR-58). 그 전에는 늘 종료 heartbeat를 보냅니다. 대안: 지금 제거 표시 파일의 이름과 위치를 정합니다. 설치 설계 없이 정하면 Phase 8에서 다시 바뀔 수 있습니다. (INS-003에서 출처를 `uninstall-pending.flag`로 정함, INS-003 BR-7)
 - **Q16. 종료 heartbeat를 보호 멈춤보다 먼저 보낼까요?** 권장: 먼저 보냅니다(BR-55). 보호 경로 멈춤이 10초 넘게 걸리면 호스트 종료 시간이 모자라 종료 상태가 사라질 수 있습니다. 보호는 그 몇 초 동안 계속 동작합니다. 대안: 보호를 멈춘 뒤 보냅니다. 상태가 더 정확하지만 놓칠 수 있습니다.

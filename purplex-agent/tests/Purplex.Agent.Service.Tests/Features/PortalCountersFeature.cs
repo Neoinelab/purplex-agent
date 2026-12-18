@@ -22,7 +22,7 @@ public sealed class PortalCountersFeature
         return PortalProbe.PayloadText(connection.Sent[^1], field);
     }
 
-    // Scenario: PORTAL-001/S-56 failedCount는 에이전트 쪽 다섯 가지 유실을 LDAP·RPC 모두 더한다
+    // Scenario: PORTAL-001/S-56 failedCountHour는 에이전트와 DLL의 이벤트 유실을 더한다
     [Fact]
     [Trait("Scenario", "PORTAL-001/S-56")]
     public async Task Heartbeat_FiveLossKindsFromBothProtections_SumsToFailedCount()

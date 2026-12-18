@@ -272,7 +272,7 @@ Feature: 운영자는 이벤트가 버려지는 순간을 놓치지 않는다
     Given 판정 작업, 사유 모음, 가짜 포털 세션을 조립했고, LDAP 수신 버퍼가 가득 차 있다
     When 30초 판정 뒤 heartbeat 차례가 온다
     Then 가짜 포털 세션이 받은 heartbeat의 status는 "fail", message는 "Queue full 상태로 데이터 전송 불가"다
-    And heartbeat payload의 필드는 status, startedAt, message, eventsPerSecond, eventsPerMinute, eventsPerHour, acceptedPerDay, failedCount, pendingQueueCount 아홉 개 그대로다
+    And heartbeat payload의 필드는 status, startedAt, message, eventsSecond, eventsMinute, eventsHour, acceptedPerDay, failedCountHour, pendingQueueCount 아홉 개 그대로다
 ```
 
 ## 5. 상태 정보(HealthInfo)
@@ -301,7 +301,7 @@ Feature: 운영자는 상태 파일 하나로 에이전트의 지금 상태를 �
   # 위치: Purplex.Agent.Core.Tests(Health/HealthInfoBuilderTests.cs)
   @HEALTH-001/S-26 @unit @csharp
   Scenario: 숫자 필드는 포털 heartbeat와 같은 원천으로 센다
-    Given 서비스 시작부터 일반 이벤트 5,400개를 처리했고 그중 10개가 차단이며, 같은 순간의 포털 숫자는 eventsPerSecond 3, eventsPerMinute 120, eventsPerHour 5400, acceptedPerDay 5400, failedCount 7, pendingQueueCount 12다
+    Given 서비스 시작부터 일반 이벤트 5,400개를 처리했고 그중 10개가 차단이며, 같은 순간의 포털 숫자는 eventsSecond 3, eventsMinute 120, eventsHour 5400, acceptedPerDay 5400, failedCountHour 7, pendingQueueCount 12다
     When 09:00:30Z에 상태 정보를 만든다
     Then 다섯 숫자와 pendingQueueCount는 포털 숫자와 같다
     And totalProcessed는 5400, blockedCount는 10, allowedCount는 5390이다

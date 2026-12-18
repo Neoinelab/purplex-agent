@@ -31,7 +31,7 @@
 | 지표 HTTP 주소를 다른 컴퓨터에 열기, 인증·TLS | 하지 않음(Q6). 필요하면 별도 스펙 | 수신 주소 규칙(BR-45) |
 | 상태 파일과 `<ProgramData>` 폴더 권한 바로잡기 | Phase 8(INS) | 파일 이름(BR-28), 권한 규칙(BR-29) |
 | 설정 키 `NtdsaiOffsets`(설치 때 계산값을 진단용으로 남기기) | Phase 8(INS) | `offsets` 출력 형식(4.4절) |
-| DLL 안에서 잃은 수(`dll_counters`)를 `failedCount`에 넣기 | 하지 않음(PORTAL-001 Q13 그대로) | 없음 |
+| DLL 안에서 잃은 수를 더하기 | PORTAL-005로 변경: EventsLost·OtherLost 증가분 포함, DiagnosticsLost 제외 | 상태 파일 failedCount도 같은 1시간 합 |
 | `RestHeartbeatIntervalSec` | 쓰임이 확인될 때(PORTAL-001 Q21 그대로) | 없음 |
 | functional 등급 테스트 | 뒤로 미룸 | HAR-002 |
 
@@ -169,7 +169,7 @@
 ### 3.5 상태 정보(HealthInfo)
 
 - BR-15: 상태 정보는 4.2절의 필드 34개를 그 순서로 가집니다(FR-HEALTH-03). 필드마다 값의 원천은 4.2절 표에 적었습니다.
-- BR-16: 다섯 숫자(`eventsPerSecond`, `eventsPerMinute`, `eventsPerHour`, `acceptedPerDay`, `failedCount`)와 `pendingQueueCount`는 PORTAL-001 BR-50~BR-54와 PIPE-001 BR-39·BR-40의 원천과 계산을 그대로 씁니다. 같은 순간에 읽으면 포털 heartbeat와 같은 값입니다.
+- BR-16: 다섯 숫자(`eventsPerSecond`, `eventsPerMinute`, `eventsPerHour`, `acceptedPerDay`, `failedCount`)와 `pendingQueueCount`는 PORTAL-001 BR-50~BR-54와 PIPE-001 BR-39·BR-40의 원천과 계산을 그대로 씁니다. 같은 순간에 읽으면 포털 heartbeat와 같은 값입니다. PORTAL-005 이후 상태 파일의 `eventsPerSecond`·`eventsPerMinute`·`eventsPerHour`·`failedCount`는 포털의 `eventsSecond`·`eventsMinute`·`eventsHour`·`failedCountHour`에 각각 대응합니다. 유실 수는 DLL과 에이전트의 최근 1시간 합이며 진단 유실은 제외합니다. 상태 파일의 필드 이름과 형식 버전은 유지합니다.
 - BR-17: 처리 수는 초당 처리 상한(`MaxEventsPerSecond`)을 통과한 일반 이벤트만 셉니다. RPC도 LDAP과 같은 시점에 셉니다(FR-HEALTH-04). 관리 이벤트는 세지 않습니다. 이 규칙은 지금 코드와 같고, 이 스펙은 회귀 시험만 더합니다.
   - 예: `MaxEventsPerSecond`가 2인데 RPC 일반 이벤트 5개가 1초 안에 오면 처리 수는 2 늘고 잃은 수는 3 늡니다.
 - BR-18: `totalProcessed`는 서비스 시작부터 지금까지의 처리 수(LDAP+RPC)이고, `blockedCount`는 그중 판정 결과가 차단(`block`)인 수, `allowedCount`는 `totalProcessed − blockedCount`입니다. 서비스가 다시 시작하면 0부터 셉니다.
@@ -312,7 +312,7 @@
 | 13 | `eventsPerMinute` | 정수 | BR-16 |
 | 14 | `eventsPerHour` | 정수 | BR-16 |
 | 15 | `acceptedPerDay` | 정수 | BR-16 |
-| 16 | `failedCount` | 정수 | BR-16(최근 24시간, 재시작하면 0) |
+| 16 | `failedCount` | 정수 | BR-16(최근 1시간, 10초 단위, 재시작하면 0) |
 | 17 | `totalProcessed` | 정수 | BR-18 |
 | 18 | `allowedCount` | 정수 | BR-18 |
 | 19 | `blockedCount` | 정수 | BR-18 |
