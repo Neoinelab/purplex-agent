@@ -38,7 +38,7 @@ public static class StatusCommandOutput
             && root.TryGetProperty("formatVersion", out var version)
             && version.ValueKind == JsonValueKind.Number
             && version.TryGetInt64(out var number)
-            && number > SupportedVersion)
+            && number != SupportedVersion)
         {
             return Fail($"상태 파일 형식 버전 {number.ToString(CultureInfo.InvariantCulture)}은(는) 이 명령이 읽지 못합니다: {path}");
         }

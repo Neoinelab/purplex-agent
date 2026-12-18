@@ -19,6 +19,23 @@ public sealed class StatusOutputTests
     private static string RunningFile(string status = "running") =>
         HealthSamples.FileText("agent-status-running.json").Replace("\"status\":\"running\"", $"\"status\":\"{status}\"", StringComparison.Ordinal);
 
+    // Scenario: HEALTH-001/S-43 지원하지 않는 형식 버전은 표준 오류 한 줄과 종료 코드 2로 알린다
+    [Theory]
+    [Trait("Scenario", "HEALTH-001/S-43")]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void Render_UnsupportedVersion_WritesOnlyErrorAndExitsTwo(int version)
+    {
+        var json = RunningFile().Replace("\"formatVersion\":1", $"\"formatVersion\":{version}", StringComparison.Ordinal);
+
+        var result = Render(json, HealthSamples.ExampleTimestamp);
+
+        Assert.Empty(result.OutputLines);
+        Assert.Equal([$"상태 파일 형식 버전 {version}은(는) 이 명령이 읽지 못합니다: {FilePath}"], result.ErrorLines);
+        Assert.Equal(2, result.ExitCode);
+    }
+
     // Scenario: HEALTH-001/S-39 fail 상태 파일을 예시 출력대로 보여 주고 1로 끝낸다
     [Fact]
     [Trait("Scenario", "HEALTH-001/S-39")]

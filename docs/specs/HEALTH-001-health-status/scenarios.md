@@ -502,6 +502,8 @@ Feature: 운영자는 명령 하나로 서비스의 마지막 상태를 본다
       | agentId 키가 빠짐               | 상태 파일 형식이 올바르지 않습니다: <경로> (agentId 없음)             |
       | intervalSec가 "30"(문자열)      | 상태 파일 형식이 올바르지 않습니다: <경로> (intervalSec 형이 다름)    |
       | formatVersion이 2               | 상태 파일 형식 버전 2은(는) 이 명령이 읽지 못합니다: <경로>           |
+      | formatVersion이 0               | 상태 파일 형식 버전 0은(는) 이 명령이 읽지 못합니다: <경로>           |
+      | formatVersion이 -1              | 상태 파일 형식 버전 -1은(는) 이 명령이 읽지 못합니다: <경로>          |
 
   # 위치: Purplex.Agent.Core.Tests(Commands/CommandLineInterpreterTests.cs)
   @HEALTH-001/S-44 @unit @csharp
