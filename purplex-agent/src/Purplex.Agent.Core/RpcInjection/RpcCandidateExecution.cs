@@ -41,7 +41,7 @@ internal sealed class RpcCandidateExecution
         }
 
         var detail = _options.Processes.ReadDetail(entry.ProcessId, cancellationToken);
-        if (!detail.Exists || _options.Target.IsSelfImage(detail.ImagePath))
+        if (!detail.Exists || _options.Target.IsExcludedImage(detail.ImagePath))
         {
             return;
         }

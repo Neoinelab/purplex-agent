@@ -46,7 +46,7 @@ public sealed class InjectionScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             var detail = _port.ReadDetail(entry.ProcessId, cancellationToken);
-            if (!detail.Exists || _target.IsSelfImage(detail.ImagePath))
+            if (!detail.Exists || _target.IsExcludedImage(detail.ImagePath))
             {
                 continue;
             }
