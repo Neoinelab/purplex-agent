@@ -18,7 +18,7 @@ public sealed class RpcChannelSettingsTests
     [Theory]
     [Trait("Scenario", "RPC-001/S-55")]
     [InlineData("RpcEventBufferCapacity", 10000)]
-    [InlineData("RpcPipeMaxInstances", 32)]
+    [InlineData("RpcPipeMaxInstances", 128)]
     [InlineData("RpcNativeEventQueueMaxLines", 8192)]
     public void Create_RpcKeyMissing_UsesDefaultWithoutError(string key, int expected)
     {

@@ -12,7 +12,7 @@ public static class AgentSettingDefaults
     public const int RuleCheckIntervalSec = 1;
     public const int LdapRuleApplyTimeoutSec = 10;
     public const int RpcEventBufferCapacity = 10000;
-    public const int RpcPipeMaxInstances = 32;
+    public const int RpcPipeMaxInstances = 128;
     public const int RpcNativeEventQueueMaxLines = 8192;
     public const int RpcInjectionProbeIntervalSec = 60;
     public const int DllCounterReportIntervalSec = 30;

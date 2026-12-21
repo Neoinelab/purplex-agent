@@ -104,7 +104,7 @@ LSASS 안의 DLL과 에이전트 서비스는 서로 다른 프로세스입니�
 
 - **파일처럼 다루는 통신 통로**: Windows에서 Named Pipe는 `\\.\pipe\<이름>`이라는 경로를 가진 **파일 모양의 커널 객체**(운영체제가 관리하는 객체)입니다. 디스크에 실제 파일이 생기는 것은 아니고, NPFS(Named Pipe File System)라는 드라이버가 메모리 안에서 관리합니다. 그래서 `CreateFile`, `ReadFile`, `WriteFile` 같은 **일반 파일 API로** 읽고 씁니다.
 - **서버와 클라이언트**: 한쪽(서버)이 `CreateNamedPipe`로 파이프를 만들고 `ConnectNamedPipe`로 누가 붙기를 기다립니다. 다른 쪽(클라이언트)은 `CreateFile`로 그 경로를 열어 접속합니다. 접속이 되면 양쪽 모두 읽고 쓸 수 있습니다(양방향).
-- **인스턴스**: 인스턴스는 파이프에 클라이언트가 붙는 연결 자리입니다. 인스턴스 하나는 클라이언트 하나와만 연결됩니다. 그래서 파이프 하나에 클라이언트 여러 개가 동시에 붙으려면 서버가 같은 이름으로 **인스턴스를 여러 개** 만들어야 합니다. 이 제품에서 RPC 이벤트 파이프는 수십 개 프로세스가 동시에 붙으므로 인스턴스를 32개 둡니다(`RpcPipeMaxInstances`). LDAP 쪽은 LSASS 하나뿐이라 인스턴스 하나로 충분합니다.
+- **인스턴스**: 인스턴스는 파이프에 클라이언트가 붙는 연결 자리입니다. 인스턴스 하나는 클라이언트 하나와만 연결됩니다. 그래서 파이프 하나에 클라이언트 여러 개가 동시에 붙으려면 서버가 같은 이름으로 **인스턴스를 여러 개** 만들어야 합니다. 이 제품에서 RPC 이벤트 파이프는 수십 개 프로세스가 동시에 붙으므로 인스턴스를 128개 둡니다(`RpcPipeMaxInstances`, 도메인 컨트롤러에서 주입된 프로세스가 40개를 넘는 것을 확인했습니다). LDAP 쪽은 LSASS 하나뿐이라 인스턴스 하나로 충분합니다.
 - **바이트 모드와 메시지 모드**: 바이트 모드에서는 데이터가 경계 없는 연속 흐름입니다(TCP 소켓과 비슷). 메시지 모드에서는 `WriteFile` 한 번이 메시지 하나로 전달됩니다. 이 제품은 **바이트 모드**를 쓰고, 메시지 경계는 **줄바꿈**으로 정합니다. JSON 한 줄이 이벤트 하나이며, 이 형식을 NDJSON이라고 합니다. 이벤트 안의 글자(DN, 검색 조건 등)에 줄바꿈이 들어 있어도 줄이 쪼개지지 않습니다. JSON 문자열을 쓸 때 줄바꿈과 제어 문자(코드 0~31)를 `\n`, `\t`, `\u0001`처럼 이스케이프하기 때문입니다. 이스케이프는 글자 그대로 쓰지 않고 다른 표기로 바꿔 쓰는 일입니다. 그래서 줄 끝의 `\n` 한 글자만 이벤트의 끝입니다. 읽는 쪽은 줄바꿈 글자(0x0A)로만 줄을 나눕니다. 줄바꿈이 든 DN 예시는 `contracts/ldap-event/escape.jsonl`에 있습니다(LDAP-001 BR-27·BR-29).
 - **접근 권한(ACL)**: ACL은 누가 접근할 수 있는지 적은 목록입니다. 파이프를 만들 때 보안 설명자(`SECURITY_ATTRIBUTES`)로 "누가 열 수 있는지"를 정할 수 있습니다. 두 파이프의 권한은 다릅니다.
   - **LDAP 이벤트 파이프**: **SYSTEM만** 열 수 있습니다. 클라이언트가 LSASS(SYSTEM) 하나뿐이기 때문입니다. SYSTEM은 Windows의 최고 권한 계정입니다.
@@ -1003,7 +1003,7 @@ JSON 작성법과 예시는 **부록 A·B**에 있습니다.
 | NativeEventQueueMaxLines | 65,536 | LDAP DLL 안 이벤트 큐의 줄 수 상한(64MB 바이트 상한과 함께, 먼저 닿는 쪽 적용). 공유 메모리 칸 정보로 DLL에 전달 |
 | DllCounterReportIntervalSec | 30 | LDAP·RPC DLL이 누적 수 보고(`dll_counters`)를 확인하는 주기(초). 허용 1~3600. 공유 메모리 머리말로 두 DLL에 전달(LDAP-005). 바꾸면 에이전트를 다시 시작한 뒤 DLL이 다음 규칙 문서를 적용할 때 반영됨 |
 | RpcNativeEventQueueMaxLines | 8,192 | RPC DLL 안 이벤트 큐의 줄 수 상한. RPC DLL은 여러 프로세스에 들어가므로 LDAP보다 작게 둡니다. RPC 공유 메모리 칸 정보로 DLL에 전달(RPC-001 BR-12) |
-| RpcPipeMaxInstances | 32 | RPC 파이프 서버 개수이자 파이프의 최대 인스턴스 수. 허용 1~254(Windows가 255를 "제한 없음"이라는 특별한 값으로 씀) |
+| RpcPipeMaxInstances | 128 | RPC 파이프 서버 개수이자 파이프의 최대 인스턴스 수. 허용 1~254(Windows가 255를 "제한 없음"이라는 특별한 값으로 씀) |
 | MaxEventsPerSecond | 0 | 초당 처리 상한(0=없음) |
 | MaxDiskUsagePercent | 95 | 이 사용률에 이르면 WAL 쓰기 중단. 허용 1~100 |
 | FasterLogProducerCapacity | 32768 | 채널별 WAL 쓰기 대기열 크기(이벤트 수). 허용 1~1048576 |
@@ -1062,7 +1062,7 @@ JSON 작성법과 예시는 **부록 A·B**에 있습니다.
     "LdapRuleApplyTimeoutSec": 10,
     "SymbolSearchPath": "srv*C:\\Symbols*https://msdl.microsoft.com/download/symbols",
     "RpcEventBufferCapacity": 10000,
-    "RpcPipeMaxInstances": 32,
+    "RpcPipeMaxInstances": 128,
     "RpcNativeEventQueueMaxLines": 8192,
     "RpcInjectionProbeIntervalSec": 60,
     "DllCounterReportIntervalSec": 30,
