@@ -1455,7 +1455,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 | 항목 | 값 |
 | --- | --- |
 | 서비스 이름 | `PurplexAgent`(표시 이름 `Purplex Agent`) |
-| 시작 | 자동, 지연 시작 |
+| 시작 | 자동(지연 없음) |
 | 계정 | `LocalSystem` |
 | 실패했을 때 | 5초 뒤 다시 시작(1·2·3차 모두), 실패 횟수는 하루(86,400초) 뒤 초기화 |
 | 프로필 | 서비스 키의 `Environment` 값 `PURPLEX_PROFILE=<AGENT_PROFILE>`(MSI가 아니라 `setup`이 씀, INS-003 BR-45) |

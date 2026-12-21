@@ -796,10 +796,10 @@ try
 	foreach ($attribute in $serviceValues.Keys) { Assert-True ((Get-Attr $service $attribute) -ceq $serviceValues[$attribute]) "S-29 ServiceInstall/@$attribute" "실제 '$(Get-Attr $service $attribute)'" }
 	Assert-True ($null -ne $service -and -not $service.HasAttribute('Arguments') -and -not $service.HasAttribute('Password')) 'S-29 Arguments와 Password 속성이 없음'
 
-	# Scenario: INS-002/S-30 서비스는 지연 시작하고 세 번 모두 5초 뒤 재시작하며 하루 뒤 실패 횟수를 지운다
+	# Scenario: INS-002/S-30 서비스는 자동 시작하고 세 번 모두 5초 뒤 재시작하며 하루 뒤 실패 횟수를 지운다
 	Assert-True (@(Get-DefNodes 'ServiceConfig').Count -eq 0 -and @(Get-DefNodes 'ServiceConfigFailureActions').Count -eq 0) 'S-30 내장 서비스 설정 요소가 없음(설치 오류 1939)'
 	$sc = [ordered]@{
-		SetAgentDelayedStart = '"[System64Folder]sc.exe" config PurplexAgent start= delayed-auto'
+		SetAgentAutoStart = '"[System64Folder]sc.exe" config PurplexAgent start= auto'
 		SetAgentRecovery     = '"[System64Folder]sc.exe" failure PurplexAgent reset= 86400 actions= restart/5000/restart/5000/restart/5000'
 	}
 	foreach ($name in $sc.Keys) {
