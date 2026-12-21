@@ -13,6 +13,10 @@ internal static class ProcessQueries
     public const uint QueryAndRead = 0x0410;
     private const uint SnapshotProcess = 0x2;
     private const int ProcessProtectionInformation = 61;
+    private const uint QueryInformation = 0x0400;
+    private const int ProcessSignaturePolicy = 8;
+    // PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY의 Flags: 0x1 Microsoft 서명만, 0x2 스토어 서명도 허용(둘 다 우리 DLL은 못 올린다).
+    private const uint SignatureRestrictedBits = 0x3;
 
     /// <summary>프로세스 번호와 OS가 준 이미지 이름. 실패하면 목록 대신 오류 코드를 돌려준다.</summary>
     public static unsafe (List<(int Id, string Name)>? Entries, int ErrorCode) Enumerate(CancellationToken cancellationToken)
@@ -61,6 +65,27 @@ internal static class ProcessQueries
             ? new ModuleList(null, Marshal.GetLastWin32Error())
             : ProcessModuleNames.Read(readable, filter);
     }
+
+    /// <summary>
+    /// 프로세스가 Microsoft(또는 스토어)가 서명한 DLL만 올리게 제한됐는지 읽는다. 읽지 못하면 null(모름)이다.
+    /// 이 제한이 있으면 우리 서명으로도 DLL이 올라가지 않아 주입은 늘 실패한다.
+    /// </summary>
+    public static bool? ReadSignatureRestricted(int processId)
+    {
+        using var process = ProcessNativeMethods.OpenProcess(QueryInformation, false, processId);
+        if (process.IsInvalid)
+        {
+            return null;
+        }
+
+        return ProbeNativeMethods.GetProcessMitigationPolicy(process, ProcessSignaturePolicy, out var flags, sizeof(uint))
+            ? (flags & SignatureRestrictedBits) != 0
+            : null;
+    }
+
+    /// <summary>보호 수준과 서명 제한을 하나로 합친다. 어느 쪽이든 true면 true, 둘 다 모르면 보호 수준의 값(모름 포함)을 그대로 쓴다.</summary>
+    public static bool? CombineBlocked(bool? protectedLevel, bool? signatureRestricted) =>
+        protectedLevel is true || signatureRestricted is true ? true : protectedLevel;
 
     /// <summary>열린 핸들의 보호 수준을 읽는다. 실패 코드는 NTSTATUS를 Win32 오류 코드로 바꾼 값이다(LDAP-004 BR-10).</summary>
     public static ProtectionRead ReadProtection(SafeProcessHandle process)

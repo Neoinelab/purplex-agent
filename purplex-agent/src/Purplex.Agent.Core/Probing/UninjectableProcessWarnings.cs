@@ -24,7 +24,7 @@ public sealed class UninjectableProcessWarnings
         ArgumentNullException.ThrowIfNull(process);
         var prefix = process.Class switch
         {
-            ProcessClass.Protected => "RPC 보호 프로세스(PPL)라 DLL을 주입하지 않습니다: ",
+            ProcessClass.Protected => "RPC 보호 프로세스(PPL 또는 Microsoft 서명 DLL만 허용)라 DLL을 주입하지 않습니다: ",
             ProcessClass.Wow64 => "RPC 32비트 프로세스라 DLL을 주입하지 않습니다: ",
             ProcessClass.Unreadable => "RPC 프로세스 정보를 읽지 못해 주입 대상인지 알 수 없습니다: ",
             _ => null,

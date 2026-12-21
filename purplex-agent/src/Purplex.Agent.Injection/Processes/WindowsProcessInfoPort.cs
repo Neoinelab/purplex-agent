@@ -49,7 +49,7 @@ public sealed class WindowsProcessInfoPort : IProcessInfoPort
         return new ProcessDetail
         {
             ImagePath = ProcessQueries.ReadImagePath(limited),
-            IsProtected = ReadProtected(limited),
+            IsProtected = ReadProtected(limited, processId),
             IsWow64 = wow64,
             CreationTime = ProcessIdentityQueries.ReadCreationTime(limited),
             CanReceiveRules = ProcessIdentityQueries.ReadRuleAccess(limited),
@@ -63,6 +63,10 @@ public sealed class WindowsProcessInfoPort : IProcessInfoPort
     private static bool? ReadWow64(SafeProcessHandle process) =>
         ProbeNativeMethods.IsWow64Process(process, out var wow64) ? wow64 : null;
 
-    private static bool? ReadProtected(SafeProcessHandle process) =>
-        ProcessQueries.ReadProtection(process).IsProtected;
+    // 보호 프로세스(PPL)이거나 Microsoft 서명 DLL만 허용하는 프로세스는 둘 다 DLL을 주입할 수 없어 같은 "보호"로 다룬다.
+    private static bool? ReadProtected(SafeProcessHandle process, int processId)
+    {
+        var level = ProcessQueries.ReadProtection(process).IsProtected;
+        return level is true ? true : ProcessQueries.CombineBlocked(level, ProcessQueries.ReadSignatureRestricted(processId));
+    }
 }

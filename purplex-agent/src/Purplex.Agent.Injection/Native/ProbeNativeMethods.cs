@@ -44,6 +44,10 @@ internal static partial class ProbeNativeMethods
 
     [LibraryImport("ntdll.dll")]
     internal static partial uint RtlNtStatusToDosError(int status);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetProcessMitigationPolicy(SafeProcessHandle process, int policy, out uint buffer, nuint length);
 }
 
 /// <summary>PROCESSENTRY32W와 같은 배치. 이미지 이름은 OS가 준 글자 그대로다.</summary>

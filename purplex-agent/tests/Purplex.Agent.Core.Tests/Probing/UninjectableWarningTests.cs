@@ -12,7 +12,7 @@ namespace Purplex.Agent.Core.Tests.Probing;
 /// </summary>
 public sealed class UninjectableWarningTests
 {
-    private const string Csrss = "RPC 보호 프로세스(PPL)라 DLL을 주입하지 않습니다: csrss.exe(600)";
+    private const string Csrss = "RPC 보호 프로세스(PPL 또는 Microsoft 서명 DLL만 허용)라 DLL을 주입하지 않습니다: csrss.exe(600)";
     private const string App32 = "RPC 32비트 프로세스라 DLL을 주입하지 않습니다: app32.exe(3000)";
     private const string Registry = "RPC 프로세스 정보를 읽지 못해 주입 대상인지 알 수 없습니다: Registry(100)";
 
