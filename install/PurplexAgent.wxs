@@ -75,6 +75,7 @@
         <Directory Id="RULESFOLDER" Name="rules">
           <Directory Id="SAMPLESFOLDER" Name="samples" />
         </Directory>
+        <Directory Id="CERTSFOLDER" Name="certs" />
       </Directory>
     </StandardDirectory>
 
@@ -127,6 +128,13 @@
       <Component><File Source="publish\samples\b3.json" /></Component>
     </ComponentGroup>
 
+    <!-- 에이전트가 Collector와 mTLS로 통신할 때 쓰는 인증서 3개. TLS_CERT_DIR 기본값(<ProgramData>\PurpleXAgent\certs)에 넣는다. -->
+    <ComponentGroup Id="TlsCerts" Directory="CERTSFOLDER">
+      <Component><File Source="publish\certs\client.crt" /></Component>
+      <Component><File Source="publish\certs\client.key" /></Component>
+      <Component><File Source="publish\certs\collector-ca.crt" /></Component>
+    </ComponentGroup>
+
     <!-- 서비스 등록 뒤, 시작 전에 setup을 한 번 돌린다. 서비스 키에 환경 값을 써야 하기 때문이다(INS-003 BR-46). 명령줄은 MSI 기록에 남지 않는다. -->
     <CustomAction Id="RunAgentSetup" FileRef="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
                   ExeCommand="setup &quot;SERVER_PORTAL_URL=[SERVER_PORTAL_URL]&quot; &quot;PROTECTION_MODE=[PROTECTION_MODE]&quot; &quot;AGENT_PROFILE=[AGENT_PROFILE]&quot; &quot;AGENT_ID=[AGENT_ID]&quot; &quot;USE_TLS=[USE_TLS]&quot; &quot;GRPC_TLS=[GRPC_TLS]&quot; &quot;TLS_CERT_DIR=[TLS_CERT_DIR]&quot; &quot;RUN_OFFSET_EXTRACTION=[RUN_OFFSET_EXTRACTION]&quot; &quot;PORTAL_TOKEN=[PORTAL_TOKEN]&quot;" />
@@ -160,6 +168,7 @@
     <Feature Id="Main" Level="1">
       <ComponentGroupRef Id="AgentFiles" />
       <ComponentGroupRef Id="RuleSamples" />
+      <ComponentGroupRef Id="TlsCerts" />
     </Feature>
   </Package>
 </Wix>

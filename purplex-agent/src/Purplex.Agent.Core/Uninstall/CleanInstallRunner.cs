@@ -4,7 +4,7 @@ using Purplex.Agent.Core.InstallSetup;
 namespace Purplex.Agent.Core.Uninstall;
 
 /// <summary>
-/// 다시 설치할 때 이전 데이터를 지우는 clean-data 명령(INS-002 BR-64). 이번 설치가 방금 놓은 예시 규칙만 남긴다.
+/// 다시 설치할 때 이전 데이터를 지우는 clean-data 명령(INS-002 BR-64). 이번 설치가 방금 놓은 예시 규칙과 인증서만 남긴다.
 /// 설치 프로그램(SYSTEM)만 실행한다.
 /// </summary>
 public sealed class CleanInstallRunner
@@ -40,8 +40,9 @@ public sealed class CleanInstallRunner
             return new UninstallOutcome(1, [$"경고: 데이터 정리 ({refusal})"], []);
         }
 
-        var samples = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(root, "rules", "samples") };
-        var report = new DataFolderSweep(_ports.Data.Entries, root, samples).Run();
+        // 기본 certs 폴더의 인증서 3개도 이번 설치가 방금 놓은 파일이라 남긴다. 이 명령은 파일 복사 뒤에 돈다.
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(root, "rules", "samples"), Path.Combine(root, "certs") };
+        var report = new DataFolderSweep(_ports.Data.Entries, root, kept).Run();
         var code = report.Failures.Count == 0 ? 0 : 1;
         List<string> lines =
         [

@@ -53,7 +53,7 @@ public sealed class UninstallDataCleanupTests : IDisposable
         Assert.Contains("완료: 데이터 정리 (지운 항목 15개)", outcome.Lines);
     }
 
-    // Scenario: INS-002/S-53 다시 설치할 때는 예시 규칙만 남기고 데이터를 지운다
+    // Scenario: INS-002/S-53 다시 설치할 때는 예시 규칙과 인증서만 남기고 데이터를 지운다
     [Fact]
     [Trait("Scenario", "INS-002/S-53")]
     public void CleanData_RemovesEverythingButRuleSamples()
@@ -66,7 +66,8 @@ public sealed class UninstallDataCleanupTests : IDisposable
         var outcome = new Purplex.Agent.Core.Uninstall.CleanInstallRunner(_rig.Paths, _rig.Ports()).Run([]);
         // Then
         Assert.Equal(0, outcome.ExitCode);
-        Assert.Equal(["clean-data.log", "rules", @"rules\samples", @"rules\samples\b3.json"], _rig.Remaining());
+        // 기대값 변경: MSI가 방금 놓은 certs 폴더의 인증서는 남긴다. 다른 폴더(mycerts)는 지운다.
+        Assert.Equal(["certs", @"certs\client.crt", "clean-data.log", "rules", @"rules\samples", @"rules\samples\b3.json"], _rig.Remaining());
     }
 
     // Scenario: INS-003/S-18 KEEP_DATA=1이면 제거 표시 파일만 지우고 나머지를 남긴다

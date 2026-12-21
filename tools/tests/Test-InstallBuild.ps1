@@ -376,11 +376,12 @@ try
 
 	# Scenario: INS-001/S-20 설치 파일은 명시 목록이다
 	# 기대값 변경(INS-002 승인): 설치 폴더 11개에 예시 규칙 19개(publish\samples\<이름>)를 더한 30개다.
-	$installSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll', 'publish\symsrv.dll', 'publish\dbghelp.dll', 'publish\THIRD-PARTY-NOTICES.txt')
+	# 기대값 변경(인증서 설치 요청): 인증서 3개(publish\certs\<이름>)를 더한 33개다.
+	$installSources = @('publish\purplex-agent.exe', 'publish\appsettings.json', 'publish\appsettings.Local.json', 'publish\appsettings.Dev.json', 'publish\appsettings.Production.json', 'publish\purplex-rules.dll', 'publish\purplex-ldap.dll', 'publish\purplex-rpc.dll', 'publish\symsrv.dll', 'publish\dbghelp.dll', 'publish\THIRD-PARTY-NOTICES.txt', 'publish\certs\client.crt', 'publish\certs\client.key', 'publish\certs\collector-ca.crt')
 	$sampleNames = @((1..9 | ForEach-Object { "b1-$_.json" }) + (1..9 | ForEach-Object { "b2-$_.json" }) + 'b3.json')
 	$expectedSources = $installSources + @($sampleNames | ForEach-Object { "publish\samples\$_" })
 	$sources = @(Get-Nodes $pkg 'File' | ForEach-Object { $_.GetAttribute('Source') })
-	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 30개(설치 폴더 11 + 예시 규칙 19)'
+	Assert-SameLines ($expectedSources | Sort-Object) ($sources | Sort-Object) 'S-20 File Source 33개(설치 폴더 11 + 인증서 3 + 예시 규칙 19)'
 	Assert-True ($sources.Count -gt 0 -and @($sources | Where-Object { $_ -match '[*?]' }).Count -eq 0) 'S-20 Source에 * ? 가 없음'
 	Assert-True ($null -ne $pkg -and @(Get-Nodes $pkg 'Files').Count -eq 0) 'S-20 Files 요소가 없음'
 
@@ -442,16 +443,16 @@ try
 	}
 	Assert-SameLines @() @($outsideAllowed) 'S-36 허용 목록 밖의 요소·속성이 없음'
 	# 기대값 변경(INS-005 승인): Property 12개 -> 18개, StandardDirectory 2개 -> 3개.
-	Assert-True (@(Get-DefNodes 'Property').Count -eq 20 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4) 'S-36 Property 20개, StandardDirectory 3개, Directory 4개(INS-005 4.4절)'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 20 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 5) 'S-36 Property 20개, StandardDirectory 3개, Directory 5개(INS-005 4.4절, certs 폴더 포함)'
 	Assert-SameLines @('CommonAppDataFolder', 'ProgramFiles64Folder', 'System64Folder') @(Get-DefNodes 'StandardDirectory' | ForEach-Object { $_.GetAttribute('Id') } | Sort-Object) 'S-36 StandardDirectory Id 셋'
 	Assert-True (@(Get-Nodes $pkg 'StandardDirectory' | Where-Object { $_.GetAttribute('Id') -ceq 'ProgramFiles64Folder' }).Count -eq 1) 'S-36 StandardDirectory의 Id는 ProgramFiles64Folder'
 	$features = @(Get-Nodes $pkg 'Feature')
 	Assert-True ($features.Count -ge 1 -and @($features | Where-Object { $_.GetAttribute('Level') -cne '1' }).Count -eq 0) 'S-36 Feature의 Level은 1'
 	$groups = @(Get-Nodes $pkg 'ComponentGroup')
 	$groupDirectories = @($groups | ForEach-Object { "$($_.GetAttribute('Id'))/$($_.GetAttribute('Directory'))" } | Sort-Object)
-	Assert-SameLines @('AgentFiles/INSTALLFOLDER', 'RuleSamples/SAMPLESFOLDER') $groupDirectories 'S-36 ComponentGroup는 AgentFiles/INSTALLFOLDER와 RuleSamples/SAMPLESFOLDER'
+	Assert-SameLines @('AgentFiles/INSTALLFOLDER', 'RuleSamples/SAMPLESFOLDER', 'TlsCerts/CERTSFOLDER') $groupDirectories 'S-36 ComponentGroup는 AgentFiles/INSTALLFOLDER, RuleSamples/SAMPLESFOLDER, TlsCerts/CERTSFOLDER'
 	$components = @(Get-DefNodes 'Component')
-	Assert-True ($components.Count -eq 30 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 30개이고 속성이 없음' "개수 $($components.Count)"
+	Assert-True ($components.Count -eq 33 -and @($components | Where-Object { $_.Attributes.Count -gt 0 }).Count -eq 0) 'S-36 Component는 33개이고 속성이 없음' "개수 $($components.Count)"
 
 	# Scenario: INS-001/S-37 WiX 프로젝트의 속성은 정해진 셋뿐이다
 	$projChildren = @(if ($proj) { @($proj.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq [Xml.XmlNodeType]::Element } | ForEach-Object { $_.LocalName }) } else { @('<읽기 실패>') })
@@ -692,11 +693,12 @@ try
 		$layout = @{
 			RepoRoot = $root; NativeBin = (Join-Path $root 'native'); AgentStage = (Join-Path $root 'stage')
 			Publish = (Join-Path $root 'publish'); SettingsDir = (Join-Path $root 'settings')
-			Notices = (Join-Path $root 'THIRD-PARTY-NOTICES.txt'); RuleSamples = (Join-Path $root 'contracts\rules\appendix-b')
+			Notices = (Join-Path $root 'THIRD-PARTY-NOTICES.txt'); RuleSamples = (Join-Path $root 'contracts\rules\appendix-b'); CertSource = (Join-Path $root 'install\resources\certs')
 		}
-		foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir, $layout.RuleSamples) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
+		foreach ($dirPath in $layout.NativeBin, $layout.AgentStage, $layout.SettingsDir, $layout.RuleSamples, $layout.CertSource) { New-Item -ItemType Directory -Path $dirPath -Force | Out-Null }
 		'purplex-rules.dll', 'purplex-ldap.dll', 'purplex-rpc.dll', 'symsrv.dll', 'dbghelp.dll' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.NativeBin $_), 'x') }
 		[IO.File]::WriteAllText($layout.Notices, 'license')
+		'client.crt', 'client.key', 'collector-ca.crt' | ForEach-Object { [IO.File]::WriteAllText((Join-Path $layout.CertSource $_), 'x') }
 		Write-RootVersion $root
 		$script:VersionReads = New-Object System.Collections.ArrayList
 		$script:WrongBinary = ''
@@ -714,15 +716,15 @@ try
 	}
 
 	# Scenario: INS-001/S-21 5단계가 모으는 파일과 패키지의 파일 목록이 같다
-	# 기대값 변경(INS-002 승인): 설치 폴더 11개 + samples\<이름> 19개의 경로 집합이 패키지 File Source 경로 집합과 같다.
+	# 기대값 변경(INS-002 승인): 설치 폴더 11개 + certs\<이름> 3개 + samples\<이름> 19개의 경로 집합이 패키지 File Source 경로 집합과 같다.
 	$layout = New-CollectLayout 's21'
 	$collect = Invoke-RealCollect
 	Assert-True ($collect.Codes.Count -gt 0 -and $collect.Codes[-1] -eq 0) 'S-21 설치 파일 모으기 종료 코드 0' "출력: $($collect.Lines -join ' | ')"
 	$publishRoot = $layout.Publish
 	$collectedPaths = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($publishRoot.Length + 1) })
 	$packagePaths = @($sources | ForEach-Object { ($_ -replace '/', '\') -replace '^publish\\', '' })
-	Assert-SameLines ($packagePaths | Sort-Object) ($collectedPaths | Sort-Object) 'S-21 모은 파일 경로(설치 폴더 11 + samples 19)와 패키지 File Source 경로가 같음'
-	Assert-True (@($collectedPaths | Where-Object { $_ -like 'samples\*' }).Count -eq 19 -and $collectedPaths.Count -eq 30) 'S-21 모은 파일은 설치 폴더 11 + samples 19의 30개' "개수 $($collectedPaths.Count)"
+	Assert-SameLines ($packagePaths | Sort-Object) ($collectedPaths | Sort-Object) 'S-21 모은 파일 경로(설치 폴더 11 + certs 3 + samples 19)와 패키지 File Source 경로가 같음'
+	Assert-True (@($collectedPaths | Where-Object { $_ -like 'samples\*' }).Count -eq 19 -and $collectedPaths.Count -eq 33 -and @($collectedPaths | Where-Object { $_ -like 'certs\*' }).Count -eq 3) 'S-21 모은 파일은 설치 폴더 11 + certs 3 + samples 19의 33개' "개수 $($collectedPaths.Count)"
 
 	# ======================================================================
 	# INS-002: 설치 속성, setup Custom Action, 서비스 등록, 예시 규칙 (패키지 정의 읽기 + 5단계 대체)
@@ -852,7 +854,7 @@ try
 	# Scenario: INS-002/S-35 패키지 정의는 새 허용 목록 그대로이고 재부팅 요소가 없으며 예시 원본이 저장소에 있다
 	# 기대값 변경(INS-005 승인): 개수와 금지 요소는 INS-005 4.4절을 따르고 두 정의 파일을 합쳐 본다.
 	Assert-SameLines @() @($outsideAllowed) 'S-35 허용 목록(INS-001 4.5절 + INS-002 4.4절, INS-003·INS-005 4.4절의 변경 반영) 밖의 요소·속성이 없음'
-	Assert-True (@(Get-DefNodes 'Property').Count -eq 20 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 4 -and @(Get-DefNodes 'Component').Count -eq 30 -and @(Get-DefNodes 'CustomAction').Count -eq 9) 'S-35 Property 20, StandardDirectory 3, Directory 4, Component 30, CustomAction 9'
+	Assert-True (@(Get-DefNodes 'Property').Count -eq 20 -and @(Get-DefNodes 'StandardDirectory').Count -eq 3 -and @(Get-DefNodes 'Directory').Count -eq 5 -and @(Get-DefNodes 'Component').Count -eq 33 -and @(Get-DefNodes 'CustomAction').Count -eq 9) 'S-35 Property 20, StandardDirectory 3, Directory 5, Component 33, CustomAction 9'
 	$stillForbidden = @($forbidden | Where-Object { @(Get-DefNodes $_).Count -gt 0 })
 	Assert-SameLines @() $stillForbidden 'S-35 Binary·RegistryKey·RegistryValue·ScheduleReboot·ForceReboot·Environment 요소가 없음'
 	$foreign = @(@(Get-ForeignNamespaces $pkg) + @(Get-ForeignNamespaces $screens))
@@ -2000,7 +2002,7 @@ try
 		Assert-SameLines @() @($outsideAllowed) 'INS-005 S-03 허용 목록 밖의 요소·속성이 없음'
 		Assert-SameLines @() @('Binary', 'RegistryKey', 'RegistryValue', 'ScheduleReboot', 'ForceReboot', 'Environment' | Where-Object { @(Get-DefNodes $_).Count -gt 0 }) 'INS-005 S-03 금지 요소가 없음'
 		$counts = [ordered]@{
-			Property = 20; CustomAction = 9; SetProperty = 11; Dialog = 4; StandardDirectory = 3; Component = 30
+			Property = 20; CustomAction = 9; SetProperty = 11; Dialog = 4; StandardDirectory = 3; Component = 33
 			RegistrySearch = 6; ComponentSearch = 0; CreateFolder = 0; PermissionEx = 0; WixUI = 1; UIRef = 1; Fragment = 1; UI = 1; ComboBox = 1; ListItem = 3
 		}
 		foreach ($name in $counts.Keys)

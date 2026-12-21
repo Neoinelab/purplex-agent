@@ -54,6 +54,7 @@ function Get-BuildPaths
 		Msi          = Join-Path $repoRoot "install\bin\Release\PurplexAgent-$version.msi"
 		WixProject   = Join-Path $repoRoot 'install\PurplexAgent.wixproj'
 		RuleSamples  = Join-Path $repoRoot 'contracts\rules\appendix-b'
+		CertSource   = Join-Path $repoRoot 'install\resources\certs'
 	}
 }
 
@@ -221,6 +222,11 @@ function Get-RuleSampleNames
 	@(1..9 | ForEach-Object { "b1-$_.json" }) + @(1..9 | ForEach-Object { "b2-$_.json" }) + 'b3.json'
 }
 
+function Get-CertFileNames
+{
+	'client.crt', 'client.key', 'collector-ca.crt'
+}
+
 # 우리가 만든 설치 파일 4개. 5단계의 버전 검사와 6단계의 서명이 이 순서를 함께 쓴다(INS-004 BR-16, BR-42).
 function Get-ProductFileNames
 {
@@ -292,6 +298,20 @@ function Invoke-PublishCollect
 			return 1
 		}
 		Copy-Item -LiteralPath $sample -Destination $samplesPublish
+	}
+
+	# 인증서 3개는 패키지의 TlsCerts 목록과 같은 이름만 certs 폴더로 복사한다.
+	$certsPublish = Join-Path $paths.Publish 'certs'
+	New-Item -ItemType Directory -Path $certsPublish | Out-Null
+	foreach ($name in Get-CertFileNames)
+	{
+		$cert = Join-Path $paths.CertSource $name
+		if (-not (Test-Path -LiteralPath $cert -PathType Leaf))
+		{
+			Write-Host "설치 파일을 찾을 수 없습니다: $cert"
+			return 1
+		}
+		Copy-Item -LiteralPath $cert -Destination $certsPublish
 	}
 
 	foreach ($name in $nativeNames)

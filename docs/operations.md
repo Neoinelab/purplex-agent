@@ -1425,7 +1425,7 @@ MSI 파일을 두 번 누르면 설치 화면이 나옵니다(INS-005). 화면�
 | 2 | 설정 덮어쓰기 파일 | 설치 폴더의 `appsettings.override.json`을 합친 값으로 새로 씁니다 |
 | 3 | 포털 토큰 | `PORTAL_TOKEN`(없으면 기본 토큰)을 DPAPI로 암호화해 `.portal-token`(숨김, 관리자 전용)에 씁니다 |
 | 4 | 빈 규칙 파일 | `rules\ldap-rules.json`·`rules\rpc-rules.json`이 없을 때만 규칙 0개짜리로 만듭니다 |
-| 5 | 인증서 폴더 | `TLS_CERT_DIR`이 비어 있으면 `certs\`를 만듭니다. 인증서 파일은 설치하지도 덮어쓰지도 않습니다 |
+| 5 | 인증서 폴더 | `TLS_CERT_DIR`이 비어 있으면 `certs\`를 만듭니다. MSI가 인증서 3개(`client.crt`·`client.key`·`collector-ca.crt`)를 `<ProgramData>\PurpleXAgent\certs`에 넣습니다. `setup`은 인증서 파일을 만들거나 덮어쓰지 않습니다. `TLS_CERT_DIR`을 다른 폴더로 주면 그 폴더에 직접 인증서를 두어야 합니다 |
 | 6 | 서비스 환경 값 | 서비스 키의 `Environment` 값을 `PURPLEX_PROFILE=<합친 AGENT_PROFILE>`로 씁니다. 실패하면 설치가 실패합니다 |
 | 7 | 설치 입력값 저장 | 합친 값을 레지스트리에 저장합니다. 실패해도 경고(`경고: 설치 입력값 저장 (<예외 형식>)`)만 남기고 계속합니다 |
 | 8 | 심볼 캐시 폴더 | `C:\Symbols`를 만들고 관리자 전용 권한을 맞춥니다. 실패해도 경고만 남기고 계속합니다 |
