@@ -123,10 +123,10 @@ Feature: 주소 기록이 없는 연결을 센다
     Then IP를 모르는 요청으로 보아 차단된다
 
   @LDAP-007/S-14 @unit @csharp
-  Scenario: 수가 늘면 경고가 한 줄 남는다
+  Scenario: 수가 늘어도 경고가 남지 않는다
     Given 직전 dll_counters의 기록 없는 연결 요청 수가 3이다
     When 수가 5인 dll_counters를 읽는다
-    Then 경고 로그가 한 줄 남는다
+    Then 경고 로그가 남지 않는다
 ```
 
 ## 5. 실제 DC

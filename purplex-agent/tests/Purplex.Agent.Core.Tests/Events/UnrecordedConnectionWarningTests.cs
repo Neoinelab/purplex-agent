@@ -9,9 +9,8 @@ using Purplex.Agent.Core.Tests.Support;
 namespace Purplex.Agent.Core.Tests.Events;
 
 /// <summary>
-/// LDAP-007 BR-17: dll_counters의 <c>UnrecordedConnections</c>(기록 없는 연결 요청 수)가 늘면 경고를 한 줄 남긴다.
-/// 계약: <c>LdapEventEntry.UnrecordedConnections</c>(long)가 생기고, 경고 줄은 기존 누적 수 경고(<c>LDAP DLL의 유실·오류 수가 늘었습니다</c>)로 시작하며
-/// 이 값이 0보다 클 때 <c>기록 없는 연결 {값}</c>을 덧붙인다(값이 0이면 기존 글자 그대로).
+/// dll_counters의 <c>UnrecordedConnections</c>(기록 없는 연결 요청 수)는 정상 요청으로도 계속 늘어 로그만 쌓이므로
+/// 경고 대상이 아니다(2026-12-21 사용자 지시, LDAP-007 BR-17 대체). 값은 읽되 경고 판단에 쓰지 않는다.
 /// </summary>
 public sealed class UnrecordedConnectionWarningTests
 {
@@ -103,10 +102,10 @@ public sealed class UnrecordedConnectionWarningTests
             },
             Relaxed));
 
-    // Scenario: LDAP-007/S-14 수가 늘면 경고가 한 줄 남는다
+    // Scenario: LDAP-007/S-14 수가 늘어도 경고가 남지 않는다
     [Fact]
     [Trait("Scenario", "LDAP-007/S-14")]
-    public void Accept_UnrecordedConnectionsGrewFrom3To5_LogsOneWarningWithTheNewValue()
+    public void Accept_UnrecordedConnectionsGrewFrom3To5_LogsNoWarning()
     {
         var flow = new Flow();
         flow.Receive(CountersLine(3));
@@ -114,14 +113,11 @@ public sealed class UnrecordedConnectionWarningTests
 
         flow.Receive(CountersLine(5));
 
-        var added = flow.CounterWarnings().Skip(baseline).ToList();
-        var warning = Assert.Single(added);
-        Assert.Contains("기록 없는 연결 5", warning, StringComparison.Ordinal);
+        Assert.Equal(baseline, flow.CounterWarnings().Count);
+        Assert.DoesNotContain(flow.Log.Warnings, line => line.Contains("기록 없는 연결", StringComparison.Ordinal));
     }
 
-    // Scenario: LDAP-007/S-14 수가 늘면 경고가 한 줄 남는다
     [Fact]
-    [Trait("Scenario", "LDAP-007/S-14")]
     public void Accept_UnrecordedConnectionsUnchanged_LogsNoNewWarning()
     {
         var flow = new Flow();
