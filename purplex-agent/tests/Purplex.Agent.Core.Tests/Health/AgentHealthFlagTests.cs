@@ -119,6 +119,7 @@ public sealed class AgentHealthFlagTests
 
         Assert.Equal(AgentLogLevel.Debug, rig.LogLevel.Current);
         Assert.Equal((false, true), (before.DebugMode, after.DebugMode));
+        Assert.Equal((AgentLogLevel.Information, AgentLogLevel.Debug), (before.LogLevel, after.LogLevel));
     }
 
     private static IEnumerable<ClassifiedProcess> Processes(ProcessClass kind, int count, int firstPid) =>

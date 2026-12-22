@@ -1,6 +1,8 @@
+using Purplex.Agent.Core.Settings;
+
 namespace Purplex.Agent.Core.Health;
 
-/// <summary>판정 한 번의 결과(HEALTH-001 4.2절의 필드 34개와 지표 값). 상태 파일과 지표가 같은 순간의 값을 보이게 한다.</summary>
+/// <summary>판정 한 번의 결과(HEALTH-001 4.2절의 필드 35개와 지표 값). 상태 파일과 지표가 같은 순간의 값을 보이게 한다.</summary>
 public sealed record AgentHealth
 {
     public int FormatVersion { get; init; } = 1;
@@ -70,6 +72,9 @@ public sealed record AgentHealth
     public int RpcInjectedCount { get; init; }
 
     public int RpcMissingCount { get; init; }
+
+    /// <summary>지금 에이전트의 로그 수준 글자(DEBUG·INFO·WARN·ERROR). 포털 heartbeat와 같은 글자다.</summary>
+    public AgentLogLevel LogLevel { get; init; } = AgentLogLevel.Information;
 
     /// <summary>상태 파일에는 쓰지 않고 지표 응답만 쓴다(BR-47).</summary>
     public HealthMetricFigures Metrics { get; init; } = HealthMetricFigures.Zero;

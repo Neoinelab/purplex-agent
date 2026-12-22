@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Purplex.Agent.Core.Portal;
+using Purplex.Agent.Core.Portal.Logs;
 
 namespace Purplex.Agent.Core.Health;
 
@@ -85,6 +86,7 @@ public static class AgentHealthDocument
         json.WriteBoolean("portalConnected", health.PortalConnected);
         json.WriteNumber("rpcInjectedCount", health.RpcInjectedCount);
         json.WriteNumber("rpcMissingCount", health.RpcMissingCount);
+        json.WriteString("logLevel", PortalLogLevels.Text(health.LogLevel));
     }
 
     // 시각은 UTC로 바꾸고 초 아래를 버리며(PORTAL-001 BR-43), 없으면 빈 글자다.

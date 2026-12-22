@@ -1085,7 +1085,7 @@ LDAP 삭제·수정 이벤트만으로는 지운 것이 사용자인지 OU인지
 
 에이전트는 판정마다 결과를 `<ProgramData>\agent-status.json`(기본 `C:\ProgramData\PurpleXAgent\agent-status.json`)에 씁니다. 같은 폴더의 임시 파일에 다 쓰고 디스크에 내려 쓴 뒤 이름을 바꿔 기존 파일을 한 번에 바꿉니다. 그래서 `status` 명령이 반쯤 쓴 파일을 읽지 않습니다.
 
-- 파일은 UTF-8 JSON 객체 한 줄이고, 필드 34개를 늘 같은 순서로 씁니다(HEALTH-001 4.2절, 예시는 `contracts/agent-health/`). 시각은 UTC `yyyy-MM-ddTHH:mm:ssZ`이고 한글은 그대로 씁니다.
+- 파일은 UTF-8 JSON 객체 한 줄이고, 필드 35개를 늘 같은 순서로 씁니다(HEALTH-001 4.2절, 예시는 `contracts/agent-health/`). 시각은 UTC `yyyy-MM-ddTHH:mm:ssZ`이고 한글은 그대로 씁니다.
 - 숫자(`pendingQueueCount`, `eventsPerSecond`, `failedCount` 등)는 포털 heartbeat와 같은 원천과 계산을 씁니다(위 "heartbeat와 health의 숫자"). `totalProcessed`, `allowedCount`, `blockedCount`는 서비스 시작부터 센 수입니다. 상태 파일의 `eventsPerSecond`·`eventsPerMinute`·`eventsPerHour`·`failedCount`는 포털의 `eventsSecond`·`eventsMinute`·`eventsHour`·`failedCountHour`에 각각 대응합니다.
 - `queueSizeMb`는 두 WAL 폴더의 세그먼트 파일 크기 합 ÷ 1,048,576이고 소수 둘째 자리까지 적습니다. 예: LDAP 세그먼트 3,145,728바이트와 RPC 세그먼트 524,288바이트이면 `3.5`입니다.
 - 규칙 수와 버전은 에이전트가 그 채널의 공유 메모리에 마지막으로 쓴 문서의 값입니다. 버전은 문서의 `metadata.version`이고, 없으면 빈 글자입니다.

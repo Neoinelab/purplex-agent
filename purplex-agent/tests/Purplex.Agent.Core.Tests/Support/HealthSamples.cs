@@ -14,14 +14,14 @@ public static class HealthSamples
 
     public static DateTimeOffset ExampleTimestamp { get; } = new(2026, 12, 1, 9, 0, 30, TimeSpan.Zero);
 
-    /// <summary>상태 파일의 키 34개(4.2절 순서).</summary>
+    /// <summary>상태 파일의 키 35개(4.2절 순서).</summary>
     public static IReadOnlyList<string> Keys { get; } =
     [
         "formatVersion", "agentId", "timestamp", "intervalSec", "status", "message", "reasons", "startedAt", "uptimeSec",
         "pendingQueueCount", "queueSizeMb", "eventsPerSecond", "eventsPerMinute", "eventsPerHour", "acceptedPerDay", "failedCount",
         "totalProcessed", "allowedCount", "blockedCount", "lastEventAt", "ldapRuleCount", "ldapRuleVersion", "rpcRuleCount",
         "rpcRuleVersion", "lastRuleDeployedAt", "cpuUsage", "memoryUsage", "diskUsage", "debugMode", "dllInjected",
-        "grpcConnected", "portalConnected", "rpcInjectedCount", "rpcMissingCount",
+        "grpcConnected", "portalConnected", "rpcInjectedCount", "rpcMissingCount", "logLevel",
     ];
 
     /// <summary>4.2절 예: 포털 연결 사유와 LDAP 버퍼 가득 참 사유가 켜진 판정.</summary>

@@ -31,3 +31,4 @@ grpcConnected: true
 portalConnected: false
 rpcInjectedCount: 18
 rpcMissingCount: 0
+logLevel: INFO

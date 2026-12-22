@@ -111,7 +111,7 @@ C#↔C++, 프로세스 사이의 형식은 **한쪽을 바꾸면 반대쪽도 �
 | 설정 덮어쓰기 파일 | `purplex-agent setup` → 에이전트 (설치 폴더의 `appsettings.override.json`, 최상위 키 `Agent`, INS-002 4.2절) |
 | Collector gRPC | 에이전트 → Collector (`contracts/collector-grpc/purplex_collector_v1.proto`, 패키지 `purplex.collector.v1`, COLL-001 4.2절) |
 | WAL 디스크 형식 | 에이전트 → 같은 에이전트의 다음 실행·다음 버전 (채널별 WAL 폴더의 세그먼트·레코드·WAL 문서·진행 위치 파일, 예시 `contracts/event-wal/`, PIPE-001 4.2~4.4절) |
-| 상태 파일 | 에이전트 서비스의 판정 → 같은 `purplex-agent.exe`의 `status` 명령 (`<ProgramData>\agent-status.json`, 필드 34개, `status` 값은 `running`·`warn`·`fail`·`off`, 예시 `contracts/agent-health/`, HEALTH-001 4.2절) |
+| 상태 파일 | 에이전트 서비스의 판정 → 같은 `purplex-agent.exe`의 `status` 명령 (`<ProgramData>\agent-status.json`, 필드 35개, `status` 값은 `running`·`warn`·`fail`·`off`, 예시 `contracts/agent-health/`, HEALTH-001 4.2절) |
 | `status`·`offsets` 명령 출력과 지표 텍스트 | 에이전트 Core가 글자를 만듦 → 운영자·모니터링 스크립트·Prometheus (루프백 `http://localhost:<MetricsPort>/metrics`, 예시 `contracts/agent-health/`, HEALTH-001 4.3~4.5절) |
 
 - 규칙 공유 메모리는 **SYSTEM만 쓰며 NULL DACL을 쓰지 않습니다**(PRD NFR-04·D-18).

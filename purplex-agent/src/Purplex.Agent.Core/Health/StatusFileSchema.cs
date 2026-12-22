@@ -11,7 +11,7 @@ internal enum StatusFieldKind
     TextList,
 }
 
-/// <summary>상태 파일의 키 34개와 형(4.2절 순서). 읽는 쪽은 이 표로 형식 오류의 첫 원인을 찾는다(BR-36).</summary>
+/// <summary>상태 파일의 키 35개와 형(4.2절 순서). 읽는 쪽은 이 표로 형식 오류의 첫 원인을 찾는다(BR-36).</summary>
 internal static class StatusFileSchema
 {
     public static IReadOnlyList<(string Key, StatusFieldKind Kind)> Fields { get; } =
@@ -50,6 +50,7 @@ internal static class StatusFileSchema
         ("portalConnected", StatusFieldKind.Flag),
         ("rpcInjectedCount", StatusFieldKind.Whole),
         ("rpcMissingCount", StatusFieldKind.Whole),
+        ("logLevel", StatusFieldKind.Text),
     ];
 
     /// <summary>키 순서대로 처음 만난 문제를 글자로 돌려준다. 문제가 없으면 null.</summary>

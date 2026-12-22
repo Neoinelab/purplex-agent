@@ -101,6 +101,7 @@ public sealed class AgentHealthComposer : IAgentHealthComposer
             PortalConnected = _sources.Portal.Connected,
             RpcInjectedCount = RpcOn ? _sources.Probes.InjectedCount ?? 0 : 0,
             RpcMissingCount = RpcOn ? _sources.Probes.MissingCount ?? 0 : 0,
+            LogLevel = _sources.LogLevel.Current,
             Metrics = queues.Metrics,
         };
     }
