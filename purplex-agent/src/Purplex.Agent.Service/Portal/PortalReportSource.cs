@@ -1,5 +1,6 @@
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Portal;
+using Purplex.Agent.Core.Portal.Logs;
 
 namespace Purplex.Agent.Service.Portal;
 
@@ -8,12 +9,14 @@ public sealed class PortalReportSource
 {
     private readonly StatusReasons _reasons;
     private readonly PortalCounterSource _counters;
+    private readonly ILogLevelControl _logLevel;
 
-    public PortalReportSource(StatusReasons reasons, PortalCounterSource counters)
+    public PortalReportSource(StatusReasons reasons, PortalCounterSource counters, ILogLevelControl logLevel)
     {
         _reasons = reasons;
         _counters = counters;
+        _logLevel = logLevel;
     }
 
-    public PortalReport Current() => new(_reasons.Current, _counters.Counts(), _counters.Pending);
+    public PortalReport Current() => new(_reasons.Current, _counters.Counts(), _counters.Pending, _logLevel.Current);
 }

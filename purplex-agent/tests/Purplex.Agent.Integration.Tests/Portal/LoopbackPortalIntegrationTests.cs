@@ -1,3 +1,4 @@
+using Purplex.Agent.Core.Settings;
 using System.Net.WebSockets;
 using System.Text.Json;
 using Purplex.Agent.Communication.Portal;
@@ -111,7 +112,7 @@ public sealed class LoopbackPortalIntegrationTests
 
         await using var connection = await ConnectAsync(url, "Bearer " + token, cancel.Token);
         await connection.SendTextAsync(PortalMessages.Register(Identity), cancel.Token);
-        await connection.SendTextAsync(PortalMessages.Heartbeat(Identity, new PortalReport([], new PortalCounts(0, 0, 0, 0, 0), 0)), cancel.Token);
+        await connection.SendTextAsync(PortalMessages.Heartbeat(Identity, new PortalReport([], new PortalCounts(0, 0, 0, 0, 0), 0, AgentLogLevel.Information)), cancel.Token);
         var received = connection.ReceiveAsync(cancel.Token);
         var finished = await Task.WhenAny(received, Task.Delay(TimeSpan.FromSeconds(30), cancel.Token));
 

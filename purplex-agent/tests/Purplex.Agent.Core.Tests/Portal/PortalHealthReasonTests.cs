@@ -1,3 +1,4 @@
+using Purplex.Agent.Core.Settings;
 using System.Text.Json;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Portal;
@@ -11,11 +12,11 @@ public sealed class PortalHealthReasonTests
     // Scenario: HEALTH-001/S-34 새 사유가 있어도 포털 health 응답은 13개 필드 그대로다
     [Fact]
     [Trait("Scenario", "HEALTH-001/S-34")]
-    public void Health_Port445ReasonOn_KeepsThirteenFieldsAndCarriesReason()
+    public void Health_Port445ReasonOn_KeepsFourteenFieldsAndCarriesReason()
     {
         var reasons = new StatusReasons(new ListAgentLog());
         reasons.Set(StatusReasonSlot.Port445, "AD server down: port 445 unreachable");
-        var report = new PortalReport(reasons.Current, PortalSamples.Counts(), 2);
+        var report = new PortalReport(reasons.Current, PortalSamples.Counts(), 2, AgentLogLevel.Information);
 
         var text = PortalMessages.Health(PortalSamples.Identity, report, new PortalUsage(1, 2, 3));
 
@@ -23,7 +24,7 @@ public sealed class PortalHealthReasonTests
         var payload = document.RootElement.GetProperty("payload");
         Assert.Equal(
             ["header", "status", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay", "failedCountHour",
-                "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt"],
+                "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt", "logLevel"],
             payload.EnumerateObject().Select(property => property.Name));
         Assert.Equal(("fail", "AD server down: port 445 unreachable"), (payload.GetProperty("status").GetString(), payload.GetProperty("message").GetString()));
     }

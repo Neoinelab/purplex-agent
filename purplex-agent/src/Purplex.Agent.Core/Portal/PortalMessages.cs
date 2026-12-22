@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Purplex.Agent.Core.Portal.Logs;
 
 namespace Purplex.Agent.Core.Portal;
 
@@ -43,6 +44,7 @@ public static class PortalMessages
             writer.WriteNumber("diskUsage", PortalUsageMath.Round(usage.Disk));
             writer.WriteNumber("memoryUsage", PortalUsageMath.Round(usage.Memory));
             writer.WriteString("startedAt", identity.StartedAt);
+            writer.WriteString("logLevel", PortalLogLevels.Text(report.LogLevel));
         });
     }
 
@@ -53,6 +55,7 @@ public static class PortalMessages
             writer.WriteString("startedAt", identity.StartedAt);
             writer.WriteString("message", status.Message);
             WriteCounts(writer, report);
+            writer.WriteString("logLevel", PortalLogLevels.Text(report.LogLevel));
         });
 
     private static void WriteCounts(Utf8JsonWriter writer, PortalReport report)

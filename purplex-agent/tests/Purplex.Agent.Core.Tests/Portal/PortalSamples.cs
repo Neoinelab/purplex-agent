@@ -1,3 +1,4 @@
+using Purplex.Agent.Core.Settings;
 using System.Text;
 using Purplex.Agent.Core.Portal;
 using Purplex.Agent.Core.Tests.Contracts;
@@ -16,7 +17,7 @@ public static class PortalSamples
 
     public static PortalCounts Counts(long failed = 0) => new(3, 120, 5400, 86000, failed);
 
-    public static PortalReport Report(long failed, params string[] reasons) => new(reasons, Counts(failed), 2);
+    public static PortalReport Report(long failed, params string[] reasons) => new(reasons, Counts(failed), 2, AgentLogLevel.Information);
 
     /// <summary>예시 파일의 내용. 끝 줄바꿈은 지운다.</summary>
     public static string Fixture(string fileName) => ContractSamples.ReadText("portal-ws/" + fileName);

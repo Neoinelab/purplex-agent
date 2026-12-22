@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Purplex.Agent.Core.Portal;
+using Purplex.Agent.Core.Settings;
 
 namespace Purplex.Agent.Core.Tests.Portal;
 
@@ -40,7 +41,7 @@ public sealed class PortalMessageBuildTests
         string[] expected =
         [
             "status", "startedAt", "message", "eventsSecond", "eventsMinute", "eventsHour",
-            "acceptedPerDay", "failedCountHour", "pendingQueueCount",
+            "acceptedPerDay", "failedCountHour", "pendingQueueCount", "logLevel",
         ];
         Assert.Equal(expected, Keys(document.RootElement.GetProperty("payload")));
     }
@@ -74,9 +75,25 @@ public sealed class PortalMessageBuildTests
         string[] expected =
         [
             "header", "status", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay",
-            "failedCountHour", "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt",
+            "failedCountHour", "pendingQueueCount", "cpuUsage", "diskUsage", "memoryUsage", "startedAt", "logLevel",
         ];
         Assert.Equal(expected, Keys(document.RootElement.GetProperty("payload")));
+    }
+
+    [Theory]
+    [InlineData(AgentLogLevel.Debug, "DEBUG")]
+    [InlineData(AgentLogLevel.Information, "INFO")]
+    [InlineData(AgentLogLevel.Warning, "WARN")]
+    [InlineData(AgentLogLevel.Error, "ERROR")]
+    public void HeartbeatAndHealth_LogLevel_CarriesCurrentLevelText(AgentLogLevel level, string text)
+    {
+        var report = PortalSamples.Report(0) with { LogLevel = level };
+
+        var heartbeat = PortalMessages.Heartbeat(PortalSamples.Identity, report);
+        var health = PortalMessages.Health(PortalSamples.Identity, report, new PortalUsage(1, 2, 3));
+
+        Assert.Contains($"\"logLevel\":\"{text}\"", heartbeat, StringComparison.Ordinal);
+        Assert.Contains($"\"logLevel\":\"{text}\"", health, StringComparison.Ordinal);
     }
 
     // Scenario: PORTAL-001/S-48 종료 heartbeat는 상태 사유가 있어도 off와 graceful shutdown이다
