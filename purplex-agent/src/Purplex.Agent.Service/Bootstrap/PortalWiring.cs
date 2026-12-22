@@ -43,6 +43,7 @@ public static class PortalWiring
         services.TryAddSingleton(environment);
         services.TryAddSingleton(settings);
         services.TryAddSingleton<IAgentLog>(provider => new SerilogAgentLog(provider.GetRequiredService<Serilog.ILogger>()));
+        services.TryAddSingleton<IDiagnosticTrace>(provider => new SerilogDiagnosticTrace(provider.GetRequiredService<Serilog.ILogger>()));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<StatusReasons>();
     }

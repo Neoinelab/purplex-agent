@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Purplex.Agent.Core.Applying;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Probing;
 using Purplex.Agent.Core.RpcInjection;
 using Purplex.Agent.Core.Settings;
@@ -27,6 +28,7 @@ public static class InjectionProbeWiring
         {
             Attempts = provider.GetRequiredService<RpcAttemptLedger>(),
             Uninjectable = provider.GetRequiredService<UninjectableProcessWarnings>(),
+            Trace = provider.GetService<IDiagnosticTrace>(),
         });
         services.AddSingleton(provider => provider.GetRequiredService<ProbeOutcomeRecorder>().Cache);
         services.AddSingleton(provider => new InjectionScanner(

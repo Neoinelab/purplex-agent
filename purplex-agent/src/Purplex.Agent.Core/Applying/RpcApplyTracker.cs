@@ -216,6 +216,7 @@ public sealed class RpcApplyTracker : IRpcReportHandler
     {
         if (_current is not { } current)
         {
+            _options.Trace?.Write($"RPC 진단: 현재 문서가 없어 보고를 무시했습니다 (프로세스 {RpcReasonTexts.Describe(process)}, 작업 {entry.Operation})");
             return null;
         }
 
@@ -224,6 +225,9 @@ public sealed class RpcApplyTracker : IRpcReportHandler
         {
             return current;
         }
+
+        _options.Trace?.Write(
+            $"RPC 진단: 일련번호가 현재 문서와 달라 보고를 무시했습니다 (프로세스 {RpcReasonTexts.Describe(process)}, 작업 {entry.Operation}, 보고 {reported.ToString(CultureInfo.InvariantCulture)}, 현재 {Text(current.Sequence)})");
 
         if (reported > (long)current.Sequence)
         {

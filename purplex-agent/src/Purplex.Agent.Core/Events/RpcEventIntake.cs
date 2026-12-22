@@ -35,6 +35,9 @@ public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcE
         _controlLimit = limits.ManagementCapacity;
     }
 
+    /// <summary>있으면 연결과 관리 줄(적용·거부·해제 보고)을 사건마다 한 줄씩 진단으로 남긴다. 호출 이벤트는 양이 많아 남기지 않는다.</summary>
+    public IDiagnosticTrace? Trace { get; init; }
+
     public int ReceiveCount => _calls.Count;
 
     public int ManagementCount => _control.Count;
@@ -50,7 +53,11 @@ public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcE
     public long FailedCount =>
         _reader.FailedCount + Interlocked.Read(ref _foreignLineCount) + _calls.DroppedCount + _control.DroppedCount;
 
-    public IRpcLineSink OpenConnection(uint processId) => new RpcConnectionSink(this, processId);
+    public IRpcLineSink OpenConnection(uint processId)
+    {
+        Trace?.Write($"RPC 진단: 파이프 연결을 받았습니다 (연결 PID {processId.ToString(CultureInfo.InvariantCulture)})");
+        return new RpcConnectionSink(this, processId);
+    }
 
     public bool TryTakeManagement(out RpcEventEntry? entry) => _control.TryTake(out entry);
 
@@ -65,10 +72,13 @@ public sealed class RpcEventIntake : IRpcConnectionSource, IBufferedEntries<RpcE
 
         if (entry.ProcessId != connectionProcessId)
         {
+            Trace?.Write($"RPC 진단: 연결 PID와 다른 줄을 버렸습니다 (연결 {connectionProcessId.ToString(CultureInfo.InvariantCulture)}, 줄 {entry.ProcessId.ToString(CultureInfo.InvariantCulture)}, 작업 {entry.Operation})");
             DropForeign(entry.ProcessId, connection, connectionProcessId);
         }
         else if (EventOperations.IsManagement(entry.Operation))
         {
+            Trace?.Write(
+                $"RPC 진단: 관리 보고를 받았습니다 ({entry.Operation}, 프로세스 {entry.ProcessName}({entry.ProcessId.ToString(CultureInfo.InvariantCulture)}), 일련번호 {entry.ConfigSequence.ToString(CultureInfo.InvariantCulture)}, 규칙 {entry.RuleCount.ToString(CultureInfo.InvariantCulture)}개)");
             KeepControl(entry);
         }
         else

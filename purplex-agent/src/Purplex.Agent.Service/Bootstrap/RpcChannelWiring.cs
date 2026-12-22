@@ -72,6 +72,7 @@ public static class RpcChannelWiring
             Ledger = provider.GetRequiredService<PublishedRuleLedger>(),
             Clock = provider.GetRequiredService<TimeProvider>(),
             Attempts = provider.GetRequiredService<RpcAttemptLedger>(),
+            Trace = provider.GetService<IDiagnosticTrace>(),
         }));
         services.AddSingleton<IRpcReportHandler>(provider => provider.GetRequiredService<RpcApplyTracker>());
         services.AddSingleton(provider => new RpcRuleApplier(
@@ -102,7 +103,10 @@ public static class RpcChannelWiring
         services.AddSingleton(provider => new RpcEventIntake(
             provider.GetRequiredService<RpcEventLineReader>(),
             new RpcIntakeLimits(provider.GetRequiredService<AgentSettings>().RpcEventBufferCapacity, ManagementBufferCapacity),
-            provider.GetRequiredService<RpcLogGate>()));
+            provider.GetRequiredService<RpcLogGate>())
+        {
+            Trace = provider.GetService<IDiagnosticTrace>(),
+        });
         services.AddSingleton<IRpcConnectionSource>(provider => provider.GetRequiredService<RpcEventIntake>());
         services.AddSingleton(provider => new RpcRuntimeStatus(
             provider.GetRequiredService<RpcApplyTracker>(),

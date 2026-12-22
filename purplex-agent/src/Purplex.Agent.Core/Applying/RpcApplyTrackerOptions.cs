@@ -26,4 +26,7 @@ public sealed record RpcApplyTrackerOptions
 
     /// <summary>protection_removed의 이유를 적어 둘 시도 기록. 없으면 적지 않는다(PORTAL-004 BR-52).</summary>
     public RpcAttemptLedger? Attempts { get; init; }
+
+    /// <summary>있으면 현재 문서와 맞지 않아 무시한 적용 보고를 진단으로 남긴다.</summary>
+    public IDiagnosticTrace? Trace { get; init; }
 }
