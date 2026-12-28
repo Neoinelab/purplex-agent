@@ -1,8 +1,9 @@
+using System.Threading.Channels;
 using Purplex.Agent.Core.Probing;
 
 namespace Purplex.Agent.Core.RpcInjection;
 
-/// <summary>통로 준비 뒤 알림·전체 조회·정기 후보를 한 작업으로 처리한다.</summary>
+/// <summary>통로 준비 뒤 알림·전체 조회·정기 후보를 한 대기열로 모아 정해진 수의 작업이 함께 처리한다.</summary>
 public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
 {
     private readonly RpcInjectionOptions _options;
@@ -55,20 +56,14 @@ public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
                 _execution.FinishInitialDiscovery();
             }
 
-            while (true)
-            {
-                var candidate = await _queue.ReadAsync(cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                await ExecuteSafelyAsync(candidate, cancellationToken).ConfigureAwait(false);
-                if (_queue.Count == 0)
-                {
-                    _execution.FinishInitialDiscovery();
-                }
-            }
+            // 주입 시도는 스레드를 붙잡고 기다리므로 작업마다 따로 시작해야 함께 돈다.
+            var workers = Enumerable.Range(0, _options.MaxConcurrentCandidates)
+                .Select(_ => Task.Run(() => ProcessCandidatesAsync(cancellationToken), CancellationToken.None));
+            await Task.WhenAll(workers).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (cancellationToken.IsCancellationRequested && exception is OperationCanceledException or ChannelClosedException)
         {
-            // 중지는 남은 후보를 실행하지 않는 정상 종료다.
+            // 중지는 남은 후보를 실행하지 않는 정상 종료다. 취소가 읽기와 겹치면 닫힌 대기열 예외가 먼저 올 수 있다.
         }
         finally
         {
@@ -145,6 +140,20 @@ public sealed class RpcInjectionJob : IProcessCandidateSink, IDisposable
         catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
         {
             _options.Log.Warning($"RPC 주입 후보 조회 중 예외 ({exception.GetType().Name})");
+        }
+    }
+
+    private async Task ProcessCandidatesAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var candidate = await _queue.ReadAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            await ExecuteSafelyAsync(candidate, cancellationToken).ConfigureAwait(false);
+            if (_queue.Complete(candidate.Entry.ProcessId))
+            {
+                _execution.FinishInitialDiscovery();
+            }
         }
     }
 

@@ -6,14 +6,14 @@ namespace Purplex.Agent.Core.RpcInjection;
 
 /// <summary>
 /// 현재 정보를 다시 확인한 뒤 시도한다. 첫 시도는 어느 후보든 하고, 다시 시도는 정기 조사의 후보만
-/// 프로세스 수명마다 모두 3번까지 한다(PORTAL-004 BR-45~BR-48).
+/// 프로세스 수명마다 모두 3번까지 한다(PORTAL-004 BR-45~BR-48). 여러 작업이 서로 다른 프로세스로 함께 부른다.
 /// </summary>
 internal sealed class RpcCandidateExecution
 {
     private readonly RpcInjectionOptions _options;
     private readonly RpcAttemptJournal _journal;
+    private readonly object _gate = new();
     private readonly HashSet<ProcessIdentity> _attempted = [];
-    private int _attemptedCount;
     private bool _criticalParticipated;
 
     public RpcCandidateExecution(RpcInjectionOptions options)
@@ -22,13 +22,25 @@ internal sealed class RpcCandidateExecution
         _journal = new RpcAttemptJournal(options.Attempts ?? new RpcAttemptLedger(), options.Log);
     }
 
-    public int AttemptedCount => Volatile.Read(ref _attemptedCount);
+    public int AttemptedCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _attempted.Count;
+            }
+        }
+    }
 
     public void FinishInitialDiscovery()
     {
-        if (!_criticalParticipated)
+        lock (_gate)
         {
-            _options.CriticalCoordinator?.Skip("rpc");
+            if (!_criticalParticipated)
+            {
+                _options.CriticalCoordinator?.Skip("rpc");
+            }
         }
     }
 
@@ -73,7 +85,7 @@ internal sealed class RpcCandidateExecution
 
         if (classification == ProcessClass.Injected && critical)
         {
-            _criticalParticipated = true;
+            SetCriticalParticipated(true);
             _options.CriticalCoordinator?.Reconnect("rpc");
             return;
         }
@@ -89,19 +101,18 @@ internal sealed class RpcCandidateExecution
             return;
         }
 
+        // 다른 작업이 최초 조회를 끝내며 참여를 취소하지 않게 구간에 들어가기 전에 적는다.
+        var participatedBefore = critical && SetCriticalParticipated(true);
+
         using var lease = critical && _options.CriticalCoordinator is { } coordinator
             ? await coordinator.EnterAsync("rpc", cancellationToken).ConfigureAwait(false)
             : null;
         if (lease?.BlockedReason is { } blocked)
         {
+            SetCriticalParticipated(participatedBefore);
             _journal.Skipped(new RpcAttemptEnd(process, creationTime, _options.Clock.GetUtcNow()));
             _options.Log.Warning($"RPC 중요 프로세스 주입을 건너뜁니다: {blocked}");
             return;
-        }
-
-        if (critical)
-        {
-            _criticalParticipated = true;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -111,9 +122,23 @@ internal sealed class RpcCandidateExecution
         }
 
         _journal.Starting(process, previous);
-        _attempted.Add(new ProcessIdentity(entry.ProcessId, creationTime));
-        Volatile.Write(ref _attemptedCount, _attempted.Count);
+        lock (_gate)
+        {
+            _attempted.Add(new ProcessIdentity(entry.ProcessId, creationTime));
+        }
+
         Attempt(new RpcAttemptEnd(process, creationTime, default) { Critical = critical }, lease);
+    }
+
+    /// <summary>바꾸기 전의 값을 돌려준다.</summary>
+    private bool SetCriticalParticipated(bool participated)
+    {
+        lock (_gate)
+        {
+            var before = _criticalParticipated;
+            _criticalParticipated = participated;
+            return before;
+        }
     }
 
     // 예외는 결과를 알 수 없는 시도로 적고 작업 경계까지 올린다.

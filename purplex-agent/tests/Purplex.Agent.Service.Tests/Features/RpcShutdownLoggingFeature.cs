@@ -12,12 +12,17 @@ public sealed class RpcShutdownLoggingFeature
     [Trait("Scenario", "RPC-002/S-76")]
     public async Task Stop_OverflowWarningStillWriting_ReturnsAtDeadlineAndRejectsNewCandidates()
     {
-        // Given
+        // Given: 동시에 처리하는 네 자리가 모두 막혀야 대기열이 찬다.
+        int[] blocked = [101, 102, 103, 104];
         using var log = new ControlledWarningLog("RPC 주입 대기열");
         await using var rig = new ShutdownLoggingRig(log);
-        rig.Processes.Add(101, "svc101.exe", ProbeSamples.Missing());
+        foreach (var pid in blocked)
+        {
+            rig.Processes.Add(pid, $"svc{pid}.exe", ProbeSamples.Missing());
+        }
+
         rig.Host.Start();
-        Assert.True(rig.Attempt.Entered.Wait(TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => rig.Attempt.Requests.Length == blocked.Length, TimeSpan.FromSeconds(5)));
         for (var pid = 1000; pid < 2024; pid++)
         {
             rig.Notifications.Publish(pid);
@@ -41,14 +46,14 @@ public sealed class RpcShutdownLoggingFeature
             lateOffer = Task.Factory.StartNew(() => rig.Notifications.Publish(4000),
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             await lateOffer.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.Equal([101], rig.Attempt.Requests.Select(request => request.ProcessId));
+            Assert.Equal(blocked, rig.Attempt.Requests.Select(request => request.ProcessId).Order());
             Assert.Contains(log.Requested, message => message.Contains("대기열", StringComparison.Ordinal));
             log.Release.Set();
             await overflowing.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Contains(log.Delivered, message => message.Contains("대기열", StringComparison.Ordinal));
             rig.Attempt.Release.Set();
             Assert.True(rig.Attempt.Finished.Wait(TimeSpan.FromSeconds(5)));
-            Assert.Equal([101], rig.Attempt.Requests.Select(request => request.ProcessId));
+            Assert.Equal(blocked, rig.Attempt.Requests.Select(request => request.ProcessId).Order());
         }
         finally
         {

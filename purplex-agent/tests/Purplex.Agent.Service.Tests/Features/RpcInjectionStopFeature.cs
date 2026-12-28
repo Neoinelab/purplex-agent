@@ -1,6 +1,5 @@
-using System.Collections.Concurrent;
 using Purplex.Agent.Core.Probing;
-using Purplex.Agent.Core.Startup;
+using Purplex.Agent.Core.RpcInjection;
 using Purplex.Agent.Core.Tests.Support;
 using Purplex.Agent.Service.Hosting;
 using Purplex.Agent.Service.Tests.Support;
@@ -74,17 +73,22 @@ public sealed class RpcInjectionStopFeature
     [Trait("Scenario", "RPC-002/S-76")]
     public async Task Stop_NativeAttemptStillRunning_ClosesDiscoveryAndNeverStartsNextAttempt()
     {
-        // Given
-        using var attempt = new BlockingRpcAttempt();
+        // Given: 동시에 처리하는 네 자리가 모두 막혀 다섯째 프로세스 105는 대기열에 머문다.
+        int[] running = [101, 102, 103, 104];
+        using var attempt = new DelayedInjectionAttempt();
         using var rig = new StartPathRig(new RigOptions { Mode = "Rpc", InjectionAttempt = attempt });
-        rig.Processes.Add(101, "svc101.exe", ProbeSamples.Missing());
-        rig.Processes.Add(102, "svc102.exe", ProbeSamples.Missing());
+        foreach (var pid in running.Append(105))
+        {
+            rig.Processes.Add(pid, $"svc{pid}.exe", ProbeSamples.Missing());
+        }
+
         await rig.StartAsync();
-        Assert.True(attempt.Entered.Wait(TimeSpan.FromSeconds(5)));
+        Assert.True(StartPathRig.WaitUntil(() => attempt.Requests.Length == running.Length));
+        Assert.Equal(1, rig.Get<RpcInjectionJob>().PendingCount);
         // When
         var stopping = rig.BeginStop();
         Assert.True(StartPathRig.WaitUntil(() => rig.Notifications.Stops > 0));
-        rig.Notifications.Publish(102);
+        rig.Notifications.Publish(105);
         // FinishStop이 돌려주는 초는 종료 작업이 늦게 이어지면 늘어나므로, 10초 상한 타이머에 맞춰 직접 시계를 옮긴다.
         Assert.True(StartPathRig.WaitUntil(() => rig.Clock.HasTimerDueIn(TimeSpan.FromSeconds(10))));
         rig.Clock.Advance(TimeSpan.FromSeconds(9));
@@ -93,41 +97,9 @@ public sealed class RpcInjectionStopFeature
         rig.Clock.Advance(TimeSpan.FromSeconds(1));
         await stopping.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(StartPathRig.WaitUntil(() => rig.Log.Warnings.Any(line => line.Contains("10초", StringComparison.Ordinal))));
-        Assert.Equal([101], attempt.Requests.Select(request => request.ProcessId));
+        Assert.Equal(running, attempt.Requests.Select(request => request.ProcessId).Order());
         attempt.Release.Set();
         Assert.True(attempt.Finished.Wait(TimeSpan.FromSeconds(5)));
-        Assert.Equal([101], attempt.Requests.Select(request => request.ProcessId));
-    }
-
-    private sealed class BlockingRpcAttempt : IInjectionAttempt, IDisposable
-    {
-        private readonly ConcurrentQueue<InjectionRequest> _requests = new();
-
-        public ManualResetEventSlim Entered { get; } = new(false);
-
-        public ManualResetEventSlim Release { get; } = new(false);
-
-        public ManualResetEventSlim Finished { get; } = new(false);
-
-        public InjectionRequest[] Requests => _requests.ToArray();
-
-        public ProtectionRead ReadProtection(InjectionRequest request) => ProtectionRead.No;
-
-        public AttemptResult Run(InjectionRequest request)
-        {
-            _requests.Enqueue(request);
-            Entered.Set();
-            Assert.True(Release.Wait(TimeSpan.FromSeconds(15)));
-            Finished.Set();
-            return AttemptResult.Success;
-        }
-
-        public void Dispose()
-        {
-            Release.Set();
-            Entered.Dispose();
-            Release.Dispose();
-            Finished.Dispose();
-        }
+        Assert.Equal(running, attempt.Requests.Select(request => request.ProcessId).Order());
     }
 }

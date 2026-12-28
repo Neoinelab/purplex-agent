@@ -94,11 +94,13 @@ internal sealed class ShutdownLoggingRig : IAsyncDisposable
 internal sealed class DelayedInjectionAttempt : IInjectionAttempt, IDisposable
 {
     private readonly ConcurrentQueue<InjectionRequest> _requests = new();
+    private int _running;
 
     public ManualResetEventSlim Entered { get; } = new(false);
 
     public ManualResetEventSlim Release { get; } = new(false);
 
+    /// <summary>시작한 시도가 모두 끝났다.</summary>
     public ManualResetEventSlim Finished { get; } = new(false);
 
     public InjectionRequest[] Requests => _requests.ToArray();
@@ -107,10 +109,15 @@ internal sealed class DelayedInjectionAttempt : IInjectionAttempt, IDisposable
 
     public AttemptResult Run(InjectionRequest request)
     {
+        Interlocked.Increment(ref _running);
         _requests.Enqueue(request);
         Entered.Set();
         Assert.True(Release.Wait(TimeSpan.FromSeconds(30)));
-        Finished.Set();
+        if (Interlocked.Decrement(ref _running) == 0)
+        {
+            Finished.Set();
+        }
+
         return AttemptResult.Success;
     }
 

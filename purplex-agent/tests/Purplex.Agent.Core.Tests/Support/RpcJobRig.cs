@@ -40,6 +40,7 @@ internal sealed class RpcJobRig : IAsyncDisposable
             Clock = Clock,
             Log = Log,
             CriticalCoordinator = options.Coordinator,
+            MaxConcurrentCandidates = options.MaxConcurrentCandidates,
         };
         Job = new RpcInjectionJob(Options);
     }
@@ -114,6 +115,9 @@ internal sealed record RpcJobRigOptions
     public int? ProbeIntervalSec { get; init; }
 
     public IInjectionAttempt? Attempt { get; init; }
+
+    /// <summary>동시에 처리하는 후보 수. 차례를 정해 놓고 보는 시험이 많아 하나를 기본으로 한다.</summary>
+    public int MaxConcurrentCandidates { get; init; } = 1;
 }
 
 internal sealed class RpcTestReadiness : IRpcInjectionReadiness

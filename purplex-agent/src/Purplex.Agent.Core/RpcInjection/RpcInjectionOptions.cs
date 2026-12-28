@@ -25,6 +25,9 @@ public sealed record RpcInjectionOptions
 
     public required IAgentLog Log { get; init; }
 
+    /// <summary>동시에 처리하는 후보 수. 응답 없는 프로세스 하나가 30초 동안 뒤의 프로세스를 모두 막지 않게 한다.</summary>
+    public int MaxConcurrentCandidates { get; init; } = 4;
+
     public LsassInjectionCoordinator? CriticalCoordinator { get; init; }
 
     public InjectionProbeJob? Probe { get; init; }
