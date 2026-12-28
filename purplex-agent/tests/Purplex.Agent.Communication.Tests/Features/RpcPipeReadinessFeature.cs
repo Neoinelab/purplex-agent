@@ -24,6 +24,7 @@ public sealed class RpcPipeReadinessFeature
             MaxInstances = 1,
             Clock = clock,
             Log = log,
+            CapacityLog = log,
         });
         using var stop = new CancellationTokenSource();
         var running = servers.RunAsync(stop.Token);

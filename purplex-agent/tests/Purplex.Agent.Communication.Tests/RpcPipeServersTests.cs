@@ -142,6 +142,7 @@ public sealed class RpcPipeServersTests
                 MaxInstances = instances,
                 Clock = _clock,
                 Log = _log,
+                CapacityLog = _log,
             });
         var stop = new CancellationTokenSource();
         return (intake, servers.RunAsync(stop.Token), stop);

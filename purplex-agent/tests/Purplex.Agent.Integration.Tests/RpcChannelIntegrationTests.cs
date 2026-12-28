@@ -129,7 +129,7 @@ public sealed class RpcChannelIntegrationTests
         var servers = new RpcPipeServers(
             new NamedPipeRpcPort(profile),
             intake,
-            new RpcPipeServerOptions { Profile = profile, MaxInstances = 3, Clock = TimeProvider.System, Log = log });
+            new RpcPipeServerOptions { Profile = profile, MaxInstances = 3, Clock = TimeProvider.System, Log = log, CapacityLog = log });
         using var stop = new CancellationTokenSource();
         var run = servers.RunAsync(stop.Token);
         var own = (uint)Environment.ProcessId;

@@ -100,6 +100,7 @@ public sealed class RpcPipeLogRateTests
                 MaxInstances = 1,
                 Clock = _clock,
                 Log = connectionLog,
+                CapacityLog = new ListAgentLog(),
             });
         var stop = new CancellationTokenSource();
         return (servers.RunAsync(stop.Token), stop);

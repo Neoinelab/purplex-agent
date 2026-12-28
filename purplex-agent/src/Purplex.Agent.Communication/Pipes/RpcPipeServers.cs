@@ -11,6 +11,7 @@ public sealed class RpcPipeServers
     private readonly IRpcPipePort _port;
     private readonly IRpcConnectionSource _source;
     private readonly RpcPipeServerOptions _options;
+    private readonly RpcConnectionCapacity _capacity;
     private readonly TaskCompletionSource _firstCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public RpcPipeServers(IRpcPipePort port, IRpcConnectionSource source, RpcPipeServerOptions options)
@@ -18,6 +19,7 @@ public sealed class RpcPipeServers
         _port = port;
         _source = source;
         _options = options;
+        _capacity = new RpcConnectionCapacity(options);
     }
 
     public bool HasCreated => _firstCreated.Task.IsCompletedSuccessfully;
@@ -34,7 +36,8 @@ public sealed class RpcPipeServers
     private EventPipeServer CreateServer()
     {
         var router = new RpcLineRouter(_source);
-        return new EventPipeServer(new RpcInstancePort(_port, _options, router) { FirstCreated = _firstCreated }, router, _options.Clock);
+        var port = new RpcInstancePort(_port, _options, router) { FirstCreated = _firstCreated };
+        return new EventPipeServer(port, _capacity.Watch(router), _options.Clock);
     }
 
     private sealed class RpcInstancePort : IEventPipePort

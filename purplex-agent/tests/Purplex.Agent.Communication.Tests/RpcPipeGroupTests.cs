@@ -86,6 +86,7 @@ public sealed class RpcPipeGroupTests
                 MaxInstances = ServerCount,
                 Clock = _clock,
                 Log = _log,
+                CapacityLog = _log,
             });
         return new RpcPipeGroup(servers);
     }

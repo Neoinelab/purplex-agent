@@ -136,6 +136,7 @@ public static class RpcChannelWiring
             MaxInstances = provider.GetRequiredService<AgentSettings>().RpcPipeMaxInstances,
             Clock = provider.GetRequiredService<TimeProvider>(),
             Log = provider.GetRequiredService<RpcLogGate>().For(RpcLogKind.ConnectionPid),
+            CapacityLog = provider.GetRequiredService<IAgentLog>(),
         });
         services.AddSingleton<RpcPipeServers>();
     }

@@ -13,4 +13,7 @@ public sealed record RpcPipeServerOptions
     public required TimeProvider Clock { get; init; }
 
     public required IAgentLog Log { get; init; }
+
+    /// <summary>연결 자리가 모자란다는 경고를 남길 곳. 연결 번호 경고의 횟수 제한에 가려지지 않게 따로 받는다.</summary>
+    public required IAgentLog CapacityLog { get; init; }
 }
