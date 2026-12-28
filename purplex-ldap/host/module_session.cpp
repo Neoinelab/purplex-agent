@@ -136,6 +136,7 @@ void ModuleSession::finish() noexcept {
         attached_ = false;
         announce_removal(kFinishedReason);
     }
+    // 풀기는 DLL 안에 스레드가 하나도 없을 때만 성공하므로, 아직 세지 않은 요청은 여기에 없다. 한 번 0이 되면 다시 늘지 않는다.
     while (!state_.readers.empty()) { Sleep(10); }
     drain_management();
     stop_workers();
