@@ -23,11 +23,11 @@
 
 | 수준 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 60 | S-01, S-03~S-17, S-21~S-29, S-32, S-33, S-35~S-42, S-44~S-54, S-56~S-59, S-62~S-71 |
-| `@feature @csharp` | unit | 5 | S-02, S-43, S-55, S-60, S-61 |
-| `@integration @csharp` | integration | 6 | S-18~S-20, S-30, S-31, S-34 |
-| `@manual @csharp` | 등급 밖(2c) | 6 | S-72~S-77 |
-| 합계 | | 77 | |
+| `@unit @csharp` | unit | 65 | S-01, S-03~S-17, S-21~S-29, S-32, S-33, S-35~S-42, S-44~S-54, S-56~S-59, S-62~S-71, S-78, S-80~S-83 |
+| `@feature @csharp` | unit | 6 | S-02, S-43, S-55, S-60, S-61, S-79 |
+| `@integration @csharp` | integration | 7 | S-18~S-20, S-30, S-31, S-34, S-84 |
+| `@manual @csharp` | 등급 밖(2c) | 7 | S-72~S-77, S-85 |
+| 합계 | | 85 | |
 
 ## 1. 안전 잠금
 
@@ -701,6 +701,7 @@ Feature: 시작 경로가 순서대로 돌고 서비스를 막지 않는다
     When 시작 경로를 끝까지 돌린다
     Then 불린 순서는 안전 잠금, 파일 감시 시작, 규칙 고르기, 거부 오류 로그, 준비, 기준 바이트, 주기 처리와 consumer 시작, 대상 확인, 주입이다
     And 함수 위치 계산은 규칙 고르기 안에서 가장 먼저 불린다
+    And ntdsai 빌드 확인은 대상 확인 뒤, 주입 시도 앞에 불린다
 
   # 위치: Purplex.Agent.Service.Tests / 등급: unit
   @LDAP-002/S-56 @unit @csharp
@@ -955,4 +956,83 @@ Feature: 상태 사유가 바뀌면 운영자가 로그로 본다
     Given 에이전트 로그를 등록하고 LDAP 통로를 등록한 서비스 구성
     When 그 구성의 상태 사유 모음에 주입 사유 "DLL not injected into LSASS: protection_added 시간 초과 (30초)"를 켠다
     Then 에이전트 로그에 경고 "상태 사유: DLL not injected into LSASS: protection_added 시간 초과 (30초)"가 한 번 남는다
+```
+
+## 16. ntdsai.dll 빌드 확인
+
+이 절은 LSASS에 올라간 `ntdsai.dll`과 함수 위치를 계산한 파일이 다른 빌드일 때 주입하지 않는지 확인합니다. 근거는 BR-100~103입니다. "빌드 정보"는 만든 시각 표시, 이미지 크기, 검사 합 셋입니다.
+
+```gherkin
+Feature: 메모리와 디스크의 ntdsai.dll이 다르면 주입하지 않는다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @LDAP-002/S-80 @unit @csharp
+  Scenario Outline: PE 머리말에서 빌드 정보를 읽는다
+    Given <input>
+    When 빌드 정보를 읽는다
+    Then 결과는 <result>이다
+
+    Examples:
+      | input                          | result           |
+      | 시험 PE 전체                   | 정해 둔 값 셋    |
+      | 시험 PE의 앞 512바이트만       | 정해 둔 값 셋    |
+      | 32비트 PE                      | 읽지 못함        |
+      | PE 머리말 식별자가 틀린 파일   | 읽지 못함        |
+      | 앞 64바이트만 남은 파일        | 읽지 못함        |
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @LDAP-002/S-81 @unit @csharp
+  Scenario: 함수 위치는 계산에 쓴 파일의 빌드 정보를 함께 가진다
+    Given 모든 함수가 export에 있고 빌드 정보를 정해 둔 시험 PE
+    When 함수 위치를 계산한다
+    Then 함수 위치의 빌드 정보는 시험 PE에 정해 둔 값 셋이다
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @LDAP-002/S-82 @unit @csharp
+  Scenario Outline: 빌드가 같을 때만 주입 시도로 넘어간다
+    Given LSASS에 올라간 ntdsai.dll이 "<loaded>"이다
+    When 빌드를 확인하는 주입 시도를 한다
+    Then 안쪽 주입 시도는 <inner>번 불린다
+    And 결과는 "<step>" 단계, 오류 <code>이다
+
+    Examples:
+      | loaded                  | inner | step             | code |
+      | 같은 빌드               | 1     | (성공)           | 0    |
+      | 만든 시각 표시만 다름   | 0     | ntdsai 빌드 비교 | 0    |
+      | 이미지 크기만 다름      | 0     | ntdsai 빌드 비교 | 0    |
+      | 검사 합만 다름          | 0     | ntdsai 빌드 비교 | 0    |
+      | 접근 거부               | 0     | ntdsai 빌드 읽기 | 5    |
+      | 아직 올라가지 않음      | 0     | ntdsai 빌드 읽기 | 126  |
+      | 머리말이 깨짐           | 0     | ntdsai 빌드 읽기 | 193  |
+      | 파일 쪽 정보가 없음     | 0     | ntdsai 빌드 읽기 | 0    |
+
+  # 위치: Purplex.Agent.Core.Tests / 등급: unit
+  @LDAP-002/S-83 @unit @csharp
+  Scenario Outline: 빌드 확인에 세 번 실패하면 사유를 남기고 표시를 되돌린다
+    Given 빌드 확인이 세 번 모두 <step> 단계, 오류 <code>로 실패한다
+    When 새 주입 경로를 진행한다
+    Then 사유: <reason>이다
+    And 크래시 방지 표시는 이번 시작 전으로 되돌아간다
+
+    Examples:
+      | step             | code | reason                                                            |
+      | ntdsai 빌드 비교 | 0    | 주입 실패 (단계 ntdsai 빌드 비교, 오류 0, 서버 재부팅 필요)       |
+      | ntdsai 빌드 읽기 | 5    | 주입 실패 (단계 ntdsai 빌드 읽기, 오류 5, RunAsPPL 확인 필요)     |
+      | ntdsai 빌드 읽기 | 126  | 주입 실패 (단계 ntdsai 빌드 읽기, 오류 126)                       |
+
+  # 위치: Purplex.Agent.Integration.Tests / 등급: integration
+  @LDAP-002/S-84 @integration @csharp
+  Scenario: 실제 프로세스에 올라간 DLL의 빌드 정보는 디스크 파일과 같다
+    Given 시험 프로세스 자신에 올라간 kernel32.dll
+    When 메모리의 머리말과 시스템 폴더의 kernel32.dll에서 빌드 정보를 읽는다
+    Then 두 빌드 정보가 같다
+    And 올라가지 않은 DLL 이름으로 읽으면 오류 126이다
+
+  # 위치: docs/e2e-test-scenario.md / 등급: 밖(사람)
+  @LDAP-002/S-85 @manual @csharp
+  Scenario: 업데이트 설치 뒤 재부팅 전에는 주입하지 않는다
+    Given ntdsai.dll을 바꾸는 Windows 업데이트를 설치하고 아직 재부팅하지 않은 테스트 DC
+    When 서비스를 다시 시작한다
+    Then 주입하지 않고 사유에 "서버 재부팅 필요"가 있으며 LSASS는 죽지 않는다
+    And 재부팅하면 주입되고 상태가 running이다
 ```

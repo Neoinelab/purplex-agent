@@ -16,7 +16,7 @@ namespace Purplex.Agent.Service.Bootstrap;
 
 /// <summary>
 /// LDAP 보호 시작 경로(LDAP-002)의 구성 요소를 등록한다. <see cref="LdapChannelWiring.AddLdapChannels(IServiceCollection, IEventTransport)"/> 다음에 부른다.
-/// 이 함수가 등록하지 않는 포트(제거 신호, 주입 포트·시도, 심볼, ntdsai.dll 파일)는 호출하는 쪽이 등록해야 한다.
+/// 이 함수가 등록하지 않는 포트(제거 신호, 주입 포트·시도, 심볼, ntdsai.dll 파일과 LSASS에 올라간 머리말 읽기)는 호출하는 쪽이 등록해야 한다.
 /// 호출하는 쪽이 <see cref="ExecutionEnvironment"/>, <see cref="AgentSettings"/>, <see cref="IAgentLog"/>, <see cref="TimeProvider"/>를 먼저 등록해야 한다.
 /// </summary>
 public static class LdapProtectionWiring
@@ -105,8 +105,9 @@ public static class LdapProtectionWiring
 
     private static void AddStartPath(IServiceCollection services)
     {
+        services.TryAddSingleton<ILoadedBuildCheck, NtdsaiBuildCheck>();
         services.AddSingleton(provider => new NewPathPorts(
-            provider.GetRequiredService<IInjectionAttempt>(),
+            new BuildCheckedAttempt(provider.GetRequiredService<IInjectionAttempt>(), provider.GetRequiredService<ILoadedBuildCheck>()),
             provider.GetRequiredService<CrashMarkerKeeper>(),
             provider.GetRequiredService<ProtectionWaiter>())
         {

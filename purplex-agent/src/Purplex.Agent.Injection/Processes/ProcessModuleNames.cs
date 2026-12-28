@@ -45,22 +45,15 @@ internal static class ProcessModuleNames
         return (null, 0x0000012B);
     }
 
-    private static unsafe List<string> NamesOf(SafeProcessHandle process, ReadOnlySpan<nint> modules)
+    /// <summary>모듈 하나의 파일 이름. 읽지 못하면 null이다.</summary>
+    public static unsafe string? NameOf(SafeProcessHandle process, nint module)
     {
-        var names = new List<string>(modules.Length);
-        var name = new char[260];
-        fixed (char* pointer = name)
-        {
-            foreach (var module in modules)
-            {
-                var length = ProbeNativeMethods.K32GetModuleBaseNameW(process, module, pointer, (uint)name.Length);
-                if (length > 0)
-                {
-                    names.Add(new string(name, 0, (int)length));
-                }
-            }
-        }
-
-        return names;
+        const int Capacity = 260;
+        var name = stackalloc char[Capacity];
+        var length = ProbeNativeMethods.K32GetModuleBaseNameW(process, module, name, Capacity);
+        return length > 0 ? new string(name, 0, (int)length) : null;
     }
+
+    private static List<string> NamesOf(SafeProcessHandle process, nint[] modules) =>
+        modules.Select(module => NameOf(process, module)).OfType<string>().ToList();
 }

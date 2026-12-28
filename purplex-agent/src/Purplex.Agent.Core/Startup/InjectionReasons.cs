@@ -29,9 +29,10 @@ public static class InjectionReasons
         ArgumentNullException.ThrowIfNull(last);
         var text = string.Create(CultureInfo.InvariantCulture, $"주입 실패 (단계 {last.Step}, 오류 {last.ErrorCode}");
         // 대상을 열기 전 접근 거부만 RunAsPPL 서버일 수 있다. 스레드 뒤 읽기 오류는 결과를 모르므로 붙이지 않는다(NFR-05).
-        var beforeOpen = last.Step == AttemptSteps.OpenTarget || (last.Step == AttemptSteps.ReadModules && last.IsCertainFailure);
+        var beforeOpen = last.Step is AttemptSteps.OpenTarget or AttemptSteps.ReadBuild || (last.Step == AttemptSteps.ReadModules && last.IsCertainFailure);
         var ppl = beforeOpen && last.ErrorCode == 5 ? ", RunAsPPL 확인 필요" : string.Empty;
-        return text + ppl + ")";
+        var reboot = last.Step == AttemptSteps.CompareBuild ? ", 서버 재부팅 필요" : string.Empty;
+        return text + ppl + reboot + ")";
     }
 
     public const string ProtectedTarget = "LSASS가 보호 프로세스라 주입을 건너뛰었습니다 (RunAsPPL 확인 필요)";

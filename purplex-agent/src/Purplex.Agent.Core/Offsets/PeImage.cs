@@ -18,6 +18,8 @@ public sealed class PeImage
 
     public IReadOnlyList<PeRange> ExecutableRanges { get; }
 
+    public ImageBuild? Build { get; init; }
+
     public bool IsReadable => ImageSize > 0;
 
     /// <summary>위치가 1 이상이고 이미지 크기 안이며 실행 가능한 섹션 안인가(BR-10).</summary>

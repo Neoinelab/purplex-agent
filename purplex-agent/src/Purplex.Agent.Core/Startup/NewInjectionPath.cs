@@ -50,7 +50,12 @@ public sealed class NewInjectionPath
         AttemptResult last = AttemptResult.Success;
         for (var number = 1; number <= MaxAttempts; number++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                Settle(lease, allCertain);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             _services.Journal?.AttemptStarted();
             last = _ports.Attempt.Run(request);
             if (last.Succeeded)
@@ -63,6 +68,7 @@ public sealed class NewInjectionPath
             _services.Log.Warning($"DLL 주입 시도 {number}/{MaxAttempts} 실패 (단계 {last.Step}, 오류 {last.ErrorCode})");
             if (number < MaxAttempts && !await WaitBeforeRetryAsync(cancellationToken).ConfigureAwait(false))
             {
+                Settle(lease, allCertain);
                 return false;
             }
         }
@@ -70,13 +76,21 @@ public sealed class NewInjectionPath
         var cause = InjectionReasons.InjectionFailed(last);
         _services.SetInjectionReason(cause);
         _services.Journal?.Fail(cause);
+        Settle(lease, allCertain);
+        return false;
+    }
+
+    /// <summary>
+    /// 지금까지의 시도가 모두 확실한 실패면 표시를 되돌린다. 재시도 중에 멈출 때도 부르지 않으면 표시가 쌓여
+    /// LSASS가 죽은 적이 없는데도 다음 시작이 크래시 반복으로 보고 주입을 건너뛴다(BR-48).
+    /// </summary>
+    private void Settle(LsassInjectionLease? lease, bool allCertain)
+    {
         lease?.Complete(allCertain);
         if (allCertain && lease is null)
         {
             _ports.Marker.RevertToBefore();
         }
-
-        return false;
     }
 
     /// <summary>표시를 쓰기 전에 보호 여부를 보고, 보호 프로세스이면 사유와 경고만 남기고 건너뛴다(LDAP-004 BR-8, BR-9).</summary>

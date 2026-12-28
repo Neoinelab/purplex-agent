@@ -18,6 +18,7 @@ internal static class WindowsProtectionWiring
     public static void AddAdapters(IServiceCollection services)
     {
         services.AddSingleton<INtdsaiFile, SystemDirectoryImage>();
+        services.AddSingleton<ILoadedImageReader>(_ => new WindowsLoadedImageReader("ntdsai.dll"));
         services.AddSingleton<WindowsSymbolSource>(provider => new WindowsSymbolSource(
             provider.GetRequiredService<ExecutionEnvironment>().ApplicationDirectory,
             provider.GetRequiredService<IAgentLog>()));

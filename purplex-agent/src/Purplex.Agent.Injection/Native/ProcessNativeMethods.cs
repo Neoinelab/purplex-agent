@@ -22,6 +22,11 @@ internal static partial class ProcessNativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool WriteProcessMemory(SafeProcessHandle process, nint address, byte[] bytes, nuint size, out nuint written);
 
+    // metrics:allow-params ReadProcessMemory의 OS 시그니처가 인자 5개다
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ReadProcessMemory(SafeProcessHandle process, nint address, [Out] byte[] bytes, nuint size, out nuint read);
+
     // metrics:allow-params VirtualFreeEx의 OS 시그니처가 인자 4개다
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -62,8 +62,13 @@ public sealed class FunctionOffsetCalculator
 
         var lookup = new SymbolLookup(new SymbolSessionRequest(symbolSearchPath, _file.Path), image);
         var symbolCount = FindInSymbols(lookup, missing, resolved);
+        if (missing.Count > 0 && image.IsReadable && FindChange(image) is { } change)
+        {
+            return new OffsetsInspection(_file.Path, null, new OffsetsCounts(0, 0), [.. HookOffsets.KeyNames]) { ReadError = change };
+        }
+
         var absent = HookOffsets.KeyNames.Where(key => !resolved.ContainsKey(key)).ToList();
-        var offsets = absent.Count > 0 ? null : new HookOffsets(HookOffsets.KeyNames.Select(key => resolved[key]).ToList());
+        var offsets = absent.Count > 0 ? null : new HookOffsets(HookOffsets.KeyNames.Select(key => resolved[key]).ToList()) { Build = image.Build };
         return new OffsetsInspection(_file.Path, offsets, new OffsetsCounts(exportCount, symbolCount), absent) { ReadError = readError };
     }
 
@@ -96,6 +101,16 @@ public sealed class FunctionOffsetCalculator
         {
             return (PeImage.Unreadable, exception.Message);
         }
+    }
+
+    /// <summary>
+    /// 심볼 조회는 같은 경로의 파일을 다시 연다. 그사이 업데이트가 파일을 바꿨으면 새 파일의 위치에 옛 파일의 빌드 정보가 붙어
+    /// 주입 직전의 빌드 확인을 그대로 지나가므로, 조회가 끝난 뒤 다시 읽어 견준다. 그대로면 null이다.
+    /// </summary>
+    private string? FindChange(PeImage image)
+    {
+        var (now, readError) = ReadImage();
+        return readError ?? (now.Build == image.Build ? null : OffsetsFailureTexts.ChangedDuringLookup);
     }
 
     private int FindInSymbols(SymbolLookup lookup, List<FunctionTarget> missing, Dictionary<string, uint> resolved)

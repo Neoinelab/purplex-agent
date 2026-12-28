@@ -41,7 +41,7 @@ public sealed class LdapStartPathFeature
         var order = new[]
         {
             "파일 감시 시작", "함수 위치 계산", "규칙 파일 읽기", "거부 오류 로그", "제거 신호 끄기", "첫 문서 쓰기",
-            "파이프 서버 시작", "주기 처리와 consumer 시작", "후보 프로세스 읽기", "주입 시도",
+            "파이프 서버 시작", "주기 처리와 consumer 시작", "후보 프로세스 읽기", "ntdsai 빌드 확인", "주입 시도",
         };
         var firstIndexes = order.Select(call => rig.Order.Calls.ToList().IndexOf(call)).ToList();
         Assert.DoesNotContain(-1, firstIndexes);

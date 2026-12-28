@@ -1,3 +1,5 @@
+using Purplex.Agent.Core.Offsets;
+
 namespace Purplex.Agent.Core.Hook;
 
 /// <summary>후킹할 함수 위치 16개. 순서는 후킹 설정 문서의 offsets 키 순서(BR-19)와 같다.</summary>
@@ -35,4 +37,7 @@ public sealed class HookOffsets
     ];
 
     public IReadOnlyList<uint> Values { get; }
+
+    /// <summary>위치를 계산한 파일의 빌드(LDAP-002 BR-100). 주입 직전 확인에만 쓰고 후킹 설정 문서에는 쓰지 않는다.</summary>
+    public ImageBuild? Build { get; init; }
 }

@@ -8,6 +8,10 @@ internal sealed record TestPeLayout
 {
     public uint ImageSize { get; init; } = 0x10000;
 
+    public uint TimeDateStamp { get; init; } = 0x5F3E2D1C;
+
+    public uint CheckSum { get; init; } = 0x0036A1B2;
+
     public uint ExecutableStart { get; init; } = 0x1000;
 
     public uint ExecutableEnd { get; init; } = 0x5000;
@@ -97,11 +101,13 @@ internal static class TestPe
         Encoding.ASCII.GetBytes("PE\0\0").CopyTo(span[NewHeaderOffset..]);
         BinaryPrimitives.WriteUInt16LittleEndian(span[(NewHeaderOffset + 4)..], 0x8664);
         BinaryPrimitives.WriteUInt16LittleEndian(span[(NewHeaderOffset + 6)..], 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(span[(NewHeaderOffset + 8)..], layout.TimeDateStamp);
         BinaryPrimitives.WriteUInt16LittleEndian(span[(NewHeaderOffset + 20)..], 240);
         BinaryPrimitives.WriteUInt16LittleEndian(span[(NewHeaderOffset + 22)..], 0x2022);
         BinaryPrimitives.WriteUInt16LittleEndian(span[OptionalHeaderOffset..], 0x020B);
         BinaryPrimitives.WriteUInt32LittleEndian(span[(OptionalHeaderOffset + 56)..], layout.ImageSize);
         BinaryPrimitives.WriteUInt32LittleEndian(span[(OptionalHeaderOffset + 60)..], ExportFileOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(span[(OptionalHeaderOffset + 64)..], layout.CheckSum);
         BinaryPrimitives.WriteUInt32LittleEndian(span[(OptionalHeaderOffset + 108)..], 16);
         BinaryPrimitives.WriteUInt32LittleEndian(span[(OptionalHeaderOffset + 112)..], exportCount == 0 ? 0 : ExportRva);
         BinaryPrimitives.WriteUInt32LittleEndian(span[(OptionalHeaderOffset + 116)..], (uint)exportLength);

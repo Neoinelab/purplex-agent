@@ -34,6 +34,7 @@
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeSymbols.cs" Link="Linked\FakeSymbols.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeCrashMarkerFile.cs" Link="Linked\FakeCrashMarkerFile.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeInjectionAttempt.cs" Link="Linked\FakeInjectionAttempt.cs" />
+    <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeBuildCheck.cs" Link="Linked\FakeBuildCheck.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeInjectionPort.cs" Link="Linked\FakeInjectionPort.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\FakeStartPorts.cs" Link="Linked\FakeStartPorts.cs" />
     <Compile Include="..\Purplex.Agent.Core.Tests\Fakes\ScriptedStartupFiles.cs" Link="Linked\ScriptedStartupFiles.cs" />

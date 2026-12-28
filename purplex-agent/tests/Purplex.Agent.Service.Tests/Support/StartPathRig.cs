@@ -298,6 +298,7 @@ public sealed partial class StartPathRig : IDisposable
         services.AddSingleton<IPipeStarter>(new FakeLdapPipe(Order));
         services.AddSingleton<IInjectionPort>(new FakeInjectionPort(Order));
         services.AddSingleton<IInjectionAttempt>(_options.InjectionAttempt ?? Attempt);
+        services.AddSingleton<ILoadedBuildCheck>(new FakeBuildCheck());
         services.AddSingleton<ICrashMarkerFile>(FakeCrashMarkerFile.WithValue(null));
         services.AddSingleton<IFileProbe>(new FakeFileProbe());
         services.AddSingleton<ISymbolSource>(new FakeSymbols());

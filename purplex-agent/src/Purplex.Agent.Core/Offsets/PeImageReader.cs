@@ -27,7 +27,24 @@ public sealed class PeImageReader
         }
     }
 
-    private static PeImage Parse(PeBytes file)
+    /// <summary>파일 전체 없이 머리말만으로 빌드 정보를 읽는다(BR-100). 64비트 PE가 아니면 null이다.</summary>
+    public static ImageBuild? ReadBuild(ReadOnlySpan<byte> headerBytes)
+    {
+        try
+        {
+            var bytes = new PeBytes(headerBytes.ToArray());
+            return BuildAt(bytes, HeaderOffset(bytes));
+        }
+        catch (PeFormatException)
+        {
+            return null;
+        }
+    }
+
+    private static ImageBuild BuildAt(PeBytes file, long header) =>
+        new(file.U32(header + 8), file.U32(header + 24 + 56), file.U32(header + 24 + 64));
+
+    private static long HeaderOffset(PeBytes file)
     {
         if (file.U16(0) != 0x5A4D)
         {
@@ -41,11 +58,18 @@ public sealed class PeImageReader
             throw new PeFormatException("64비트 PE가 아닙니다");
         }
 
+        return header;
+    }
+
+    private static PeImage Parse(PeBytes file)
+    {
+        var header = HeaderOffset(file);
+        var optional = header + 24;
         var sections = ReadSections(file, header, optional);
-        var imageSize = file.U32(optional + 56);
+        var build = BuildAt(file, header);
         var executable = sections.Where(section => section.IsExecutable).Select(section => section.MemoryRange).ToList();
         var exports = ReadExports(file, sections, optional);
-        return new PeImage(exports, imageSize, executable);
+        return new PeImage(exports, build.ImageSize, executable) { Build = build };
     }
 
     private static List<PeSection> ReadSections(PeBytes file, long header, long optional)

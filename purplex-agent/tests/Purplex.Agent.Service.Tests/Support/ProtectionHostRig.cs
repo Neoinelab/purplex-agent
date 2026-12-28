@@ -147,6 +147,7 @@ public sealed class ProtectionHostRig : IDisposable
         services.AddSingleton<IBackgroundWork>(new FakeBackgroundWork(Order));
         services.AddSingleton<IInjectionPort>(new FakeInjectionPort(Order));
         services.AddSingleton<IInjectionAttempt>(Attempt);
+        services.AddSingleton<ILoadedBuildCheck>(new FakeBuildCheck { Order = Order });
         services.AddSingleton<ICrashMarkerFile>(FakeCrashMarkerFile.WithValue(null));
         services.AddSingleton<IFileProbe>(new FakeFileProbe());
         services.AddSingleton<ISymbolSource>(new FakeSymbols());
