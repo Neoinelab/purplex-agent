@@ -1790,12 +1790,15 @@ DLL이 들어가지 않으면 그 대상은 보호되지 않습니다. 아래 �
 | --- | --- | --- | --- | --- |
 | `name` | 아니오(권장) | 문자열 | 없음 | 규칙 이름. 한 줄로 씀. 이벤트의 `matched_rule_name`으로 전달됨. 문서 안에서 겹치지 않게 쓰기를 권장 |
 | `description` | 아니오 | 문자열 | 없음 | 설명. 판정에 쓰지 않음. 주석을 못 쓰는 JSON에서 메모 자리로 씀 |
-| `action` | 아니오 | 문자열 | `allow` | `allow` 또는 `block`. 대소문자 무관. `deny`는 `block`으로 바꾸고 경고함 |
+| `action` | 아니오(지금은 꼭 적음) | 문자열 | `allow` | 지금은 `block`만 쓸 수 있음. `allow`는 형식에는 있지만 거부됨(FR-RULE-07). 대소문자 무관. `deny`는 `block`으로 바꾸고 경고함 |
 | `audit` | 아니오 | 불리언 | `true` | `true`면 맞은 요청을 기록. `"on"`/`"off"` 문자열도 받음 |
 | `match` | 아니오 | 객체 | 조건 없음 | 판정 조건. 키는 종류별로 다름(A.4, A.5). 생략하거나 비우면 "조건 없음" |
 | `except` | 아니오 | 객체 | 면제 없음 | `LdapRuleSet`만. A.4.2 |
 
-> **주의**: `action`을 생략하면 allow입니다. 조건 없는 allow는 거부됩니다. 그래서 조건 없이 `action`까지 빠뜨린 규칙(예: 이름만 있는 규칙)이 있으면 문서 전체가 거부됩니다.
+> **주의**: 지금은 모든 규칙에 `"action": "block"`과 조건을 하나 이상 적어야 합니다(D-59). 아래 규칙이 하나라도 있으면 문서 전체가 거부되고 기존 규칙이 유지됩니다.
+>
+> - **allow 규칙**: 조건이 있어도 거부됩니다(FR-RULE-07). `action`을 생략한 규칙도 allow이므로 거부됩니다.
+> - **조건 없는 block 규칙**: 모든 요청을 막아 장애가 나므로 거부됩니다(FR-RULE-08). `except`만 적은 규칙도 조건이 없는 것입니다.
 
 ### A.4 LDAP 규칙 (`kind: LdapRuleSet`)
 
@@ -1843,7 +1846,7 @@ DLL이 들어가지 않으면 그 대상은 보호되지 않습니다. 아래 �
 
 - 지정한 항목끼리는 **모두 맞아야** 면제됩니다(AND). 각 배열 안에서는 값이 하나만 맞으면 됩니다(OR). 위 예는 "그 사용자이고, 그 그룹에 속하고, 그 대역에서 온" 요청만 면제합니다.
 - 면제는 **그 규칙 하나만** 건너뜁니다. 같은 요청에 맞는 다른 block 규칙은 그대로 적용됩니다.
-- 모든 block에서 빼 주고 싶으면 except 대신 대상을 지정한 allow 규칙을 씁니다.
+- 모든 block에서 빼 주고 싶으면 그 block 규칙마다 같은 `except`를 적습니다. 대상을 지정한 allow 규칙으로 한 번에 빼 주는 방법은 지금 쓸 수 없습니다(FR-RULE-07).
 - 아무 항목도 없거나 `"*"`만 쓰면 아무도 면제하지 않습니다.
 - 면제되면 그 규칙의 audit 값과 상관없이 기록됩니다.
 
@@ -1891,6 +1894,77 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 - 허용 우선은 같은 곳을 대상으로 하는 규칙끼리만 따집니다. `platform` allow는 `dll` block을 풀지 못합니다.
 - `platform`·`both` 규칙의 `protocol`은 정확한 이름만 씁니다. `both`에는 `remote`를 쓸 수 없습니다. DLL에는 이 이름에 맞는 호출이 없기 때문입니다.
 
+아래는 `rpc-rules.json` 문서 전체의 예입니다. RPC 규칙에 쓰는 키를 모두 한 번 이상 썼습니다.
+
+```json
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "metadata": {
+    "version": "3",
+    "updatedAt": "2026-12-28T09:00:00Z",
+    "description": "RPC 기본 보호 정책"
+  },
+  "rules": [
+    {
+      "name": "DCSync 차단 - 일반 PC 대역",
+      "description": "일반 PC에서 보낸 AD 복제 요청 차단",
+      "action": "block",
+      "audit": true,
+      "target": "dll",
+      "match": {
+        "uuid": "e3514235-4b06-11d1-ab04-00c04fc2dcd2",
+        "opnum": 3,
+        "ip": "10.0.20.0/24"
+      }
+    },
+    {
+      "name": "원격 레지스트리 차단 - 특정 계정",
+      "description": "SID로 지정한 계정의 원격 레지스트리 요청 차단",
+      "action": "block",
+      "audit": true,
+      "match": {
+        "uuid": "338cd001-2244-31f1-aaaa-900038001003",
+        "sid": "S-1-5-21-1111111111-2222222222-3333333333-1105"
+      }
+    },
+    {
+      "name": "EFSRPC 원격 호출 차단",
+      "description": "PetitPotam에 쓰이는 원격 호출을 Windows 내장 필터로 차단",
+      "action": "block",
+      "audit": true,
+      "target": "platform",
+      "match": {
+        "uuid": "df1941c5-fe89-4e79-bf10-463657acf44d",
+        "protocol": "remote"
+      }
+    },
+    {
+      "name": "원격 서비스 제어 차단 - 일반 PC 대역",
+      "description": "DLL과 Windows 내장 필터 두 곳에서 차단",
+      "action": "block",
+      "audit": true,
+      "target": "both",
+      "match": {
+        "uuid": "367abb81-9844-35f1-ad32-98f038001003",
+        "ip": "10.0.20.0/24",
+        "protocol": "ncacn_ip_tcp"
+      }
+    }
+  ]
+}
+```
+
+- 맨 위 키(`apiVersion`, `kind`, `metadata`, `rules`)는 LDAP 문서와 같고 `kind` 값만 다릅니다(A.2). `name`, `description`, `action`, `audit`의 뜻도 LDAP과 같습니다(A.3).
+- `action`은 꼭 `"block"`으로 적습니다. 생략하면 allow가 되는데, allow 규칙이 있는 문서는 지금 거부됩니다(FR-RULE-07, D-59).
+- `match`에는 조건을 하나 이상 적습니다. 조건 없는 block 규칙이 있는 문서도 거부됩니다(FR-RULE-08).
+- 한 규칙의 `match`에 적은 조건은 모두 맞아야 합니다. 첫째 규칙은 `10.0.20.0/24` 대역에서 온 AD 복제 요청(opnum 3)을 차단합니다. DLL이 IP를 알 수 없는 호출도 `ip` 조건에 맞은 것으로 보고 차단합니다(5.3.4절). 이 대역에 도메인 컨트롤러가 있으면 정상 복제도 막히므로, 도메인 컨트롤러가 없는 대역을 적습니다.
+- `target`은 RPC 규칙에만 있습니다. 둘째 규칙처럼 생략하면 `"dll"`과 같습니다.
+- LDAP의 `operations`, `users`, `groups` 같은 조건과 `except`, `settings` 안의 키는 쓸 수 없습니다. 쓰면 문서 전체를 거부합니다.
+- 주소, SID, 버전은 예시 값입니다. 실제 환경의 값으로 바꿔 씁니다.
+
+상황별 예시는 B.2절과 B.3절에 있습니다. 그중 allow 규칙이 든 예시는 지금 적용할 수 없습니다.
+
 #### A.5.1 `match` 키
 
 아래 표의 마지막 열은 같은 키가 Windows 내장 필터에서 어떻게 다른지 보여 줍니다.
@@ -1933,7 +2007,7 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 | LDAP 배열 조건 | 키 생략 / `null` / `[]` / `["*"]` | 키 생략 |
 | LDAP 문자열 조건 | 키 생략 / `null` / `"*"` | 키 생략 |
 | RPC 조건 | 키 생략 / `null` | 키 생략 |
-| `match` 전체 | `match` 생략 / `"match": {}` / `"match": null` | 조건 없는 block일 때만 사용 |
+| `match` 전체 | `match` 생략 / `"match": {}` / `"match": null` | 쓰지 않음. 조건 없는 규칙은 거부됨(FR-RULE-07·08) |
 
 - 위 표기는 모두 **그 키를 안 쓴 것과 같습니다**. 에이전트는 DLL에 보낼 정규화 문서에서 이 조건들을 키째 뺍니다. 규칙 파일에는 쓴 그대로(`"*"` 포함) 남깁니다.
 - `"*"`는 배열에 **그것 하나만** 있을 때만 "조건 없음"입니다. `"users": ["CORP\\alice", "*"]`처럼 실제 값과 섞으면 **거부**됩니다. alice만 뜻하는지 모두를 뜻하는지 모호하고, 조건 없는 allow가 검사를 피해 들어가는 구멍이 되기 때문입니다.
@@ -1965,8 +2039,16 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 | 1. 문법 | 표준 JSON(RFC 8259) 문법, 주석·후행 쉼표 금지, 문서 하나, 1MB 상한 | `offset 142: 후행 쉼표는 사용할 수 없습니다` |
 | 2. 문서 머리 | 최상위가 객체, `apiVersion`·`kind`·`rules`의 존재·타입·값, 기대 kind 일치, 규칙 수 상한(8,192개) | `kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)` |
 | 3. 구조·값 | 모르는 키, 그 `kind`에 없는 키(예: RPC 규칙의 `except`), 중복 키, 타입(배열/문자열/정수/불리언), IP·CIDR 형식, UUID 형식, opnum 범위, action·audit 값, scope·operations 값, 빈 문자열, `"*"`와 실제 값을 섞은 배열, RPC `sid` 형식(SID 또는 알려진 SDDL 별칭), 이름의 줄바꿈 | `rules[1].match.atributes: 알 수 없는 키입니다`, `rules[4].match.opnum: 0~65535 범위를 벗어났습니다 (70000)` |
-| 4. 의미 | 조건 없는 allow, 대상 없는 LDAP allow, allow의 `except` | `rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다` |
+| 4. 의미 | 모든 allow 규칙(`action`을 생략한 규칙 포함), 조건 없는 block(FR-RULE-07·08) | `rules[0]: allow 규칙은 지금 사용할 수 없습니다. action을 block으로 쓰세요`, `rules[1]: 조건 없는 block 규칙은 모든 요청을 막으므로 허용하지 않습니다` |
 | 5. 경고(거부 아님) | 이름 중복, `deny` 사용, filter 문법 오류(글자 비교로 대체됨), SID로 바꾸지 못한 LDAP 그룹 이름(아무에게도 안 맞음) | `rules[3].name: 'LAPS 차단' 이름이 rules[1]과 겹칩니다` |
+
+allow 규칙은 모두 거부되지만, 아래 세 경우에는 오류 문구가 다릅니다.
+
+| allow 규칙 | 오류 문구 |
+| --- | --- |
+| 조건이 없음 | `rules[0]: 조건 없는 allow 규칙은 모든 block을 무력화하므로 허용하지 않습니다` |
+| LDAP인데 `users`·`groups`·`ips`가 모두 없음 | `rules[0]: LDAP allow 규칙에는 users·groups·ips 중 하나 이상이 필요합니다` |
+| 항목이 있는 `except`를 씀 | `rules[0].except: except는 block 규칙에서만 사용할 수 있습니다` |
 
 IP와 CIDR 값의 형식은 포털과 같게 맞춥니다.
 
@@ -2054,6 +2136,8 @@ fw:uuid:e3514235-4b06-11d1-ab04-00c04fc2dcd2 action:block audit:true
   ]
 }
 ```
+
+> **지금은 이 결과를 그대로 배포할 수 없습니다**(FR-RULE-07, D-59). 첫째 규칙이 allow라서 문서 전체가 거부됩니다. 이 예는 키를 옮기는 방법만 보여 줍니다. allow 규칙만 지우고 배포하면 안 됩니다. 남은 block 규칙이 도메인 컨트롤러끼리의 정상 복제까지 막기 때문입니다. block 규칙의 조건을 막을 대상만 맞도록 좁혀야 합니다(A.5의 예).
 
 `; meta` 줄은 `metadata`로, `; name:` 줄은 `name`으로 옮깁니다. 이름이 없던 규칙에도 이름을 붙이기를 권장합니다. 토큰마다 옮겨 갈 키는 아래 표와 같습니다.
 
