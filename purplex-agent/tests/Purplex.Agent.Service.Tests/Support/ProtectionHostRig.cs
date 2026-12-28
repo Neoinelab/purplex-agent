@@ -24,7 +24,7 @@ namespace Purplex.Agent.Service.Tests.Support;
 /// <c>LdapChannelWiring.AddLdapChannels</c>와 <c>LdapProtectionWiring.AddLdapProtection(IServiceCollection)</c>를 부른 뒤,
 /// 아래 포트를 다시 등록하면 <c>LdapProtectionRunner</c>(<c>Task RunAsync(CancellationToken)</c>)와 <c>AgentLifecycleService</c>를 컨테이너에서 얻을 수 있다.
 /// 바꿔 끼우는 포트: IRuleWatcher, IUnloadSignal, IPipeStarter, IBackgroundWork, IInjectionPort, IInjectionAttempt, ICrashMarkerFile,
-/// IFileProbe, ISymbolSource, InjectionPlan, IStartupRuleFiles, IApplyEffects와 규칙 처리 포트들.
+/// IFileProbe, ISymbolSource, InjectionPlan, IStartupRuleFiles, IApplyEffects, IUserSidRetryPublisher(실제로는 포털 조립이 등록)와 규칙 처리 포트들.
 /// </summary>
 public sealed class ProtectionHostRig : IDisposable
 {
@@ -140,6 +140,7 @@ public sealed class ProtectionHostRig : IDisposable
         services.AddSingleton<IHookConfigBuilder>(Rules);
         services.AddSingleton<IStartupRuleFiles>(Files);
         services.AddSingleton<IApplyEffects>(Effects);
+        services.AddSingleton<IUserSidRetryPublisher>(new AcceptingSidRetryPublisher());
         services.AddSingleton<IRuleWatcher>(new FakeRuleWatcher(Order));
         services.AddSingleton<IUnloadSignal>(new FakeUnloadSignal(Order));
         services.AddSingleton<IPipeStarter>(new FakePipeStarter(Order));
@@ -198,6 +199,12 @@ public sealed class RecordingEffects : IApplyEffects
     public RestoreFileResult RestoreRulesFile() => _inner.RestoreRulesFile();
 
     public void RecordApplied(AppliedRecord record) => _inner.RecordApplied(record);
+}
+
+/// <summary>SID 재시도 문서를 받는 쪽의 대역. 이 도구는 포털 조립을 부르지 않으므로 자리를 채우고 늘 성공으로 답한다.</summary>
+public sealed class AcceptingSidRetryPublisher : IUserSidRetryPublisher
+{
+    public RulePublishOutcome Publish(RuleFileContent file, HookDocument document) => new(true, []);
 }
 
 /// <summary>로그 대역. 시작 때 규칙 거부 경고가 남는 순간을 호출 순서에 적는다.</summary>

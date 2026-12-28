@@ -32,7 +32,7 @@ public sealed class HealthCheckFeature
     // Scenario: HEALTH-001/S-23 판정이 켠 사유가 다음 포털 heartbeat에 보인다
     [Fact]
     [Trait("Scenario", "HEALTH-001/S-23")]
-    public async Task LdapBufferFull_NextHeartbeatCarriesQueueFullReasonInNineFields()
+    public async Task LdapBufferFull_NextHeartbeatCarriesQueueFullReasonInTenFields()
     {
         // Given
         using var rig = new HealthRig(new HealthRigOptions
@@ -51,7 +51,7 @@ public sealed class HealthCheckFeature
         var payload = PortalProbe.Payload(heartbeat);
         Assert.Equal(("fail", "Queue full 상태로 데이터 전송 불가"), (payload.GetProperty("status").GetString(), payload.GetProperty("message").GetString()));
         Assert.Equal(
-            ["status", "startedAt", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay", "failedCountHour", "pendingQueueCount"],
+            ["status", "startedAt", "message", "eventsSecond", "eventsMinute", "eventsHour", "acceptedPerDay", "failedCountHour", "pendingQueueCount", "logLevel"],
             payload.EnumerateObject().Select(property => property.Name));
     }
 
