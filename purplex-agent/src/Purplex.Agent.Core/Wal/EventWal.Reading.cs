@@ -67,7 +67,8 @@ public sealed partial class EventWal
             }
 
             FinishIfEmpty();
-            return false;
+            item = TakeDirect();
+            return item is not null;
         }
     }
 
@@ -79,8 +80,14 @@ public sealed partial class EventWal
         {
             lock (_gate)
             {
-                if (!ReferenceEquals(item, _current) || _currentSegment is not { } segment)
+                if (!ReferenceEquals(item, _current))
                 {
+                    return;
+                }
+
+                if (_currentSegment is not { } segment)
+                {
+                    CompleteDirectLocked(result);
                     return;
                 }
 
@@ -108,7 +115,7 @@ public sealed partial class EventWal
     {
         lock (_gate)
         {
-            if (!_disposed && !_resting && (_current is not null || _segments.Exists(segment => segment.HasUnread)))
+            if (!_disposed && !_resting && (_current is not null || DirectReadyLocked || _segments.Exists(segment => segment.HasUnread)))
             {
                 return Task.CompletedTask;
             }

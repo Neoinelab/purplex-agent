@@ -5,6 +5,7 @@ public sealed class ManualTimeProvider : TimeProvider
 {
     private readonly object _gate = new();
     private readonly List<ManualTimer> _timers = [];
+    private long _elapsedTicks;
     private DateTimeOffset _now = new(2026, 11, 5, 0, 0, 0, TimeSpan.Zero);
 
     public int ActiveTimerCount
@@ -31,6 +32,11 @@ public sealed class ManualTimeProvider : TimeProvider
             return _now;
         }
     }
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    /// <summary>흐른 시간. 실제 시계처럼 시각을 바꿔도(SetUtcNow) 변하지 않는다.</summary>
+    public override long GetTimestamp() => Interlocked.Read(ref _elapsedTicks);
 
     /// <summary>현재 시각을 바로 정한다. 타이머는 깨우지 않는다. 시험을 시작할 때 기준 시각을 맞추는 용도다.</summary>
     public void SetUtcNow(DateTimeOffset value)
@@ -75,6 +81,7 @@ public sealed class ManualTimeProvider : TimeProvider
         lock (_gate)
         {
             _now += step;
+            Interlocked.Add(ref _elapsedTicks, step.Ticks);
             due = _timers.Where(timer => timer.IsDue(_now)).ToList();
         }
 

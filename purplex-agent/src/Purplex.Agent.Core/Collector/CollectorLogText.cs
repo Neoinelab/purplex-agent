@@ -40,6 +40,9 @@ public static class CollectorLogText
     public static string MembersReceived(string address, IReadOnlyList<string> members) =>
         $"Collector에게서 목록을 받았습니다: {address} 실행 중 {Count(members.Count)}개 ({string.Join(", ", members)})";
 
+    public static string SentLogDiskLimit(string path) =>
+        $"디스크 사용률이 90%에 이르러 보낸 이벤트 기록을 쓰지 않습니다: {path}";
+
     public static string SentLogFailed(string path, Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);

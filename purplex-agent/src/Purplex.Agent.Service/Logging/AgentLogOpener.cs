@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Text;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Settings;
+using Purplex.Agent.Infrastructure.Portal;
 using Purplex.Agent.Service.Bootstrap;
 using Serilog;
 using Serilog.Core;
+using Serilog.Events;
 
 namespace Purplex.Agent.Service.Logging;
 
@@ -42,7 +45,7 @@ public sealed class AgentLogOpener
         var framework = new LoggingLevelSwitch();
         var control = new SerilogLevelControl(agent, framework);
         control.Apply(level);
-        return AgentLogSession.ToFile(CreateFileLogger(logPath, new LevelSwitches(agent, framework)), _console.Error, control);
+        return AgentLogSession.ToFile(CreateFileLogger(logPath, new LevelSwitches(agent, framework), new LogDiskGate(new LogDriveUsage(logPath), _time)), _console.Error, control);
     }
 
     // Serilog는 열기 실패를 삼키므로, 같은 날짜 이름의 파일을 먼저 열어 보고 실패를 이 자리에서 드러낸다.
@@ -60,11 +63,15 @@ public sealed class AgentLogOpener
     /// <summary>수준을 실행 중에 바꿀 수 있게 로거에 거는 스위치 둘. 프레임워크 범주는 소음이 많아 Warning 미만을 항상 끈다(BR-33).</summary>
     private sealed record LevelSwitches(LoggingLevelSwitch Agent, LoggingLevelSwitch Framework);
 
-    private static Serilog.Core.Logger CreateFileLogger(string logPath, LevelSwitches switches)
+    private static bool HasRoom(LogEvent logEvent, LogDiskRoom room) =>
+        room == LogDiskRoom.All || (room == LogDiskRoom.WarningsOnly && logEvent.Level >= LogEventLevel.Warning);
+
+    private static Serilog.Core.Logger CreateFileLogger(string logPath, LevelSwitches switches, LogDiskGate disk)
     {
         return new LoggerConfiguration()
             .MinimumLevel.ControlledBy(switches.Agent)
             .Filter.ByIncludingOnly(logEvent => FrameworkLevel.Allows(logEvent, switches.Framework))
+            .Filter.ByIncludingOnly(logEvent => HasRoom(logEvent, disk.Room()))
             .WriteTo.File(
                 logPath,
                 outputTemplate: OutputTemplate,

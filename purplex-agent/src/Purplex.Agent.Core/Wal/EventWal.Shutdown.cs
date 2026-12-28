@@ -42,7 +42,7 @@ public sealed partial class EventWal
     {
         lock (_gate)
         {
-            if (_queue.Count == 0 && _inFlight == 0)
+            if (NothingToWriteLocked)
             {
                 return Task.CompletedTask;
             }
@@ -60,6 +60,7 @@ public sealed partial class EventWal
     {
         lock (_gate)
         {
+            ReturnDirectLocked();
             long all = _queue.Count + _inFlight;
             long fromMemory = _queue.Count(entry => entry.FromMemoryQueue) + _inFlightFromMemory;
             _queue.Clear();

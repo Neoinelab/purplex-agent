@@ -8,7 +8,7 @@ public sealed partial class EventWal
     private string _lastFailureKind = string.Empty;
 
     /// <summary>
-    /// 묶음 쓰기가 3번 모두 실패해 잃은 묶음 수와 마지막 원인(HEALTH-001 BR-13). 쓰기 대기열 가득 참, 너무 큰 문서, 읽을 수 없음,
+    /// 묶음 쓰기가 3번 모두 실패한 횟수와 마지막 원인(HEALTH-001 BR-13). 디스크 상한이면 잃지 않고 붙잡아 두지만 확인할 때마다 센다. 쓰기 대기열 가득 참, 너무 큰 문서, 읽을 수 없음,
     /// 멈출 때 못 옮김은 쓰기가 실패한 것이 아니므로 세지 않는다. 판정이 지난 값과 견주어 새 실패를 알아낸다.
     /// </summary>
     public QueueFailureMark ReadQueueFailures()

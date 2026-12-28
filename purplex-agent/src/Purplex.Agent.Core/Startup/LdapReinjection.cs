@@ -7,7 +7,7 @@ namespace Purplex.Agent.Core.Startup;
 public sealed record ReinjectionPorts(InjectionRoutes Routes, NewInjectionPath NewPath, IUnloadSignal Unload);
 
 /// <summary>
-/// LDAP DLL이 스스로 빠지면 1분, 5분, 15분 뒤에 다시 주입한다(D-32). 세 번을 넘기면 멈추고 상태 사유를 남겨 둔다.
+/// LDAP DLL이 스스로 빠지면 1분, 5분, 15분 뒤에 다시 주입한다(D-32). 주입하지 못한 것도 한 번으로 세고, 세 번을 넘기면 멈추고 상태 사유를 남겨 둔다.
 /// 크래시 방지 표시, 보호 프로세스 확인, ntdsai 빌드 확인은 처음 주입과 같은 경로가 그대로 한다.
 /// </summary>
 public sealed class LdapReinjection
@@ -65,7 +65,7 @@ public sealed class LdapReinjection
 
         if (_used == Delays.Length)
         {
-            _services.Log.Error($"LDAP DLL을 {Delays.Length}번 다시 주입했지만 보호가 유지되지 않아 멈춥니다. 원인을 해결하고 서비스를 다시 시작하세요");
+            _services.Log.Error($"LDAP DLL 다시 주입을 {Delays.Length}번 시도했지만 보호가 돌아오지 않아 멈춥니다. 원인을 해결하고 서비스를 다시 시작하세요");
             return;
         }
 
@@ -97,7 +97,7 @@ public sealed class LdapReinjection
         return false;
     }
 
-    /// <summary>배경 작업의 바깥 경계다. 예외가 나도 다음 해제 보고를 계속 기다린다.</summary>
+    /// <summary>배경 작업의 바깥 경계다. 예외가 나도 다음 차례로 넘어간다.</summary>
     private async Task InjectGuardedAsync(Release release, CancellationToken cancellationToken)
     {
         try
@@ -107,6 +107,7 @@ public sealed class LdapReinjection
         catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
         {
             _services.Log.Error($"LDAP DLL을 다시 주입하는 중 오류가 났습니다: {exception.GetType().Name}");
+            TryNextTurn(release);
         }
     }
 
@@ -118,15 +119,32 @@ public sealed class LdapReinjection
             case RouteKind.Reconnect:
                 // 오래 걸리는 요청이 DLL 안에 남아 아직 내리지 못했다. 다음 차례에 다시 본다.
                 _services.Log.Warning("LDAP DLL이 아직 LSASS에 남아 있어 이번에는 다시 주입하지 않습니다");
-                _releases.Writer.TryWrite(release with { AfterLongProtection = false });
+                TryNextTurn(release);
                 return;
             case RouteKind.Blocked:
                 _services.SetInjectionReason(route.Cause!);
                 _services.Journal?.Skip(route.Cause!);
+                TryNextTurn(release);
                 return;
             default:
-                await _ports.NewPath.RunAsync(route.Request!, cancellationToken).ConfigureAwait(false);
+                if (!await _ports.NewPath.RunAsync(route.Request!, cancellationToken).ConfigureAwait(false))
+                {
+                    TryNextTurn(release);
+                }
+
                 return;
+        }
+    }
+
+    // LSASS에 DLL이 없으면 해제 보고가 다시 오지 않으므로 직접 다음 차례를 만든다. 그사이 새 보고가 왔으면 그것이 최종 상태다.
+    private void TryNextTurn(Release release)
+    {
+        lock (_gate)
+        {
+            if (!_releases.Reader.TryPeek(out _))
+            {
+                _releases.Writer.TryWrite(release with { AfterLongProtection = false });
+            }
         }
     }
 

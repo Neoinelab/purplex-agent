@@ -8,6 +8,7 @@ using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Portal;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Infrastructure.Collector;
+using Purplex.Agent.Infrastructure.Portal;
 using Purplex.Agent.Service.Collector;
 using Purplex.Agent.Service.Portal;
 using Purplex.Agent.Service.Portal.Collectors;
@@ -49,8 +50,10 @@ public static class CollectorWiring
         AddCommon(services);
         services.AddSingleton(provider => new SentEventLogFile(
             new SentEventLogPlace(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory, provider.GetRequiredService<AgentSettings>().SentEventLogEnabled),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IAgentLog>()));
+            new SentEventLogPorts(
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<IAgentLog>(),
+                new LogDiskGate(new LogDriveUsage(provider.GetRequiredService<ExecutionEnvironment>().ProgramDataDirectory), provider.GetRequiredService<TimeProvider>()))));
         services.AddSingleton(CreateTransport);
         services.AddSingleton<IEventTransport>(provider => provider.GetRequiredService<CollectorEventTransport>());
         services.AddSingleton<ICollectorTargetSink>(provider => provider.GetRequiredService<CollectorEventTransport>());

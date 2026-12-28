@@ -14,7 +14,7 @@ public interface IQueueFullSource
     long FullCount { get; }
 }
 
-/// <summary>WAL 묶음 쓰기가 3번 실패해 잃은 묶음의 누적 수와 마지막 원인(BR-13). 원인은 예외 형식 이름 또는 <c>디스크 사용률 상한</c>.</summary>
+/// <summary>WAL 묶음 쓰기가 3번 실패한 누적 횟수와 마지막 원인(BR-13). 원인은 예외 형식 이름 또는 <c>디스크 사용률 상한</c>.</summary>
 public sealed record QueueFailureMark(long Count, string LastCause);
 
 public interface IQueueFailureSource

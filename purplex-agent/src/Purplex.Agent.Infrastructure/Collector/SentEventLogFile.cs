@@ -4,6 +4,9 @@ using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Infrastructure.Collector;
 
+/// <summary>보낸 이벤트 기록이 쓰는 협력자 셋. Disk가 막으면 줄을 버린다.</summary>
+public sealed record SentEventLogPorts(TimeProvider Clock, IAgentLog Log, LogDiskGate Disk);
+
 /// <summary>ProgramDataDirectory 아래 sent-logs 폴더. Enabled가 거짓이면 폴더도 파일도 만들지 않는다(COLL-001 BR-69).</summary>
 public sealed record SentEventLogPlace(string ProgramDataDirectory, bool Enabled);
 
@@ -23,16 +26,17 @@ public sealed class SentEventLogFile : ISentEventLog, IAsyncDisposable, IDisposa
     private readonly SentEventLogPlace _place;
     private readonly TimeProvider _clock;
     private readonly IAgentLog _log;
+    private readonly LogDiskGate _disk;
     private ITimer? _timer;
     private string? _lastFailure;
     private bool _disposed;
 
-    public SentEventLogFile(SentEventLogPlace place, TimeProvider clock, IAgentLog log)
+    public SentEventLogFile(SentEventLogPlace place, SentEventLogPorts ports)
     {
         ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(ports);
         _place = place;
-        _clock = clock;
-        _log = log;
+        (_clock, _log, _disk) = ports;
     }
 
     private string Folder => Path.Combine(_place.ProgramDataDirectory, FolderName);
@@ -107,6 +111,12 @@ public sealed class SentEventLogFile : ISentEventLog, IAsyncDisposable, IDisposa
 
     private void Write(string path, IEnumerable<SentEventRecord> records)
     {
+        if (_disk.Room() != LogDiskRoom.All)
+        {
+            WarnOnce(CollectorLogText.SentLogDiskLimit(path));
+            return;
+        }
+
         var text = string.Concat(records.Select(SentEventLine.Format));
         try
         {
@@ -119,12 +129,16 @@ public sealed class SentEventLogFile : ISentEventLog, IAsyncDisposable, IDisposa
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // 기록 실패는 전송 결과를 바꾸지 않는다. 같은 원인이 이어지면 경고를 되풀이하지 않는다(BR-72).
-            var warning = CollectorLogText.SentLogFailed(path, exception);
-            if (!string.Equals(warning, _lastFailure, StringComparison.Ordinal))
-            {
-                _lastFailure = warning;
-                _log.Warning(warning);
-            }
+            WarnOnce(CollectorLogText.SentLogFailed(path, exception));
+        }
+    }
+
+    private void WarnOnce(string warning)
+    {
+        if (!string.Equals(warning, _lastFailure, StringComparison.Ordinal))
+        {
+            _lastFailure = warning;
+            _log.Warning(warning);
         }
     }
 }

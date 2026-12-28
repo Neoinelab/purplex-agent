@@ -21,6 +21,9 @@ internal static class WalLogText
     public static string DiskFull(WalFolderLabel folder, double usage, int limit) =>
         $"디스크 사용률이 상한에 이르러 WAL에 쓰지 못합니다: {folder} (사용률 {usage.ToString("0.0", CultureInfo.InvariantCulture)}%, 상한 {Number(limit)}%)";
 
+    public static string DriveUnreadable(WalFolderLabel folder, Exception error) =>
+        $"드라이브 용량을 읽지 못해 디스크 사용률 상한을 확인하지 못한 채 WAL에 씁니다: {folder} ({CauseOf(error)})";
+
     public static string Resumed(WalFolderLabel folder) => $"WAL 쓰기를 다시 시작합니다: {folder}";
 
     public static string FolderCreated(WalFolderLabel folder) => $"WAL 폴더를 만들었습니다: {folder}";

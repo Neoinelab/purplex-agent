@@ -24,8 +24,24 @@ class ThreadPause {
     bool held_;
 };
 
+// RPC DLL이 후킹을 거는 동안에는 그 작업 스레드가 다른 스레드를 모두 멈춘다. 같은 힙 잠금으로 차례를 지키지 않으면
+// 두 작업 스레드가 서로를 멈춰 프로세스가 영원히 멈출 수 있다(RPC-003 BR-61).
+class HeapTurn {
+  public:
+    HeapTurn() : heap_(GetProcessHeap()), held_(HeapLock(heap_) != FALSE) {}
+    ~HeapTurn() { if (held_) { HeapUnlock(heap_); } }
+    HeapTurn(const HeapTurn&) = delete;
+    HeapTurn& operator=(const HeapTurn&) = delete;
+    bool held() const { return held_; }
+  private:
+    HANDLE heap_;
+    bool held_;
+};
+
 // 멈춘 스레드가 힙 잠금을 쥐고 있을 수 있으므로 멈춘 동안에는 할당하지 않는다.
 std::optional<std::uintptr_t> instruction_of(HANDLE thread) {
+    HeapTurn turn;
+    if (!turn.held()) { return std::nullopt; }
     ThreadPause pause(thread);
     if (!pause.held()) { return std::nullopt; }
     CONTEXT context{}; context.ContextFlags = CONTEXT_CONTROL;

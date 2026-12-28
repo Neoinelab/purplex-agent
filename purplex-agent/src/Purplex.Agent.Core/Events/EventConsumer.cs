@@ -18,7 +18,7 @@ public sealed class EventConsumer
     private readonly EventConsumerReporting _reporting;
     private long _failedCount;
     private DateTimeOffset? _lastWarning;
-    private DateTimeOffset _memoryRestEnd;
+    private long? _memoryRestStart;
     private bool _rpcTurn;
 
     /// <summary>WAL 없이 보내기만 한다. 보내지 못한 이벤트는 보관할 곳이 없어 실패로 센다.</summary>
@@ -87,7 +87,9 @@ public sealed class EventConsumer
         return new WorkWaits(sources, cancellationToken);
     }
 
-    private TimeSpan MemoryRestLeft() => _memoryRestEnd - _reporting.Clock.GetUtcNow();
+    // 시스템 시각이 뒤로 가도 쉬는 시간이 늘지 않도록 시각이 아니라 흐른 시간으로 잰다.
+    private TimeSpan MemoryRestLeft() =>
+        _memoryRestStart is { } start ? MemoryRest - _reporting.Clock.GetElapsedTime(start) : TimeSpan.Zero;
 
     // 쉬는 동안에는 큐에 이벤트가 있어도 깨어나지 않는다. 그러지 않으면 보낼 수 없는 이벤트를 쉼 없이 되풀이해 보낸다.
     private Task WaitForMemoryAsync(CancellationToken cancellationToken) =>
@@ -131,7 +133,8 @@ public sealed class EventConsumer
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // 진행 위치를 옮기지 않았으므로 다음 실행이 같은 이벤트를 다시 보낸다.
+            // 파일의 이벤트는 진행 위치를 옮기지 않아 다음 실행이 다시 보내고, 대기열에서 바로 꺼낸 것은 되돌려 멈출 때 쓰거나 센다.
+            wal.Release(item);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -147,7 +150,7 @@ public sealed class EventConsumer
             {
                 // 보관할 자리가 없다. 여기서 버리면 먼저 받은 이벤트부터 잃으므로 되돌리고, 큐가 차서 새 이벤트가 버려지게 한다.
                 _queue.ReturnToFront(item);
-                _memoryRestEnd = _reporting.Clock.GetUtcNow() + MemoryRest;
+                _memoryRestStart = _reporting.Clock.GetTimestamp();
             }
 
             return;

@@ -16,6 +16,22 @@ public sealed class ProtectionWaiterTests
 
     private static PathRig NewRig() => new(FakeCrashMarkerFile.WithValue(null), new FakeInjectionAttempt());
 
+    [Fact]
+    public void WaitForProtectionAdded_ReleasedBeforeWaiting_KeepsTheRealReason()
+    {
+        var rig = NewRig();
+        rig.Waiter.BeginAttempt();
+        rig.Waiter.OnProtectionRemoved("후킹을 시작하지 못했습니다");
+
+        var waiting = rig.Waiter.WaitForProtectionAddedAsync(CancellationToken.None);
+
+        Assert.True(waiting.IsCompletedSuccessfully);
+        Assert.Equal(PathRig.InjectionPrefix + "DLL이 보호를 해제했습니다 (후킹을 시작하지 못했습니다)", rig.InjectionReason);
+        // 다음 시도는 이전 DLL의 보고에 속지 않고 다시 기다린다.
+        rig.Waiter.BeginAttempt();
+        Assert.False(rig.Waiter.WaitForProtectionAddedAsync(CancellationToken.None).IsCompleted);
+    }
+
     // Scenario: LDAP-002/S-53 새 주입은 protection_added를 30초 기다린다
     [Fact]
     [Trait("Scenario", "LDAP-002/S-53")]

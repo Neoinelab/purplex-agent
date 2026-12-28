@@ -57,6 +57,7 @@ public sealed class NewInjectionPath
             }
 
             _services.Journal?.AttemptStarted();
+            _ports.Waiter.BeginAttempt();
             last = _ports.Attempt.Run(request);
             if (last.Succeeded)
             {

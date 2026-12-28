@@ -1,5 +1,6 @@
 using System.Text;
 using Purplex.Agent.Core.Collector;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.Tests.Fakes;
 using Purplex.Agent.Core.Tests.Support;
 using Purplex.Agent.Infrastructure.Collector;
@@ -27,7 +28,12 @@ public sealed class SentEventLogTests : IDisposable
     private string FileOf(string channel) =>
         Path.Combine(Folder, $"{channel}-sent-{TimeZoneInfo.ConvertTime(SentAt, _clock.LocalTimeZone):yyyyMMdd}.log");
 
-    private SentEventLogFile Open(bool enabled) => new(new SentEventLogPlace(_folder.Root, enabled), _clock, _log);
+    private SentEventLogFile Open(bool enabled, int diskPercent = 50)
+    {
+        var drive = new FakeDrive(_clock);
+        drive.UsePercent(diskPercent);
+        return new SentEventLogFile(new SentEventLogPlace(_folder.Root, enabled), new SentEventLogPorts(_clock, _log, new LogDiskGate(drive, _clock)));
+    }
 
     private static SentEventRecord Record(CollectorChannel channel, string messageId, string eventType) =>
         new(SentAt, channel, messageId, eventType, Node);
@@ -56,6 +62,20 @@ public sealed class SentEventLogTests : IDisposable
         Assert.Equal($"2026-11-30T01:02:03.456Z\t{MessageId}\tLDAP_SEARCH_CALL\t{Node}\n", ReadShared(FileOf("ldap")));
         Assert.Equal($"2026-11-30T01:02:03.456Z\t9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d\tRPC_CALL\t{Node}\n", ReadShared(FileOf("rpc")));
         Assert.All(new[] { FileOf("ldap"), FileOf("rpc") }, path => Assert.NotEqual(0xEF, File.ReadAllBytes(path)[0]));
+    }
+
+    [Fact]
+    public async Task Add_DiskAtNinetyPercent_WritesNothingAndWarnsOnce()
+    {
+        var file = Open(enabled: true, diskPercent: 90);
+
+        file.Add(Record(CollectorChannel.Ldap, MessageId, "LDAP_SEARCH_CALL"));
+        _clock.Advance(TimeSpan.FromMilliseconds(1000));
+        file.Add(Record(CollectorChannel.Ldap, MessageId, "LDAP_SEARCH_CALL"));
+        await file.DisposeAsync();
+
+        Assert.False(File.Exists(FileOf("ldap")));
+        Assert.Single(_log.Warnings, line => line.Contains("디스크 사용률이 90%", StringComparison.Ordinal));
     }
 
     // Scenario: COLL-001/S-55 기본값(false)이면 폴더와 파일을 만들지 않는다

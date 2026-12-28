@@ -16,6 +16,7 @@ public sealed class ProtectionWaiter : IProtectionEventSink
     private TaskCompletionSource? _addedWait;
     private TaskCompletionSource? _connectionWait;
     private bool _addedSeen;
+    private bool _removedSeen;
     private bool _connected;
 
     public ProtectionWaiter(PathServices services)
@@ -31,14 +32,23 @@ public sealed class ProtectionWaiter : IProtectionEventSink
 
     public event EventHandler<bool>? ConnectionChanged;
 
+    /// <summary>주입 시도를 시작한다. 이전 DLL의 해제 보고를 이번 시도의 결과로 보지 않게 한다.</summary>
+    public void BeginAttempt()
+    {
+        lock (_gate)
+        {
+            _removedSeen = false;
+        }
+    }
+
     /// <summary>protection_added를 30초 기다린다. 시간이 지나면 사유를 켜고 끝낸다. 취소는 사유 없이 바로 끝낸다.</summary>
     public async Task WaitForProtectionAddedAsync(CancellationToken cancellationToken)
     {
         TaskCompletionSource wait;
         lock (_gate)
         {
-            // 시도가 성공하자마자 온 보고를 놓치지 않는다.
-            if (_addedSeen)
+            // 시도가 성공하자마자 온 보고를 놓치지 않는다. 해제 보고를 놓치면 30초 뒤 시간 초과가 실제 사유를 덮는다.
+            if (_addedSeen || _removedSeen)
             {
                 return;
             }
@@ -139,6 +149,7 @@ public sealed class ProtectionWaiter : IProtectionEventSink
         lock (_gate)
         {
             _addedSeen = false;
+            _removedSeen = true;
             wait = _addedWait;
         }
 

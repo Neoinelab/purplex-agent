@@ -89,7 +89,7 @@ PORTAL-004 추가분 (`portal-ws/`, `agent-health/`, `ldap-event/`, `rpc-event/`
 
 LDAP DLL 해제 사유 (`ldap-event/release-reasons.fields.tsv`, 2026-12-28)
 
-- LDAP DLL이 스스로 빠질 때 보내는 `protection_removed`의 `Reason` 글자 모음입니다. 에이전트가 이 글자로 다시 주입할지 정하므로 글자가 계약입니다. `purplex-ldap-tests`는 `purplex-ldap/core` 상수와, `Purplex.Agent.Core.Tests`는 `LdapReleaseReasons`와 견줍니다.
+- LDAP DLL이 스스로 빠질 때 보내는 `protection_removed`의 `Reason` 글자 모음입니다. 에이전트가 이 글자로 다시 주입할지 정하므로 글자가 계약입니다. `purplex-ldap-tests`는 `purplex-ldap/core` 상수와, `Purplex.Agent.Core.Tests`는 `LdapReleaseReasons`와 견줍니다. 이 파일에 없는 사유(Debug DLL, 첫 문서 거부 등)도 있으며, 그때 에이전트는 다시 주입하지 않습니다.
 
 PORTAL-005 추가분 (`portal-ws/`)
 

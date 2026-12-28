@@ -33,6 +33,7 @@ public sealed partial class EventWal
                 return;
             }
 
+            ReturnDirectLocked();
             StartRestLocked();
             warn = TakeWarningTurnLocked(ref _lastResendWarning);
         }

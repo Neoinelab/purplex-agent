@@ -204,8 +204,9 @@ COLL-001은 같은 이벤트를 다음 노드로 넘길 때 같은 message_id를
   - 이 상태가 이어지면 쓰기 대기열이 먼저 차고, 그다음 메모리 큐가 찹니다. 둘 다 찬 뒤부터 **새로 들어온 이벤트**를 잃습니다. 먼저 받은 이벤트는 끝까지 지킵니다. 잃은 수는 L512에 남습니다.
   - 예: 디스크가 90%이고 Collector도 끊겼으면, RPC 이벤트는 쓰기 대기열 32,768개와 메모리 큐 100,000개가 찰 때까지 잃지 않습니다. 그 뒤에 온 이벤트는 잃습니다.
   - WAL에 오는 이벤트는 Collector로 보내지 못했거나, Collector가 느려 메모리 큐에 자리가 없던 것입니다.
-  - 상한 상태에서도 메모리 큐에서 Collector로 보내기는 계속합니다. Collector가 돌아오면 이벤트는 다시 디스크 없이 나갑니다.
-- BR-43: 드라이브 용량을 읽지 못하면 확인을 건너뛰고 씁니다. 실제로 디스크가 차서 쓰기가 실패하면 BR-13의 쓰기 실패로 잡힙니다.
+  - 상한 상태에서도 Collector로 보내기는 계속합니다. 보내기 작업은 WAL 파일의 이벤트를 먼저 보내고, 그다음 붙잡아 둔 이벤트를 쓰기 대기열 맨 앞부터 디스크를 거치지 않고 바로 보냅니다. 보내지 못하면 대기열 맨 앞에 되돌리고 `ConsumerRetryMs`만큼 쉽니다.
+  - WAL 파일의 이벤트를 다 보냈으면 쓰기 대기열에 이벤트가 남아 있어도 파일을 지웁니다. 다 보낸 파일이 디스크를 채우고 있으면 지워야만 상한에서 벗어날 수 있기 때문입니다.
+- BR-43: 드라이브 용량을 읽지 못하면 확인을 건너뛰고 씁니다. 읽지 못하기 시작할 때 경고를 한 번 남깁니다. 용량은 폴더가 실제로 놓인 볼륨에서 읽으므로 네트워크 경로와 다른 볼륨을 붙인 폴더도 확인합니다. 실제로 디스크가 차서 쓰기가 실패하면 BR-13의 쓰기 실패로 잡힙니다.
 
 ### 3.7 서비스를 멈출 때
 
@@ -507,7 +508,7 @@ LDAP-001 BR-89의 키 8개(`timestamp`, `operation`, `sourceIp`, `user`, `action
 | Service: 보내기 작업·쓰기 작업·시작 확인 작업 조립(BR-25·BR-32), 멈춤 순서(BR-44), 포털 숫자 원천(BR-39·BR-40), 로그를 Windows 이벤트 로그로 복사하는 연결과 심각 수준(BR-61·BR-69), 설정 키 연결 | adapter-engineer | `Purplex.Agent.Service.Tests`(`@unit`, `Features/`의 `@feature`: 가짜 전송 창구·임시 폴더·가짜 시계) |
 | 의존 방향, 가변 콜백 속성 금지(A8), 협력자 묶음 금지(A11), 쌍둥이 타입 금지(A12) | adapter-engineer | `Purplex.Agent.Architecture.Tests` |
 | 예시 파일 `contracts/event-wal/`(4.9절) | test-engineer | `Purplex.Agent.Core.Tests` |
-| 테스트 DC 시험 | 사람 | `docs/e2e-test-scenario.md`(S-67~S-71) |
+| 테스트 DC 시험 | 사람 | `docs/e2e-test-scenario.md`(S-67~S-70) |
 
 - 네이티브(C++) 코드와 테스트는 바뀌지 않습니다. native-engineer의 일은 없습니다.
 - Core는 NuGet 패키지를 참조하지 않습니다. Windows 이벤트 로그는 Infrastructure가 아래 패키지로 구현합니다(BR-58, Q15). AD 조회에 쓰던 `System.DirectoryServices.Protocols`는 2026-12-28에 뺐습니다.
@@ -535,7 +536,7 @@ LDAP-001 BR-89의 키 8개(`timestamp`, `operation`, `sourceIp`, `user`, `action
 5. **안전 방향 — 사람 확인 권장**: 5절 "안전 방향"의 항목 전부. 특히 진행 위치를 잃으면 중복을 감수함(BR-33)과 Collector의 message_id 중복 제거 전제(BR-5, Q7), 시작 확인이 끝나지 않은 실행은 진행 위치를 저장하지 않아 중복을 감수함(BR-78), 읽지 못하는 세그먼트에서 다시 보내기가 멈춤(BR-80), 디스크 상한에서 이벤트를 잃음(BR-42), 에이전트가 이벤트 로그 원본을 직접 등록함(BR-60, Q8), WAL에 이벤트 내용이 평문으로 남음(Q14).
 6. **clean-room 목록 변경**: 금지어 추가 여부(Q16).
 7. **하네스 변경**: `tools/gates/AffectedTargets.ps1`에 `event-wal` 매핑, `AGENTS.md` 계약 표와 Tests 표, `tools/integration/integration-tests.example.json`의 새 값(10절).
-8. **멈추는 관문 — 사람이 함**: 테스트 DC 시험(S-67~S-71), Collector 담당의 message_id 중복 제거 확인(Q7). 개발 PC에서 서비스를 띄우거나 Windows 이벤트 로그 원본을 등록하지 않습니다. 원본 등록은 관리자 권한과 레지스트리 변경이 필요하기 때문입니다. `git commit`·`push`는 사용자가 요청할 때만 합니다.
+8. **멈추는 관문 — 사람이 함**: 테스트 DC 시험(S-67~S-70), Collector 담당의 message_id 중복 제거 확인(Q7). 개발 PC에서 서비스를 띄우거나 Windows 이벤트 로그 원본을 등록하지 않습니다. 원본 등록은 관리자 권한과 레지스트리 변경이 필요하기 때문입니다. `git commit`·`push`는 사용자가 요청할 때만 합니다.
 
 ## 9. 확인 필요 질문
 
@@ -599,7 +600,7 @@ LDAP-001 BR-89의 키 8개(`timestamp`, `operation`, `sourceIp`, `user`, `action
 | `tools/gates/AffectedTargets.ps1`(하네스) | `event-wal` 없음(모르는 종류는 네이티브 전부) | `'event-wal' = @()`, C# `Core.Tests`·`Service.Tests`. `tools/tests/Test-RunGates.ps1` 사례 | 7절 |
 | `tools/integration/integration-tests.example.json` | AD·이벤트 로그 값 없음 | `activeDirectory.host`, `activeDirectory.containerDn`, `activeDirectory.missingDn`, `eventLog.source`(모두 빈 값) | BR-75 |
 | `purplex-agent/Directory.Packages.props` | 두 패키지 없음 | `System.DirectoryServices.Protocols`, `System.Diagnostics.EventLog`와 승인 이유 주석 | Q15 |
-| `docs/e2e-test-scenario.md` | 없음 | `@manual` S-67~S-71 항목 | BR-76 |
+| `docs/e2e-test-scenario.md` | 없음 | `@manual` S-67~S-70 항목 | BR-76 |
 | `tools/cleanroom/legacy-identifiers.txt` | WAL 관련 이름 없음 | Q16 결정에 따라 | Q16 |
 | `docs/specs/README.md` | `COLL`이 "Collector 전송과 이벤트 파이프라인(gRPC·WAL)" | 이번 초안에서 접두어 `PIPE`와 이 스펙의 행을 더함. `COLL` 설명은 "Collector 전송(gRPC)"로 고침 | 스펙 목록 |
 
@@ -617,3 +618,4 @@ LDAP-001 BR-89의 키 8개(`timestamp`, `operation`, `sourceIp`, `user`, `action
 | 2026-12-14 | 사용자 지시로 `GrpcOutputMode`의 `raw` 모드를 없앰: BR-4 삭제, AC-1에서 `raw` 부분 삭제, S-03 삭제(COLL-001 변경 이력과 같은 변경) | 사용자 지시 |
 | 2026-12-28 | BR-6(메모리 큐가 차면 새 이벤트를 WAL로), BR-7·BR-9(쓰기 대기열이 차면 메모리 큐 앞에 되돌리고 1초 쉼), BR-13·BR-42(디스크 상한이면 묶음을 잃지 않고 붙잡아 둠), BR-40, BR-41과 `MaxDiskUsagePercent` 기본값 95 → 90. S-40·S-41의 기대값을 바꾸고 S-82·S-83을 더함. S-69는 90%로. 승인 위임에 따라 메인 세션이 검토하고 진행함 | 사용자 지시(2026-12-28): 디스크가 가득 차면 안 되고, 90%부터는 현재의 이벤트를 잃게 함. 큐의 버림 방식만 바꾸면 Collector가 끊긴 동안 보내기 작업이 오래된 이벤트부터 꺼내 잃으므로 BR-7·BR-42도 함께 바꿈 |
 | 2026-12-28 | AD 정보 보강을 없앰: BR-48~BR-54·BR-56·AC-15·L513·L514 삭제, BR-55·AC-16은 "`ad`는 늘 `null`, 옛 값은 무시"로 바꿈. S-46~S-50·S-52·S-71·S-78 삭제, S-04의 예시 하나를 뺌, S-51을 다시 씀. WAL 문서 버전은 1 그대로 | 사용자 지시(2026-12-28): Collector로 보내지 않는 값 때문에 이벤트 처리가 밀리는 구조여서 없앰 |
+| 2026-12-28 | BR-42에 붙잡아 둔 이벤트를 디스크 없이 보내기와 다 보낸 파일 지우기를 더함. BR-43에 경고 한 번을 더함. S-83의 기대값을 "R1·R2는 쓰기 대기열에 남음"에서 "R1·R2도 모두 나감"으로 바꿈 | 코드 리뷰(2026-12-28): Collector가 살아나도 붙잡아 둔 이벤트가 나가지 못하고, 멈출 때 먼저 받은 이벤트를 잃었음 |

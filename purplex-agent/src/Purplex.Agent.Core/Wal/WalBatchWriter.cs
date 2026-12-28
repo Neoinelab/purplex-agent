@@ -42,6 +42,7 @@ internal sealed class WalBatchWriter : IDisposable
     private long? _activeNumber;
     private bool _headerPending;
     private bool _diskBlocked;
+    private bool _driveUnreadable;
     private double _lastUsage;
     private long _nextSerial = 1;
     private long _firstOwnSegment;
@@ -228,11 +229,18 @@ internal sealed class WalBatchWriter : IDisposable
         try
         {
             var space = _ports.Drive.Read();
+            _driveUnreadable = false;
             _lastUsage = WalDiskGuard.UsagePercent(space, batchBytes);
             return WalDiskGuard.Allows(space, batchBytes, _options.MaxDiskUsagePercent);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            if (!_driveUnreadable)
+            {
+                _driveUnreadable = true;
+                _ports.Log.Warning(WalLogText.DriveUnreadable(_label, exception));
+            }
+
             return true;
         }
     }

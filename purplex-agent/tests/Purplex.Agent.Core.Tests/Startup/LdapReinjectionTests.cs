@@ -11,11 +11,17 @@ public sealed class LdapReinjectionTests : IDisposable
     private const string AttachFailed = "후킹을 시작하지 못했습니다";
 
     private readonly CancellationTokenSource _stop = new();
-    private readonly StartupRig _rig = new();
+    private readonly StartupRig _rig;
     private readonly Task _watch;
 
     public LdapReinjectionTests()
+        : this(new FakeInjectionAttempt())
     {
+    }
+
+    private LdapReinjectionTests(FakeInjectionAttempt attempt)
+    {
+        _rig = new StartupRig(attempt);
         var ports = new ReinjectionPorts(_rig.Routes, _rig.Path.NewPath, _rig.Unload);
         var reinjection = new LdapReinjection(ports, _rig.Path.Waiter, _rig.Path.Services);
         _watch = reinjection.RunAsync(_stop.Token);
@@ -57,10 +63,39 @@ public sealed class LdapReinjectionTests : IDisposable
 
         Release(AttachFailed);
 
-        WaitForLog("3번 다시 주입했지만");
+        WaitForLog("다시 주입을 3번 시도했지만");
         _rig.Path.Clock.Advance(TimeSpan.FromHours(1));
         Assert.Equal(3, _rig.AttemptCalls);
         Assert.Equal(PathRig.InjectionPrefix + $"DLL이 보호를 해제했습니다 ({AttachFailed})", _rig.Path.InjectionReason);
+    }
+
+    [Fact]
+    public void Release_EveryInjectionFails_UsesAllThreeTurns()
+    {
+        // LSASS에 DLL이 없으면 해제 보고가 다시 오지 않는다. 그래도 5분·15분 차례가 와야 한다.
+        using var test = new LdapReinjectionTests(FakeInjectionAttempt.FailingAt("시도 첫 단계 읽기"));
+
+        test.Release(AttachFailed);
+        test.PassFailedTurn(1, attempts: 3);
+        test.PassFailedTurn(5, attempts: 6);
+        test.PassFailedTurn(15, attempts: 9);
+
+        test.WaitForLog("다시 주입을 3번 시도했지만");
+    }
+
+    [Fact]
+    public void Release_TargetBlockedOnce_TriesAgainNextTurn()
+    {
+        _rig.Port.Processes = [];
+        Release(AttachFailed);
+        PassDelay(1);
+        WaitForDelay(5);
+        Assert.Equal(0, _rig.AttemptCalls);
+
+        _rig.Port.Processes = [new ProcessInfo(1234, @"C:\TestSystem\lsass.exe")];
+        PassDelay(5);
+
+        WaitForAttempts(1);
     }
 
     [Fact]
@@ -160,6 +195,21 @@ public sealed class LdapReinjectionTests : IDisposable
     {
         WaitForDelay(minutes);
         _rig.Path.Clock.Advance(TimeSpan.FromMinutes(minutes));
+    }
+
+    // 차례 하나는 5초 간격으로 3번 시도한다.
+    private void PassFailedTurn(int minutes, int attempts)
+    {
+        PassDelay(minutes);
+        for (var round = 0; round < 200 && _rig.AttemptCalls < attempts; round++)
+        {
+            if (WalRig.WaitUntil(() => _rig.AttemptCalls >= attempts || _rig.Path.Clock.HasTimerDueIn(TimeSpan.FromSeconds(5))) && _rig.AttemptCalls < attempts)
+            {
+                _rig.Path.Clock.Advance(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        Assert.Equal(attempts, _rig.AttemptCalls);
     }
 
     private void WaitForDelay(int minutes) =>

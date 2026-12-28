@@ -182,5 +182,7 @@ public sealed class WalWriterTests : IDisposable
 
         Assert.Equal((3L, 0L), (rig.Wal.PendingCount, rig.Wal.LostCount));
         Assert.Equal(3, WalSamples.Documents(rig.Folder).Count);
+        rig.Write(Events("F", 1));
+        Assert.Single(rig.Log.Warnings, line => line.Contains("드라이브 용량을 읽지 못해", StringComparison.Ordinal));
     }
 }

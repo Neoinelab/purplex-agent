@@ -30,16 +30,41 @@ public sealed class EventOverflowTests : IDisposable
         Assert.True(WalRig.WaitUntil(() => rig.Transport.Received.Count == 3 && rig.Queue.Count == 3));
         Assert.Equal(["R3", "R4", "R5"], rig.Queue.Snapshot().Select(WalSamples.NameOf));
         Volatile.Write(ref down, false);
-        for (var round = 0; round < 200 && rig.Queue.Count > 0; round++)
+        for (var round = 0; round < 200 && (rig.Queue.Count > 0 || rig.Rpc.Wal.QueuedCount > 0); round++)
         {
             rig.Clock.Advance(TimeSpan.FromMilliseconds(100));
             await Task.Delay(5);
         }
 
-        // 확인: 잃은 것이 없고, 다시 보낼 때도 먼저 받은 것부터 나간다.
-        Assert.Equal(["R3", "R4", "R5"], rig.Transport.Names.Skip(3));
+        // 확인: 디스크가 여전히 상한을 넘었지만 붙잡아 둔 R1·R2까지 디스크를 거치지 않고 모두 나간다.
+        Assert.True(WalRig.WaitUntil(() => rig.Queue.Count == 0 && rig.Rpc.Wal.QueuedCount == 0));
+        Assert.Equal(["R3", "R4", "R5"], rig.Transport.Names.Skip(3).Where(name => name is not ("R1" or "R2")));
+        Assert.Equal(["R1", "R2"], rig.Transport.Names.Skip(3).Where(name => name is "R1" or "R2").Distinct());
+        Assert.Empty(rig.Rpc.FileNames());
         Assert.Equal((0L, 0L), (rig.Rpc.Wal.LostCount, rig.Consumer.FailedCount));
-        Assert.Equal(2, rig.Rpc.Wal.QueuedCount);
+    }
+
+    [Fact]
+    public async Task RunAsync_ClockSetBackWhileMemoryRests_ResumesAfterOneSecond()
+    {
+        var down = true;
+        await using var rig = new ConsumerRig(
+            _temp,
+            clock => new RecordingTransport(clock) { Behavior = (_, _, _) => Task.FromResult(Volatile.Read(ref down) ? SendResult.Retryable("끊김") : SendResult.Sent) },
+            tuneRpc: SmallQueue);
+        rig.Rpc.Drive.UsePercent(96);
+        rig.Enqueue(WalSamples.Rpc("R1"), WalSamples.Rpc("R2"), WalSamples.Rpc("R3"));
+        rig.Start();
+        Assert.True(WalRig.WaitUntil(() => rig.Transport.Received.Count == 3 && rig.Queue.Count == 1 && rig.Clock.HasTimerDueIn(TimeSpan.FromSeconds(1))));
+
+        Volatile.Write(ref down, false);
+        rig.Clock.SetUtcNow(rig.Clock.GetUtcNow() - TimeSpan.FromMinutes(10));
+        // 가짜 시계의 타이머는 시각으로 깨어나므로, 흐른 시간으로 1초가 지난 뒤 새 이벤트로 깨운다.
+        rig.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(rig.Ldap.Wal.TryEnqueue(WalSamples.Ldap("L1")));
+        rig.Ldap.PumpUntil(() => rig.Queue.Count == 0);
+
+        Assert.Contains("R3", rig.Transport.Names.Skip(3));
     }
 
     // Scenario: PIPE-001/S-82 메모리 큐가 차면 새 이벤트를 그 채널의 WAL에 보관한다

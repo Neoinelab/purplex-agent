@@ -46,7 +46,7 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
         {
             lock (_gate)
             {
-                return _queue.Count + _inFlight;
+                return _queue.Count + _inFlight + (_direct is null ? 0 : 1);
             }
         }
     }
@@ -163,12 +163,21 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
     private void AddLocked(NormalizedEvent item, bool fromMemoryQueue)
     {
         _queue.AddLast(new WalQueued(item, _ports.Clock.GetUtcNow(), fromMemoryQueue));
-        _arrival?.TrySetResult();
-        _arrival = null;
+        SignalArrivalLocked();
         if (_queue.Count >= _options.CommitBatchSize)
         {
             _batchFull?.TrySetResult();
             _batchFull = null;
+        }
+    }
+
+    private void SignalArrivalLocked()
+    {
+        _arrival?.TrySetResult();
+        _arrival = null;
+        if (DirectReadyLocked)
+        {
+            SignalReadableLocked();
         }
     }
 
@@ -188,7 +197,10 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
 
                 if (_queue.First is { } first)
                 {
-                    delay = first.Value.At + TimeSpan.FromMilliseconds(_options.CommitIntervalMs) - _ports.Clock.GetUtcNow();
+                    // 시스템 시각이 뒤로 가도 묶음 시간보다 오래 기다리지 않는다.
+                    var interval = TimeSpan.FromMilliseconds(_options.CommitIntervalMs);
+                    delay = first.Value.At + interval - _ports.Clock.GetUtcNow();
+                    delay = delay < interval ? delay : interval;
                     if (delay <= TimeSpan.Zero)
                     {
                         return;
@@ -251,6 +263,7 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
             }
 
             (_inFlight, _inFlightFromMemory) = (0, 0);
+            SignalArrivalLocked();
         }
     }
 
@@ -265,11 +278,12 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
                 (_inFlight, _inFlightFromMemory) = (0, 0);
                 _lost += result.Lost;
                 _writeErrors += result.Errors;
+                _diskHeld &= result.Written == 0;
                 NoteFailedBatchLocked(result);
                 TrackWrittenLocked(result);
             }
 
-            if (_queue.Count == 0 && _inFlight == 0)
+            if (NothingToWriteLocked)
             {
                 SignalDrainedLocked();
             }
