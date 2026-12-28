@@ -87,6 +87,10 @@ PORTAL-004 추가분 (`portal-ws/`, `agent-health/`, `ldap-event/`, `rpc-event/`
 - `agent-health/agent-status-warn.json`: 상태 `warn`의 상태 파일입니다. `formatVersion`은 1 그대로입니다.
 - `ldap-event/protection-removed-timeout.*`·`rpc-event/protection-removed-timeout.*`: 첫 문서 대기 시간 초과(LDAP 10초, RPC 25초)의 해제 보고입니다. `Reason` 글자를 에이전트가 `time_over`로 나누므로 이 글자가 계약입니다. 네이티브 시험(`purplex-ldap-tests`의 이벤트 줄, `purplex-rpc-tests`의 이벤트 줄과 DLL 시작 판단)과 `Purplex.Agent.Core.Tests`가 함께 읽습니다. LDAP 사유 글자는 `purplex-ldap/core` 상수이고 `purplex-ldap-tests`가 예시 파일과 견줍니다. 에이전트는 옛 LDAP 글자 `(25초)`도 `time_over`로 읽지만 예시 파일은 없습니다.
 
+LDAP DLL 해제 사유 (`ldap-event/release-reasons.fields.tsv`, 2026-12-28)
+
+- LDAP DLL이 스스로 빠질 때 보내는 `protection_removed`의 `Reason` 글자 모음입니다. 에이전트가 이 글자로 다시 주입할지 정하므로 글자가 계약입니다. `purplex-ldap-tests`는 `purplex-ldap/core` 상수와, `Purplex.Agent.Core.Tests`는 `LdapReleaseReasons`와 견줍니다.
+
 PORTAL-005 추가분 (`portal-ws/`)
 
 - heartbeat·health는 `eventsSecond`·`eventsMinute`·`eventsHour`·`failedCountHour`를 씁니다. 옛 필드는 함께 보내지 않습니다. `acceptedPerDay`는 유지합니다.

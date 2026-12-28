@@ -5,6 +5,9 @@ public interface IUnloadSignal
 {
     /// <summary>알려진 실패는 이유 글자로 돌려주고(null이 성공), 예상 못 한 예외는 던져 시작 경로의 바깥 경계까지 올라가게 한다.</summary>
     string? PrepareCleared();
+
+    /// <summary>신호가 지금 켜져 있는지. 상태를 읽지 못하면 켜진 것으로 본다. DLL을 빼려는 중에 다시 주입하지 않게 한다.</summary>
+    bool IsSignaled();
 }
 
 /// <summary>파이프 서버를 시작하는 포트(BR-27의 3단계).</summary>

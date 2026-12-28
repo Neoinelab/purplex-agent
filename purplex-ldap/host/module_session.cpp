@@ -2,6 +2,7 @@
 #include "background_work.h"
 #include "detour_batch.h"
 #include "first_document_wait.h"
+#include "release_reasons.h"
 #include <stdexcept>
 
 namespace purplex_ldap {
@@ -40,7 +41,7 @@ void ModuleSession::run() {
         Sleep(static_cast<DWORD>(kFirstDocumentPollMs));
     }
     if (!received) { state_.announce_removal(kFirstDocumentTimeoutReason); return; }
-    if (!change_hooks(true)) { state_.announce_removal("후킹을 시작하지 못했습니다"); return; }
+    if (!change_hooks(true)) { state_.announce_removal(kAttachFailedReason); return; }
     attached_ = true;
     receiver_.announce_initial();
     state_.ready.store(true, std::memory_order_release);
@@ -106,7 +107,7 @@ bool ModuleSession::release_hooks() noexcept {
 // 판정은 이미 멈췄으므로(ready=false) 남은 후킹은 원래 함수만 부른다.
 void ModuleSession::leave_hooks_behind() noexcept {
     hooks_left_behind_ = true;
-    announce_removal("후킹을 10초 안에 풀지 못해 DLL을 남겨 둡니다");
+    announce_removal(kHooksLeftReason);
     drain_management();
     stop_workers();
 }
@@ -133,7 +134,7 @@ void ModuleSession::finish() noexcept {
     if (attached_) {
         if (!release_hooks()) { leave_hooks_behind(); return; }
         attached_ = false;
-        announce_removal("제거 신호 또는 DLL 작업 종료");
+        announce_removal(kFinishedReason);
     }
     for (const auto& thread : pending_threads_) {
         while (!thread_left_module(thread.get(), module_)) { Sleep(10); }

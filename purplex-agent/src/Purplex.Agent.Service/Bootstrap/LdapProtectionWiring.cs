@@ -127,6 +127,8 @@ public static class LdapProtectionWiring
         });
         services.AddSingleton<InjectionRoutes>();
         services.AddSingleton<InjectionStartup>();
+        services.AddSingleton<ReinjectionPorts>();
+        services.AddSingleton<LdapReinjection>();
         services.AddSingleton(provider => new InjectionPreparer(
             provider.GetRequiredService<IUnloadSignal>(),
             ProtectionPortWiring.CreateRecordingSink(provider),

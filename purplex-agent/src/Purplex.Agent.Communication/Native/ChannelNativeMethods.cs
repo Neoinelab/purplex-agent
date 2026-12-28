@@ -53,6 +53,11 @@ internal static partial class ChannelNativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool ResetEvent(nint handle);
 
+    internal const uint WaitTimeout = 0x102;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial uint WaitForSingleObject(nint handle, uint milliseconds);
+
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool CloseHandle(nint handle);

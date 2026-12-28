@@ -42,6 +42,9 @@ public sealed class ManualUnloadSignal : IUnloadSignal, IDisposable
         }
     }
 
+    public bool IsSignaled() =>
+        _handle is not { } handle || ChannelNativeMethods.WaitForSingleObject(handle.DangerousGetHandle(), 0) != ChannelNativeMethods.WaitTimeout;
+
     public void Dispose() => _handle?.Dispose();
 
     private sealed class CandidateSignal(KernelObjectFactory.CreatedObject created) : IDisposable

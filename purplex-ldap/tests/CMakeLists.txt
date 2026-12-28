@@ -19,6 +19,7 @@ add_executable(purplex-ldap-tests
     counter_report_tests.cpp
     unrecorded_connection_tests.cpp
     first_document_wait_tests.cpp
+    release_reasons_tests.cpp
     empty_policy_tests.cpp
     input_limit_settings_tests.cpp
     input_limit_flow_tests.cpp

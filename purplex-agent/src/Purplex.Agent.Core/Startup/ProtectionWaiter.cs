@@ -26,8 +26,8 @@ public sealed class ProtectionWaiter : IProtectionEventSink
     /// <summary>보호가 시작됐다는 알림. 크래시 방지 표시의 10분 재기가 이 알림을 따른다.</summary>
     public event EventHandler? ProtectionAdded;
 
-    /// <summary>보호가 해제됐다는 알림.</summary>
-    public event EventHandler? ProtectionRemoved;
+    /// <summary>보호가 해제됐다는 알림. 값은 DLL이 보낸 사유 그대로다.</summary>
+    public event EventHandler<string>? ProtectionRemoved;
 
     public event EventHandler<bool>? ConnectionChanged;
 
@@ -145,6 +145,6 @@ public sealed class ProtectionWaiter : IProtectionEventSink
         _services.SetInjectionReason(InjectionReasons.Released(reason));
         _services.Journal?.Released(reason);
         wait?.TrySetResult();
-        ProtectionRemoved?.Invoke(this, EventArgs.Empty);
+        ProtectionRemoved?.Invoke(this, reason);
     }
 }

@@ -12,12 +12,15 @@ public sealed class UnloadSignalIntegrationTests
         var fixture = new ChannelFixture();
         var name = fixture.Names.ChangeSignalName + "Unload";
         using var signal = new ManualUnloadSignal(name, fixture.TestProfile().Access);
+        Assert.True(signal.IsSignaled());
         Assert.Null(signal.PrepareCleared());
         using var existing = EventWaitHandle.OpenExisting(name);
         existing.Set();
+        Assert.True(signal.IsSignaled());
 
         Assert.Null(signal.PrepareCleared());
 
+        Assert.False(signal.IsSignaled());
         Assert.False(existing.WaitOne(0));
         existing.Set();
         Assert.True(existing.WaitOne(0));

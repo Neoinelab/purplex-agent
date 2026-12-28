@@ -1,0 +1,5 @@
+first_document_timeout	첫 후킹 설정 문서 대기 시간 초과 (10초)
+attach_failed	후킹을 시작하지 못했습니다
+worker_fault	DLL 작업 오류
+finished	제거 신호 또는 DLL 작업 종료
+hooks_left	후킹을 10초 안에 풀지 못해 DLL을 남겨 둡니다

@@ -50,6 +50,11 @@ public sealed class FakeUnloadSignal : IUnloadSignal
 
     public Exception? Crash { get; set; }
 
+    /// <summary><c>bool IUnloadSignal.IsSignaled()</c>가 돌려줄 값.</summary>
+    public bool Signaled { get; set; }
+
+    public bool IsSignaled() => Signaled;
+
     public string? PrepareCleared()
     {
         _order.Add("제거 신호 끄기");

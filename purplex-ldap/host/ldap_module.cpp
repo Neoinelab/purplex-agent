@@ -1,4 +1,5 @@
 #include "module_session.h"
+#include "release_reasons.h"
 #include <delayimp.h>
 #include <memory>
 
@@ -12,7 +13,7 @@ bool run_session(HMODULE module) {
             return 1;
         });
         if (completed == 0) {
-            try { session->state().announce_removal("DLL 작업 오류"); }
+            try { session->state().announce_removal(purplex_ldap::kWorkerFaultReason); }
             catch (...) { session->state().count_lost(); }
         }
         session->finish();
