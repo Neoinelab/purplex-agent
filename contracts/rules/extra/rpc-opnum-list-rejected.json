@@ -1,0 +1,9 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "action": "block", "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": [] } },
+    { "action": "block", "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": "3,4" } },
+    { "action": "block", "match": { "uuid": "367abb81-9844-35f1-ad32-98f038001003", "opnum": [3, null, "4", 3.5, 70000, -1, [5]] } }
+  ]
+}

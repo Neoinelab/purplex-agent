@@ -32,6 +32,7 @@
 | 바쁜 DC의 규칙 교체 | 2026-12-28(사용자 지시): 요청이 끊이지 않으면 DLL이 옛 규칙을 지우지 못해 64개가 쌓인 뒤 새 규칙을 거부하던 문제를 고침(FR-RULE-28a). 실제 DC 시험은 남음 |
 | 새 이벤트와 WAL 동시 전송 | 2026-12-28(사용자 지시): Collector로 보내는 작업을 채널(LDAP·RPC)마다 둘씩 넷으로 나눠, DLL에서 받은 새 이벤트와 WAL에 쌓인 이벤트를 동시에 보냄. 메모리 큐도 채널마다 100,000개씩 따로 둠. 전에는 작업 하나가 번갈아 보냈음(FR-PIPE-06 ⑤, FR-COLLECT-03) |
 | RPC `sid` 목록 | 2026-12-28(사용자 요청): RPC 규칙의 `match.sid`에 SID를 여러 개 적을 수 있게 함. 문자열과 목록을 둘 다 받고, 목록은 하나만 맞으면 됨. 빈 목록은 거부하고 `platform`·`both` 규칙은 800개까지 받음(D-61, 5.3.4·5.3.5절, 부록 A.5, 스펙 RPC-007). 포털도 목록을 지원해야 함(FR-PORTAL-10). 실제 DC 시험은 남음 |
+| RPC `opnum` 목록 | 2026-12-28(사용자 요청): RPC 규칙의 `match.opnum`에 함수 번호를 여러 개 적을 수 있게 함. 정수와 목록을 둘 다 받고, 목록은 하나만 맞으면 됨. 빈 목록은 거부함. Windows 내장 필터는 opnum마다 하나씩 만들고 `platform`·`both` 규칙은 256개까지 받음(D-62, 5.3.4·5.3.5절, 부록 A.5, 스펙 RPC-008). 포털도 목록을 지원해야 함(FR-PORTAL-10). 실제 DC 시험은 남음 |
 | 스트림 먼저 닫힘 경고 | 2026-12-16: Collector가 스트림을 먼저 닫아 쓰기가 실패할 때, 닫기 응답이 와 있으면 쓴 수와 비교해 L406 경고를 남김. FR-COLLECT-05 |
 | 전환 안내 문서 갱신 | 2026-12-16: `docs/collector-portal-updates.html`을 12월 10일 이후 변경(allow·조건 없는 block 거부, `debug`·`verbose` 제거, RPC `target`, LDAP `settings.inputLimits`, 사용률 -1, LDAP IP를 모르는 요청, Collector 스트림 먼저 닫힘)에 맞춤. PRD 본문은 각 변경 때 이미 갱신되어 있음 |
 | Collector fail 판정 | 2026-12-17: 채널 합산 3번 실패가 아니라, 전송 대상의 모든 노드가 각각 연속 3번 실패할 때 fail로 판정합니다(사용자 지시). FR-COLLECT-04 |
@@ -664,12 +665,12 @@ LDAP 전용 키:
 
 #### 5.3.4 RPC 규칙 (`kind: RpcRuleSet`, 파일 `rpc-rules.json`)
 
-`sid`는 값 하나 또는 목록을 받습니다(D-61). 나머지 조건은 **값 하나**(목록 아님)만 받으므로, 값 여러 개를 쓰고 싶으면 규칙을 여러 개 씁니다. 안 쓴 조건은 "조건 없음"입니다.
+`opnum`과 `sid`는 값 하나 또는 목록을 받습니다(D-61, D-62). 나머지 조건은 **값 하나**(목록 아님)만 받으므로, 값 여러 개를 쓰고 싶으면 규칙을 여러 개 씁니다. 안 쓴 조건은 "조건 없음"입니다.
 
 | 키 | 타입 | 뜻 |
 | --- | --- | --- |
 | `uuid` | 문자열 | RPC 인터페이스 번호(어떤 RPC 서비스인지). 예: DCSync 공격에 쓰이는 AD 복제 인터페이스 DRSUAPI = `e3514235-4b06-11d1-ab04-00c04fc2dcd2`. 8-4-4-4-12 형식(중괄호 허용)이고, 대소문자를 가리지 않으며, 정확히 일치해야 맞음 |
-| `opnum` | 정수 | 그 인터페이스 안의 함수 번호, 0~65535. 앞자리 0(`010`)은 거부 |
+| `opnum` | 정수 또는 정수 배열 | 그 인터페이스 안의 함수 번호, 0~65535. 배열이면 하나만 같아도 맞음. 앞자리 0(`010`)은 거부 |
 | `ip` | 문자열 | 호출한 쪽 IP 또는 CIDR 대역(IPv4/IPv6). **숫자로 비교**(FR-RULE-33) |
 | `protocol` | 문자열 | 전송 방식. 요청의 프로토콜 이름에 이 글자가 들어 있으면 맞음(`ip_tcp` → `ncacn_ip_tcp`) |
 | `sid` | 문자열 또는 문자열 배열 | 배열이면 하나만 맞아도 맞음. 값은 호출자 SID(`S-1-5-21-…`) 또는 짧은 별칭(`BA`=Builtin Administrators, `DA`=Domain Admins, `DD`=Domain Controllers 등 Windows SDDL 별칭). **에이전트가 정규화할 때 실제 SID로 바꿔** DLL에 보냅니다(FR-RULE-34) |
@@ -683,8 +684,9 @@ RPC 전용 키:
 
 - 값이 잘못된 규칙(uuid·opnum·ip 형식 오류, 값 안의 공백, 빈 문자열 `""`)이 있으면 문서 전체를 거부합니다. 그 조건만 빼고 쓰면 규칙이 조용히 넓어져 위험하기 때문입니다. (기존 제품에서 `opnum:abc`가 "모든 opnum"으로 해석되던 문제를 막은 것과 같은 원칙입니다.)
 - `sid`의 빈 배열(`[]`)은 거부합니다. "조건 없음"으로 보면 목록을 비운 block 규칙이 모든 계정을 막게 되기 때문입니다. 배열 안의 항목 하나가 틀려도 문서 전체를 거부합니다.
+- `opnum`의 빈 배열도 같은 까닭으로 거부합니다. 비운 목록이 그 인터페이스의 모든 함수를 막게 되기 때문입니다.
 - 에이전트는 별칭을 SID로 바꾼 뒤 같은 SID를 하나만 남깁니다. 하나만 남으면 DLL에 보내는 문서에는 문자열로 적습니다.
-- 업그레이드한 서버는 재부팅한 뒤에 SID가 둘 이상인 목록을 배포합니다. 재부팅 전에 남아 있는 옛 `purplex-rpc.dll`은 이런 문서를 거부하고 이전 규칙을 계속 씁니다(에이전트 상태는 `warn`).
+- 업그레이드한 서버는 재부팅한 뒤에 `sid`나 `opnum`이 둘 이상인 목록을 배포합니다. 재부팅 전에 남아 있는 옛 `purplex-rpc.dll`은 이런 문서를 거부하고 이전 규칙을 계속 씁니다(에이전트 상태는 `warn`).
 - 호출한 쪽 IP를 알 수 없는 호출(named pipe 경유 등)에서 `ip` 조건은 **차단 쪽으로** 판정합니다. 즉 ip가 있는 block에는 맞고, ip가 있는 allow에는 안 맞습니다. ("관리 PC만 예외"라는 allow가 IP를 모르는 호출 전체를 허용하지 않게 하기 위해서입니다.)
 - DLL은 sid 조건을 확인할 때 다른 조건이 모두 맞은 규칙에서만, 호출당 최대 한 번 토큰을 읽습니다. 토큰의 사용자 SID와 켜진 그룹 SID(차단 전용 그룹 제외)로 확인합니다.
 - `rules: []`(빈 목록)이면 규칙이 모두 지워지고 "안 맞으면 허용 + 기록" 기본 동작만 남습니다.
@@ -700,6 +702,7 @@ Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows 
 - `ip` 조건은 named pipe 호출에는 block·allow **모두** 맞지 않습니다. Windows가 IP를 모르기 때문입니다. 그래서 IP로 좁힌 block은 named pipe 호출을 막지 못합니다.
 - `opnum` 조건은 이를 지원하는 Windows 버전에서만 필터가 만들어집니다.
 - `sid` 목록은 항목을 **800개까지** 적을 수 있고, 넘으면 문서 전체를 거부합니다. Windows 권한 목록 하나의 크기 한도(65,535바이트) 때문입니다. SID가 여러 개여도 규칙 하나는 판정 필터 하나로 만듭니다(RPC-007 BR-5·BR-15).
+- `opnum` 목록은 항목을 **256개까지** 적을 수 있고, 넘으면 문서 전체를 거부합니다. 에이전트는 opnum마다 판정 필터를 하나씩 만듭니다. `audit`이 켜졌으면 기록 필터도 하나씩 만듭니다. 한 규칙에서 나온 필터는 가중치가 같습니다(RPC-008 BR-5·BR-13~BR-15).
 - 어느 규칙에도 맞지 않는 호출은 로컬(ncalrpc)이든 원격이든 허용하고 기록하지 않습니다. 기록은 `audit`이 켜진 규칙에 맞은 호출만 Windows 보안 로그(RPC 이벤트)에 남습니다(RPC-005 BR-10·BR-11).
 - 포털 배포는 파일 전체를 바꾸므로 이 규칙도 함께 바뀝니다(FR-RPC-05).
 
@@ -724,7 +727,7 @@ Windows가 기본으로 제공하는 RPC 필터 기능(WFP RPC Filters, Windows 
 - 조건 종류: LDAP 9가지(operations, ips, users, groups, dn, attributes, oid, filter, scope)와 except, RPC 5가지(uuid, opnum, 발신 IP, protocol, sid)입니다.
 - 값 형식과 비교 방법: CIDR, 대소문자 규칙, DN 접미사, filter 뜻 비교, SDDL 별칭, protocol 부분 일치입니다. (IP 비교 방식과 SID 변환 위치는 아래 표처럼 바뀝니다.)
 - 판정 원칙: 허용 우선, 안 맞으면 허용 + 기록, audit을 허용/차단과 따로 정함(audit 독립), Overrode·면제 시 항상 기록, 조건 없는 allow 금지, 조건 없는 block 허용, IP를 모르는 요청의 처리입니다(RPC는 차단 쪽, LDAP은 어디에도 맞지 않음).
-- RPC 조건은 `sid`를 빼면 규칙당 값 하나입니다. 기존 제품은 `sid`도 값 하나였습니다(D-61).
+- RPC 조건은 `opnum`과 `sid`를 빼면 규칙당 값 하나입니다. 기존 제품은 이 둘도 값 하나였습니다(D-61, D-62).
 
 **달라지는 것(형식과 운영)**
 
@@ -830,7 +833,7 @@ JSON 작성법과 예시는 **부록 A·B**에 있습니다.
 | FR-PORTAL-08 | 배포 실패 응답은 **규칙 파일을 저장하지 못한 경우**에만 보내며 메시지는 원인별로 다르게 씁니다. 원인은 해당 보호가 꺼짐(`ProtectionMode`), JSON 문법 오류(위치 포함), `kind`/`apiVersion` 불일치, 검증 실패(+`validation_errors`), 파일 쓰기 실패, `document` 키가 없거나 문자열이 아님, 차례를 60초 안에 얻지 못함, 예상하지 못한 예외입니다. 응답 문구는 PORTAL-002 4.3절 표가 정합니다. 문법 오류와 종류 오류에도 `validation_errors`를 싣습니다. 공유 메모리 쓰기 실패, Windows 내장 필터 실패, DLL의 거부(`config_rejected`), LDAP DLL 응답 없음은 배포 응답이 아니라 조회 응답의 `message`로 알립니다(FR-PORTAL-09). | M |
 | FR-PORTAL-09 | `ldap_config_pull` / `rpc_config_pull`의 응답은 `{header, document, version, updatedAt}`입니다. `document`는 **지금 디스크에 있는 규칙 JSON 파일 내용 그대로**입니다(DLL 상태가 아닙니다). `version`은 그 문서를 정규화해서 얻은 `metadata.version`이며, 없으면 null입니다. `updatedAt`은 `metadata.updatedAt`과 파일 수정 시각 중 늦은 값입니다. 문서에 시각이 없으면 파일 수정 시각을 씁니다. 운영자가 문서의 시각을 그대로 두고 파일을 직접 고쳐도 변경 시각이 보이게 하려는 것입니다. LDAP·RPC 응답에는 `ruleUpdated`도 더합니다. 이 값은 DLL이 이 문서를 실제로 적용했는지를 나타냅니다. DLL의 `config_updated` 보고로 판단하며, 배포 직후 반영되기 전에는 false일 수 있습니다. 파일 앞의 BOM(문서 맨 앞의 보이지 않는 표시)은 빼고 읽고, 파일이 없거나 읽지 못하거나 검증에 실패하는 경우의 응답은 PORTAL-002 BR-32가 정합니다. RPC의 `ruleUpdated`는 PORTAL-002 BR-34의 세 조건을 모두 만족해야 true입니다. LDAP은 지금 LSASS의 DLL이 에이전트의 이벤트 파이프에 연결돼 있어야 true입니다. LDAP·RPC 모두 `notInjectedReason` 항목이 하나라도 있으면 false입니다(PORTAL-004 BR-23). 보호가 꺼진 종류의 조회는 거부합니다(PORTAL-002 BR-31~BR-34). `ruleUpdated`는 언제나 `true` 아니면 `false`입니다. `false`의 이유는 글자 값으로 섞지 않고 `notInjectedReason`에 따로 담습니다(FR-PORTAL-09a, D-52). 조회 응답에는 `ruleUpdated` 뒤에 `message` 글자를 둡니다. `true`면 `""`이고, `false`면 `waiting: <이유>`(아직 적용 대기) 또는 `error: <이유>`(실패)입니다. 배포를 받은 뒤 DLL이 적용했다고 알릴 때까지는 `waiting`입니다. 정하는 순서는 PORTAL-002 BR-48을 따릅니다. `header.message`와는 다른 항목입니다. 사용자 SID 변환 실패 때도 `ruleUpdated`는 false입니다. `payload.message`에는 실패 위치·계정·이유를 넣습니다(FR-RULE-34c). | M |
 | FR-PORTAL-09a | `ldap_config_pull` / `rpc_config_pull`의 응답에 `notInjectedReason` 배열을 더합니다. 보호 DLL이 들어가지 않았거나 규칙을 적용하지 못한 대상과 그 이유를 담고, 문제가 없으면 `[]`입니다. 필드와 이유 값은 아래 "`notInjectedReason` 형식"을 따릅니다. | M |
-| FR-PORTAL-10 | 포털이 보내는 JSON도 5.3절의 엄격한 검증을 받습니다. 포털은 저장 단계에서 같은 규칙(조건 없는 allow 거부, 값 형식)을 먼저 검사해서, 잘못된 규칙이 배포까지 가지 않게 하는 것이 바람직합니다(포털 요구사항). RPC 규칙의 `sid`는 문자열과 문자열 배열을 둘 다 편집하고 보여 줄 수 있어야 합니다. 포털은 빈 배열을 보내지 않고, `platform`·`both` 규칙은 800개를 넘지 않게 막습니다(RPC-007 5절). | S |
+| FR-PORTAL-10 | 포털이 보내는 JSON도 5.3절의 엄격한 검증을 받습니다. 포털은 저장 단계에서 같은 규칙(조건 없는 allow 거부, 값 형식)을 먼저 검사해서, 잘못된 규칙이 배포까지 가지 않게 하는 것이 바람직합니다(포털 요구사항). RPC 규칙의 `sid`는 문자열과 문자열 배열을 둘 다 편집하고 보여 줄 수 있어야 합니다. 포털은 빈 배열을 보내지 않고, `platform`·`both` 규칙은 800개를 넘지 않게 막습니다(RPC-007 5절). `opnum`도 정수와 정수 배열을 둘 다 다루고, 빈 배열은 보내지 않으며, `platform`·`both` 규칙은 256개를 넘지 않게 막습니다(RPC-008 5절). | S |
 
 ##### `notInjectedReason` 형식
 
@@ -1440,6 +1443,7 @@ JSON 작성법과 예시는 **부록 A·B**에 있습니다.
 | D-59 | **allow 규칙과 조건 없는 block 규칙을 거부합니다**(2026-12-15 사용자 지시). allow는 당분간 막고, 조건 없는 block은 장애를 일으키므로 막습니다. 판정 로직은 남기고 검증에서만 막습니다(FR-RULE-07·08) | 운영자 실수로 인한 장애와 차단 우회를 막고, allow를 다시 열 수 있습니다 | 부록 A·B의 allow 예시와 조건 없는 block 예시는 지금 적용할 수 없습니다. 이미 allow 규칙을 쓰는 서버는 업그레이드하면 그 문서가 거부됩니다 |
 | D-60 | **LDAP 이벤트의 AD 정보 보강을 없앱니다**(2026-12-28 사용자 지시, D-48의 보강 부분을 바꿈) | 값을 Collector로 보내지 않고 에이전트도 판단에 쓰지 않습니다. 그런데도 AD가 느리면 조회를 기다리느라 이벤트 처리가 밀려 이벤트를 잃을 수 있었습니다 | `recent-events.jsonl`과 Windows 이벤트 로그에서 지운 객체의 종류와 하위 개수를 볼 수 없습니다. WAL 문서의 `ad` 자리는 늘 `null`로 남겨 디스크 형식을 바꾸지 않습니다 |
 | D-61 | **RPC 규칙의 `sid`는 문자열과 문자열 목록을 둘 다 받습니다**(2026-12-28 사용자 요청, 스펙 RPC-007). 목록은 하나만 맞으면 맞고, 빈 목록은 거부합니다. 정규화한 값이 하나면 문자열로 적습니다. Windows 내장 필터는 필터 하나에 SID를 모두 넣고 800개까지 받습니다 | 계정마다 거의 같은 규칙을 만들지 않아도 됩니다. 기존 규칙 문서는 정규화 결과와 해시까지 그대로입니다 | 포털도 목록을 지원해야 합니다. 업그레이드 뒤 재부팅하기 전에는 옛 DLL이 SID가 둘 이상인 문서를 거부합니다 |
+| D-62 | **RPC 규칙의 `opnum`은 정수와 정수 목록을 둘 다 받습니다**(2026-12-28 사용자 요청, 스펙 RPC-008). 목록은 하나만 맞으면 맞고, 빈 목록은 거부합니다. 정규화한 값이 하나면 정수로 적습니다. Windows 내장 필터는 opnum마다 하나씩 만들고 256개까지 받습니다 | 같은 인터페이스의 함수 여러 개를 규칙 하나로 막습니다. 필터를 나누는 까닭은 Microsoft 문서가 한 필터의 조건은 모두 맞아야 한다고 설명하기 때문입니다. 한 필터에 opnum을 여러 개 넣으면 아무것도 막지 못할 수 있습니다 | 목록 규칙은 Windows 필터 수가 늘어납니다. 포털도 목록을 지원해야 합니다. 업그레이드 뒤 재부팅하기 전에는 옛 DLL이 opnum이 둘 이상인 문서를 거부합니다 |
 
 ---
 
@@ -1949,13 +1953,14 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
       }
     },
     {
-      "name": "원격 서비스 제어 차단 - 일반 PC 대역",
-      "description": "DLL과 Windows 내장 필터 두 곳에서 차단",
+      "name": "원격 서비스 만들기 차단 - 일반 PC 대역",
+      "description": "서비스를 만드는 함수 다섯 개를 DLL과 Windows 내장 필터 두 곳에서 차단",
       "action": "block",
       "audit": true,
       "target": "both",
       "match": {
         "uuid": "367abb81-9844-35f1-ad32-98f038001003",
+        "opnum": [12, 24, 44, 45, 60],
         "ip": "10.0.20.0/24",
         "protocol": "ncacn_ip_tcp"
       }
@@ -1971,7 +1976,8 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 - `target`은 RPC 규칙에만 있습니다. 둘째 규칙처럼 생략하면 `"dll"`과 같습니다.
 - LDAP의 `operations`, `users`, `groups` 같은 조건과 `except`, `settings` 안의 키는 쓸 수 없습니다. 쓰면 문서 전체를 거부합니다.
 - `sid`에는 SID 하나를 문자열로 적거나, 여러 개를 배열로 적습니다. 배열이면 그중 하나만 맞아도 조건이 맞습니다. `-`는 SID 하나 안의 숫자를 나누는 글자이므로, SID를 여러 개 적을 때는 꼭 배열을 씁니다.
-- 업그레이드한 서버는 재부팅한 뒤에 SID가 둘 이상인 목록을 배포합니다. 재부팅 전에 남아 있는 옛 `purplex-rpc.dll`은 이런 문서를 거부하고 이전 규칙을 계속 씁니다.
+- `opnum`에는 함수 번호 하나를 정수로 적거나, 여러 개를 배열 안에 쉼표로 나눠 적습니다. 배열이면 그중 하나만 맞아도 조건이 맞습니다. 넷째 규칙은 서비스를 만드는 함수 다섯 개를 막습니다. `"12,24"`처럼 따옴표 안에 적으면 거부합니다.
+- 업그레이드한 서버는 재부팅한 뒤에 `sid`나 `opnum`이 둘 이상인 목록을 배포합니다. 재부팅 전에 남아 있는 옛 `purplex-rpc.dll`은 이런 문서를 거부하고 이전 규칙을 계속 씁니다.
 - 주소, SID, 버전은 예시 값입니다. 실제 환경의 값으로 바꿔 씁니다.
 
 상황별 예시는 B.2절과 B.3절에 있습니다. 그중 allow 규칙이 든 예시는 지금 적용할 수 없습니다.
@@ -1983,12 +1989,12 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 | 키 | 타입 | 허용 값 | 비교 방법 | Windows 내장 필터에서 |
 | --- | --- | --- | --- | --- |
 | `uuid` | 문자열 | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`(중괄호 허용) | 정확히 일치, 대소문자 무관 | 같음 |
-| `opnum` | 정수 | 0~65535 | 같으면 맞음 | 지원하는 Windows에서만 |
+| `opnum` | 정수 또는 배열 | 0~65535 | 같으면 맞음. 배열이면 하나만 같아도 맞음 | 지원하는 Windows에서만. 배열은 256개까지, opnum마다 필터 하나 |
 | `ip` | 문자열 | IPv4·IPv6 주소 또는 CIDR | 숫자로 바꿔 같은 주소이거나 대역 안이면 맞음. **IP를 모르면 block에는 맞고 allow에는 안 맞음** | IP를 모르면 둘 다 안 맞음 |
 | `protocol` | 문자열 | 예: `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc` | 요청 프로토콜 이름에 이 글자가 **들어 있으면** 맞음 | **정확한 이름만**: `ncacn_ip_tcp`, `ncacn_np`, `ncacn_http`, `ncalrpc`, `remote` |
 | `sid` | 문자열 또는 배열 | SID 또는 SDDL 별칭 | 에이전트가 SID로 바꿔 보냄. 호출자 토큰의 사용자 SID나 켜진 그룹 SID와 같으면 맞음. 배열이면 하나만 같아도 맞음 | 같음. 배열은 800개까지 |
 
-- `sid`를 뺀 조건은 모두 **값 하나**입니다. 이 조건들에 여러 값을 쓰려면 규칙을 여러 개 씁니다.
+- `opnum`과 `sid`를 뺀 조건은 모두 **값 하나**입니다. 이 조건들에 여러 값을 쓰려면 규칙을 여러 개 씁니다.
 - 프로토콜 이름의 뜻은 이렇습니다. `ncacn_ip_tcp`는 TCP/IP, `ncacn_np`는 named pipe(SMB), `ncacn_http`는 HTTP, `ncalrpc`는 같은 컴퓨터 안의 로컬 RPC입니다.
 
 #### A.5.2 자주 쓰는 RPC 인터페이스
@@ -2000,7 +2006,7 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 | MS-DRSR (DRSUAPI, AD 복제) | `e3514235-4b06-11d1-ab04-00c04fc2dcd2` | 3 = DsGetNCChanges | DCSync |
 | MS-EFSR (EFSRPC, 파일 암호화) | `c681d488-d850-11d0-8c52-00c04fd90f7e`, `df1941c5-fe89-4e79-bf10-463657acf44d` | 0 = EfsRpcOpenFileRaw | PetitPotam(강제 인증) |
 | MS-RPRN (프린터 스풀러) | `12345678-1234-abcd-ef00-0123456789ab` | 65 = RpcRemoteFindFirstPrinterChangeNotificationEx, 89 = RpcAddPrinterDriverEx | PrinterBug, PrintNightmare |
-| MS-SCMR (서비스 제어) | `367abb81-9844-35f1-ad32-98f038001003` | 12 = RCreateServiceW | 원격 서비스 생성(PsExec 류) |
+| MS-SCMR (서비스 제어) | `367abb81-9844-35f1-ad32-98f038001003` | 12 = RCreateServiceW, 24 = RCreateServiceA, 44 = RCreateServiceWOW64A, 45 = RCreateServiceWOW64W, 60 = RCreateWowService | 원격 서비스 생성(PsExec 류) |
 | MS-RRP (원격 레지스트리) | `338cd001-2244-31f1-aaaa-900038001003` | — | 원격 레지스트리 조작 |
 | MS-TSCH (작업 스케줄러) | `86d35949-83c9-4044-b424-db363231fd0c` | 1 = SchRpcRegisterTask | 원격 예약 작업 |
 | MS-NRPC (Netlogon) | `12345678-1234-abcd-ef00-01234567cffb` | 26 = NetrServerAuthenticate3, 30 = NetrServerPasswordSet2 | ZeroLogon |
@@ -2023,6 +2029,7 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 - 위 표기는 모두 **그 키를 안 쓴 것과 같습니다**. 에이전트는 DLL에 보낼 정규화 문서에서 이 조건들을 키째 뺍니다. 규칙 파일에는 쓴 그대로(`"*"` 포함) 남깁니다.
 - `"*"`는 배열에 **그것 하나만** 있을 때만 "조건 없음"입니다. `"users": ["CORP\\alice", "*"]`처럼 실제 값과 섞으면 **거부**됩니다. alice만 뜻하는지 모두를 뜻하는지 모호하고, 조건 없는 allow가 검사를 피해 들어가는 구멍이 되기 때문입니다.
 - RPC `sid`의 `[]`와 `["*"]`는 "조건 없음"이 아니라 **거부**됩니다. LDAP 배열 조건과 다른 점입니다.
+- RPC `opnum`의 `[]`도 **거부**됩니다.
 - 빈 문자열(`""`)은 어디서든 거부됩니다. 배열 안(`[""]`), 문자열 조건(`"dn": ""`), `except` 안, RPC 조건이 모두 그렇습니다. 빈 문자열은 "조건 없음"이 아닙니다.
 
 ### A.7 JSON 작성 시 자주 하는 실수
@@ -2037,7 +2044,7 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 | 주석 삽입 | `// 설명` 또는 `# 설명` | JSON에 주석 없음, 거부 | `description` 키에 적기 |
 | 키 오타 | `"atributes": [...]` | 모르는 키로 **문서 전체 거부**(무시하면 조건이 빠져 규칙이 넓어지므로) | `"attributes": [...]` |
 | `audit`를 문자열로 혼동 | `"audit": "true"` | 불리언 자리에 문자열(단 `"on"`/`"off"`는 허용) | `"audit": true` |
-| opnum을 문자열로 | `"opnum": "3"` | 정수 자리에 문자열이라 타입 오류 | `"opnum": 3` |
+| opnum을 문자열로 | `"opnum": "3"`, `"opnum": "3,4"` | 정수나 배열 자리에 문자열이라 타입 오류 | `"opnum": 3`, `"opnum": [3, 4]` |
 | 버전을 숫자로 | `"version": 1.10` | 숫자 1.1이 되어 끝의 0이 사라짐 | `"version": "1.10"` |
 | 같은 키 두 번 | `"action"`을 두 번 | 중복 키로 거부 | 한 번만 |
 | 숫자 앞 0 | `"opnum": 010` | 표준 JSON은 앞자리 0 금지, 거부 | `"opnum": 10` |
@@ -2050,7 +2057,7 @@ RPC 규칙은 파일 하나(`rpc-rules.json`)에 적습니다. 규칙마다 `tar
 | --- | --- | --- |
 | 1. 문법 | 표준 JSON(RFC 8259) 문법, 주석·후행 쉼표 금지, 문서 하나, 1MB 상한 | `offset 142: 후행 쉼표는 사용할 수 없습니다` |
 | 2. 문서 머리 | 최상위가 객체, `apiVersion`·`kind`·`rules`의 존재·타입·값, 기대 kind 일치, 규칙 수 상한(8,192개) | `kind: LDAP 규칙 배포에는 LdapRuleSet 문서가 필요합니다 (RpcRuleSet)` |
-| 3. 구조·값 | 모르는 키, 그 `kind`에 없는 키(예: RPC 규칙의 `except`), 중복 키, 타입(배열/문자열/정수/불리언), IP·CIDR 형식, UUID 형식, opnum 범위, action·audit 값, scope·operations 값, 빈 문자열, `"*"`와 실제 값을 섞은 배열, RPC `sid` 형식(SID 또는 알려진 SDDL 별칭), `sid`의 빈 배열, `platform`·`both` 규칙의 `sid` 800개 초과, 이름의 줄바꿈 | `rules[1].match.atributes: 알 수 없는 키입니다`, `rules[4].match.opnum: 0~65535 범위를 벗어났습니다 (70000)`, `rules[0].match.sid: 빈 배열은 사용할 수 없습니다 (조건이 없으면 키를 빼세요)` |
+| 3. 구조·값 | 모르는 키, 그 `kind`에 없는 키(예: RPC 규칙의 `except`), 중복 키, 타입(배열/문자열/정수/불리언), IP·CIDR 형식, UUID 형식, opnum 범위, action·audit 값, scope·operations 값, 빈 문자열, `"*"`와 실제 값을 섞은 배열, RPC `sid` 형식(SID 또는 알려진 SDDL 별칭), `sid`의 빈 배열, `platform`·`both` 규칙의 `sid` 800개 초과, `opnum`의 빈 배열, `platform`·`both` 규칙의 `opnum` 256개 초과, 이름의 줄바꿈 | `rules[1].match.atributes: 알 수 없는 키입니다`, `rules[4].match.opnum: 0~65535 범위를 벗어났습니다 (70000)`, `rules[0].match.sid: 빈 배열은 사용할 수 없습니다 (조건이 없으면 키를 빼세요)` |
 | 4. 의미 | 모든 allow 규칙(`action`을 생략한 규칙 포함), 조건 없는 block(FR-RULE-07·08) | `rules[0]: allow 규칙은 지금 사용할 수 없습니다. action을 block으로 쓰세요`, `rules[1]: 조건 없는 block 규칙은 모든 요청을 막으므로 허용하지 않습니다` |
 | 5. 경고(거부 아님) | 이름 중복, `deny` 사용, filter 문법 오류(글자 비교로 대체됨), SID로 바꾸지 못한 LDAP 그룹 이름(아무에게도 안 맞음) | `rules[3].name: 'LAPS 차단' 이름이 rules[1]과 겹칩니다` |
 

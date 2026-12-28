@@ -64,7 +64,7 @@ PURPLEX_TEST(type_mismatches_name_expected_and_actual_type_and_null_means_key_om
     // When 검증하면, Then 불일치마다 두 타입이 보고되고 null인 경우는 통과한다.
     check_validate_cases({
             {rpc(R"j({"action":"block","match":{"opnum":"3"}})j"),
-             "rules[0].match.opnum: 타입이 맞지 않습니다 (기대 정수, 실제 문자열)"},
+             "rules[0].match.opnum: 타입이 맞지 않습니다 (기대 정수 또는 배열, 실제 문자열)"},
             {rpc(R"j({"action":"block","match":{"opnum":3.5}})j"),
              "rules[0].match.opnum: 정수가 아닙니다 (3.5)"},
             {rpc(R"j({"action":"block","match":{"opnum":1e2}})j"),

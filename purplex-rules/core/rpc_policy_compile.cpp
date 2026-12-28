@@ -78,8 +78,8 @@ void add_match(RpcBuilders& axes, std::uint16_t rule, const RuleEntry& entry) {
             axes.uuid.mark(rule);
         }
     }
-    if (match.opnum) {
-        const std::array<char, 2> key = opnum_key(*match.opnum);
+    for (const std::uint32_t opnum : match.opnums) {
+        const std::array<char, 2> key = opnum_key(opnum);
         axes.opnum.add(rule, std::string_view(key.data(), key.size()));
     }
     if (match.ip) {

@@ -197,7 +197,7 @@ Feature: 모르는 키·중복 키·타입·값 오류는 경로와 함께 모�
     Then 결과는 "<result>"다
     Examples:
       | input | result |
-      | RPC[{"action":"block","match":{"opnum":"3"}}] | rules[0].match.opnum: 타입이 맞지 않습니다 (기대 정수, 실제 문자열) |
+      | RPC[{"action":"block","match":{"opnum":"3"}}] | rules[0].match.opnum: 타입이 맞지 않습니다 (기대 정수 또는 배열, 실제 문자열) |
       | RPC[{"action":"block","match":{"opnum":3.5}}] | rules[0].match.opnum: 정수가 아닙니다 (3.5) |
       | RPC[{"action":"block","match":{"opnum":1e2}}] | rules[0].match.opnum: 정수가 아닙니다 (1e2) |
       | {"apiVersion":"purplex/v1","kind":"LdapRuleSet","metadata":{"version":1.10},"rules":[]} | metadata.version: 타입이 맞지 않습니다 (기대 문자열, 실제 숫자) |

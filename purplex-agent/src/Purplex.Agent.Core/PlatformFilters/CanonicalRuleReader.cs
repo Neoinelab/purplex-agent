@@ -1,12 +1,11 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace Purplex.Agent.Core.PlatformFilters;
 
-/// <summary>정규화 문서에서 읽은 match. 없는 조건은 null이고 opnum은 십진수 글자다. <see cref="Sids"/>는 그중 하나만 맞으면 되는 목록이다.</summary>
-public sealed record CanonicalMatch(string? Uuid, string? Opnum, string? Ip, string? Protocol, IReadOnlyList<string>? Sids)
+/// <summary>정규화 문서에서 읽은 match. 없는 조건은 null이고 opnum은 십진수 글자다. <see cref="Opnums"/>와 <see cref="Sids"/>는 그중 하나만 맞으면 되는 목록이다.</summary>
+public sealed record CanonicalMatch(string? Uuid, IReadOnlyList<string>? Opnums, string? Ip, string? Protocol, IReadOnlyList<string>? Sids)
 {
-    public bool IsEmpty => Uuid is null && Opnum is null && Ip is null && Protocol is null && Sids is null;
+    public bool IsEmpty => Uuid is null && Opnums is null && Ip is null && Protocol is null && Sids is null;
 }
 
 /// <summary>정규화 문서의 규칙 하나. <see cref="Index"/>는 파일 속 0부터 센 위치다.</summary>
@@ -161,33 +160,15 @@ public static class CanonicalRuleReader
             return null;
         }
 
-        string? opnum = null;
-        if (match.TryGetProperty("opnum", out var number) && !TryOpnum(number, out opnum))
+        if (!CanonicalOpnumReader.TryRead(match, prefix, out var opnums, out var opnumLocation))
         {
-            location = prefix + ".opnum";
+            location = opnumLocation;
             return null;
         }
 
         TryString(match, "uuid", out var uuid);
         TryString(match, "ip", out var ip);
-        return new CanonicalMatch(uuid, opnum, ip, protocol, sids);
-    }
-
-    private static bool TryOpnum(JsonElement number, out string? opnum)
-    {
-        opnum = null;
-        if (number.ValueKind == JsonValueKind.Null)
-        {
-            return true;
-        }
-
-        if (number.ValueKind != JsonValueKind.Number || !number.TryGetUInt32(out var value))
-        {
-            return false;
-        }
-
-        opnum = value.ToString(CultureInfo.InvariantCulture);
-        return true;
+        return new CanonicalMatch(uuid, opnums, ip, protocol, sids);
     }
 
     /// <summary>키가 없거나 null이면 null로 성공하고, 문자열이 아니면 실패한다.</summary>

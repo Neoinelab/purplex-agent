@@ -166,15 +166,28 @@ class CanonicalWriter {
         const RpcMatch& match = document_.rules[index].rpc;
         ObjectWriter object(out);
         write_text(object, "uuid", match.uuid);
-        if (match.opnum) {
-            object.key("opnum").append(std::to_string(*match.opnum));
-        }
+        write_opnums(object, match.opnums);
         write_text(object, "ip", match.ip);
         write_text(object, "protocol", match.protocol);
         if (!match.sids.empty()) {
             write_sids(object, index);
         }
         object.close();
+    }
+
+    // 하나면 정수로 적어야 옛 DLL도 읽고 기존 문서의 바이트가 그대로다(RPC-008 BR-8).
+    void write_opnums(ObjectWriter& object, const std::vector<std::uint32_t>& opnums) {
+        if (opnums.empty()) {
+            return;
+        }
+        BoundedText& out = object.key("opnum");
+        const bool listed = opnums.size() > 1;
+        out.append(listed ? "[" : "");
+        for (std::size_t index = 0; index < opnums.size(); ++index) {
+            out.append(index == 0 ? "" : ",");
+            out.append(std::to_string(opnums[index]));
+        }
+        out.append(listed ? "]" : "");
     }
 
     // 하나면 문자열로 적어야 옛 DLL도 읽고 기존 문서의 바이트가 그대로다(RPC-007 BR-8).

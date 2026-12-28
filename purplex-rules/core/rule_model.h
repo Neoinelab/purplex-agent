@@ -57,14 +57,14 @@ struct SidValue {
 
 struct RpcMatch {
     std::optional<std::string> uuid;
-    std::optional<std::uint32_t> opnum;
+    std::vector<std::uint32_t> opnums; // 비어 있으면 조건 없음. 적힌 순서이고 중복이 없다.
     std::optional<std::string> ip;
     std::optional<std::string> protocol;
     std::vector<SidValue> sids; // 비어 있으면 조건 없음. 하나만 맞으면 된다.
     bool sid_listed = false;    // 배열로 적었으면 오류 경로에 자리가 붙는다.
 
     bool empty() const {
-        return !uuid && !opnum && !ip && !protocol && sids.empty();
+        return !uuid && opnums.empty() && !ip && !protocol && sids.empty();
     }
 };
 

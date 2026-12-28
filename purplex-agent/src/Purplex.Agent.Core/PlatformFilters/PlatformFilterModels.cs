@@ -19,7 +19,9 @@ public sealed record PlannedFilter
 
     public ulong RawContext { get; init; }
 
-    public required IReadOnlyList<WindowsCondition> Conditions { get; init; }
+    public required MappedConditions Mapped { get; init; }
+
+    public IReadOnlyList<WindowsCondition> Conditions => Mapped.Windows;
 
     public required string RuleName { get; init; }
 
@@ -30,7 +32,14 @@ public sealed record PlannedFilter
     public required string Description { get; init; }
 
     /// <summary><c>allow 3 uuid=.. ip=.. | 이름</c>. 시험과 <c>filters</c> 출력이 같은 글자를 쓴다.</summary>
-    public required string Line { get; init; }
+    public string Line => $"{KindText} {Weight} {Mapped.Text} | {RuleName}";
+
+    private string KindText => Kind switch
+    {
+        PlatformFilterKind.Allow => "allow",
+        PlatformFilterKind.Block => "block",
+        _ => "audit",
+    };
 }
 
 /// <summary>필터 계획. 같은 입력이면 늘 같다(BR-4).</summary>

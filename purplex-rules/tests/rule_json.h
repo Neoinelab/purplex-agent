@@ -78,13 +78,22 @@ inline std::string ldap_rule_json(const LdapRuleSpec& rule) {
     return text + "}";
 }
 
+// 값이 하나면 정수, 둘 이상이면 배열로 적는다.
+inline std::string opnum_json(const std::vector<int>& values) {
+    std::string text;
+    for (const int value : values) {
+        add_member(text, std::to_string(value));
+    }
+    return values.size() == 1 ? text : "[" + text + "]";
+}
+
 inline std::string rpc_rule_json(const RpcRuleSpec& rule) {
     std::string match;
     if (!rule.uuid.empty()) {
         add_member(match, "\"uuid\":" + quoted(rule.uuid));
     }
-    if (rule.opnum >= 0) {
-        add_member(match, "\"opnum\":" + std::to_string(rule.opnum));
+    if (!rule.opnums.empty()) {
+        add_member(match, "\"opnum\":" + opnum_json(rule.opnums));
     }
     if (!rule.ip.empty()) {
         add_member(match, "\"ip\":" + quoted(rule.ip));

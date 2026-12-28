@@ -3,13 +3,30 @@ using System.Net;
 
 namespace Purplex.Agent.Core.PlatformFilters;
 
-/// <summary>한 규칙의 Windows 조건 목록과 그것을 규칙 표기로 적은 글자(<c>uuid=.. ip=..</c>).</summary>
-public sealed record MappedConditions(IReadOnlyList<WindowsCondition> Windows, string Text);
+/// <summary>필터 하나의 Windows 조건 목록과, 조건마다 규칙 표기로 적은 글자(<c>uuid=..</c>, <c>ip=..</c>).</summary>
+public sealed record MappedConditions(IReadOnlyList<WindowsCondition> Windows, IReadOnlyList<string> Parts)
+{
+    public string Text => string.Join(' ', Parts);
+}
 
 /// <summary>규칙의 match를 Windows 조건으로 옮긴다(BR-7, 4.3절). 순서는 uuid, opnum, ip, protocol, sid.</summary>
 public static class ConditionMapper
 {
-    public static MappedConditions Map(CanonicalMatch match)
+    /// <summary>
+    /// 필터 하나마다 한 묶음이다. opnum 목록은 opnum마다 나눈다. Windows 필터는 조건을 모두 맞아야 해서
+    /// 한 필터에 opnum을 여러 개 넣으면 아무 호출도 막지 못할 수 있다(RPC-008 BR-13).
+    /// </summary>
+    public static IReadOnlyList<MappedConditions> MapEach(CanonicalMatch match)
+    {
+        // sid 글자는 수십 KB가 될 수 있어 한 번만 만들고 규칙의 모든 필터가 함께 쓴다.
+        var sid = match.Sids is { } sids ? MapSids(sids) : null;
+        return match.Opnums is { } opnums ? [.. opnums.Select(opnum => MapOne(match, opnum, sid))] : [MapOne(match, null, sid)];
+    }
+
+    /// <summary>필터 하나로 옮겨지는 match만 받는다. opnum이 여럿이면 조용히 버리지 않고 예외를 낸다.</summary>
+    public static MappedConditions Map(CanonicalMatch match) => MapEach(match).Single();
+
+    private static MappedConditions MapOne(CanonicalMatch match, string? opnum, MappedSid? sid)
     {
         var windows = new List<WindowsCondition>();
         var text = new List<string>();
@@ -19,7 +36,7 @@ public static class ConditionMapper
             text.Add("uuid=" + uuid);
         }
 
-        if (match.Opnum is { } opnum)
+        if (opnum is not null)
         {
             windows.Add(new(WindowsConditionField.Opnum, WindowsComparison.Equal, opnum));
             text.Add("opnum=" + opnum);
@@ -37,15 +54,19 @@ public static class ConditionMapper
             text.Add("protocol=" + protocol);
         }
 
-        if (match.Sids is { } sids)
+        if (sid is not null)
         {
-            // 조건을 SID마다 나누지 않는다. 하나의 조건이어야 필터 수와 가중치가 그대로다(RPC-007 BR-15).
-            windows.Add(new(WindowsConditionField.RemoteUserToken, WindowsComparison.GrantsAccess, SidDescriptor.Make([.. sids])));
-            text.Add("sid=" + string.Join(',', sids));
+            windows.Add(sid.Condition);
+            text.Add(sid.Text);
         }
 
-        return new MappedConditions(windows, string.Join(' ', text));
+        return new MappedConditions(windows, text);
     }
+
+    // 조건을 SID마다 나누지 않는다. 하나의 조건이어야 필터 수와 가중치가 그대로다(RPC-007 BR-15).
+    private static MappedSid MapSids(IReadOnlyList<string> sids) => new(
+        new(WindowsConditionField.RemoteUserToken, WindowsComparison.GrantsAccess, SidDescriptor.Make([.. sids])),
+        "sid=" + string.Join(',', sids));
 
     private static WindowsCondition MapAddress(string ip)
     {
@@ -76,4 +97,6 @@ public static class ConditionMapper
         "ncalrpc" => new(WindowsConditionField.RpcProtocol, WindowsComparison.Equal, "LocalRpc"),
         _ => new(WindowsConditionField.RpcProtocol, WindowsComparison.NotEqual, "LocalRpc"),
     };
+
+    private sealed record MappedSid(WindowsCondition Condition, string Text);
 }

@@ -185,11 +185,17 @@ inline std::string guid_text(const std::array<std::uint8_t, 16>& layout) {
     return text;
 }
 
+inline bool opnum_listed(const std::vector<int>& listed, std::uint32_t opnum) {
+    return std::any_of(listed.begin(), listed.end(), [opnum](int value) {
+        return static_cast<std::uint32_t>(value) == opnum;
+    });
+}
+
 inline bool rpc_rule_matches(const RpcRuleSpec& rule, const RpcSpec& call, const std::string& call_uuid_text) {
     if (!rule.uuid.empty() && rule.uuid != call_uuid_text) {
         return false;
     }
-    if (rule.opnum >= 0 && (call.opnum > 65535 || call.opnum != static_cast<std::uint32_t>(rule.opnum))) {
+    if (!rule.opnums.empty() && !opnum_listed(rule.opnums, call.opnum)) {
         return false;
     }
     if (!rule.protocol.empty() &&

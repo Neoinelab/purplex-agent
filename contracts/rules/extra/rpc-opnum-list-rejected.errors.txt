@@ -1,0 +1,8 @@
+rules[0].match.opnum: 빈 배열은 사용할 수 없습니다 (조건이 없으면 키를 빼세요)
+rules[1].match.opnum: 타입이 맞지 않습니다 (기대 정수 또는 배열, 실제 문자열)
+rules[2].match.opnum[1]: 타입이 맞지 않습니다 (기대 정수, 실제 null)
+rules[2].match.opnum[2]: 타입이 맞지 않습니다 (기대 정수, 실제 문자열)
+rules[2].match.opnum[3]: 정수가 아닙니다 (3.5)
+rules[2].match.opnum[4]: 0~65535 범위를 벗어났습니다 (70000)
+rules[2].match.opnum[5]: 0~65535 범위를 벗어났습니다 (-1)
+rules[2].match.opnum[6]: 타입이 맞지 않습니다 (기대 정수, 실제 배열)
