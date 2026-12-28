@@ -39,6 +39,7 @@ public sealed class EventConsumer
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        var waits = CreateWaits(cancellationToken);
         while (!cancellationToken.IsCancellationRequested)
         {
             var busy = false;
@@ -54,7 +55,7 @@ public sealed class EventConsumer
                 busy = true;
             }
 
-            if (!busy && !await WaitForWorkAsync(cancellationToken).ConfigureAwait(false))
+            if (!busy && !await waits.WaitAnyAsync().ConfigureAwait(false))
             {
                 return;
             }
@@ -77,12 +78,11 @@ public sealed class EventConsumer
         return null;
     }
 
-    private async Task<bool> WaitForWorkAsync(CancellationToken cancellationToken)
+    private WorkWaits CreateWaits(CancellationToken cancellationToken)
     {
-        var waits = new List<Task> { _queue.WaitForItemAsync(cancellationToken) };
-        waits.AddRange(new[] { _ldap, _rpc }.OfType<EventWal>().Select(wal => wal.WaitReadableAsync(cancellationToken)));
-        await Task.WhenAny(waits).ConfigureAwait(false);
-        return !cancellationToken.IsCancellationRequested;
+        var sources = new List<Func<CancellationToken, Task>> { _queue.WaitForItemAsync };
+        sources.AddRange(new[] { _ldap, _rpc }.OfType<EventWal>().Select(wal => (Func<CancellationToken, Task>)wal.WaitReadableAsync));
+        return new WorkWaits(sources, cancellationToken);
     }
 
     private async Task SendFromMemoryAsync(NormalizedEvent next, CancellationToken cancellationToken)
