@@ -3,29 +3,9 @@ using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Wal;
 
-/// <summary>묶음 하나를 쓴 결과. ActiveSegment는 쓰고 난 뒤 덧붙이는 중인 세그먼트이고, Length는 그 파일의 내려 쓴 끝이다.</summary>
-internal sealed record WalBatchResult
-{
-    public int Written { get; init; }
-
-    public int Lost { get; init; }
-
-    /// <summary>디스크 사용률 상한 때문에 쓰지 않았다. 이벤트를 잃은 것이 아니므로 부른 쪽이 묶음을 되돌려 나중에 다시 쓴다.</summary>
-    public bool Held { get; init; }
-
-    /// <summary>실패한 시도 수(디스크 상한 포함, BR-13).</summary>
-    public int Errors { get; init; }
-
-    /// <summary>시도 3번이 모두 실패했을 때의 원인(예외 형식 이름 또는 디스크 사용률 상한). 아니면 null(HEALTH-001 BR-13).</summary>
-    public string? FailureKind { get; init; }
-
-    public long? ActiveSegment { get; init; }
-
-    public long Length { get; init; }
-}
-
 /// <summary>
 /// 묶음 하나를 세그먼트에 쓴다(PIPE-001 BR-12~BR-15·BR-18·BR-41~BR-43). 시도는 디스크 사용률 확인, 덧붙이기, 내려 쓰기이고 100ms 간격으로 3번까지 한다.
+/// 3번 모두 실패하면 부른 쪽이 묶음을 붙잡아 두었다가 다시 부른다.
 /// 쓰기 작업 하나만 부른다. CloseActive는 쓰는 중이 아닐 때만 다른 쪽이 부른다.
 /// </summary>
 internal sealed class WalBatchWriter : IDisposable
@@ -42,6 +22,7 @@ internal sealed class WalBatchWriter : IDisposable
     private long? _activeNumber;
     private bool _headerPending;
     private bool _diskBlocked;
+    private bool _writeBlocked;
     private bool _driveUnreadable;
     private double _lastUsage;
     private long _nextSerial = 1;
@@ -82,7 +63,7 @@ internal sealed class WalBatchWriter : IDisposable
             return Result(0, tooLarge, 0);
         }
 
-        var (cause, kind, diskOnly) = (string.Empty, string.Empty, true);
+        var (cause, kind) = (string.Empty, string.Empty);
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
             if (attempt > 0)
@@ -98,26 +79,29 @@ internal sealed class WalBatchWriter : IDisposable
                 return Result(written, tooLarge, attempt);
             }
 
-            cause = failure.Value.Cause;
+            cause = failure.Value.Disk ? cause : failure.Value.Cause;
             kind = failure.Value.Kind;
-            diskOnly &= failure.Value.Disk;
         }
 
-        if (diskOnly)
+        NoteBlocked(cause);
+        if (!_headerPending)
         {
-            NoteDiskBlocked();
-            return Result(0, 0, Attempts) with { FailureKind = kind, Held = true };
+            // 핸들이 망가졌으면 같은 파일에는 계속 실패한다. 다음에는 새 세그먼트에 쓴다.
+            CloseActive();
         }
 
-        NoteTooLarge(tooLarge);
-        _lossNotice.Add(written, cause);
-        return Result(0, written + tooLarge, Attempts) with { FailureKind = kind };
+        return Result(0, 0, Attempts) with { FailureKind = kind, Held = true };
     }
 
     /// <summary>덧붙이는 중인 세그먼트를 닫는다. 다음 쓰기는 새 세그먼트에 한다.</summary>
     public void CloseActive()
     {
         _active?.Dispose();
+        if (_headerPending && _activeNumber is { } number)
+        {
+            DeleteUnused(WalSegmentHeader.FileName(number));
+        }
+
         _active = null;
         _activeNumber = null;
         _headerPending = false;
@@ -147,12 +131,31 @@ internal sealed class WalBatchWriter : IDisposable
         }
     }
 
-    private void NoteDiskBlocked()
+    // 실패가 이어지는 동안 1초마다 부르므로, 원인마다 시작할 때 한 번만 남긴다. 디스크 상한이 아닌 원인이 없으면 cause는 빈 글자다.
+    private void NoteBlocked(string cause)
     {
-        if (!_diskBlocked)
+        if (cause.Length == 0 && !_diskBlocked)
         {
             _diskBlocked = true;
             _ports.Log.Critical(WalLogText.DiskFull(_label, _lastUsage, _options.MaxDiskUsagePercent));
+        }
+        else if (cause.Length > 0 && !_writeBlocked)
+        {
+            _writeBlocked = true;
+            _ports.Log.Warning(WalLogText.WriteHeld(_label, cause));
+        }
+    }
+
+    // 한 묶음도 쓰지 못한 파일이다. 남겨 두면 실패가 이어지는 동안 쓸모없는 파일이 계속 쌓인다.
+    private void DeleteUnused(string name)
+    {
+        try
+        {
+            _ports.Folder.Delete(name);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 남은 파일은 다음 시작 확인이 다룬다.
         }
     }
 
@@ -187,9 +190,9 @@ internal sealed class WalBatchWriter : IDisposable
             _nextSerial = Math.Max(_nextSerial, nextSerial);
         }
 
-        if (_diskBlocked)
+        if (_diskBlocked || _writeBlocked)
         {
-            _diskBlocked = false;
+            (_diskBlocked, _writeBlocked) = (false, false);
             _ports.Log.Information(WalLogText.Resumed(_label));
         }
     }

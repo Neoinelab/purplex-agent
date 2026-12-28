@@ -4,7 +4,7 @@ using Purplex.Agent.Core.Health;
 
 namespace Purplex.Agent.Core.Wal;
 
-/// <summary>WAL 로그 문구 L501~L512·L518~L520(PIPE-001 4.8절, 글자 그대로). 이벤트 내용은 넣지 않는다.</summary>
+/// <summary>WAL 로그 문구 L501~L512·L518~L521(PIPE-001 4.8절, 글자 그대로). 이벤트 내용은 넣지 않는다.</summary>
 internal static class WalLogText
 {
     public const string DiskLimitCause = HealthReasonTexts.DiskLimitCause;
@@ -20,6 +20,9 @@ internal static class WalLogText
 
     public static string DiskFull(WalFolderLabel folder, double usage, int limit) =>
         $"디스크 사용률이 상한에 이르러 WAL에 쓰지 못합니다: {folder} (사용률 {usage.ToString("0.0", CultureInfo.InvariantCulture)}%, 상한 {Number(limit)}%)";
+
+    public static string WriteHeld(WalFolderLabel folder, string cause) =>
+        $"WAL에 쓰지 못해 이벤트를 붙잡아 두고 다시 씁니다: {folder} ({cause})";
 
     public static string DriveUnreadable(WalFolderLabel folder, Exception error) =>
         $"드라이브 용량을 읽지 못해 디스크 사용률 상한을 확인하지 못한 채 WAL에 씁니다: {folder} ({CauseOf(error)})";

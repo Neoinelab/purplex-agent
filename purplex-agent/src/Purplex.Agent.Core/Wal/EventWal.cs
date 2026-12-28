@@ -147,7 +147,7 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
                 if (result.Held)
                 {
                     HoldBatch(taken, generation, result);
-                    await Task.Delay(DiskRecheck, _ports.Clock, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(HoldRetry, _ports.Clock, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -278,7 +278,7 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
                 (_inFlight, _inFlightFromMemory) = (0, 0);
                 _lost += result.Lost;
                 _writeErrors += result.Errors;
-                _diskHeld &= result.Written == 0;
+                _held &= result.Written == 0;
                 NoteFailedBatchLocked(result);
                 TrackWrittenLocked(result);
             }

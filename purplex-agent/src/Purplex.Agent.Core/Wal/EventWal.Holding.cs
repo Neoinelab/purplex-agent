@@ -3,14 +3,14 @@ using Purplex.Agent.Core.Events;
 namespace Purplex.Agent.Core.Wal;
 
 /// <summary>
-/// 디스크 사용률 상한에서 쓰지 못한 이벤트를 붙잡아 두고, 디스크를 거치지 않고 보내는 일(PIPE-001 BR-42).
+/// 디스크 사용률 상한이나 쓰기 오류로 쓰지 못한 이벤트를 붙잡아 두고, 디스크를 거치지 않고 보내는 일(PIPE-001 BR-13·BR-42).
 /// 디스크에 써야만 나갈 수 있으면 Collector가 살아나도 먼저 받은 이벤트가 갇히고, 다 보낸 파일도 지우지 못해 디스크가 계속 차 있게 된다.
 /// </summary>
 public sealed partial class EventWal
 {
-    private static readonly TimeSpan DiskRecheck = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan HoldRetry = TimeSpan.FromSeconds(1);
 
-    private bool _diskHeld;
+    private bool _held;
     private WalQueued? _direct;
 
     /// <summary>보내지 못하고 멈추게 된 이벤트를 돌려놓는다. 파일에서 읽은 것은 진행 위치를 옮기지 않았으므로 할 일이 없다.</summary>
@@ -26,7 +26,7 @@ public sealed partial class EventWal
     }
 
     // 쓰는 중인 묶음이 있으면 그 이벤트가 먼저 받은 것이다. 묶음이 돌아온 뒤에 맨 앞부터 보낸다.
-    private bool DirectReadyLocked => _diskHeld && _queue.Count > 0 && _inFlight == 0;
+    private bool DirectReadyLocked => _held && _queue.Count > 0 && _inFlight == 0;
 
     private bool NothingToWriteLocked => _queue.Count == 0 && _inFlight == 0 && _direct is null;
 
@@ -37,9 +37,10 @@ public sealed partial class EventWal
         {
             if (generation == _generation)
             {
-                _diskHeld = true;
+                _held = true;
                 _writeErrors += result.Errors;
                 NoteFailedBatchLocked(result);
+                TrackWrittenLocked(result);
             }
         }
 

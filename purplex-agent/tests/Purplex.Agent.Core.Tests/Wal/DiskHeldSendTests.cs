@@ -3,7 +3,7 @@ using Purplex.Agent.Core.Tests.Support;
 
 namespace Purplex.Agent.Core.Tests.Wal;
 
-/// <summary>디스크 상한에 막혀 붙잡아 둔 이벤트를 디스크 없이 보내는 일(PIPE-001 BR-42).</summary>
+/// <summary>디스크 상한이나 쓰기 오류로 붙잡아 둔 이벤트를 디스크 없이 보내는 일(PIPE-001 BR-13·BR-42).</summary>
 public sealed class DiskHeldSendTests : IDisposable
 {
     private readonly TempFolder _temp = new();
@@ -32,6 +32,20 @@ public sealed class DiskHeldSendTests : IDisposable
         Assert.Empty(_rig.FileNames());
 
         Assert.Equal(["B1", "B2"], _rig.SendAll());
+        Assert.Equal((0, 0L), (_rig.Wal.QueuedCount, _rig.Wal.LostCount));
+    }
+
+    [Fact]
+    public void TryPeek_WriteKeepsFailing_SendsHeldEventsWithoutDisk()
+    {
+        _rig.Files.FailFlushes = -1;
+        _rig.StartWriter();
+        Assert.True(_rig.Wal.TryEnqueue(WalSamples.Ldap("B1")));
+        Assert.True(_rig.Wal.TryEnqueue(WalSamples.Ldap("B2")));
+        _rig.PumpRetries(() => _rig.Wal.ReadQueueFailures().Count >= 1 && _rig.Clock.HasTimerDueIn(TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(["B1", "B2"], _rig.SendAll());
+
         Assert.Equal((0, 0L), (_rig.Wal.QueuedCount, _rig.Wal.LostCount));
     }
 

@@ -71,14 +71,15 @@ public sealed class PortalTotalsTests : IDisposable
             options => options with { ProducerCapacity = 3 });
         await rig.Ldap.Wal.OpenPreviousAsync(CancellationToken.None);
 
-        // 쓰기 대기열 가득 참 2, 쓰기 3번 실패 3(RPC WAL)
+        // 쓰기 대기열 가득 참 2. 나머지 3은 쓰기에 계속 실패해 붙잡아 두며 아직 잃은 것이 아니다(RPC WAL)
         Assert.Equal(3, Many(name => WalSamples.Rpc(name), "F", 5).Count(rig.Rpc.Wal.TryEnqueue));
         rig.Rpc.Files.FailFlushes = -1;
         rig.Rpc.StartWriter();
         AdvanceWhenDue(rig, 20);
         AdvanceWhenDue(rig, 100);
         AdvanceWhenDue(rig, 100);
-        Assert.True(WalRig.WaitUntil(() => rig.Rpc.Wal.LostCount == 5));
+        Assert.True(WalRig.WaitUntil(() => rig.Rpc.Wal.ReadQueueFailures().Count >= 1));
+        Assert.Equal((3, 2L), (rig.Rpc.Wal.QueuedCount, rig.Rpc.Wal.LostCount));
 
         // 보낼 수 없음 1, 다시 보낼 수 있음으로 WAL에 들어간 50, WAL에서 읽을 수 없음 4(LDAP)
         rig.Enqueue([WalSamples.Ldap("drop"), .. Many(name => WalSamples.Ldap(name), "W", 50)]);
@@ -87,9 +88,7 @@ public sealed class PortalTotalsTests : IDisposable
         rig.Ldap.PumpUntil(() => rig.Ldap.Wal.PendingCount == 50 && rig.Ldap.Wal.LostCount == 4);
         await rig.StopAsync();
 
-        // 멈출 때 옮기지 못함 5(RPC WAL 내려 쓰기가 5000ms를 넘김)
-        rig.Rpc.Files.FailFlushes = 0;
-        rig.Rpc.Files.FlushDelay = TimeSpan.FromMilliseconds(10_000);
+        // 멈출 때 옮기지 못함 5와 붙잡아 둔 3(RPC WAL 쓰기 오류가 5000ms 안에 풀리지 않음)
         rig.Enqueue(Many(name => WalSamples.Rpc(name), "S", 5));
         var spill = new WalShutdownSpill(rig.Sources, new WalSpillReporting(rig.Log, rig.Clock)).RunAsync(CancellationToken.None);
         AdvanceWhenDue(rig, 5000);

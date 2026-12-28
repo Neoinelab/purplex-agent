@@ -110,7 +110,7 @@ public sealed partial class EventWal
         }
     }
 
-    // 디스크 상한에 막혔으면 쓸 것이 남아 있어도 지운다. 다 보낸 이 파일이 디스크를 채우고 있을 수 있다(BR-42).
+    // 쓰지 못해 붙잡아 두는 중이면 쓸 것이 남아 있어도 지운다. 다 보낸 이 파일이 디스크를 채우고 있을 수 있다(BR-42).
     // 못 보낸 것도 쓸 것도 없으면 파일을 모두 지운다. 다음에 쓸 이벤트는 세그먼트 1부터 쓴다(BR-31).
     // 시작 확인이 성공으로 끝나지 않았으면 _segments에는 이번 실행의 세그먼트만 있다. 그것만 지우고, 이전 실행의 이벤트가 남았을 수 있어 진행 위치 파일과 L508은 두지 않는다(BR-79).
     private void FinishIfEmpty()
@@ -118,7 +118,7 @@ public sealed partial class EventWal
         bool settled;
         lock (_gate)
         {
-            if (!_hasFiles || _disposed || _pending > 0 || _inFlight > 0 || _current is not null || (_queue.Count > 0 && !_diskHeld))
+            if (!_hasFiles || _disposed || _pending > 0 || _inFlight > 0 || _current is not null || (_queue.Count > 0 && !_held))
             {
                 return;
             }

@@ -61,6 +61,12 @@ public sealed class ScriptedWalFolder : IWalFolder
     /// <summary>내려 쓰기가 멈춰 있는 동안 켜진다.</summary>
     public ManualResetEventSlim FlushHeld { get; } = new(false);
 
+    /// <summary>정하면 이 이름의 세그먼트 파일에 쓰는 내려 쓰기가 늘 실패한다.</summary>
+    public string? BrokenFile { get; set; }
+
+    /// <summary>켜져 있으면 파일 길이 되돌리기가 실패한다.</summary>
+    public bool FailSetLength { get; set; }
+
     public int SetLengthCalls { get; private set; }
 
     /// <summary>내려 쓰기를 시도한 시각(성공·실패 모두).</summary>
@@ -126,7 +132,7 @@ public sealed class ScriptedWalFolder : IWalFolder
         throw new IOException("읽기 오류");
     }
 
-    public IWalFileWriter CreateNew(string name) => new ScriptedWriter(this, _inner.CreateNew(name));
+    public IWalFileWriter CreateNew(string name) => new ScriptedWriter(this, _inner.CreateNew(name), name);
 
     public void Replace(string name, ReadOnlySpan<byte> content) => _inner.Replace(name, content);
 
@@ -156,7 +162,7 @@ public sealed class ScriptedWalFolder : IWalFolder
         }
     }
 
-    private sealed class ScriptedWriter(ScriptedWalFolder owner, IWalFileWriter inner) : IWalFileWriter
+    private sealed class ScriptedWriter(ScriptedWalFolder owner, IWalFileWriter inner, string name) : IWalFileWriter
     {
         public long Length => inner.Length;
 
@@ -165,12 +171,22 @@ public sealed class ScriptedWalFolder : IWalFolder
         public void Flush()
         {
             owner.BeforeFlush();
+            if (string.Equals(owner.BrokenFile, name, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new IOException("망가진 파일");
+            }
+
             inner.Flush();
         }
 
         public void SetLength(long length)
         {
             owner.SetLengthCalls++;
+            if (owner.FailSetLength)
+            {
+                throw new IOException("길이 되돌리기 실패");
+            }
+
             inner.SetLength(length);
         }
 

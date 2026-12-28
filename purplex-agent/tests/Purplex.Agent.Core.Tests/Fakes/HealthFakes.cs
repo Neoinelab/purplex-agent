@@ -56,7 +56,7 @@ public sealed class FakeQueueFullSource : IQueueFullSource
     }
 }
 
-/// <summary>WAL 묶음 쓰기 3번 실패 대역(BR-13). 계약: <c>IQueueFailureSource.ReadQueueFailures()</c>가 실패해 잃은 묶음 수와 마지막 원인을 준다.</summary>
+/// <summary>WAL 묶음 쓰기 3번 실패 대역(BR-13). 계약: <c>IQueueFailureSource.ReadQueueFailures()</c>가 실패한 묶음 수와 마지막 원인을 준다.</summary>
 public sealed class FakeQueueFailureSource : IQueueFailureSource
 {
     public QueueFailureMark Mark { get; set; } = new(0, string.Empty);

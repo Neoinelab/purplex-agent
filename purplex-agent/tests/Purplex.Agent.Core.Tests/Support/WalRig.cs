@@ -93,6 +93,18 @@ public sealed class WalRig : IAsyncDisposable
         Assert.True(WaitUntil(condition), "WAL 쓰기가 끝나지 않았습니다");
     }
 
+    /// <summary>쓰기가 실패해 100ms·1초를 여러 번 쉬는 동안 시계를 옮긴다. PumpUntil은 20ms씩 옮겨 이런 시험에는 너무 느리다.</summary>
+    public void PumpRetries(Func<bool> condition)
+    {
+        for (var round = 0; round < 500 && !condition(); round++)
+        {
+            Clock.Advance(TimeSpan.FromMilliseconds(100));
+            Thread.Sleep(2);
+        }
+
+        Assert.True(WaitUntil(condition), "쓰기를 다시 시도하지 않았습니다");
+    }
+
     /// <summary>다음 WAL 이벤트를 보낸 것으로 처리한다.</summary>
     public NormalizedEvent SendNext()
     {

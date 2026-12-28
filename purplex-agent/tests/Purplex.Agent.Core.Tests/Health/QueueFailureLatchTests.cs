@@ -6,7 +6,7 @@ namespace Purplex.Agent.Core.Tests.Health;
 
 /// <summary>
 /// WAL 묶음 쓰기 3번 실패를 큐 실패 사유로 옮기기(HEALTH-001 BR-13, BR-14). 실제 EventWal과 임시 폴더를 쓴다.
-/// 계약(Core.Wal): <c>EventWal : IQueueFailureSource</c>. <c>ReadQueueFailures()</c>는 3번 실패해 잃은 묶음 수와 마지막 원인
+/// 계약(Core.Wal): <c>EventWal : IQueueFailureSource</c>. <c>ReadQueueFailures()</c>는 3번 실패한 묶음 수와 마지막 원인
 /// (예외 형식 이름 또는 <c>디스크 사용률 상한</c>)을 준다.
 /// </summary>
 public sealed class QueueFailureLatchTests : IDisposable
@@ -66,18 +66,18 @@ public sealed class QueueFailureLatchTests : IDisposable
         {
             case "ldap-io":
                 ldap.Files.FailFlushes = 3;
-                WalBatches.Lose(ldap, WalSamples.Ldap("A"));
+                WalBatches.Hold(ldap, WalSamples.Ldap("A"));
                 break;
             case "ldap-io-then-disk":
                 ldap.Files.FailFlushes = 3;
-                WalBatches.Lose(ldap, WalSamples.Ldap("A"));
+                WalBatches.Hold(ldap, WalSamples.Ldap("A"));
                 ldap.Drive.UsePercent(96);
-                WalBatches.HoldAtDiskLimit(ldap, WalSamples.Ldap("B"));
+                WalBatches.FailAgain(ldap);
                 break;
             case "rpc-access":
                 rpc.Files.FlushError = new UnauthorizedAccessException("쓰기 거부 흉내");
                 rpc.Files.FailFlushes = 3;
-                WalBatches.Lose(rpc, WalSamples.Rpc("10.0.0.1"));
+                WalBatches.Hold(rpc, WalSamples.Rpc("10.0.0.1"));
                 break;
             case "ldap-two-failures":
                 ldap.Files.FailFlushes = 2;

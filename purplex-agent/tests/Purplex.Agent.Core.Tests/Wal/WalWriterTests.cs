@@ -56,7 +56,7 @@ public sealed class WalWriterTests : IDisposable
             AdvanceToTimer(rig, 100);
         }
 
-        Assert.True(WalRig.WaitUntil(() => rig.Files.FlushTimes.Count == attempts.Length && (rig.Wal.PendingCount + rig.Wal.LostCount) == 10));
+        Assert.True(WalRig.WaitUntil(() => rig.Files.FlushTimes.Count == attempts.Length && (rig.Wal.PendingCount == 10 || rig.Wal.ReadQueueFailures().Count == 1)));
         rig.Clock.Advance(TimeSpan.FromMilliseconds(1));
         Assert.Equal(attempts, Offsets(rig.Files.FlushTimes, start));
         if (failures < 3)
@@ -68,9 +68,61 @@ public sealed class WalWriterTests : IDisposable
         }
         else
         {
-            Assert.Equal((0L, 10L), (rig.Wal.PendingCount, rig.Wal.LostCount));
-            Assert.Contains("WAL에 쓰지 못해 이벤트를 잃었습니다: LDAP 10개 (IOException: 디스크 오류)", rig.Log.Warnings);
+            // 3번 모두 실패해도 잃지 않고 붙잡아 둔다.
+            Assert.Equal((10, 0L, 0L), (rig.Wal.QueuedCount, rig.Wal.PendingCount, rig.Wal.LostCount));
+            Assert.Equal([$"WAL에 쓰지 못해 이벤트를 붙잡아 두고 다시 씁니다: LDAP {rig.Folder} (IOException: 디스크 오류)"], rig.Log.Warnings);
         }
+    }
+
+    [Fact]
+    public async Task RunWriter_WriteKeepsFailing_HoldsBatchWithOneWarningThenWritesInOrder()
+    {
+        await using var rig = NewRig();
+        rig.Files.FailFlushes = 9;
+        rig.StartWriter();
+
+        Enqueue(rig, Events("A", 10));
+        rig.PumpRetries(() => rig.Wal.ReadQueueFailures().Count >= 1);
+        Enqueue(rig, Events("B", 10));
+        rig.PumpRetries(() => rig.Wal.PendingCount == 20);
+
+        Assert.Equal((3L, 9L, 0L), (rig.Wal.ReadQueueFailures().Count, rig.Wal.WriteErrorCount, rig.Wal.LostCount));
+        Assert.Single(rig.Log.Warnings);
+        Assert.Contains($"WAL 쓰기를 다시 시작합니다: LDAP {rig.Folder}", rig.Log.Infos);
+        Assert.Equal([.. Events("A", 10).Concat(Events("B", 10)).Select(WalSamples.NameOf)], WalSamples.NamesIn(WalSamples.Documents(rig.Folder)));
+    }
+
+    [Fact]
+    public async Task RunWriter_OpenSegmentKeepsFailing_MovesToNewSegmentAndLeavesNoExtraFiles()
+    {
+        // 열어 둔 파일이 망가지면 같은 파일에는 몇 번을 다시 써도 실패한다.
+        await using var rig = NewRig();
+        rig.Write(Events("A", 2));
+        rig.Files.BrokenFile = Path.GetFileName(WalSamples.SegmentPath(rig.Folder, 1));
+
+        Enqueue(rig, Events("B", 2));
+        rig.PumpRetries(() => rig.Wal.PendingCount == 4);
+
+        Assert.Equal(2, rig.FileNames().Count(name => name.EndsWith(".wal", StringComparison.Ordinal)));
+        Assert.Equal(["A1", "A2", "B1", "B2"], rig.SendAll());
+        Assert.Equal(0, rig.Wal.LostCount);
+        Assert.Empty(rig.FileNames());
+    }
+
+    [Fact]
+    public async Task RunWriter_FailedFileCannotBeRolledBack_DoesNotPileUpFiles()
+    {
+        await using var rig = NewRig();
+        rig.Files.FailFlushes = -1;
+        rig.Files.FailSetLength = true;
+        rig.StartWriter();
+
+        Enqueue(rig, Events("A", 2));
+        rig.PumpRetries(() => rig.Wal.ReadQueueFailures().Count >= 3);
+
+        // 실패할 때마다 새 파일을 만들므로, 지우지 않으면 1초에 3개씩 쌓인다.
+        Assert.InRange(rig.FileNames().Count, 0, 1);
+        Assert.Equal((2, 0L), (rig.Wal.QueuedCount, rig.Wal.LostCount));
     }
 
     // Scenario: PIPE-001/S-19 쓰기 대기열이 가득 차면 잃고 경고는 60초에 한 줄이다
