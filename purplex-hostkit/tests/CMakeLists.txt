@@ -13,6 +13,8 @@ add_executable(purplex-hostkit-tests
     removal_report_tests.cpp
     report_interval_tests.cpp
     counter_report_interval_tests.cpp
+    attach_retry_tests.cpp
+    patch_safety_tests.cpp
 )
 target_link_libraries(purplex-hostkit-tests PRIVATE purplex-hostkit)
 

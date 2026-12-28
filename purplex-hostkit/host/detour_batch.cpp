@@ -1,16 +1,15 @@
 #include "detour_batch.h"
 
+#include "attach_retry.h"
+#include "patch_safety.h"
+
 #include <detours.h>
 #include <malloc.h>
 #include <psapi.h>
-#include <tlhelp32.h>
 
 namespace purplex_hostkit {
 
 namespace {
-
-constexpr DWORD kThreadRights =
-        THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_QUERY_INFORMATION;
 
 // 이 정적 라이브러리를 링크한 DLL의 범위를 구하려고 그 DLL 안의 주소 하나를 쓴다.
 HMODULE linking_module() {
@@ -40,22 +39,17 @@ ModuleRange module_range(HMODULE module) {
     return {base, base + info.SizeOfImage};
 }
 
-DetourBatch::DetourBatch(std::vector<KernelResource>* pending) : pending_(pending) {
-    if (!collect_threads()) {
-        return;
-    }
-    if (pending_ != nullptr) {
-        pending_->reserve(threads_.size());
-    }
+DetourBatch::DetourBatch() {
     module_ = module_range(linking_module());
-    prepared_ = module_.end != 0;
+    prepared_ = module_.end != 0 && threads_.prepare();
 }
 
 DetourBatch::~DetourBatch() {
     release();
 }
 
-// 멈춘 스레드가 CRT 힙 잠금을 쥐면 Detours의 할당이 교착되므로 힙 잠금을 먼저 잡는다(BR-61).
+// 힙 잠금은 LDAP DLL과 RPC DLL의 묶음이 서로의 작업 스레드를 멈추지 않고 차례로 돌게 한다(RPC-003 BR-61).
+// 이 잠금만으로는 작은 할당의 내부 잠금(LFH)을 막지 못하므로, 멈춘 동안에는 힙을 아예 쓰지 않는다.
 bool DetourBatch::begin() {
     heap_ = reinterpret_cast<HANDLE>(_get_heap_handle());
     if (!prepared_ || heap_ == nullptr || heap_ != GetProcessHeap()) {
@@ -79,6 +73,7 @@ void DetourBatch::release() {
             started_ = false;
         }
     } __finally {
+        threads_.resume();
         if (heap_held_) {
             HeapUnlock(heap_);
             heap_held_ = false;
@@ -86,86 +81,63 @@ void DetourBatch::release() {
     }
 }
 
-bool DetourBatch::enlist_threads() {
-    for (auto& thread : threads_) {
-        if (DetourUpdateThread(thread.handle.get()) != NO_ERROR) {
-            return false;
-        }
-        if (pending_ != nullptr) {
-            CONTEXT context{};
-            context.ContextFlags = CONTEXT_CONTROL;
-            if (!GetThreadContext(thread.handle.get(), &context)) {
-                return false;
-            }
-            thread.in_module = module_.contains(context.Rip);
-        }
-    }
-    return true;
-}
-
 // 없는 함수(nullptr)는 건너뛴다. 부르는 DLL이 찾지 못한 진입점을 그대로 넘겨도 된다.
 void DetourBatch::change(void** original, void* hook, bool attach) {
     if (*original == nullptr) {
         return;
     }
-    const auto status = attach ? DetourAttach(original, hook) : DetourDetach(original, hook);
+    LONG status = NO_ERROR;
+    if (attach) {
+        void* target = nullptr;
+        status = DetourAttachEx(original, hook, nullptr, &target, nullptr);
+        zones_.push_back(attach_zone(reinterpret_cast<std::uintptr_t>(target)));
+    } else {
+        // 걸려 있는 동안 원래 함수 자리는 중간 코드의 시작을 가리킨다. Detours는 그 앞 8바이트에 있는 스레드만
+        // 옮기므로 직접 막는다. 본문이 그 주소를 읽고 부르기 직전일 수 있어 이 DLL 안도 막는다.
+        zones_.push_back(detach_zone(reinterpret_cast<std::uintptr_t>(*original)));
+        zones_.push_back(module_);
+        status = DetourDetach(original, hook);
+    }
     if (status != NO_ERROR) {
         failed_ = true;
     }
 }
 
-bool DetourBatch::finish() {
-    if (failed_) {
-        return false;
-    }
+// 멈춘 스레드를 Detours(DetourUpdateThread)에 맡기지 않는다. 4.0.1은 옮길 자리를 3비트로 적어, 앞부분을 8바이트 이상
+// 덮어쓰면 첫 명령의 스레드를 엉뚱한 자리로 옮긴다. ThreadHold가 옮길 스레드가 없을 때만 여기로 보낸다.
+bool DetourBatch::commit() {
     const auto result = DetourTransactionCommit();
     started_ = false;
-    if (result == NO_ERROR && pending_ != nullptr) {
-        for (auto& thread : threads_) {
-            if (thread.in_module) {
-                pending_->push_back(std::move(thread.handle));
-            }
-        }
-    }
     return result == NO_ERROR;
-}
-
-bool DetourBatch::collect_threads() {
-    const KernelResource snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0));
-    if (!snapshot) {
-        return false;
-    }
-    THREADENTRY32 entry{};
-    entry.dwSize = sizeof entry;
-    if (!Thread32First(snapshot.get(), &entry)) {
-        return false;
-    }
-    do {
-        if (entry.th32OwnerProcessID != GetCurrentProcessId() || entry.th32ThreadID == GetCurrentThreadId()) {
-            continue;
-        }
-        KernelResource thread(OpenThread(kThreadRights, FALSE, entry.th32ThreadID));
-        if (!thread) {
-            // 목록을 찍은 뒤 끝난 스레드다. 그 밖의 실패는 멈추지 못한 스레드가 남으므로 걸지 않는다.
-            if (GetLastError() == ERROR_INVALID_PARAMETER) {
-                continue;
-            }
-            return false;
-        }
-        threads_.push_back({std::move(thread), false});
-    } while (Thread32Next(snapshot.get(), &entry));
-    return GetLastError() == ERROR_NO_MORE_FILES;
 }
 
 bool run_detour_batch(DetourBatch& batch, void (*fill)(DetourBatch&, void*), void* context) {
     __try {
-        if (!batch.begin() || !batch.enlist_threads()) {
+        if (!batch.begin()) {
             return false;
         }
+        // 바꿀 함수를 등록하는 일은 할당하므로 스레드를 멈추기 전에 끝낸다.
         fill(batch, context);
-        return batch.finish();
+        return !batch.failed_ && batch.threads_.hold_all(batch.zones_) && batch.commit();
     } __finally {
         batch.release();
+    }
+}
+
+bool attach_detours(void (*fill)(DetourBatch&, void*), void* context) {
+    for (int attempts = 1;; ++attempts) {
+        bool changed = false;
+        {
+            DetourBatch batch;
+            if (run_detour_batch(batch, fill, context)) {
+                return true;
+            }
+            changed = batch.threads_changed();
+        }
+        if (!retry_attach(attempts, changed)) {
+            return false;
+        }
+        Sleep(kAttachRetryMs);
     }
 }
 

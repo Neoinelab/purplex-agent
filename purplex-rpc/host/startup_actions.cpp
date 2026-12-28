@@ -60,8 +60,7 @@ bool StartupActions::attach_hooks() {
     // 메모리 부족 같은 C++ 예외는 트랜잭션이 확정되기 전에만 나므로 되돌린 실패로 봅니다.
     // 하드웨어 오류는 그대로 올려 DllStartup의 울타리가 DLL을 남기게 합니다(BR-67).
     try {
-        purplex_hostkit::DetourBatch batch;
-        return purplex_hostkit::run_detour_batch(batch, &attach_entry_points, nullptr);
+        return purplex_hostkit::attach_detours(&attach_entry_points, nullptr);
     } catch (...) {
         return false;
     }

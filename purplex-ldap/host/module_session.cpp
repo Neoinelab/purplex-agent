@@ -87,7 +87,7 @@ void ModuleSession::watch_rules() {
 // 걸기·풀기 중 하드웨어 오류는 LDAP-001 BR-42의 코드만 잡아 그 시도를 실패로 세고 잡은 오류 수를 늘린다(LDAP-004 BR-21).
 bool ModuleSession::change_hooks(bool attach) noexcept {
     return purplex_hostkit::fault_barrier(state_.faults, [] { return 0; }, [&](auto&) {
-        return update_hooks(state_.functions, attach, attach ? nullptr : &pending_threads_) ? 1 : 0;
+        return update_hooks(state_.functions, attach) ? 1 : 0;
     }) == 1;
 }
 
@@ -135,9 +135,6 @@ void ModuleSession::finish() noexcept {
         if (!release_hooks()) { leave_hooks_behind(); return; }
         attached_ = false;
         announce_removal(kFinishedReason);
-    }
-    for (const auto& thread : pending_threads_) {
-        while (!thread_left_module(thread.get(), module_)) { Sleep(10); }
     }
     while (!state_.readers.empty()) { Sleep(10); }
     drain_management();

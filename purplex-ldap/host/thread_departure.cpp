@@ -63,15 +63,6 @@ bool threads_outside(std::vector<ThreadPosition>& positions, HMODULE module) {
 }
 } // namespace
 
-bool thread_left_module(HANDLE thread, HMODULE module) {
-    const auto range = purplex_hostkit::module_range(module);
-    if (range.end == 0) { return false; }
-    DWORD exit_code = STILL_ACTIVE;
-    if (GetExitCodeThread(thread, &exit_code) && exit_code != STILL_ACTIVE) { return true; }
-    const auto instruction = instruction_of(thread);
-    return instruction.has_value() && !range.contains(*instruction);
-}
-
 // 풀기에 이미 성공해 새 호출은 들어오지 않으므로 시간 상한 없이 기다린다(Q7). 기다림은 DLL을 늦게 내릴 뿐이다.
 void wait_until_threads_leave(HMODULE module) {
     std::vector<ThreadPosition> positions;

@@ -6,6 +6,7 @@
 
 #include "kernel_handles.h"
 #include "module_range.h"
+#include "thread_hold.h"
 
 namespace purplex_hostkit {
 
@@ -17,11 +18,15 @@ ModuleRange module_range(HMODULE module);
 
 class DetourBatch {
   public:
-    // pending이 있으면 확정할 때 이 DLL 안에 멈춰 있던 스레드를 담는다(LDAP 풀기만 씀).
-    explicit DetourBatch(std::vector<KernelResource>* pending = nullptr);
+    DetourBatch();
     DetourBatch(const DetourBatch&) = delete;
     DetourBatch& operator=(const DetourBatch&) = delete;
     ~DetourBatch();
+
+    // 스레드가 바뀌거나 위험한 위치에 있어 실패했으면 true다. 새 묶음으로 다시 하면 될 수 있다.
+    bool threads_changed() const {
+        return threads_.changed();
+    }
 
     template <class Entry> void attach(Entry& original, Entry hook) {
         change(reinterpret_cast<void**>(&original), reinterpret_cast<void*>(hook), true);
@@ -33,20 +38,14 @@ class DetourBatch {
   private:
     friend bool run_detour_batch(DetourBatch&, void (*)(DetourBatch&, void*), void*);
 
-    struct TrackedThread {
-        KernelResource handle;
-        bool in_module = false;
-    };
-
     bool begin();
-    bool enlist_threads();
     void change(void** original, void* hook, bool attach);
-    bool finish();
+    bool commit();
     void release();
-    bool collect_threads();
 
-    std::vector<TrackedThread> threads_;
-    std::vector<KernelResource>* pending_;
+    ThreadHold threads_;
+    // 걸거나 푸는 순간 스레드가 있으면 안 되는 자리.
+    std::vector<ModuleRange> zones_;
     ModuleRange module_{};
     HANDLE heap_ = nullptr;
     bool heap_held_ = false;
@@ -58,5 +57,8 @@ class DetourBatch {
 // fill이 attach/detach를 부른 뒤 한 번에 확정한다. 하나라도 실패하면 아무것도 바꾸지 않고 false다.
 // 오류가 나도 __finally에서 트랜잭션을 취소하고 힙 잠금을 푼다. 하드웨어 오류는 호출자에게 그대로 간다.
 bool run_detour_batch(DetourBatch& batch, void (*fill)(DetourBatch&, void*), void* context);
+
+// 걸기 전용. 스레드가 바뀌어 실패하면 새 묶음으로 몇 번 더 한다(core/attach_retry.h).
+bool attach_detours(void (*fill)(DetourBatch&, void*), void* context);
 
 } // namespace purplex_hostkit

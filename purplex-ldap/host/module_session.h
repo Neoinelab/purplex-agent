@@ -34,7 +34,6 @@ class ModuleSession {
     bool attached_ = false;
     bool finished_ = false;
     bool hooks_left_behind_ = false;
-    std::vector<KernelResource> pending_threads_;
 };
 
 } // namespace purplex_ldap

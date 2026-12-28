@@ -17,6 +17,7 @@ add_library(purplex-hostkit-host STATIC
     host/object_security.cpp
     host/event_pipe.cpp
     host/detour_batch.cpp
+    host/thread_hold.cpp
     host/rules_library.cpp
     host/host_clock.cpp
     host/rule_channel.cpp

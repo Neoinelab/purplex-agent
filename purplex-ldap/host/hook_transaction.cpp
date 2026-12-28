@@ -32,10 +32,12 @@ void fill_pairs(purplex_hostkit::DetourBatch& batch, void* context) {
 }
 } // namespace
 
-bool update_hooks(FunctionBindings& functions, bool attach, std::vector<KernelResource>* pending) {
+bool update_hooks(FunctionBindings& functions, bool attach) {
     if (!purplex_hostkit::hooking_build()) { return false; }
-    purplex_hostkit::DetourBatch batch(attach ? nullptr : pending);
     LdapPairs pairs{functions, attach};
+    if (attach) { return purplex_hostkit::attach_detours(&fill_pairs, &pairs); }
+    // 풀기는 스레드가 위험한 위치에 있으면 실패한다. 다시 시도할 때는 ModuleSession이 정한다(LDAP-004 BR-20).
+    purplex_hostkit::DetourBatch batch;
     return purplex_hostkit::run_detour_batch(batch, &fill_pairs, &pairs);
 }
 } // namespace purplex_ldap
