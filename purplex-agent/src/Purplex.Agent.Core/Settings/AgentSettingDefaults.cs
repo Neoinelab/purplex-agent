@@ -28,7 +28,7 @@ public static class AgentSettingDefaults
     public const int TopologyRefreshIntervalSec = 60;
     public const int GrpcStreamMaxMessages = 10000;
     public const int GrpcStreamMaxAgeMinutes = 60;
-    public const int MaxDiskUsagePercent = 95;
+    public const int MaxDiskUsagePercent = 90;
     public const int FasterLogProducerCapacity = 32768;
     public const int FasterLogCommitBatchSize = 256;
     public const int FasterLogCommitIntervalMs = 20;

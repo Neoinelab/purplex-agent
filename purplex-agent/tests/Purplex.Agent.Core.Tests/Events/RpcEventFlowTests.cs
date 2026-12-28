@@ -114,10 +114,10 @@ public sealed class RpcEventFlowTests
         Assert.Equal(2, ldap.Throttle.FailedCount + rpc.Throttle.FailedCount);
     }
 
-    // Scenario: RPC-001/S-35 공용 메모리 큐가 가득 차면 종류와 상관없이 가장 오래된 이벤트를 버린다
+    // Scenario: RPC-001/S-35 공용 메모리 큐가 가득 차면 종류와 상관없이 새로 들어온 이벤트를 버린다
     [Fact]
     [Trait("Scenario", "RPC-001/S-35")]
-    public void Enqueue_LdapThenTwoRpcIntoCapacityTwo_DropsTheLdapEvent()
+    public void Enqueue_LdapThenTwoRpcIntoCapacityTwo_DropsTheLastRpcEvent()
     {
         var queue = new EventMemoryQueue(2);
 
@@ -125,7 +125,8 @@ public sealed class RpcEventFlowTests
         queue.Enqueue(EventNormalizer.Normalize(RpcEvents.Call() with { NativeEventId = 2 }, "dc01"));
         queue.Enqueue(EventNormalizer.Normalize(RpcEvents.Call() with { NativeEventId = 3 }, "dc01"));
 
-        Assert.All(queue.Snapshot(), item => Assert.Equal(EventOrigin.Rpc, item.Origin));
+        Assert.Equal([EventOrigin.Ldap, EventOrigin.Rpc], queue.Snapshot().Select(item => item.Origin));
+        Assert.Equal(2, queue.Snapshot()[1].RpcSource!.NativeEventId);
         Assert.Equal(2, queue.Count);
         Assert.Equal(1, queue.DroppedCount);
     }

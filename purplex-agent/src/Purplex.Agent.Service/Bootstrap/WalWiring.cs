@@ -15,7 +15,7 @@ namespace Purplex.Agent.Service.Bootstrap;
 /// <summary>
 /// 채널별 WAL과 그 폴더, WAL을 쓰는 consumer를 등록한다(PIPE-001 4.7절, BR-25). 폴더와 WAL은 키 <see cref="EventOrigin"/>로 등록해
 /// 시험이 같은 키로 폴더를 바꿔 끼울 수 있게 한다. 등록만으로는 폴더가 생기지 않는다(첫 쓰기 때 만든다, BR-11).
-/// 호출하는 쪽이 <see cref="AgentSettings"/>, <see cref="IAgentLog"/>, <see cref="TimeProvider"/>, <see cref="StatusReasons"/>, 메모리 큐를 먼저 등록해야 한다.
+/// 호출하는 쪽이 <see cref="AgentSettings"/>, <see cref="IAgentLog"/>, <see cref="TimeProvider"/>, <see cref="StatusReasons"/>를 먼저 등록해야 한다.
 /// </summary>
 public static class WalWiring
 {
@@ -25,6 +25,12 @@ public static class WalWiring
         services.AddKeyedSingleton<IWalFolder>(EventOrigin.Rpc, (provider, _) => new WalFolderFiles(provider.GetRequiredService<AgentSettings>().RpcQueueDirectory, FolderAccess()));
         services.AddKeyedSingleton(EventOrigin.Ldap, (provider, key) => CreateWal(provider, (EventOrigin)key!));
         services.AddKeyedSingleton(EventOrigin.Rpc, (provider, key) => CreateWal(provider, (EventOrigin)key!));
+
+        // 큐만 쓰는 공용 조립의 등록을 덮는다. 메모리 큐가 차면 새 이벤트를 그 채널의 WAL이 받는다(BR-6).
+        services.AddSingleton(provider => new EventMemoryQueue(provider.GetRequiredService<AgentSettings>().MaxQueueItems)
+        {
+            Overflow = item => provider.GetRequiredKeyedService<EventWal>(item.Origin).TryEnqueue(item),
+        });
         services.AddSingleton(provider => new EventConsumerSources(
             provider.GetRequiredService<EventMemoryQueue>(),
             provider.GetRequiredKeyedService<EventWal>(EventOrigin.Ldap),

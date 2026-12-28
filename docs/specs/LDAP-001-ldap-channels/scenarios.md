@@ -929,11 +929,11 @@ Feature: 이벤트는 메모리 큐를 거쳐 전송 창구까지 흘러간다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @LDAP-001/S-62 @unit @csharp
-  Scenario: 메모리 큐가 차면 가장 오래된 이벤트를 버린다
+  Scenario: 메모리 큐가 차면 새로 들어온 이벤트를 버린다
     Given 용량 2인 메모리 큐에 a, b가 있다
     When c를 넣는다
     Then 넣는 쪽은 기다리지 않는다
-    And 큐의 내용은 b, c이다
+    And 큐의 내용은 a, b이다
     And 버린 수는 1이다
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit

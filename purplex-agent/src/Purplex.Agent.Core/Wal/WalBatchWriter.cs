@@ -10,10 +10,13 @@ internal sealed record WalBatchResult
 
     public int Lost { get; init; }
 
+    /// <summary>디스크 사용률 상한 때문에 쓰지 않았다. 이벤트를 잃은 것이 아니므로 부른 쪽이 묶음을 되돌려 나중에 다시 쓴다.</summary>
+    public bool Held { get; init; }
+
     /// <summary>실패한 시도 수(디스크 상한 포함, BR-13).</summary>
     public int Errors { get; init; }
 
-    /// <summary>시도 3번이 모두 실패해 묶음을 잃었을 때의 원인(예외 형식 이름 또는 디스크 사용률 상한). 아니면 null(HEALTH-001 BR-13).</summary>
+    /// <summary>시도 3번이 모두 실패했을 때의 원인(예외 형식 이름 또는 디스크 사용률 상한). 아니면 null(HEALTH-001 BR-13).</summary>
     public string? FailureKind { get; init; }
 
     public long? ActiveSegment { get; init; }
@@ -72,13 +75,9 @@ internal sealed class WalBatchWriter : IDisposable
         }
 
         var (bytes, written, tooLarge) = Encode(batch, firstSerial);
-        if (tooLarge > 0)
-        {
-            _lossNotice.Add(tooLarge, WalLogText.TooLargeCause);
-        }
-
         if (written == 0)
         {
+            NoteTooLarge(tooLarge);
             return Result(0, tooLarge, 0);
         }
 
@@ -93,6 +92,7 @@ internal sealed class WalBatchWriter : IDisposable
             var failure = TryOnce(bytes);
             if (failure is null)
             {
+                NoteTooLarge(tooLarge);
                 Succeeded(firstSerial + written);
                 return Result(written, tooLarge, attempt);
             }
@@ -102,12 +102,13 @@ internal sealed class WalBatchWriter : IDisposable
             diskOnly &= failure.Value.Disk;
         }
 
-        if (diskOnly && !_diskBlocked)
+        if (diskOnly)
         {
-            _diskBlocked = true;
-            _ports.Log.Critical(WalLogText.DiskFull(_label, _lastUsage, _options.MaxDiskUsagePercent));
+            NoteDiskBlocked();
+            return Result(0, 0, Attempts) with { FailureKind = kind, Held = true };
         }
 
+        NoteTooLarge(tooLarge);
         _lossNotice.Add(written, cause);
         return Result(0, written + tooLarge, Attempts) with { FailureKind = kind };
     }
@@ -135,6 +136,24 @@ internal sealed class WalBatchWriter : IDisposable
         ActiveSegment = _activeNumber,
         Length = _active?.Length ?? 0,
     };
+
+    // 붙잡은 묶음은 다시 쓸 때 또 나누므로, 묶음을 끝낼 때만 세어 같은 이벤트를 두 번 세지 않는다.
+    private void NoteTooLarge(int count)
+    {
+        if (count > 0)
+        {
+            _lossNotice.Add(count, WalLogText.TooLargeCause);
+        }
+    }
+
+    private void NoteDiskBlocked()
+    {
+        if (!_diskBlocked)
+        {
+            _diskBlocked = true;
+            _ports.Log.Critical(WalLogText.DiskFull(_label, _lastUsage, _options.MaxDiskUsagePercent));
+        }
+    }
 
     private (byte[] Bytes, int Written, int TooLarge) Encode(IReadOnlyList<NormalizedEvent> batch, long firstSerial)
     {

@@ -9,6 +9,7 @@ namespace Purplex.Agent.Core.Events;
 public sealed class EventConsumer
 {
     private static readonly TimeSpan WarningInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan MemoryRest = TimeSpan.FromSeconds(1);
 
     private readonly EventMemoryQueue _queue;
     private readonly EventWal? _ldap;
@@ -17,6 +18,7 @@ public sealed class EventConsumer
     private readonly EventConsumerReporting _reporting;
     private long _failedCount;
     private DateTimeOffset? _lastWarning;
+    private DateTimeOffset _memoryRestEnd;
     private bool _rpcTurn;
 
     /// <summary>WAL 없이 보내기만 한다. 보내지 못한 이벤트는 보관할 곳이 없어 실패로 센다.</summary>
@@ -43,7 +45,7 @@ public sealed class EventConsumer
         while (!cancellationToken.IsCancellationRequested)
         {
             var busy = false;
-            if (_queue.TryDequeue(out var next) && next is not null)
+            if (MemoryRestLeft() <= TimeSpan.Zero && _queue.TryDequeue(out var next) && next is not null)
             {
                 await SendFromMemoryAsync(next, cancellationToken).ConfigureAwait(false);
                 busy = true;
@@ -80,10 +82,18 @@ public sealed class EventConsumer
 
     private WorkWaits CreateWaits(CancellationToken cancellationToken)
     {
-        var sources = new List<Func<CancellationToken, Task>> { _queue.WaitForItemAsync };
+        var sources = new List<Func<CancellationToken, Task>> { WaitForMemoryAsync };
         sources.AddRange(new[] { _ldap, _rpc }.OfType<EventWal>().Select(wal => (Func<CancellationToken, Task>)wal.WaitReadableAsync));
         return new WorkWaits(sources, cancellationToken);
     }
+
+    private TimeSpan MemoryRestLeft() => _memoryRestEnd - _reporting.Clock.GetUtcNow();
+
+    // 쉬는 동안에는 큐에 이벤트가 있어도 깨어나지 않는다. 그러지 않으면 보낼 수 없는 이벤트를 쉼 없이 되풀이해 보낸다.
+    private Task WaitForMemoryAsync(CancellationToken cancellationToken) =>
+        MemoryRestLeft() is var left && left > TimeSpan.Zero
+            ? Task.Delay(left, _reporting.Clock, cancellationToken)
+            : _queue.WaitForItemAsync(cancellationToken);
 
     private async Task SendFromMemoryAsync(NormalizedEvent next, CancellationToken cancellationToken)
     {
@@ -133,7 +143,13 @@ public sealed class EventConsumer
     {
         if (WalFor(item) is { } wal)
         {
-            wal.TryEnqueue(item);
+            if (!wal.TryKeep(item))
+            {
+                // 보관할 자리가 없다. 여기서 버리면 먼저 받은 이벤트부터 잃으므로 되돌리고, 큐가 차서 새 이벤트가 버려지게 한다.
+                _queue.ReturnToFront(item);
+                _memoryRestEnd = _reporting.Clock.GetUtcNow() + MemoryRest;
+            }
+
             return;
         }
 

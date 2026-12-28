@@ -13,6 +13,14 @@ internal static class WalBatches
         Assert.True(WalRig.WaitUntil(() => rig.Wal.LostCount == lost + 1), "묶음을 잃지 않았습니다");
     }
 
+    /// <summary>이벤트 하나를 넣고 디스크 상한에 3번 막혀 붙잡아 둘 때까지 옮긴다. 잃지는 않는다.</summary>
+    public static void HoldAtDiskLimit(WalRig rig, NormalizedEvent item)
+    {
+        var failures = rig.Wal.ReadQueueFailures().Count;
+        Attempt(rig, item);
+        Assert.True(WalRig.WaitUntil(() => rig.Wal.ReadQueueFailures().Count == failures + 1), "디스크 상한에 막히지 않았습니다");
+    }
+
     /// <summary>이벤트 하나를 넣고 두 번 실패한 뒤 세 번째에 쓸 때까지 옮긴다.</summary>
     public static void WriteAfterTwoFailures(WalRig rig, NormalizedEvent item)
     {

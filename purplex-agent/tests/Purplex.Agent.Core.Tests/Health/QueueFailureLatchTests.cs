@@ -72,7 +72,7 @@ public sealed class QueueFailureLatchTests : IDisposable
                 ldap.Files.FailFlushes = 3;
                 WalBatches.Lose(ldap, WalSamples.Ldap("A"));
                 ldap.Drive.UsePercent(96);
-                WalBatches.Lose(ldap, WalSamples.Ldap("B"));
+                WalBatches.HoldAtDiskLimit(ldap, WalSamples.Ldap("B"));
                 break;
             case "rpc-access":
                 rpc.Files.FlushError = new UnauthorizedAccessException("쓰기 거부 흉내");

@@ -8,15 +8,15 @@
 - When은 하나만 쓰고, Then에는 확인할 수 있는 결과만 씁니다.
 - 시간은 가짜 시계의 밀리초로 적습니다. "0ms"는 시나리오가 시작한 시각입니다.
 - "가짜 전송 창구"는 이벤트마다 테스트가 정한 결과(보냄, 다시 보낼 수 있음, 보낼 수 없음, 예외)를 돌려주고, 받은 이벤트와 message_id를 차례로 기록합니다.
-- 별도 말이 없으면 에이전트 ID는 `DC01`, `agent_ip`는 `10.0.70.5`, 설정은 기본값(`FasterLogMaxRecordBytes` 500, `FasterLogCommitBatchSize` 256, `FasterLogCommitIntervalMs` 20, `FasterLogConsumerRetryMs` 1000, `FasterLogFailurePendingThreshold` 10000, `MaxDiskUsagePercent` 95)이고, 가짜 드라이브는 전체 100GB·남은 용량 50GB입니다.
+- 별도 말이 없으면 에이전트 ID는 `DC01`, `agent_ip`는 `10.0.70.5`, 설정은 기본값(`FasterLogMaxRecordBytes` 500, `FasterLogCommitBatchSize` 256, `FasterLogCommitIntervalMs` 20, `FasterLogConsumerRetryMs` 1000, `FasterLogFailurePendingThreshold` 10000, `MaxDiskUsagePercent` 90)이고, 가짜 드라이브는 전체 100GB·남은 용량 50GB입니다.
 
 | 수준·언어 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 70 | S-01~S-14, S-16~S-30, S-32~S-42, S-44, S-46~S-51, S-53~S-60, S-62~S-66, S-72~S-81 |
+| `@unit @csharp` | unit | 72 | S-01~S-14, S-16~S-30, S-32~S-42, S-44, S-46~S-51, S-53~S-60, S-62~S-66, S-72~S-83 |
 | `@feature @csharp` | unit | 4 | S-15, S-31, S-43, S-45 |
 | `@integration @csharp` | integration | 2 | S-52, S-61 |
 | `@manual @csharp` | 등급 밖 | 5 | S-67~S-71 |
-| 합계 | | 81 | |
+| 합계 | | 83 | |
 
 ## 1. message_id를 한 번 정하고 보관하기
 
@@ -525,21 +525,20 @@ Feature: WAL이 디스크를 가득 채우지 않는다
     Then 결과는 <결과>다
     Examples:
       | 전체          | 남음         | 상한 | 묶음        | 결과 |
-      | 100000000000  | 6000000000   | 95   | 500000000   | 씀   |
-      | 100000000000  | 6000000000   | 95   | 1000000000  | 막음 |
-      | 100000000000  | 4000000000   | 95   | 1000000     | 막음 |
+      | 100000000000  | 11000000000  | 90   | 500000000   | 씀   |
+      | 100000000000  | 11000000000  | 90   | 1000000000  | 막음 |
+      | 100000000000  | 9000000000   | 90   | 1000000     | 막음 |
       | 100000000000  | 1000         | 100  | 999         | 씀   |
       | 100000000000  | 1000         | 100  | 1000        | 막음 |
 
   # 위치: Purplex.Agent.Core.Tests(Wal/WalWriterTests.cs)
   @PIPE-001/S-41 @unit @csharp
-  Scenario: 디스크 상한이면 3번 확인한 뒤 잃고 Critical 로그는 상태가 시작될 때 한 번이다
-    Given 가짜 드라이브가 사용률 96%를 돌려주고, LDAP 쓰기 대기열에 0ms에 이벤트 10개, 1000ms에 10개가 들어온다
-    When 2000ms에 가짜 드라이브를 사용률 50%로 바꾸고, 3000ms에 이벤트 10개를 더 넣는다
-    Then 첫 묶음은 20ms, 120ms, 220ms에 드라이브를 확인하고 10개를 잃는다
-    And 심각 L502 "디스크 사용률이 상한에 이르러 WAL에 쓰지 못합니다: LDAP <tmp>\ldap-queue (사용률 96.0%, 상한 95%)"는 한 번만 남는다
-    And 둘째 묶음 10개도 잃고, 잃은 수는 L501에 합쳐 남는다
-    And 3000ms 뒤 셋째 묶음 10개를 쓰고 정보 L503 "WAL 쓰기를 다시 시작합니다: LDAP <tmp>\ldap-queue"가 남는다
+  Scenario: 디스크 상한이면 쓰지 않고 붙잡아 두었다가 내려가면 쓴다
+    Given 가짜 드라이브가 사용률 96%를 돌려주고, LDAP 쓰기 대기열에 이벤트 A 10개가 들어온 뒤 B 10개가 들어온다
+    When 1초 뒤의 다시 확인도 막힌 다음 가짜 드라이브를 사용률 50%로 바꾼다
+    Then 첫 묶음은 20ms, 120ms, 220ms에 드라이브를 확인하고, 파일을 만들지도 이벤트를 잃지도 않는다
+    And 심각 L502 "디스크 사용률이 상한에 이르러 WAL에 쓰지 못합니다: LDAP <tmp>\ldap-queue (사용률 96.0%, 상한 90%)"는 한 번만 남는다
+    And 사용률이 내려가면 A와 B 20개를 들어온 차례로 쓰고 정보 L503 "WAL 쓰기를 다시 시작합니다: LDAP <tmp>\ldap-queue"가 남는다
 
   # 위치: Purplex.Agent.Core.Tests(Wal/WalWriterTests.cs)
   @PIPE-001/S-42 @unit @csharp
@@ -547,6 +546,22 @@ Feature: WAL이 디스크를 가득 채우지 않는다
     Given 가짜 드라이브 읽기가 IOException을 던지고, LDAP 쓰기 대기열에 이벤트 3개
     When 쓰기 작업이 묶음을 쓴다
     Then 3개를 WAL에 썼고 잃은 수는 0이다
+
+  # 위치: Purplex.Agent.Core.Tests(Events/EventOverflowTests.cs)
+  @PIPE-001/S-82 @unit @csharp
+  Scenario: 메모리 큐가 차면 새 이벤트를 그 채널의 WAL에 보관한다
+    Given 크기가 2인 메모리 큐에 LDAP 이벤트 L1과 RPC 이벤트 R1이 있고, 크기가 2인 RPC 쓰기 대기열이 비어 있다
+    When L2, R2, R3, R4가 차례로 들어온다
+    Then 메모리 큐에는 L1, R1이 그대로 남는다
+    And LDAP 쓰기 대기열에는 1개, RPC 쓰기 대기열에는 2개가 있고 R4만 잃는다
+
+  # 위치: Purplex.Agent.Core.Tests(Events/EventOverflowTests.cs)
+  @PIPE-001/S-83 @unit @csharp
+  Scenario: 디스크 상한에서 Collector가 끊겨도 먼저 받은 이벤트를 지킨다
+    Given 드라이브 사용률 96%, 크기가 2인 RPC 쓰기 대기열, 메모리 큐에 R1~R5, "다시 보낼 수 있음"만 돌려주는 전송 창구
+    When 보내기 작업이 돌다가 전송 창구가 다시 "보냄"을 돌려준다
+    Then R1과 R2는 쓰기 대기열에 있고, R3, R4, R5는 메모리 큐에 순서대로 남았다가 차례로 나간다
+    And 잃은 수는 0이다
 ```
 
 ## 8. 서비스를 멈출 때
@@ -838,7 +853,7 @@ Feature: 운영자는 WAL과 Windows 이벤트 로그를 설정 파일로 조절
     Given ProgramData가 C:\ProgramData\PurpleXAgent이고 새 키가 하나도 없는 설정
     When 설정을 읽는다
     Then QueueDirectory는 C:\ProgramData\PurpleXAgent\ldap-queue, RpcQueueDirectory는 C:\ProgramData\PurpleXAgent\rpc-queue다
-    And MaxDiskUsagePercent 95, FasterLogProducerCapacity 32768, FasterLogCommitBatchSize 256, FasterLogCommitIntervalMs 20, FasterLogMaxRecordBytes 500, FasterLogFailurePendingThreshold 10000, FasterLogSegmentSizeMB 1024, FasterLogConsumerRetryMs 1000, WriteToEventLog false다
+    And MaxDiskUsagePercent 90, FasterLogProducerCapacity 32768, FasterLogCommitBatchSize 256, FasterLogCommitIntervalMs 20, FasterLogMaxRecordBytes 500, FasterLogFailurePendingThreshold 10000, FasterLogSegmentSizeMB 1024, FasterLogConsumerRetryMs 1000, WriteToEventLog false다
 
   # 위치: Purplex.Agent.Core.Tests(Settings/AgentSettingsFactoryTests.cs)
   @PIPE-001/S-63 @unit @csharp
@@ -910,9 +925,9 @@ Feature: 테스트 DC의 에이전트는 Collector가 멈춰도 이벤트를 잃
 
   @PIPE-001/S-69 @manual @csharp
   Scenario: WAL 드라이브가 상한에 이르면 이벤트를 잃되 디스크를 채우지 않는다
-    Given 테스트 DC, QueueDirectory를 1GB 가상 디스크 위의 폴더로 바꾸고 그 디스크를 94%까지 채움, Collector는 모두 멈춤
+    Given 테스트 DC, QueueDirectory를 1GB 가상 디스크 위의 폴더로 바꾸고 그 디스크를 89%까지 채움, Collector는 모두 멈춤
     When LDAP 검색을 계속 일으킨다
-    Then 가상 디스크 사용률은 95%를 넘지 않고, 주 로그에 [FTL] L502가 한 번, Windows 이벤트 로그(WriteToEventLog true)에 ID 1003 항목이 하나 남는다
+    Then 가상 디스크 사용률은 90%를 넘지 않고, 주 로그에 [FTL] L502가 한 번, Windows 이벤트 로그(WriteToEventLog true)에 ID 1003 항목이 하나 남는다
     And 채운 파일을 지우면 L503이 남고 다시 WAL에 쓴다
 
   @PIPE-001/S-70 @manual @csharp

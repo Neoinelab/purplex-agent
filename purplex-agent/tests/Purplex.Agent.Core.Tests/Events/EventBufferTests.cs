@@ -59,10 +59,10 @@ public sealed class EventBufferTests
         Assert.Equal(1024, buffer.Count);
     }
 
-    // Scenario: LDAP-001/S-62 메모리 큐가 차면 가장 오래된 이벤트를 버린다
+    // Scenario: LDAP-001/S-62 메모리 큐가 차면 새로 들어온 이벤트를 버린다
     [Fact]
     [Trait("Scenario", "LDAP-001/S-62")]
-    public async Task Enqueue_OnFullQueue_DropsOldestWithoutWaiting()
+    public async Task Enqueue_OnFullQueue_DropsNewestWithoutWaiting()
     {
         var queue = new EventMemoryQueue(2);
         queue.Enqueue(LdapEvents.Normalized("a"));
@@ -70,7 +70,7 @@ public sealed class EventBufferTests
 
         await Task.Run(() => queue.Enqueue(LdapEvents.Normalized("c"))).WaitAsync(TimeSpan.FromSeconds(2));
 
-        Assert.Equal(["b", "c"], queue.Snapshot().Select(item => item.Source.Dn));
+        Assert.Equal(["a", "b"], queue.Snapshot().Select(item => item.Source.Dn));
         Assert.Equal(1, queue.DroppedCount);
     }
 }

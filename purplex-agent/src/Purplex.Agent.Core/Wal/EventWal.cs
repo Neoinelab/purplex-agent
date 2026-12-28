@@ -90,12 +90,27 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
     /// <summary>쓰기 대기열에 넣는다. 가득 차면 잃고 false다(BR-9). 기다리지 않는다.</summary>
     public bool TryEnqueue(NormalizedEvent item)
     {
+        if (TryKeep(item))
+        {
+            return true;
+        }
+
+        lock (_gate)
+        {
+            _lost++;
+            _queueFullNotice.Add(1);
+        }
+
+        return false;
+    }
+
+    /// <summary>쓰기 대기열에 자리가 있을 때만 넣는다. 자리가 없으면 부른 쪽이 이벤트를 계속 가지므로 잃음으로 세지 않는다.</summary>
+    public bool TryKeep(NormalizedEvent item)
+    {
         lock (_gate)
         {
             if (_queue.Count >= _options.ProducerCapacity)
             {
-                _lost++;
-                _queueFullNotice.Add(1);
                 return false;
             }
 
@@ -127,6 +142,13 @@ public sealed partial class EventWal : IAsyncDisposable, IQueueFailureSource
                 {
                     ReturnBatch(taken, generation);
                     throw;
+                }
+
+                if (result.Held)
+                {
+                    HoldBatch(taken, generation, result);
+                    await Task.Delay(DiskRecheck, _ports.Clock, cancellationToken).ConfigureAwait(false);
+                    continue;
                 }
 
                 ApplyBatch(result, generation);

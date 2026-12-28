@@ -30,7 +30,7 @@ public sealed class WalSettingsTests
         Assert.Equal(@"C:\ProgramData\PurpleXAgent\ldap-queue", settings.QueueDirectory);
         Assert.Equal(@"C:\ProgramData\PurpleXAgent\rpc-queue", settings.RpcQueueDirectory);
         Assert.Equal(
-            (95, 32768, 256, 20, 500, 10000, 1024, 1000),
+            (90, 32768, 256, 20, 500, 10000, 1024, 1000),
             (settings.MaxDiskUsagePercent, settings.FasterLogProducerCapacity, settings.FasterLogCommitBatchSize, settings.FasterLogCommitIntervalMs,
                 settings.FasterLogMaxRecordBytes, settings.FasterLogFailurePendingThreshold, settings.FasterLogSegmentSizeMB, settings.FasterLogConsumerRetryMs));
         Assert.False(settings.WriteToEventLog);

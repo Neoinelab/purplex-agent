@@ -21,7 +21,7 @@ public sealed record WalOptions
 
     public int ConsumerRetryMs { get; init; } = 1000;
 
-    public int MaxDiskUsagePercent { get; init; } = 95;
+    public int MaxDiskUsagePercent { get; init; } = 90;
 }
 
 /// <summary>WAL 하나가 쓰는 바깥 자원. Drive는 PORTAL-003의 드라이브 용량 읽기를 WAL 폴더 경로로 만든 것이다.</summary>

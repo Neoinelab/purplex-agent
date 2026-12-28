@@ -139,10 +139,10 @@ public sealed class WalWriterTests : IDisposable
         Assert.All(offsets, offset => Assert.InRange(offset, 0, 20));
     }
 
-    // Scenario: PIPE-001/S-41 디스크 상한이면 3번 확인한 뒤 잃고 Critical 로그는 상태가 시작될 때 한 번이다
+    // Scenario: PIPE-001/S-41 디스크 상한이면 쓰지 않고 붙잡아 두었다가 내려가면 쓴다
     [Fact]
     [Trait("Scenario", "PIPE-001/S-41")]
-    public async Task RunWriter_DiskAboveLimit_LosesBatchesAndCriticalOnceThenResumes()
+    public async Task RunWriter_DiskAboveLimit_HoldsBatchWithOneCriticalThenWritesWhenBelow()
     {
         await using var rig = NewRig();
         rig.Drive.UsePercent(96);
@@ -153,25 +153,21 @@ public sealed class WalWriterTests : IDisposable
         AdvanceToTimer(rig, 20);
         AdvanceToTimer(rig, 100);
         AdvanceToTimer(rig, 100);
-        Assert.True(WalRig.WaitUntil(() => rig.Wal.LostCount == 10));
-        rig.Clock.Advance(TimeSpan.FromMilliseconds(780));
+        // 붙잡은 동안은 1초마다 다시 확인하고, 새로 들어온 이벤트는 뒤에 줄을 선다.
+        Assert.True(WalRig.WaitUntil(() => rig.Clock.HasTimerDueIn(TimeSpan.FromMilliseconds(1000))), "1초 뒤에 다시 확인하지 않습니다");
+        Assert.Equal((10, 0L, 0L), (rig.Wal.QueuedCount, rig.Wal.PendingCount, rig.Wal.LostCount));
+        Assert.Empty(rig.FileNames());
         Enqueue(rig, Events("B", 10));
-        AdvanceToTimer(rig, 20);
-        AdvanceToTimer(rig, 100);
-        AdvanceToTimer(rig, 100);
-        Assert.True(WalRig.WaitUntil(() => rig.Wal.LostCount == 20));
-        rig.Clock.Advance(TimeSpan.FromMilliseconds(780));
+        AdvanceToTimer(rig, 1000);
+        rig.PumpUntil(() => rig.Drive.ReadTimes.Count >= 4);
         rig.Drive.UsePercent(50);
-        rig.Clock.Advance(TimeSpan.FromMilliseconds(1000));
-        Enqueue(rig, Events("C", 10));
-        AdvanceToTimer(rig, 20);
+        rig.PumpUntil(() => rig.Wal.PendingCount == 20);
 
-        Assert.True(WalRig.WaitUntil(() => rig.Wal.PendingCount == 10));
         Assert.Equal([20, 120, 220], Offsets(rig.Drive.ReadTimes.Take(3), start));
-        Assert.Equal([$"디스크 사용률이 상한에 이르러 WAL에 쓰지 못합니다: LDAP {rig.Folder} (사용률 96.0%, 상한 95%)"], rig.Log.Criticals);
-        Assert.Equal("WAL에 쓰지 못해 이벤트를 잃었습니다: LDAP 10개 (디스크 사용률 상한)", rig.Log.Warnings.First(line => line.StartsWith("WAL에 쓰지 못해", StringComparison.Ordinal)));
+        Assert.Equal([$"디스크 사용률이 상한에 이르러 WAL에 쓰지 못합니다: LDAP {rig.Folder} (사용률 96.0%, 상한 90%)"], rig.Log.Criticals);
+        Assert.Equal(0, rig.Wal.LostCount);
         Assert.Contains($"WAL 쓰기를 다시 시작합니다: LDAP {rig.Folder}", rig.Log.Infos);
-        Assert.Equal(["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"], WalSamples.NamesIn(WalSamples.Documents(rig.Folder)));
+        Assert.Equal([.. Events("A", 10).Concat(Events("B", 10)).Select(WalSamples.NameOf)], WalSamples.NamesIn(WalSamples.Documents(rig.Folder)));
     }
 
     // Scenario: PIPE-001/S-42 드라이브 용량을 읽지 못하면 확인을 건너뛰고 쓴다

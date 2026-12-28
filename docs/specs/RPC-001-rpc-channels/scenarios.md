@@ -490,11 +490,11 @@ Feature: RPC 이벤트는 RPC 버퍼를 거쳐 LDAP과 같은 메모리 큐로 �
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-001/S-35 @unit @csharp
-  Scenario: 공용 메모리 큐가 가득 차면 종류와 상관없이 가장 오래된 이벤트를 버린다
+  Scenario: 공용 메모리 큐가 가득 차면 종류와 상관없이 새로 들어온 이벤트를 버린다
     Given MaxQueueItems가 2이고 전송이 멈춘 에이전트
     When LDAP 이벤트 하나, RPC 이벤트 하나, RPC 이벤트 하나가 차례로 메모리 큐에 들어간다
-    Then 메모리 큐에는 두 RPC 이벤트가 남는다
-    And 버려진 이벤트는 LDAP 이벤트이다
+    Then 메모리 큐에는 LDAP 이벤트와 첫 RPC 이벤트가 남는다
+    And 버려진 이벤트는 마지막 RPC 이벤트이다
 ```
 
 ## 7. RPC 규칙 파일과 시작 때 고르기
