@@ -2,17 +2,14 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Purplex.Agent.Core.Applying;
-using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Tests.Fakes;
 
 namespace Purplex.Agent.Core.Tests.Support;
 
-/// <summary>처리 단계에 끼우는 새 협력자(PIPE-001 BR-48·BR-64). 없으면 끼우지 않는다.</summary>
+/// <summary>처리 단계에 끼우는 새 협력자(PIPE-001 BR-64). 없으면 끼우지 않는다.</summary>
 public sealed record StageRigParts
 {
-    public IDirectoryLookup? Lookup { get; init; }
-
     public IEventLogSink? EventLog { get; init; }
 
     public IRecentEventSink? Recent { get; init; }
@@ -20,7 +17,7 @@ public sealed record StageRigParts
     public ManualTimeProvider? Clock { get; init; }
 }
 
-/// <summary>실제 LDAP 처리 단계(EventProducer)에 가짜 시계·AD 조회·이벤트 로그 받는 곳을 붙인 시험 도구.</summary>
+/// <summary>실제 LDAP 처리 단계(EventProducer)에 가짜 시계·이벤트 로그 받는 곳을 붙인 시험 도구.</summary>
 public sealed class StageRig
 {
     private static readonly JsonSerializerOptions Relaxed = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -30,7 +27,6 @@ public sealed class StageRig
     {
         parts ??= new StageRigParts();
         Clock = parts.Clock ?? new ManualTimeProvider();
-        Enricher = parts.Lookup is null ? null : new DirectoryEnricher(parts.Lookup, new EnricherReporting(Log, Clock));
         var intake = new EventIntake(new LdapEventLineReader(Log), new ReceiveBuffer(100_000), new ManagementBuffer(1024, Log));
         Producer = new EventProducer(
             intake,
@@ -42,7 +38,6 @@ public sealed class StageRig
                 HashWatch = new RulesetHashWatch(Clock, Log),
                 Status = new NoStatus(),
                 RecentEvents = parts.Recent ?? new LdapFlow.RecentList(),
-                Enrichment = Enricher,
                 EventLog = parts.EventLog,
             },
             Queue);
@@ -53,8 +48,6 @@ public sealed class StageRig
     public ListAgentLog Log { get; } = new();
 
     public EventMemoryQueue Queue { get; } = new(100_000);
-
-    public DirectoryEnricher? Enricher { get; }
 
     public EventProducer Producer { get; }
 

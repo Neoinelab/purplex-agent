@@ -16,7 +16,7 @@
   - `HAR`: 하네스(규칙을 기계가 먼저 확인하게 만든 장치)
   - `PORTAL`: 포털 통신(WebSocket·REST)
   - `COLL`: Collector 전송(gRPC)
-  - `PIPE`: 이벤트 파이프라인(WAL 보관·다시 보내기·AD 정보 보강·Windows 이벤트 로그)
+  - `PIPE`: 이벤트 파이프라인(WAL 보관·다시 보내기·Windows 이벤트 로그)
   - `HEALTH`: 상태 판정·지표·운영 명령
   - `LOG`: 로그 보관·압축·정리
 - 상태: 스펙은 아래 순서로 상태가 바뀝니다.

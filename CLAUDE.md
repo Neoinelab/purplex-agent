@@ -97,3 +97,4 @@
 | 2026-12-14 | 테스트 정의 바꿈: unit은 단위 하나를 대역과 함께 빠르게, 여러 클래스의 상호작용 결과는 functional(harness-guide 7.2절, `AGENTS.md` 테스트 등급, `tdd` Skill). 새로 쓰거나 고치는 테스트부터 적용, 게이트 실행 범위는 그대로 | 사용자 지시 |
 | 2026-12-14 | functional 테스트(`Service.Tests`)를 게이트 실행에서 빼고 컴파일만 함(`GateRunner.ps1`), 실행 스크립트 `tools/run-functional-tests.ps1` 신설, 실행은 사용자가 요청할 때만 | 사용자 지시("따로 돌려 줘") |
 | 2026-12-14 | unit 테스트는 반드시 작성, 새 functional 테스트는 use case 전체를 시험할 필요가 있을 때만, 기존 functional 테스트는 동작이 바뀌면 함께 수정(harness-guide 4.2·7.2절, `AGENTS.md`, `tdd` Skill) | 사용자 지시 |
+| 2026-12-28 | `integration-tests.example.json`에서 `activeDirectory.host`·`activeDirectory.containerDn`·`activeDirectory.missingDn`을 뺌 | 사용자 지시로 AD 정보 조회를 제품에서 없애 그 시험(PIPE-001/S-52)이 사라짐 |

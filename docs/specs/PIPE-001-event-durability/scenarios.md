@@ -12,11 +12,11 @@
 
 | 수준·언어 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 72 | S-01~S-14, S-16~S-30, S-32~S-42, S-44, S-46~S-51, S-53~S-60, S-62~S-66, S-72~S-83 |
+| `@unit @csharp` | unit | 66 | S-01~S-14, S-16~S-30, S-32~S-42, S-44, S-51, S-53~S-60, S-62~S-66, S-72~S-77, S-79~S-83 |
 | `@feature @csharp` | unit | 4 | S-15, S-31, S-43, S-45 |
-| `@integration @csharp` | integration | 2 | S-52, S-61 |
-| `@manual @csharp` | 등급 밖 | 5 | S-67~S-71 |
-| 합계 | | 83 | |
+| `@integration @csharp` | integration | 1 | S-61 |
+| `@manual @csharp` | 등급 밖 | 4 | S-67~S-70 |
+| 합계 | | 75 | |
 
 ## 1. message_id를 한 번 정하고 보관하기
 
@@ -53,13 +53,12 @@ Feature: 보관한 이벤트는 다음 실행과 다음 버전이 같은 값으�
   # 위치: Purplex.Agent.Core.Tests(Wal/WalDocumentTests.cs), contracts/event-wal/
   @PIPE-001/S-04 @unit @csharp
   Scenario Outline: 예시 이벤트를 WAL 문서로 쓰면 예시 파일과 바이트가 같다
-    Given <입력> 줄을 읽어 정규화한 이벤트, message_id 3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90, 에이전트 ID DC01, 4.9절 표의 상태·보강 값
+    Given <입력> 줄을 읽어 정규화한 이벤트, message_id 3f2b8c1e-6a4d-4f0b-9c2e-7d1a5b6e8f90, 에이전트 ID DC01, 4.9절 표의 상태 값
     When WAL 문서로 쓴다
     Then 바이트는 contracts/event-wal/<예시> 와 같다
     Examples:
       | 입력                                       | 예시                          |
       | contracts/ldap-event/search-blocked.jsonl  | ldap-search-blocked.wal.json  |
-      | contracts/ldap-event/add-allowed.jsonl     | ldap-add-allowed-ad.wal.json  |
       | contracts/ldap-event/protection-added.jsonl | ldap-protection-added.wal.json |
       | contracts/rpc-event/call-blocked-tcp.jsonl | rpc-call-blocked-tcp.wal.json |
       | contracts/rpc-event/dll-counters.jsonl     | rpc-dll-counters.wal.json     |
@@ -69,7 +68,7 @@ Feature: 보관한 이벤트는 다음 실행과 다음 버전이 같은 값으�
   Scenario Outline: 예시 WAL 문서를 읽으면 원래 이벤트와 같은 값이 된다
     Given contracts/event-wal/<예시>
     When WAL 문서를 읽는다
-    Then 채널, message_id, 에이전트 ID, 이벤트 번호, 판정, entry의 모든 칸, 상태, 보강 값이 S-04의 입력 이벤트와 같다
+    Then 채널, message_id, 에이전트 ID, 이벤트 번호, 판정, entry의 모든 칸, 상태가 그 예시를 만든 입력 이벤트와 같다
     And 모르는 키 "extra":1을 문서 끝에 더해 읽어도 결과가 같다
     Examples:
       | 예시                           |
@@ -618,110 +617,20 @@ Feature: 서비스를 다시 시작해도 메모리 큐의 이벤트가 이어�
       | 10        | L510 "멈추는 동안 메모리 큐의 이벤트를 모두 WAL에 옮기지 못했습니다: 옮김 0개, 잃음 10개"만 남는다 | 310  |
 ```
 
-## 9. AD 정보 보강
+## 9. AD 정보 보강을 없앤 뒤의 호환
 
-이 절은 LDAP 삭제·수정 이벤트에만 정해진 값을 붙이고, 실패해도 이벤트를 통과시키며, 시간 상한·기억·쉬기를 지키는지 확인합니다. 근거는 BR-48~BR-56입니다.
+에이전트는 이제 AD에 묻지 않습니다. 이 절은 예전 버전이 AD 값을 넣어 남긴 WAL 문서도 잃지 않고 읽는지 확인합니다. 근거는 BR-55입니다.
 
 ```gherkin
-Feature: 운영자는 지워지거나 바뀐 AD 객체가 무엇인지 이벤트에서 본다
+Feature: AD 값을 넣던 예전 버전에서 업그레이드해도 보관한 이벤트를 보낸다
 
-  # 위치: Purplex.Agent.Core.Tests(Enrichment/DirectoryEnrichmentTests.cs)
-  @PIPE-001/S-46 @unit @csharp
-  Scenario Outline: 작업마다 정해진 값만 조회해 붙인다
-    Given 가짜 AD 조회가 Dn "OU=Sales,DC=corp,DC=example"에 objectClass [top, organizationalUnit]와 하위 3개를 돌려준다
-    When 처리 단계가 Operation <작업>, 판정 <판정>인 <종류> 이벤트를 처리한다
-    Then 붙은 보강 값은 <보강>이고 가짜 AD 조회가 받은 요청은 <요청>이다
-    Examples:
-      | 작업        | 판정  | 종류          | 보강                                                | 요청               |
-      | delete      | block | LDAP 일반     | objectType organizationalUnit, childCount 3         | 종류와 하위 개수     |
-      | delete      | allow | LDAP 일반     | objectType organizationalUnit, childCount 3         | 종류와 하위 개수     |
-      | modify      | allow | LDAP 일반     | objectType organizationalUnit, childCount 없음      | 종류만             |
-      | add         | block | LDAP 일반     | objectType organizationalUnit, childCount 없음      | 종류만             |
-      | modifydn    | allow | LDAP 일반     | objectType organizationalUnit, childCount 없음      | 종류만             |
-      | search      | allow | LDAP 일반     | 없음                                                | 없음               |
-      | compare     | allow | LDAP 일반     | 없음                                                | 없음               |
-      | extended    | allow | LDAP 일반     | 없음                                                | 없음               |
-      | config_updated | allow | LDAP 관리  | 없음                                                | 없음               |
-      | call        | block | RPC 일반      | 없음                                                | 없음               |
-
-  # 위치: Purplex.Agent.Core.Tests(Enrichment/DirectoryEnrichmentTests.cs)
-  @PIPE-001/S-47 @unit @csharp
-  Scenario Outline: 조회하지 않거나 객체가 없으면 보강 없이 통과하고 쉬지 않는다
-    Given <조건>
-    When 처리 단계가 delete 이벤트 둘을 0ms와 10ms에 처리한다
-    Then 두 이벤트 모두 보강 값 없이 메모리 큐에 들어간다
-    And 가짜 AD 조회가 받은 요청은 <요청>이고 L513은 없다
-    Examples:
-      | 조건                                           | 요청                            |
-      | Dn이 ""인 이벤트                                | 없음                            |
-      | 가짜 AD 조회가 noSuchObject를 돌려주고 Dn이 서로 다름 | 두 번                           |
-
-  # 위치: Purplex.Agent.Core.Tests(Enrichment/DirectoryEnrichmentTests.cs)
-  @PIPE-001/S-48 @unit @csharp
-  Scenario Outline: 조회가 실패하면 통과시키고 30초 동안 조회하지 않는다
-    Given 가짜 AD 조회가 0ms 요청에 <실패>, 그 뒤에는 정상 값을 돌려준다
-    When 처리 단계가 Dn이 서로 다른 modify 이벤트를 0ms, 10000ms, 30000ms에 처리한다
-    Then 0ms 이벤트는 보강 없이 큐에 들어가고 경고 L513 "AD 정보를 조회하지 못해 30초 동안 보강을 건너뜁니다: <원인>"이 한 번 남는다
-    And 10000ms 이벤트는 조회 없이 보강 없이 들어간다
-    And 30000ms 이벤트는 조회해 보강되고 정보 L514 "AD 정보 조회가 다시 됩니다"가 남는다
-    Examples:
-      | 실패                                   | 원인                            |
-      | 1000ms 동안 응답하지 않음               | 시간 초과 (1000ms)               |
-      | LdapException(insufficientAccessRights) | LDAP insufficientAccessRights   |
-      | InvalidOperationException              | InvalidOperationException       |
-
-  # 위치: Purplex.Agent.Core.Tests(Enrichment/DirectoryEnrichmentTests.cs)
-  @PIPE-001/S-49 @unit @csharp
-  Scenario: 조회 결과는 DN마다 60초 동안 10000개까지 기억한다
-    Given 가짜 AD 조회는 요청마다 objectType user를 돌려준다
-    When 0ms에 Dn "CN=A,DC=corp,DC=example"의 modify, 30000ms에 같은 Dn을 소문자 "cn=a,dc=corp,dc=example"로 한 modify, 60000ms에 같은 Dn의 modify를 처리한다
-    Then 가짜 AD 조회가 받은 요청은 0ms와 60000ms 두 번이다
-    And 서로 다른 Dn 10001개를 차례로 조회한 뒤 첫 Dn을 다시 처리하면 다시 조회한다
-
-  # 위치: Purplex.Agent.Core.Tests(Enrichment/DirectoryEnrichmentTests.cs)
-  @PIPE-001/S-50 @unit @csharp
-  Scenario Outline: 하위 개수는 1000까지 센다
-    Given 가짜 AD 조회의 한 단계 아래 검색 결과가 <실제>개다
-    When 처리 단계가 그 Dn의 delete 이벤트를 처리한다
-    Then childCount는 <값>이다
-    Examples:
-      | 실제 | 값   |
-      | 0    | 0    |
-      | 999  | 999  |
-      | 1000 | 1000 |
-      | 5000 | 1000 |
-
-  # 위치: Purplex.Agent.Core.Tests(Events/RecentEventLineTests.cs, Collector/CollectorMessageBuilderTests.cs)
+  # 위치: Purplex.Agent.Core.Tests(Wal/WalDocumentTests.cs, Events/RecentEventLineTests.cs), contracts/event-wal/
   @PIPE-001/S-51 @unit @csharp
-  Scenario: 보강 값은 최근 이벤트 파일 줄 끝에 붙고 Collector 메시지는 그대로다
-    Given delete 이벤트(matchedRuleName "OU 삭제 차단")에 objectType organizationalUnit, childCount 3이 붙었다
-    When 최근 이벤트 파일 줄과 Collector 메시지와 WAL 문서를 만든다
-    Then 줄은 …,"matchedRuleName":"OU 삭제 차단","objectType":"organizationalUnit","childCount":3}로 끝난다
-    And 보강 값이 없는 같은 이벤트의 줄은 지금 줄과 바이트가 같다
-    And Collector 메시지의 필드 번호별 값은 보강 값이 없을 때와 같다
-    And WAL 문서의 ad는 {"objectType":"organizationalUnit","childCount":3}이다
-
-  # 위치: Purplex.Agent.Integration.Tests(Directory/), activeDirectory.host·activeDirectory.containerDn·activeDirectory.missingDn이 있을 때만
-  @PIPE-001/S-52 @integration @csharp
-  Scenario: 실제 AD에서 객체 종류와 하위 개수를 조회한다
-    Given activeDirectory.host의 DC와 하위 객체가 있는 activeDirectory.containerDn, 없는 activeDirectory.missingDn
-    When containerDn의 종류와 하위 개수, missingDn의 종류를 조회한다
-    Then containerDn의 종류는 organizationalUnit이고 하위 개수는 1 이상이다
-    And missingDn의 결과는 "객체 없음"이고 실패가 아니다
-    And 조회 하나는 1000ms 안에 끝난다
-
-  # 위치: Purplex.Agent.Core.Tests(Enrichment/DirectoryEnrichmentTests.cs)
-  @PIPE-001/S-78 @unit @csharp
-  Scenario Outline: 1000ms 상한이 지나 멈춘 조회는 어떤 예외로 끝나도 원인을 시간 초과로 적는다
-    Given 가짜 AD 조회가 0ms 요청을 붙잡고 있다가, 1000ms에 에이전트가 조회를 멈추면 <예외>를 던지며 끝난다
-    When 처리 단계가 0ms에 modify 이벤트 하나를 처리한다
-    Then 그 이벤트는 보강 값 없이 메모리 큐에 들어간다
-    And 경고 L513 "AD 정보를 조회하지 못해 30초 동안 보강을 건너뜁니다: 시간 초과 (1000ms)"가 한 번 남는다
-    Examples:
-      | 예외                                         |
-      | OperationCanceledException                   |
-      | LdapException                                |
-      | DirectoryOperationException(timeLimitExceeded) |
+  Scenario: 예전 WAL 문서의 AD 값은 버리고 이벤트는 그대로 읽는다
+    Given ad에 {"objectType":"user","childCount":null}이 든 contracts/event-wal/ldap-add-allowed-ad.wal.json
+    When WAL 문서를 읽고, 읽은 이벤트로 WAL 문서와 최근 이벤트 파일 줄을 만든다
+    Then 새 WAL 문서는 ad가 null인 것만 예전 문서와 다르다
+    And 최근 이벤트 파일 줄에는 LDAP-001 BR-89의 키 8개만 있다
 ```
 
 ## 10. Windows 이벤트 로그
@@ -936,11 +845,4 @@ Feature: 테스트 DC의 에이전트는 Collector가 멈춰도 이벤트를 잃
     When 서비스를 시작하고 차단되는 검색과 허용되는 검색을 일으키고, Collector를 멈춰 L403 경고를 일으킨다
     Then 레지스트리에 원본 PurplexAgent가 생기고 Application 로그에 ID 2001 Warning(차단 검색)과 ID 1001 Warning(L403)이 있다
     And 허용 검색과 정보 로그는 Application 로그에 없다
-
-  @PIPE-001/S-71 @manual @csharp
-  Scenario: 실제 OU 삭제에 객체 종류와 하위 개수가 붙는다
-    Given 테스트 DC, 하위 객체 3개가 있는 OU, 그 OU의 삭제를 막는 LDAP 규칙
-    When 다른 컴퓨터에서 그 OU를 하위 트리째 지우려 한다
-    Then recent-events.jsonl의 그 delete 줄 끝에 "objectType":"organizationalUnit","childCount":3이 있다
-    And 같은 시각에 DC 컴퓨터 계정의 루프백 검색 이벤트가 기록되고, 그 검색 줄에는 objectType이 없다
 ```

@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | `layout.tsv` | 4.3·4.4절 | 줄마다 `<이름>` 탭 `<위치>` 탭 `<크기>`. `record.piece`의 크기 0은 "조각 길이만큼"이라는 뜻입니다 |
 | `ldap-search-blocked.wal.json` | `contracts/ldap-event/search-blocked.jsonl` | WAL 문서, `ad`는 `null` |
-| `ldap-add-allowed-ad.wal.json` | `contracts/ldap-event/add-allowed.jsonl`, 보강 `objectType` `user` | `ad`가 `{"objectType":"user","childCount":null}` |
+| `ldap-add-allowed-ad.wal.json` | `contracts/ldap-event/add-allowed.jsonl` | 예전 버전이 쓴 문서. `ad`가 `{"objectType":"user","childCount":null}`입니다. 지금 버전은 `ad`를 늘 `null`로 쓰므로 읽기 시험에만 씁니다(PIPE-001 BR-55) |
 | `ldap-protection-added.wal.json` | `contracts/ldap-event/protection-added.jsonl`, 상태 규칙 2개·가동 30초·처리 5·차단 1 | `status`가 있는 문서 |
 | `rpc-call-blocked-tcp.wal.json` | `contracts/rpc-event/call-blocked-tcp.jsonl` | RPC 문서 |
 | `rpc-dll-counters.wal.json` | `contracts/rpc-event/dll-counters.jsonl` | RPC 관리 이벤트 문서 |

@@ -91,7 +91,7 @@ public sealed class EventProducer
         }
 
         _stages.HashWatch.Check(entry.RulesetHash);
-        var item = EventMessageIds.Assign(_stages.Enrichment?.Enrich(normalized) ?? normalized);
+        var item = EventMessageIds.Assign(normalized);
 
         // 출력 순서는 메모리 큐, Windows 이벤트 로그 대기열, 최근 이벤트 파일이다(PIPE-001 BR-64).
         _queue.Enqueue(item);

@@ -29,7 +29,7 @@
 | --- | --- | --- |
 | 실패한 이벤트를 WAL에 쓰고 다시 보내기(FR-PIPE-06~10), WAL 상태 사유 | PIPE-001 | 전송 결과 세 가지(BR-65·BR-66), 이벤트마다 한 번 정한 message_id(BR-20) |
 | 종료할 때 메모리 큐를 WAL로 옮기기(FR-PIPE-11) | PIPE-001 | 멈춤 순서(BR-78) |
-| AD 정보 보강(FR-PIPE-05 ⑤) | PIPE-001 | 없음. 보강한 값을 실을 proto 필드는 지금 없음 |
+| AD 정보 보강(FR-PIPE-05 ⑤) | 없앰(2026-12-28 사용자 지시, PIPE-001 3.8절) | 없음 |
 | Windows 이벤트 로그 출력(FR-PIPE-05 ⑥, FR-PIPE-13), LDAP 이벤트의 심각도 표기 | PIPE-001 | LDAP 심각도 규칙(BR-23) |
 | 보안 로그 5712(Windows 내장 RPC 필터 판정)를 Collector로 보내기(D-44가 Phase 6으로 미룸) | 이 스펙에서 하지 않음(Q24) | 없음 |
 | 상태 정보의 "gRPC 연결 여부" 필드(FR-HEALTH-03), Prometheus 지표(FR-HEALTH-05) | Phase 7 | 채널별 연속 실패 수(BR-54) |

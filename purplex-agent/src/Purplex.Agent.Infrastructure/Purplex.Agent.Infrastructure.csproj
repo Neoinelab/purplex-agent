@@ -10,7 +10,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.DirectoryServices.Protocols" />
     <PackageReference Include="System.Diagnostics.EventLog" />
   </ItemGroup>
 

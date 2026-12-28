@@ -1,15 +1,12 @@
 using System.Text;
 using System.Text.Json;
-using Purplex.Agent.Core.Collector;
-using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Events;
-using Purplex.Agent.Core.Settings;
-using Purplex.Agent.Core.Tests.Collector;
+using Purplex.Agent.Core.Tests.Contracts;
 using Purplex.Agent.Core.Wal;
 
 namespace Purplex.Agent.Core.Tests.Events;
 
-/// <summary>보강 값이 실리는 곳과 실리지 않는 곳(PIPE-001 BR-55, 4.5절).</summary>
+/// <summary>최근 이벤트 파일 한 줄의 키 8개(PIPE-001 BR-55, 4.5절).</summary>
 public sealed class RecentEventLineTests
 {
     private static NormalizedEvent Delete() => EventNormalizer.Normalize(
@@ -47,35 +44,27 @@ public sealed class RecentEventLineTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    // Scenario: PIPE-001/S-51 보강 값은 최근 이벤트 파일 줄 끝에 붙고 Collector 메시지는 그대로다
+    // Scenario: PIPE-001/S-51 예전 WAL 문서의 AD 값은 버리고 이벤트는 그대로 읽는다
     [Fact]
     [Trait("Scenario", "PIPE-001/S-51")]
-    public void Of_EnrichedDelete_AppendsTypeAndChildCountAtEnd()
+    public void Of_EventFromOldDocumentWithDirectoryValue_HasEightKeys()
     {
-        var plain = Delete();
-        var enriched = plain with { Directory = new DirectoryDetails("organizationalUnit", 3) };
+        var old = Encoding.UTF8.GetBytes(ContractSamples.ReadText("event-wal/ldap-add-allowed-ad.wal.json"));
+        var item = WalDocument.Read(old, EventOrigin.Ldap).Event!;
 
-        var line = RecentEventLine.Of(enriched);
-
-        Assert.Equal(CurrentLine(plain.Source)[..^1] + ",\"objectType\":\"organizationalUnit\",\"childCount\":3}", line);
-        Assert.Equal("OU 삭제 차단", JsonDocument.Parse(line).RootElement.GetProperty("matchedRuleName").GetString());
-        Assert.Equal(CurrentLine(plain.Source), RecentEventLine.Of(plain));
+        Assert.Equal(CurrentLine(item.Source), RecentEventLine.Of(item));
     }
 
-    // Scenario: PIPE-001/S-51 보강 값은 최근 이벤트 파일 줄 끝에 붙고 Collector 메시지는 그대로다
+    // Scenario: PIPE-001/S-51 예전 WAL 문서의 AD 값은 버리고 이벤트는 그대로 읽는다
     [Fact]
     [Trait("Scenario", "PIPE-001/S-51")]
-    public void Build_EnrichedDelete_CollectorFieldsUnchangedAndWalCarriesValue()
+    public void Of_BlockedDelete_HasEightKeysAndReadableRuleName()
     {
-        var plain = Delete();
-        var enriched = plain with { Directory = new DirectoryDetails("organizationalUnit", 3) };
-        var builder = new CollectorMessageBuilder(CollectorSamples.AgentIp);
+        var item = Delete();
 
-        var withValue = CollectorMessageText.AllValues(builder.Build(enriched), "LdapEvent");
-        var withoutValue = CollectorMessageText.AllValues(builder.Build(plain), "LdapEvent");
-        var document = JsonDocument.Parse(WalDocument.Write(enriched)).RootElement;
+        var line = RecentEventLine.Of(item);
 
-        Assert.Equal(withoutValue, withValue);
-        Assert.Equal("{\"objectType\":\"organizationalUnit\",\"childCount\":3}", document.GetProperty("ad").GetRawText());
+        Assert.Equal(CurrentLine(item.Source), line);
+        Assert.Equal("OU 삭제 차단", JsonDocument.Parse(line).RootElement.GetProperty("matchedRuleName").GetString());
     }
 }

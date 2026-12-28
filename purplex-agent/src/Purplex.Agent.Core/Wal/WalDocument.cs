@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Events;
 
 namespace Purplex.Agent.Core.Wal;
@@ -34,7 +33,9 @@ public static class WalDocument
         }
 
         WriteStatus(json, item.Status);
-        WriteDirectory(json, item.Directory);
+
+        // 예전 버전이 AD 값을 넣던 자리다. 문서 형식(v 1)을 그대로 두려고 null을 쓰고, 읽을 때는 보지 않는다(BR-55).
+        json.Null("ad");
         json.EndObject();
         return json.ToBytes();
     }
@@ -75,7 +76,7 @@ public static class WalDocument
         var item = channel == EventOrigin.Rpc
             ? EventNormalizer.Normalize(WalEntryReader.Rpc(entry), agentId) with { EventNumber = number, Verdict = verdict }
             : new NormalizedEvent(WalEntryReader.Ldap(entry), agentId, number, verdict);
-        return new WalDocumentRead(item with { MessageId = messageId, Status = ReadStatus(root), Directory = ReadDirectory(root) }, null);
+        return new WalDocumentRead(item with { MessageId = messageId, Status = ReadStatus(root) }, null);
     }
 
     private static void WriteStatus(WalJsonBuilder json, StatusAttachment? status)
@@ -94,28 +95,6 @@ public static class WalDocument
         json.EndObject();
     }
 
-    private static void WriteDirectory(WalJsonBuilder json, DirectoryDetails? details)
-    {
-        if (details is null)
-        {
-            json.Null("ad");
-            return;
-        }
-
-        json.StartObject("ad");
-        json.Text("objectType", details.ObjectType);
-        if (details.ChildCount is { } children)
-        {
-            json.Number("childCount", children);
-        }
-        else
-        {
-            json.Null("childCount");
-        }
-
-        json.EndObject();
-    }
-
     private static StatusAttachment? ReadStatus(JsonElement root)
     {
         if (!root.TryGetProperty("status", out var status) || status.ValueKind == JsonValueKind.Null)
@@ -128,16 +107,5 @@ public static class WalDocument
             WalEntryReader.Long(status, "uptimeSeconds", 0),
             WalEntryReader.Long(status, "processedCount", 0),
             WalEntryReader.Long(status, "blockedCount", 0));
-    }
-
-    private static DirectoryDetails? ReadDirectory(JsonElement root)
-    {
-        if (!root.TryGetProperty("ad", out var details) || details.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        int? children = details.TryGetProperty("childCount", out var count) && count.ValueKind != JsonValueKind.Null ? count.GetInt32() : null;
-        return new DirectoryDetails(WalEntryReader.RequiredText(details, "objectType"), children);
     }
 }

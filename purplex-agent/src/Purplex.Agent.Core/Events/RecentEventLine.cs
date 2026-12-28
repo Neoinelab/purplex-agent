@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Purplex.Agent.Core.Events;
 
 /// <summary>
-/// 최근 이벤트 파일 한 줄(LDAP-001 BR-89, PIPE-001 4.5절). 보강 값이 없으면 키 8개로 지금 줄과 바이트가 같다.
+/// 최근 이벤트 파일 한 줄(LDAP-001 BR-89, PIPE-001 4.5절). 키는 8개다.
 /// Windows 이벤트 로그의 LDAP 차단 항목 본문도 같은 줄을 쓴다(BR-63).
 /// </summary>
 public static class RecentEventLine
@@ -25,15 +25,6 @@ public static class RecentEventLine
             writer.WriteString("dn", entry.Dn);
             writer.WriteString("filter", entry.Filter);
             writer.WriteString("matchedRuleName", entry.MatchedRuleName);
-            if (item.Directory is { } details)
-            {
-                writer.WriteString("objectType", details.ObjectType);
-                if (details.ChildCount is { } children)
-                {
-                    writer.WriteNumber("childCount", children);
-                }
-            }
-
             writer.WriteEndObject();
         }
 

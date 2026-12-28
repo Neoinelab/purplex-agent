@@ -1,4 +1,3 @@
-using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Logging;
 
 namespace Purplex.Agent.Core.Events;
@@ -29,7 +28,4 @@ public sealed record EventStages
 
     /// <summary>LDAP 차단 이벤트를 Windows 이벤트 로그로 넘기는 곳(PIPE-001 BR-61). 없으면 넘기지 않는다.</summary>
     public IEventLogSink? EventLog { get; init; }
-
-    /// <summary>AD 정보 보강(PIPE-001 BR-48). 없으면 보강하지 않는다.</summary>
-    public DirectoryEnricher? Enrichment { get; init; }
 }

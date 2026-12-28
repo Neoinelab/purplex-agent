@@ -1,4 +1,3 @@
-using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.WindowsLog;
 using Purplex.Agent.Core.Portal;
 using Purplex.Agent.Core.Portal.Logs;
@@ -44,60 +43,6 @@ public sealed class FakeDrive : ILogDriveUsage
         }
 
         return Failure is { } failure ? throw failure : Space;
-    }
-}
-
-/// <summary>AD 조회 대역(PIPE-001 BR-74). 받은 요청을 기록하고, 요청마다 정한 답·예외·지연을 돌려준다.</summary>
-public sealed class FakeDirectoryLookup : IDirectoryLookup
-{
-    private readonly object _gate = new();
-    private readonly List<DirectoryQuery> _queries = [];
-
-    /// <summary>기본 답: objectClass [top, organizationalUnit], 하위 3개.</summary>
-    public Func<DirectoryQuery, DirectoryAnswer> Answer { get; set; } = _ => new DirectoryAnswer(true, ["top", "organizationalUnit"], 3);
-
-    /// <summary>요청 번호(0부터)를 받아 던질 예외를 정한다. null이면 던지지 않는다.</summary>
-    public Func<int, Exception?> Failure { get; set; } = _ => null;
-
-    /// <summary>요청 번호를 받아 응답하지 않을지 정한다. 참이면 취소될 때까지 기다린다.</summary>
-    public Func<int, bool> Hang { get; set; } = _ => false;
-
-    /// <summary>붙잡은 요청이 취소되면 이 예외로 끝난다. null이면 취소 예외 그대로다.</summary>
-    public Exception? CancelledFailure { get; set; }
-
-    public IReadOnlyList<DirectoryQuery> Queries
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _queries];
-            }
-        }
-    }
-
-    public async Task<DirectoryAnswer> LookAsync(DirectoryQuery query, CancellationToken cancellationToken)
-    {
-        int index;
-        lock (_gate)
-        {
-            index = _queries.Count;
-            _queries.Add(query);
-        }
-
-        if (Hang(index))
-        {
-            try
-            {
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            }
-            catch (OperationCanceledException) when (CancelledFailure is { } replaced)
-            {
-                throw replaced;
-            }
-        }
-
-        return Failure(index) is { } failure ? throw failure : Answer(query);
     }
 }
 

@@ -129,7 +129,6 @@ public sealed class AgentHostFactory
         if (ldap.ShouldStart)
         {
             LdapChannelWiring.AddLdapOnlyChannels(services);
-            EventOutputWiring.AddDirectoryEnrichment(services);
             WindowsProtectionWiring.AddAdapters(services);
         }
 

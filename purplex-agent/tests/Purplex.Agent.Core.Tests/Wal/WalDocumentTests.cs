@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using Purplex.Agent.Core.Collector;
-using Purplex.Agent.Core.Enrichment;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Settings;
 using Purplex.Agent.Core.Tests.Collector;
@@ -15,11 +14,11 @@ namespace Purplex.Agent.Core.Tests.Wal;
 /// <summary>WAL 문서 쓰기·읽기와 contracts/event-wal/ 예시(PIPE-001 4.2·4.9절, BR-4·BR-16).</summary>
 public sealed class WalDocumentTests
 {
-    /// <summary>4.9절 표의 입력: 예시 이름 → contracts 줄을 읽어 정규화하고 표의 상태·보강 값을 붙인 이벤트.</summary>
+    /// <summary>4.9절 표의 입력: 예시 이름 → contracts 줄을 읽어 정규화하고 표의 상태 값을 붙인 이벤트.</summary>
     public static NormalizedEvent Input(string example) => example switch
     {
         "ldap-search-blocked.wal.json" => Mark(CollectorSamples.Ldap("search-blocked")),
-        "ldap-add-allowed-ad.wal.json" => Mark(CollectorSamples.Ldap("add-allowed")) with { Directory = new DirectoryDetails("user", null) },
+        "ldap-add-allowed-ad.wal.json" => Mark(CollectorSamples.Ldap("add-allowed")),
         "ldap-protection-added.wal.json" => Mark(CollectorSamples.Ldap("protection-added")) with { Status = new StatusAttachment(2, 30, 5, 1) },
         "rpc-call-blocked-tcp.wal.json" => Mark(CollectorSamples.Rpc("call-blocked-tcp")),
         "rpc-dll-counters.wal.json" => Mark(CollectorSamples.Rpc("dll-counters")),
@@ -37,7 +36,6 @@ public sealed class WalDocumentTests
     [Theory]
     [Trait("Scenario", "PIPE-001/S-04")]
     [InlineData("ldap-search-blocked.wal.json")]
-    [InlineData("ldap-add-allowed-ad.wal.json")]
     [InlineData("ldap-protection-added.wal.json")]
     [InlineData("rpc-call-blocked-tcp.wal.json")]
     [InlineData("rpc-dll-counters.wal.json")]
@@ -79,6 +77,21 @@ public sealed class WalDocumentTests
         Assert.Equal(Fields(expected.Source), Fields(actual.Source));
         Assert.Equal(Fields(expected.RpcSource), Fields(actual.RpcSource));
         Assert.Equal(expected.Status, actual.Status);
-        Assert.Equal(expected.Directory, actual.Directory);
+    }
+
+    // Scenario: PIPE-001/S-51 예전 WAL 문서의 AD 값은 버리고 이벤트는 그대로 읽는다
+    [Fact]
+    [Trait("Scenario", "PIPE-001/S-51")]
+    public void Write_EventFromOldDocumentWithDirectoryValue_OnlyClearsThatValue()
+    {
+        const string oldValue = "\"ad\":{\"objectType\":\"user\",\"childCount\":null}}";
+        var old = ContractSamples.ReadText("event-wal/ldap-add-allowed-ad.wal.json");
+        Assert.EndsWith(oldValue, old, StringComparison.Ordinal);
+
+        var read = WalDocument.Read(Encoding.UTF8.GetBytes(old), EventOrigin.Ldap);
+
+        Assert.Null(read.Failure);
+        var rewritten = Encoding.UTF8.GetString(WalDocument.Write(read.Event!));
+        Assert.Equal(old[..^oldValue.Length] + "\"ad\":null}", rewritten);
     }
 }
