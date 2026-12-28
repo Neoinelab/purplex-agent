@@ -42,10 +42,6 @@ class ObjectWriter {
     bool first_ = true;
 };
 
-std::string rule_path(std::size_t index) {
-    return "rules[" + std::to_string(index) + "]";
-}
-
 class CanonicalWriter {
   public:
     CanonicalWriter(const RuleDocument& document, const NormalizeContext& context, CanonicalOutput& output) :
@@ -175,23 +171,21 @@ class CanonicalWriter {
         }
         write_text(object, "ip", match.ip);
         write_text(object, "protocol", match.protocol);
-        if (match.sid) {
-            append_json_string(object.key("sid"), resolved_sid(*match.sid, index));
+        if (!match.sids.empty()) {
+            write_sids(object, index);
         }
         object.close();
     }
 
-    // BR-54: 표에 없는 별칭은 문서를 거부한다.
-    std::string_view resolved_sid(const SidValue& sid, std::size_t index) {
-        if (!sid.is_alias) {
-            return sid.text;
+    // 하나면 문자열로 적어야 옛 DLL도 읽고 기존 문서의 바이트가 그대로다(RPC-007 BR-8).
+    void write_sids(ObjectWriter& object, std::size_t index) {
+        const std::vector<std::string_view> written =
+                resolved_sids(document_.rules[index].rpc, index, context_, output_.errors);
+        if (written.size() == 1) {
+            append_json_string(object.key("sid"), written.front());
+        } else {
+            write_list(object, "sid", written);
         }
-        const auto found = context_.sids.find(sid.text);
-        if (found != context_.sids.end()) {
-            return found->second;
-        }
-        output_.errors.add(0, rule_path(index) + ".match.sid: " + with_value("SID로 바꾸지 못했습니다", sid.text));
-        return sid.text;
     }
 
     void write_strings(ObjectWriter& object, std::string_view key, const std::vector<std::string>& values) {
@@ -214,15 +208,17 @@ class CanonicalWriter {
     }
 
     void write_users(ObjectWriter& object, const std::vector<std::string>& users) {
-        if (users.empty()) {
-            return;
+        if (!users.empty()) {
+            write_list(object, "users", resolved_users(users, context_));
         }
-        BoundedText& out = object.key("users");
+    }
+
+    void write_list(ObjectWriter& object, std::string_view key, const std::vector<std::string_view>& values) {
+        BoundedText& out = object.key(key);
         out.append("[");
-        const std::vector<std::string_view> written = resolved_users(users, context_);
-        for (std::size_t index = 0; index < written.size(); ++index) {
+        for (std::size_t index = 0; index < values.size(); ++index) {
             out.append(index == 0 ? "" : ",");
-            append_json_string(out, written[index]);
+            append_json_string(out, values[index]);
         }
         out.append("]");
     }

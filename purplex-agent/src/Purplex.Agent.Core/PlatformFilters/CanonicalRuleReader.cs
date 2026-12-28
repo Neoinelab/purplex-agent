@@ -3,10 +3,10 @@ using System.Text.Json;
 
 namespace Purplex.Agent.Core.PlatformFilters;
 
-/// <summary>정규화 문서에서 읽은 match. 없는 조건은 null이고 opnum은 십진수 글자다.</summary>
-public sealed record CanonicalMatch(string? Uuid, string? Opnum, string? Ip, string? Protocol, string? Sid)
+/// <summary>정규화 문서에서 읽은 match. 없는 조건은 null이고 opnum은 십진수 글자다. <see cref="Sids"/>는 그중 하나만 맞으면 되는 목록이다.</summary>
+public sealed record CanonicalMatch(string? Uuid, string? Opnum, string? Ip, string? Protocol, IReadOnlyList<string>? Sids)
 {
-    public bool IsEmpty => Uuid is null && Opnum is null && Ip is null && Protocol is null && Sid is null;
+    public bool IsEmpty => Uuid is null && Opnum is null && Ip is null && Protocol is null && Sids is null;
 }
 
 /// <summary>정규화 문서의 규칙 하나. <see cref="Index"/>는 파일 속 0부터 센 위치다.</summary>
@@ -139,13 +139,19 @@ public static class CanonicalRuleReader
             return null;
         }
 
-        foreach (var key in new[] { "uuid", "ip", "sid" })
+        foreach (var key in new[] { "uuid", "ip" })
         {
             if (!TryString(match, key, out _))
             {
                 location = prefix + "." + key;
                 return null;
             }
+        }
+
+        if (!CanonicalSidReader.TryRead(match, prefix, out var sids, out var sidLocation))
+        {
+            location = sidLocation;
+            return null;
         }
 
         string? protocol = null;
@@ -164,8 +170,7 @@ public static class CanonicalRuleReader
 
         TryString(match, "uuid", out var uuid);
         TryString(match, "ip", out var ip);
-        TryString(match, "sid", out var sid);
-        return new CanonicalMatch(uuid, opnum, ip, protocol, sid);
+        return new CanonicalMatch(uuid, opnum, ip, protocol, sids);
     }
 
     private static bool TryOpnum(JsonElement number, out string? opnum)

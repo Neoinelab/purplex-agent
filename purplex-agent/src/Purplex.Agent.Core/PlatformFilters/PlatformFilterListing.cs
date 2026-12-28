@@ -84,5 +84,7 @@ public static class PlatformFilterListing
     };
 
     private static string? Sid(WindowsCondition condition) =>
-        condition.Comparison == WindowsComparison.GrantsAccess ? SidDescriptor.SidOf(condition.Value) : null;
+        condition.Comparison == WindowsComparison.GrantsAccess && SidDescriptor.SidsOf(condition.Value) is { } sids
+            ? string.Join(',', sids)
+            : null;
 }

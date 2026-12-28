@@ -92,7 +92,7 @@ inline bool uses_groups(const std::vector<LdapRuleSpec>& rules) {
 }
 
 inline bool uses_sids(const std::vector<RpcRuleSpec>& rules) {
-    return std::any_of(rules.begin(), rules.end(), [](const RpcRuleSpec& rule) { return !rule.sid.empty(); });
+    return std::any_of(rules.begin(), rules.end(), [](const RpcRuleSpec& rule) { return !rule.sids.empty(); });
 }
 
 } // namespace rules_test

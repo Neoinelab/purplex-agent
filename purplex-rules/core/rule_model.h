@@ -48,10 +48,11 @@ struct LdapExcept {
     }
 };
 
-// RPC sid: 정규 SID 문자열 또는 에이전트가 풀어야 하는 SDDL 별칭.
+// RPC sid 항목: 정규 SID 문자열 또는 에이전트가 풀어야 하는 SDDL 별칭.
 struct SidValue {
     std::string text;
     bool is_alias = false;
+    std::uint32_t position = 0; // 목록에 적힌 자리이며 오류 경로의 일부다.
 };
 
 struct RpcMatch {
@@ -59,10 +60,11 @@ struct RpcMatch {
     std::optional<std::uint32_t> opnum;
     std::optional<std::string> ip;
     std::optional<std::string> protocol;
-    std::optional<SidValue> sid;
+    std::vector<SidValue> sids; // 비어 있으면 조건 없음. 하나만 맞으면 된다.
+    bool sid_listed = false;    // 배열로 적었으면 오류 경로에 자리가 붙는다.
 
     bool empty() const {
-        return !uuid && !opnum && !ip && !protocol && !sid;
+        return !uuid && !opnum && !ip && !protocol && sids.empty();
     }
 };
 

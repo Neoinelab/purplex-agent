@@ -39,6 +39,14 @@ class LookupCollector {
         }
     }
 
+    void add_aliases(const std::vector<SidValue>& sids) {
+        for (const SidValue& sid : sids) {
+            if (sid.is_alias) {
+                add(sid.text, kLookupSddlAlias);
+            }
+        }
+    }
+
     std::vector<LookupEntry> take() {
         return std::move(entries_);
     }
@@ -88,9 +96,7 @@ std::vector<LookupEntry> lookup_list(const RuleDocument& document) {
         collector.add_groups(rule.ldap.groups);
         collector.add_users(rule.except.users);
         collector.add_groups(rule.except.groups);
-        if (rule.rpc.sid && rule.rpc.sid->is_alias) {
-            collector.add(rule.rpc.sid->text, kLookupSddlAlias);
-        }
+        collector.add_aliases(rule.rpc.sids);
     }
     return collector.take();
 }

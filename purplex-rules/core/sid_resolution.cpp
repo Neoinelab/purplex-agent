@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "value_formats.h"
@@ -46,6 +47,33 @@ std::vector<std::string_view> resolved_users(const std::vector<std::string>& use
         const std::string_view sid = canonical_sid(user) ? std::string_view(user)
             : found == context.sids.end() ? std::string_view{} : std::string_view(found->second);
         if (!sid.empty() && std::find(written.begin(), written.end(), sid) == written.end()) {
+            written.push_back(sid);
+        }
+    }
+    return written;
+}
+
+std::vector<std::string_view> resolved_sids(
+        const RpcMatch& match, std::size_t rule, const NormalizeContext& context, MessageList& errors
+) {
+    std::vector<std::string_view> written;
+    // 문서 1MB에는 SID가 수만 개 들어가므로 앞 항목을 매번 훑지 않는다.
+    std::unordered_set<std::string_view> seen;
+    for (const SidValue& value : match.sids) {
+        std::string_view sid = value.text;
+        if (value.is_alias) {
+            const auto found = context.sids.find(value.text);
+            if (found == context.sids.end()) {
+                std::string path = element_path("rules", rule) + ".match.sid";
+                if (match.sid_listed) {
+                    path = element_path(path, value.position);
+                }
+                errors.add(0, at_path(path, with_value("SID로 바꾸지 못했습니다", value.text)));
+                continue;
+            }
+            sid = found->second;
+        }
+        if (seen.insert(sid).second) {
             written.push_back(sid);
         }
     }

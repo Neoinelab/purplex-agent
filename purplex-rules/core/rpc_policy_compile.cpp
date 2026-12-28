@@ -91,10 +91,9 @@ void add_match(RpcBuilders& axes, std::uint16_t rule, const RuleEntry& entry) {
     if (match.protocol) {
         axes.protocol.add(rule, *match.protocol);
     }
-    if (match.sid) {
+    for (const SidValue& sid : match.sids) {
         // 별칭은 여기 오지 않는다(재읽기가 거부한다, RULE-001 BR-54). 온다면 누구와도 일치하지 않는다.
-        const std::optional<std::string> binary =
-                match.sid->is_alias ? std::nullopt : binary_sid(match.sid->text);
+        const std::optional<std::string> binary = sid.is_alias ? std::nullopt : binary_sid(sid.text);
         if (binary) {
             axes.sid.add(rule, *binary);
         } else {

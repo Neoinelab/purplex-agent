@@ -16,6 +16,8 @@
 | `extra/ldap-unresolved-group.*`, `extra/ldap-warnings.*` | SID 표에 없는 그룹(경고, 이름이 남은 정규화 문서), `deny`·이름 중복·검색 조건식 경고 | 같음 | 같음 |
 | `extra/ldap-users-sid.*` | `users`·`except.users`가 이름으로 적힌 규칙 문서와, 이름 뒤에 SID 항목이 붙은 정규화 바이트·해시·조회 목록(LDAP-007 S-03). 이름→SID는 `normalize-context.tsv`의 `CORP\alice`·`CORP\bob` | 같음 | 같음 |
 | `extra/rpc-target-mixed.json`, `.canonical.json`, `.hash` | `target`이 섞인 `RpcRuleSet`(없음·`platform`·`both`)과 그 정규화 바이트·해시. DLL 판정과 Windows 필터 계획이 각자의 규칙만 쓰는지 확인(설치하지 않음, RPC-006) | `purplex-rules-tests` | `purplex-rules-tests`, `Purplex.Agent.Core.Tests`, `Service.Tests` |
+| `extra/rpc-sid-list.json`, `.canonical.json`, `.hash`, `.lookups.txt` | `sid`를 배열로 적은 `RpcRuleSet`(중복·별칭·값 하나인 배열)과 그 정규화 바이트·해시·조회 목록. 설치하지 않음(RPC-007) | `purplex-rules-tests` | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |
+| `extra/rpc-sid-list-rejected.json`, `.errors.txt` | 빈 배열·틀린 타입·틀린 항목과 기대 오류(순서대로, RPC-007) | `purplex-rules-tests` | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |
 | `extra/rpc-alias-unresolved.json`, `.errors.txt` | 표에 없는 RPC 별칭 `CA`(정규화 거부) | 같음 | 같음 |
 | `ldap-install-default.json` | 설치 때 만드는 `ldap-rules.json` 바이트. 입력 상한 기본값 여섯 개를 적은 빈 LDAP 규칙 문서이며, 정규화 결과와 해시는 `ldap-empty.canonical.json`·`ldap-empty.hash`와 같음(LDAP-008) | `Purplex.Agent.Core.Tests`(`setup`이 만드는 바이트) | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |
 | `extra/ldap-input-limits.json`, `.canonical.json`, `.hash` | 입력 상한 일부만 순서를 섞어 적은 문서와 그 정규화 바이트·해시(LDAP-008) | `purplex-rules-tests` | `purplex-rules-tests`, `Purplex.Agent.Core.Tests` |

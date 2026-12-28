@@ -10,6 +10,8 @@ inline constexpr std::size_t kMaxDocumentBytes = 1048576;
 inline constexpr int kMaxNestingDepth = 32;
 inline constexpr std::size_t kMaxRuleCount = 8192;
 inline constexpr std::size_t kMaxListedMessages = 100;
+// ACL 하나는 65,535바이트까지라 가장 긴 SID로도 늘 들어가는 수로 막는다(RPC-007 BR-5).
+inline constexpr std::size_t kMaxPlatformSids = 800;
 
 // 0001-01-01T00:00:00Z와 9999-12-31T23:59:59Z의 Unix 초(BR-26, BR-66).
 inline constexpr std::int64_t kEarliestUnixSeconds = -62135596800LL;

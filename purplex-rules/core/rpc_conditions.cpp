@@ -1,5 +1,6 @@
 // RpcRuleSet의 "target"(RPC-006 BR-1 ~ BR-5)과 "match" 값(RULE-001 BR-30, BR-41 ~ BR-46).
 #include "condition_reader.h"
+#include "document_limits.h"
 #include "rule_kinds.h"
 #include "utf8_text.h"
 #include "value_formats.h"
@@ -16,9 +17,9 @@ bool has_space(std::string_view text) {
     return text.find_first_of(" \t\n\r") != std::string_view::npos;
 }
 
-// 문자열 조건. null과 BR-24, BR-30, BR-43의 모든 오류는 없음이다.
-std::optional<std::string_view> rpc_text(const ReadScope& scope, const Slot& slot) {
-    if (scope.tree.at(slot.value).type == JsonType::Null || !require_type(scope, slot, JsonType::String)) {
+// 문자열 값 하나. BR-24, BR-30, BR-43의 모든 오류는 없음이다.
+std::optional<std::string_view> rpc_value(const ReadScope& scope, const Slot& slot) {
+    if (!require_type(scope, slot, JsonType::String)) {
         return std::nullopt;
     }
     const std::string_view text = scope.tree.text(slot.value);
@@ -32,6 +33,14 @@ std::optional<std::string_view> rpc_text(const ReadScope& scope, const Slot& slo
         return text;
     }
     return std::nullopt;
+}
+
+// 문자열 조건. 조건 자리의 null은 "조건 없음"이다.
+std::optional<std::string_view> rpc_text(const ReadScope& scope, const Slot& slot) {
+    if (scope.tree.at(slot.value).type == JsonType::Null) {
+        return std::nullopt;
+    }
+    return rpc_value(scope, slot);
 }
 
 void read_uuid(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
@@ -110,17 +119,55 @@ void read_protocol(const ReadScope& scope, const Slot& slot, RuleEntry& rule) {
     rule.rpc.protocol = std::move(lowered);
 }
 
-void read_sid(const ReadScope& scope, const Slot& slot, RpcMatch& match) {
-    const std::optional<std::string_view> text = rpc_text(scope, slot);
+void add_sid(const ReadScope& scope, const Slot& slot, std::uint32_t position, RpcMatch& match) {
+    const std::optional<std::string_view> text = rpc_value(scope, slot);
     if (!text) {
         return;
     }
     if (std::optional<std::string> sid = canonical_sid(*text)) {
-        match.sid = SidValue{std::move(*sid), false};
+        match.sids.push_back(SidValue{std::move(*sid), false, position});
     } else if (is_sddl_alias(*text)) {
-        match.sid = SidValue{std::string(*text), true};
+        match.sids.push_back(SidValue{std::string(*text), true, position});
     } else {
         scope.error(slot.value, slot.path, with_value("SID 문자열이나 알려진 SDDL 별칭이 아닙니다", *text));
+    }
+}
+
+void read_sid_list(const ReadScope& scope, const Slot& slot, RuleEntry& rule) {
+    std::vector<NodeIndex> items;
+    for (NodeIndex item = first_child(slot.value); item < scope.tree.at(slot.value).next;
+         item = scope.tree.at(item).next) {
+        items.push_back(item);
+    }
+    // 빈 목록을 "조건 없음"으로 보면 목록을 비운 block 규칙이 모든 계정을 막는다(RPC-007 BR-3).
+    if (items.empty()) {
+        scope.error(slot.value, slot.path, "빈 배열은 사용할 수 없습니다 (조건이 없으면 키를 빼세요)");
+        return;
+    }
+    if (rule.target != RuleTarget::Dll && items.size() > kMaxPlatformSids) {
+        scope.error(
+                slot.value,
+                slot.path,
+                "Windows 필터로 옮기는 규칙에는 SID를 " + std::to_string(kMaxPlatformSids) +
+                        "개까지 쓸 수 있습니다 (" + std::to_string(items.size()) + "개)"
+        );
+        return;
+    }
+    rule.rpc.sid_listed = true;
+    for (std::size_t position = 0; position < items.size(); ++position) {
+        const std::string path = element_path(slot.path, position);
+        add_sid(scope, Slot{items[position], path}, static_cast<std::uint32_t>(position), rule.rpc);
+    }
+}
+
+void read_sid(const ReadScope& scope, const Slot& slot, RuleEntry& rule) {
+    const JsonType type = scope.tree.at(slot.value).type;
+    if (type == JsonType::String) {
+        add_sid(scope, slot, 0, rule.rpc);
+    } else if (type == JsonType::Array) {
+        read_sid_list(scope, slot, rule);
+    } else if (type != JsonType::Null) {
+        scope.error(slot.value, slot.path, type_mismatch("문자열 또는 배열", type));
     }
 }
 
@@ -163,7 +210,7 @@ void read_rpc_match(const ReadScope& scope, const Slot& slot, RuleEntry& rule) {
         } else if (key == "protocol") {
             read_protocol(scope, member, rule);
         } else {
-            read_sid(scope, member, match);
+            read_sid(scope, member, rule);
         }
     });
 }

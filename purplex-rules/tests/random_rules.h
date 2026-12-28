@@ -111,7 +111,7 @@ struct RpcRuleSpec {
     int opnum = -1;
     std::string ip;
     std::string protocol;
-    std::string sid;
+    std::vector<std::string> sids;
 };
 
 inline std::string upper_hex(std::size_t value) {
@@ -262,10 +262,10 @@ inline RpcRuleSpec random_rpc_rule(Rng& rng, const Pools& pools) {
         rule.protocol = protocols[rng.below(4)];
     }
     if (rng.chance(pools.sid)) {
-        rule.sid = kSidPool[rng.below(4)];
+        rule.sids = sid_list(rng, 3);
     }
     const bool has_condition = !rule.uuid.empty() || rule.opnum >= 0 || !rule.ip.empty() ||
-                               !rule.protocol.empty() || !rule.sid.empty();
+                               !rule.protocol.empty() || !rule.sids.empty();
     if (rule.allow && !has_condition) {
         rule.uuid = rpc_uuid(rng.below(pools.interfaces));
     }

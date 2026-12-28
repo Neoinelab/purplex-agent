@@ -37,10 +37,11 @@ public static class ConditionMapper
             text.Add("protocol=" + protocol);
         }
 
-        if (match.Sid is { } sid)
+        if (match.Sids is { } sids)
         {
-            windows.Add(new(WindowsConditionField.RemoteUserToken, WindowsComparison.GrantsAccess, SidDescriptor.Make(sid)));
-            text.Add("sid=" + sid);
+            // 조건을 SID마다 나누지 않는다. 하나의 조건이어야 필터 수와 가중치가 그대로다(RPC-007 BR-15).
+            windows.Add(new(WindowsConditionField.RemoteUserToken, WindowsComparison.GrantsAccess, SidDescriptor.Make([.. sids])));
+            text.Add("sid=" + string.Join(',', sids));
         }
 
         return new MappedConditions(windows, string.Join(' ', text));
@@ -75,18 +76,4 @@ public static class ConditionMapper
         "ncalrpc" => new(WindowsConditionField.RpcProtocol, WindowsComparison.Equal, "LocalRpc"),
         _ => new(WindowsConditionField.RpcProtocol, WindowsComparison.NotEqual, "LocalRpc"),
     };
-}
-
-/// <summary>sid 조건의 보안 설명자 글자. 그 SID에게만 "필터 맞춤" 권한을 준다(BR-7).</summary>
-public static class SidDescriptor
-{
-    private const string Prefix = "O:SYG:SYD:(A;;CC;;;";
-
-    public static string Make(string sid) => Prefix + sid + ")";
-
-    /// <summary>우리가 만든 모양이면 SID, 아니면 null.</summary>
-    public static string? SidOf(string descriptor) =>
-        descriptor.StartsWith(Prefix, StringComparison.Ordinal) && descriptor.EndsWith(')') && descriptor.Length > Prefix.Length + 1
-            ? descriptor[Prefix.Length..^1]
-            : null;
 }

@@ -1,0 +1,12 @@
+{
+  "apiVersion": "purplex/v1",
+  "kind": "RpcRuleSet",
+  "rules": [
+    { "action": "block",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "sid": [] } },
+    { "action": "block",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "sid": 5 } },
+    { "action": "block",
+      "match": { "uuid": "338cd001-2244-31f1-aaaa-900038001003", "sid": ["S-1-5-18", "", "*", "D A", "XX", null, 7] } }
+  ]
+}

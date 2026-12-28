@@ -125,25 +125,36 @@ internal static unsafe class ConditionDecoder
 
         var blob = *(ByteBlobRecord*)record.Value.Raw;
         var binary = new ReadOnlySpan<byte>((void*)blob.Data, (int)blob.Size).ToArray();
-        var sid = AllowedSid(new RawSecurityDescriptor(binary, 0));
-        return sid is null
+        var sids = AllowedSids(new RawSecurityDescriptor(binary, 0));
+        return sids is null
             ? Unknown
-            : new WindowsCondition(WindowsConditionField.RemoteUserToken, WindowsComparison.GrantsAccess, SidDescriptor.Make(sid));
+            : new WindowsCondition(WindowsConditionField.RemoteUserToken, WindowsComparison.GrantsAccess, SidDescriptor.Make(sids));
     }
 
     /// <summary>
-    /// 우리가 만든 모양(소유자·그룹 SYSTEM, ACE 하나, 허용, 권한 0x1)이면 SID를 <c>S-1-…</c> 표준형으로 돌려준다.
-    /// SDDL 글자로 바꾸면 잘 알려진 SID가 별칭(BA 등)이 되므로 쓰지 않는다.
+    /// 우리가 만든 모양(소유자·그룹 SYSTEM, ACE 하나 이상, 모두 허용·권한 0x1·플래그 없음)이면 SID를 <c>S-1-…</c> 표준형으로 ACE 순서대로 돌려준다.
+    /// SDDL 글자로 바꾸면 잘 알려진 SID가 별칭(BA 등)이 되므로 쓰지 않는다. 중복 SID는 <see cref="SidDescriptor.SidsOf"/>가 거른다.
     /// </summary>
-    private static string? AllowedSid(RawSecurityDescriptor descriptor)
+    private static string[]? AllowedSids(RawSecurityDescriptor descriptor)
     {
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-        if (descriptor.Owner != system || descriptor.Group != system || descriptor.DiscretionaryAcl is not { Count: 1 } acl)
+        if (descriptor.Owner != system || descriptor.Group != system || descriptor.DiscretionaryAcl is not { Count: > 0 } acl)
         {
             return null;
         }
 
-        return acl[0] is CommonAce { AceType: AceType.AccessAllowed, AccessMask: 1 } ace ? ace.SecurityIdentifier.Value : null;
+        var sids = new string[acl.Count];
+        for (var index = 0; index < sids.Length; index++)
+        {
+            if (acl[index] is not CommonAce { AceType: AceType.AccessAllowed, AccessMask: 1, AceFlags: AceFlags.None } ace)
+            {
+                return null;
+            }
+
+            sids[index] = ace.SecurityIdentifier.Value;
+        }
+
+        return sids;
     }
 
     private static string V4Text(uint hostOrder) =>

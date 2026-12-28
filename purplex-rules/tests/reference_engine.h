@@ -199,7 +199,7 @@ inline bool rpc_rule_matches(const RpcRuleSpec& rule, const RpcSpec& call, const
     if (!rule.ip.empty() && !ips_match({rule.ip}, call.ip, !rule.allow)) {
         return false;
     }
-    return rule.sid.empty() || group_listed({rule.sid}, call.identity, true);
+    return rule.sids.empty() || group_listed(rule.sids, call.identity, true);
 }
 
 } // namespace rules_test

@@ -58,11 +58,11 @@ std::vector<RpcRuleSpec> rpc_rules_with_slow_paths() {
     Rng rng(20261107);
     std::vector<RpcRuleSpec> rules = random_rpc_rules(rng, 8190, large_pools());
     RpcRuleSpec by_group;
-    by_group.sid = "S-1-5-32-544";
+    by_group.sids = {"S-1-5-32-544"};
     by_group.ip = "2001:db8::/32";
     RpcRuleSpec by_user;
     by_user.allow = true;
-    by_user.sid = "S-1-5-21-1-2-3-512";
+    by_user.sids = {"S-1-5-21-1-2-3-512"};
     rules.push_back(by_group);
     rules.push_back(by_user);
     return rules;

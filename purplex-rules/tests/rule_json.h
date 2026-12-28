@@ -92,8 +92,8 @@ inline std::string rpc_rule_json(const RpcRuleSpec& rule) {
     if (!rule.protocol.empty()) {
         add_member(match, "\"protocol\":" + quoted(rule.protocol));
     }
-    if (!rule.sid.empty()) {
-        add_member(match, "\"sid\":" + quoted(rule.sid));
+    if (!rule.sids.empty()) {
+        add_member(match, "\"sid\":" + quoted_list(rule.sids));
     }
     return rule_head(rule.allow, rule.audit) + (match.empty() ? "" : ",\"match\":{" + match + "}") + "}";
 }
