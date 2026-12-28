@@ -31,6 +31,8 @@ public sealed class RecordingTransport : IEventTransport
 
     public IReadOnlyList<string> Names => [.. Received.Select(entry => entry.Name)];
 
+    public Task<SendResult> SendStoredAsync(NormalizedEvent item, CancellationToken cancellationToken) => SendAsync(item, cancellationToken);
+
     public Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
     {
         var name = WalSamples.NameOf(item);

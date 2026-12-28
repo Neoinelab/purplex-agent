@@ -4,7 +4,7 @@ using Purplex.Agent.Core.Startup;
 namespace Purplex.Agent.Service.Runtime;
 
 /// <summary>
-/// LDAP·RPC 시작 경로가 함께 쓰는 이벤트 consumer. 메모리 큐는 하나라 consumer도 하나여야 이벤트가 순서대로 한 번씩만 나간다(RPC-004 BR-15).
+/// LDAP·RPC 시작 경로가 함께 쓰는 이벤트 consumer. 보내기 작업 묶음이 둘이면 같은 WAL을 두 작업이 읽게 되므로 하나만 돌린다(RPC-004 BR-15).
 /// 어느 시작 경로가 먼저 불러도 시작은 한 번이고, 멈추면 다시 시작하지 않는다.
 /// </summary>
 public sealed class SharedEventConsumer : ISharedConsumer, IDisposable

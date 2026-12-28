@@ -12,11 +12,11 @@
 
 | 수준·언어 | 등급 | 수 | 시나리오 |
 | --- | --- | --- | --- |
-| `@unit @csharp` | unit | 65 | S-01, S-02, S-04~S-14, S-16~S-30, S-32~S-42, S-44, S-51, S-53~S-60, S-62~S-66, S-72~S-77, S-79~S-83 |
+| `@unit @csharp` | unit | 68 | S-01, S-02, S-04~S-14, S-16~S-30, S-32~S-42, S-44, S-51, S-53~S-60, S-62~S-66, S-72~S-77, S-79~S-86 |
 | `@feature @csharp` | unit | 4 | S-15, S-31, S-43, S-45 |
 | `@integration @csharp` | integration | 1 | S-61 |
 | `@manual @csharp` | 등급 밖 | 4 | S-67~S-70 |
-| 합계 | | 74 | |
+| 합계 | | 77 | |
 
 ## 1. message_id를 한 번 정하고 보관하기
 
@@ -292,18 +292,48 @@ Feature: 보내지 못한 이벤트만 디스크에 남긴다
 
 ## 5. 다시 보내기
 
-이 절은 보내기 작업이 메모리 큐와 WAL을 번갈아 보내고, 성공한 것만 지우며, 재시작 때 이어 보내는지 확인합니다. 이전 실행의 WAL을 확인하지 못했거나 확인하는 중에는 진행 위치 파일과 이전 세그먼트를 건드리지 않는지, 실행 중 읽기 실패를 잃음 없이 다시 시도하는지도 봅니다. 근거는 BR-24~BR-34, BR-78~BR-80입니다.
+이 절은 새 이벤트 작업과 WAL 작업이 동시에 보내고, 성공한 것만 지우며, 재시작 때 이어 보내는지 확인합니다. 이전 실행의 WAL을 확인하지 못했거나 확인하는 중에는 진행 위치 파일과 이전 세그먼트를 건드리지 않는지, 실행 중 읽기 실패를 잃음 없이 다시 시도하는지도 봅니다. 근거는 BR-24~BR-34, BR-78~BR-80입니다.
 
 ```gherkin
 Feature: Collector가 돌아오면 보관한 이벤트를 다시 보낸다
 
   # 위치: Purplex.Agent.Core.Tests(Wal/WalResendTests.cs)
   @PIPE-001/S-25 @unit @csharp
-  Scenario: 메모리 큐와 WAL을 번갈아 보낸다
+  Scenario: 새 이벤트와 WAL 이벤트를 모두 보낸다
     Given 메모리 큐에 새 이벤트 N1·N2·N3, LDAP WAL에 L1·L2, RPC WAL에 R1·R2, 가짜 전송 창구는 늘 보냄
     When 보내기 작업이 보낼 것이 없을 때까지 돈다
-    Then 가짜 전송 창구가 받은 차례는 N1, L1, N2, R1, N3, L2, R2다
+    Then 새 이벤트의 차례는 N1, N2, N3이고, LDAP WAL의 차례는 L1, L2, RPC WAL의 차례는 R1, R2다
     And 두 WAL의 못 보낸 수는 0이다
+
+  # 위치: Purplex.Agent.Core.Tests(Wal/ConcurrentSendTests.cs)
+  @PIPE-001/S-84 @unit @csharp
+  Scenario Outline: 한쪽 전송이 끝나지 않아도 다른 쪽은 계속 보낸다
+    Given 메모리 큐에 새 이벤트 N1·N2, LDAP WAL에 L1·L2, 가짜 전송 창구는 <멈춘 이벤트>의 전송을 끝내지 않고 나머지는 보냄
+    When 보내기 작업을 돌린다
+    Then <멈춘 이벤트>가 끝나지 않은 채로 <나가는 이벤트>가 모두 나간다
+    Examples:
+      | 멈춘 이벤트 | 나가는 이벤트 |
+      | N1          | L1, L2        |
+      | L1          | N1, N2        |
+
+  # 위치: Purplex.Agent.Core.Tests(Wal/ConcurrentSendTests.cs)
+  @PIPE-001/S-86 @unit @csharp
+  Scenario Outline: 한 채널의 전송이 끝나지 않아도 다른 채널은 계속 보낸다
+    Given 메모리 큐와 WAL에 LDAP 이벤트와 RPC 이벤트가 있고, 가짜 전송 창구는 <멈춘 채널> 이벤트의 전송을 끝내지 않는다
+    When 보내기 작업을 돌린다
+    Then 다른 채널의 새 이벤트와 WAL 이벤트가 모두 나간다
+    Examples:
+      | 멈춘 채널 |
+      | RPC       |
+      | LDAP      |
+
+  # 위치: Purplex.Agent.Core.Tests(Wal/ConcurrentSendTests.cs)
+  @PIPE-001/S-85 @unit @csharp
+  Scenario: 두 작업이 보내는 중에 멈춰도 두 이벤트를 모두 보관한다
+    Given 메모리 큐에 N1, LDAP WAL에 L1, 가짜 전송 창구는 두 전송을 모두 끝내지 않는다
+    When 둘 다 보내는 중에 보내기 작업을 멈춘다
+    Then 보내기 작업은 두 전송이 모두 취소된 뒤에 끝난다
+    And N1은 LDAP 쓰기 대기열에 들어가고, L1은 WAL에 못 보낸 이벤트로 남는다
 
   # 위치: Purplex.Agent.Core.Tests(Wal/WalResendTests.cs)
   @PIPE-001/S-26 @unit @csharp
@@ -549,10 +579,10 @@ Feature: WAL이 디스크를 가득 채우지 않는다
   # 위치: Purplex.Agent.Core.Tests(Events/EventOverflowTests.cs)
   @PIPE-001/S-82 @unit @csharp
   Scenario: 메모리 큐가 차면 새 이벤트를 그 채널의 WAL에 보관한다
-    Given 크기가 2인 메모리 큐에 LDAP 이벤트 L1과 RPC 이벤트 R1이 있고, 크기가 2인 RPC 쓰기 대기열이 비어 있다
-    When L2, R2, R3, R4가 차례로 들어온다
-    Then 메모리 큐에는 L1, R1이 그대로 남는다
-    And LDAP 쓰기 대기열에는 1개, RPC 쓰기 대기열에는 2개가 있고 R4만 잃는다
+    Given 채널마다 크기가 2인 메모리 큐와, 크기가 2인 RPC 쓰기 대기열이 비어 있다
+    When R1, R2, R3, R4, R5, L1, L2가 차례로 들어온다
+    Then RPC 큐에는 R1, R2가, LDAP 큐에는 L1, L2가 있다
+    And RPC 쓰기 대기열에는 2개, LDAP 쓰기 대기열에는 0개가 있고 R5만 잃는다
 
   # 위치: Purplex.Agent.Core.Tests(Events/EventOverflowTests.cs)
   @PIPE-001/S-83 @unit @csharp

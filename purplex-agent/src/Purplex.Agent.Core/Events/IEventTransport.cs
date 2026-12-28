@@ -4,4 +4,9 @@ namespace Purplex.Agent.Core.Events;
 public interface IEventTransport
 {
     Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// WAL에 쌓인 이벤트를 보낸다. <see cref="SendAsync"/>와 동시에 부를 수 있다(PIPE-001 BR-25).
+    /// </summary>
+    Task<SendResult> SendStoredAsync(NormalizedEvent item, CancellationToken cancellationToken);
 }

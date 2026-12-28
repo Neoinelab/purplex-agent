@@ -28,6 +28,8 @@ public sealed class FakeEventTransport : IEventTransport
 
     public void Unblock() => _gateOpen.TrySetResult();
 
+    public Task<SendResult> SendStoredAsync(NormalizedEvent item, CancellationToken cancellationToken) => SendAsync(item, cancellationToken);
+
     public async Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
     {
         bool first;

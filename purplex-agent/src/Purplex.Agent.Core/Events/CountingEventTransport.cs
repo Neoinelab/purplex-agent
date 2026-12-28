@@ -9,6 +9,8 @@ public sealed class CountingEventTransport : IEventTransport
 
     public long SentCount => Interlocked.Read(ref _sent);
 
+    public Task<SendResult> SendStoredAsync(NormalizedEvent item, CancellationToken cancellationToken) => SendAsync(item, cancellationToken);
+
     public Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _sent);

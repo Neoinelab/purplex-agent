@@ -29,6 +29,7 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
     private static readonly TimeSpan WriteLimit = TimeSpan.FromMilliseconds(5000);
 
     private readonly object _gate = new();
+    private readonly object _reasonGate = new();
     private readonly CollectorTransportPorts _ports;
     private readonly CollectorMessageMaker _builder;
     private readonly CollectorStreamLimits _limits;
@@ -67,7 +68,12 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
         CloseLeftNodes(channel);
     }
 
-    public async Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken)
+    public Task<SendResult> SendAsync(NormalizedEvent item, CancellationToken cancellationToken) => SendAsync(item, stored: false, cancellationToken);
+
+    /// <summary>WAL 이벤트는 따로 연 스트림으로 보내 새 이벤트와 동시에 나간다(BR-43·BR-50).</summary>
+    public Task<SendResult> SendStoredAsync(NormalizedEvent item, CancellationToken cancellationToken) => SendAsync(item, stored: true, cancellationToken);
+
+    private async Task<SendResult> SendAsync(NormalizedEvent item, bool stored, CancellationToken cancellationToken)
     {
         // 보내지 않는 이벤트도 "보냄"으로 끝내야 WAL에 쌓이지 않고, 예전 버전이 남긴 WAL 항목도 비워진다(BR-85).
         if (!CollectorEventTypes.IsSent(item.Source.Operation))
@@ -85,7 +91,7 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
             return SendResult.Unsendable(tooLarge);
         }
 
-        var result = await SendToNodesAsync(message, wire, cancellationToken).ConfigureAwait(false);
+        var result = await SendToNodesAsync(message, new CollectorPayload(wire, stored), cancellationToken).ConfigureAwait(false);
         UpdateReason(message.Channel, _books[message.Channel]);
         return result;
     }
@@ -108,7 +114,7 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
         _links.Dispose();
     }
 
-    private async Task<SendResult> SendToNodesAsync(CollectorMessage message, IMessage wire, CancellationToken cancellationToken)
+    private async Task<SendResult> SendToNodesAsync(CollectorMessage message, CollectorPayload payload, CancellationToken cancellationToken)
     {
         var book = _books[message.Channel];
         var plan = book.NextPlan();
@@ -120,7 +126,9 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
         string? lastCause = null;
         foreach (var address in plan.Addresses)
         {
-            var cause = await TryNodeAsync(new CollectorWrite(message.Channel, address, wire), cancellationToken).ConfigureAwait(false);
+            var failuresBefore = book.FailuresOf(address);
+            var slot = new CollectorStreamSlot(message.Channel, address, payload.Stored);
+            var cause = await TryNodeAsync(new CollectorWrite(slot, payload.Wire), cancellationToken).ConfigureAwait(false);
             CloseIfLeft(message.Channel, address);
             if (cause is null)
             {
@@ -129,7 +137,7 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
                 return SendResult.Sent;
             }
 
-            book.Failed(address, cause);
+            book.Failed(address, cause, failuresBefore);
             lastCause = cause;
         }
 
@@ -173,7 +181,7 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
     /// <summary>열린 스트림을 쓰되, 수명이 다했으면 배경에서 닫고 새로 연다(BR-51). 스트림은 그 노드로 첫 이벤트를 보낼 때 연다(BR-43).</summary>
     private async Task<CollectorStreamOpening> StreamForAsync(CollectorWrite write, CancellationToken cancellationToken)
     {
-        if (_streams.Find(write.Channel, write.Address) is { } existing)
+        if (_streams.Find(write.Slot) is { } existing)
         {
             if (!_limits.ReplaceBeforeWrite(existing.OpenedAt, _ports.Clock.GetUtcNow()))
             {
@@ -183,13 +191,13 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
             _streams.Close(existing);
         }
 
-        var attempt = await _links.AcquireAsync(write.Address, cancellationToken).ConfigureAwait(false);
+        var attempt = await _links.AcquireAsync(write.Slot.Address, cancellationToken).ConfigureAwait(false);
         if (attempt.Lease is not { } lease)
         {
             return new CollectorStreamOpening(null, attempt.Failure);
         }
 
-        var stream = new CollectorStream(write.Channel, lease, _ports.Clock.GetUtcNow());
+        var stream = new CollectorStream(write.Slot, lease, _ports.Clock.GetUtcNow());
         _streams.Add(stream);
         return new CollectorStreamOpening(stream, null);
     }
@@ -235,17 +243,23 @@ public sealed class CollectorEventTransport : IEventTransport, ICollectorTargetS
         }
 
         var slot = channel == CollectorChannel.Ldap ? StatusReasonSlot.LdapCollector : StatusReasonSlot.RpcCollector;
-        if (book.StatusReason is { } reason)
+        lock (_reasonGate)
         {
-            reasons.Set(slot, reason);
-        }
-        else
-        {
-            reasons.Clear(slot);
+            // 읽기와 켜고 끄기를 한 번에 하지 않으면, 다른 작업이 성공해 끈 사유를 옛 값으로 다시 켤 수 있다.
+            if (book.StatusReason is { } reason)
+            {
+                reasons.Set(slot, reason);
+            }
+            else
+            {
+                reasons.Clear(slot);
+            }
         }
     }
 
-    private sealed record CollectorWrite(CollectorChannel Channel, string Address, IMessage Message);
+    private sealed record CollectorPayload(IMessage Wire, bool Stored);
+
+    private sealed record CollectorWrite(CollectorStreamSlot Slot, IMessage Message);
 
     private sealed record CollectorStreamOpening(CollectorStream? Stream, string? Failure);
 }

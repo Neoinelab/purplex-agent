@@ -5,7 +5,7 @@ using Purplex.Agent.Core.Tests.Support;
 
 namespace Purplex.Agent.Core.Tests.Wal;
 
-/// <summary>메모리 큐와 WAL을 번갈아 보내고, 결과에 따라 진행 위치와 잃은 수가 바뀐다(PIPE-001 BR-3·BR-25~BR-28·BR-80).</summary>
+/// <summary>메모리 큐와 WAL을 함께 보내고, 결과에 따라 진행 위치와 잃은 수가 바뀐다(PIPE-001 BR-3·BR-25~BR-28·BR-80).</summary>
 public sealed class WalResendTests : IDisposable
 {
     private const string Retryable = "연결할 Collector가 없습니다";
@@ -51,10 +51,10 @@ public sealed class WalResendTests : IDisposable
         Assert.Equal("10.0.70.6", message.Text(3));
     }
 
-    // Scenario: PIPE-001/S-25 메모리 큐와 WAL을 번갈아 보낸다
+    // Scenario: PIPE-001/S-25 새 이벤트와 WAL 이벤트를 모두 보낸다
     [Fact]
     [Trait("Scenario", "PIPE-001/S-25")]
-    public async Task Run_MemoryAndTwoWals_AlternatesMemoryThenWalTurns()
+    public async Task Run_MemoryAndTwoWals_SendsAllInOrderPerSource()
     {
         await using var rig = new ConsumerRig(_temp);
         rig.Ldap.Write(WalSamples.Ldap("L1"), WalSamples.Ldap("L2"));
@@ -64,8 +64,10 @@ public sealed class WalResendTests : IDisposable
         rig.Start();
         Assert.True(rig.WaitForReceived(7));
 
-        Assert.Equal(["N1", "L1", "N2", "R1", "N3", "L2", "R2"], rig.Transport.Names);
-        Assert.Equal((0L, 0L), (rig.Ldap.Wal.PendingCount, rig.Rpc.Wal.PendingCount));
+        Assert.Equal(["N1", "N2", "N3"], rig.Transport.Names.Where(name => name.StartsWith('N')));
+        Assert.Equal(["L1", "L2"], rig.Transport.Names.Where(name => name.StartsWith('L')));
+        Assert.Equal(["R1", "R2"], rig.Transport.Names.Where(name => name.StartsWith('R')));
+        Assert.True(WalRig.WaitUntil(() => rig.Ldap.Wal.PendingCount == 0 && rig.Rpc.Wal.PendingCount == 0), "보낸 WAL 이벤트가 남아 있습니다");
     }
 
     // Scenario: PIPE-001/S-26 다시 보내기에 실패하면 진행 위치를 그대로 두고 1000ms 쉰 뒤 같은 이벤트부터 보낸다

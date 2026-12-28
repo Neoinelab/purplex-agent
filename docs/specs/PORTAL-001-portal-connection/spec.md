@@ -310,7 +310,7 @@ heartbeat와 health의 숫자는 에이전트가 처리한 이벤트의 양과 �
      - PIPE-001로 바뀜: WAL에 들어간 이벤트("다시 보낼 수 있음"과 예외)는 세지 않습니다. 대신 Collector로 보내지도 WAL에 보관하지도 못한 이벤트(보낼 수 없음, WAL 쓰기 대기열 가득 참, WAL 쓰기 3번 실패와 디스크 상한, 너무 큰 문서, WAL에서 읽을 수 없음, 멈출 때 옮기지 못함)를 더합니다(PIPE-001 BR-40).
 
   DLL 안에서 잃은 이벤트도 더합니다(PORTAL-005). 에이전트는 DLL별 `EventsLost`와 `OtherLost`의 증가분을 더합니다. `DiagnosticsLost`, `ConnectionsDropped`, `FaultsCaught`, `UnrecordedConnections`는 더하지 않습니다. 첫 보고는 0에서 늘어난 것으로 셉니다. RPC는 프로세스 ID별로 기억하고, 새 보호 시작 보고나 누적 값 감소를 받으면 새 기준으로 셉니다.
-- BR-53: `pendingQueueCount`는 보내는 순간 메모리 큐(LDAP·RPC가 함께 쓰는 큐)에 든 이벤트 수입니다. Phase 6에서 WAL(디스크에 남기는 이벤트 기록)이 생기면 WAL 대기 수로 바뀝니다.
+- BR-53: `pendingQueueCount`는 보내는 순간 두 메모리 큐(LDAP·RPC)에 든 이벤트 수의 합입니다. Phase 6에서 WAL(디스크에 남기는 이벤트 기록)이 생기면 WAL 대기 수로 바뀝니다.
   - PIPE-001로 바뀜: 메모리 큐의 이벤트 수, LDAP·RPC 두 WAL 쓰기 대기열의 이벤트 수, 두 WAL의 못 보낸 이벤트 수를 더한 값입니다. 정상일 때는 메모리 큐 수가, Collector 장애 때는 WAL 수가 보입니다(PIPE-001 BR-39, Q5).
 - BR-54: 보호가 하나만 켜졌으면(예: `Ldap` 모드) 켜진 쪽의 수만 셉니다. 보호가 하나도 켜지지 않았으면 다섯 숫자와 `pendingQueueCount`는 0입니다.
 

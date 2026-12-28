@@ -29,6 +29,9 @@ public sealed class MemoryCollectorNode
     /// <summary>참이면 연결이 취소될 때까지 끝나지 않는다.</summary>
     public bool HangConnect { get; set; }
 
+    /// <summary>값이 있으면 이 작업이 끝날 때까지 연결이 맺어지지 않는다.</summary>
+    public Task? ConnectGate { get; set; }
+
     /// <summary>참이면 쓰기가 취소되거나 스트림이 버려질 때까지 끝나지 않는다.</summary>
     public bool HangWrite { get; set; }
 
@@ -75,6 +78,11 @@ public sealed class MemoryCollectorNode
         if (HangConnect)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (ConnectGate is { } gate)
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

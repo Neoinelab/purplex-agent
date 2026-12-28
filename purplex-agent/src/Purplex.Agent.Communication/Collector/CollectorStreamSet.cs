@@ -4,7 +4,7 @@ using Purplex.Agent.Core.Logging;
 namespace Purplex.Agent.Communication.Collector;
 
 /// <summary>
-/// 열린 스트림(채널·노드마다 하나)과 배경에서 닫는 중인 스트림(COLL-001 BR-51). 닫기는 보내기를 기다리게 하지 않는다.
+/// 열린 스트림(자리마다 하나, <see cref="CollectorStreamSlot"/>)과 배경에서 닫는 중인 스트림(COLL-001 BR-51). 닫기는 보내기를 기다리게 하지 않는다.
 /// 멈출 때는 모두 닫되 5,000ms가 지나면 응답을 더 기다리지 않는다(BR-78).
 /// </summary>
 internal sealed class CollectorStreamSet
@@ -12,7 +12,7 @@ internal sealed class CollectorStreamSet
     private static readonly TimeSpan StopLimit = TimeSpan.FromMilliseconds(5000);
 
     private readonly object _gate = new();
-    private readonly Dictionary<(CollectorChannel Channel, string Address), CollectorStream> _open = [];
+    private readonly Dictionary<CollectorStreamSlot, CollectorStream> _open = [];
     private readonly Dictionary<CollectorStream, Task> _closing = [];
     private readonly TimeProvider _clock;
     private readonly IAgentLog _log;
@@ -23,11 +23,11 @@ internal sealed class CollectorStreamSet
         _log = log;
     }
 
-    public CollectorStream? Find(CollectorChannel channel, string address)
+    public CollectorStream? Find(CollectorStreamSlot slot)
     {
         lock (_gate)
         {
-            return _open.GetValueOrDefault((channel, address));
+            return _open.GetValueOrDefault(slot);
         }
     }
 
@@ -35,7 +35,7 @@ internal sealed class CollectorStreamSet
     {
         lock (_gate)
         {
-            _open[(stream.Channel, stream.Address)] = stream;
+            _open[stream.Slot] = stream;
         }
     }
 
@@ -131,10 +131,9 @@ internal sealed class CollectorStreamSet
     {
         lock (_gate)
         {
-            var key = (stream.Channel, stream.Address);
-            if (_open.TryGetValue(key, out var current) && ReferenceEquals(current, stream))
+            if (_open.TryGetValue(stream.Slot, out var current) && ReferenceEquals(current, stream))
             {
-                _open.Remove(key);
+                _open.Remove(stream.Slot);
             }
         }
     }

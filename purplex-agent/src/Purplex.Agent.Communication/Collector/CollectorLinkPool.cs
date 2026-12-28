@@ -3,7 +3,7 @@ using Purplex.Agent.Core.Collector;
 
 namespace Purplex.Agent.Communication.Collector;
 
-/// <summary>스트림이 빌려 쓰는 노드 연결 하나. 같은 노드의 LDAP·RPC 스트림이 같은 연결을 빌린다(COLL-001 BR-43).</summary>
+/// <summary>스트림이 빌려 쓰는 노드 연결 하나. 같은 노드의 스트림은 모두 같은 연결을 빌린다(COLL-001 BR-43).</summary>
 internal sealed class CollectorLinkLease
 {
     private readonly CollectorLinkPool _pool;
@@ -81,12 +81,27 @@ internal sealed class CollectorLinkPool : IDisposable
         }
 
         var lease = new CollectorLinkLease(address, link, this) { Users = 1 };
+        CollectorLinkLease? earlier;
         lock (_gate)
         {
-            _links[address] = lease;
+            if (_links.TryGetValue(address, out earlier))
+            {
+                earlier.Users++;
+            }
+            else
+            {
+                _links[address] = lease;
+            }
         }
 
-        return new CollectorLinkAttempt(lease, null);
+        if (earlier is null)
+        {
+            return new CollectorLinkAttempt(lease, null);
+        }
+
+        // 연결하는 동안 다른 작업이 먼저 맺었다. 덮어쓰면 먼저 맺은 연결을 닫을 곳이 없어지므로 이쪽을 닫고 그것을 쓴다.
+        link.Dispose();
+        return new CollectorLinkAttempt(earlier, null);
     }
 
     internal void Release(CollectorLinkLease lease, bool broken)

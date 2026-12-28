@@ -403,7 +403,7 @@ Feature: 에이전트는 RPC 파이프의 줄을 믿지 않고 확인한 뒤에�
 
 ## 6. RPC 이벤트 경로
 
-이 절은 RPC 이벤트가 RPC 버퍼와 처리 단계를 지나 공용 메모리 큐까지 가는지 확인합니다. 근거는 BR-32~41과 4.5절입니다.
+이 절은 RPC 이벤트가 RPC 버퍼와 처리 단계를 지나 RPC 메모리 큐까지 가는지 확인합니다. 근거는 BR-32~41과 4.5절입니다.
 
 ```gherkin
 Feature: RPC 이벤트는 RPC 버퍼를 거쳐 LDAP과 같은 메모리 큐로 간다
@@ -490,10 +490,10 @@ Feature: RPC 이벤트는 RPC 버퍼를 거쳐 LDAP과 같은 메모리 큐로 �
 
   # 위치: Purplex.Agent.Core.Tests / 등급: unit
   @RPC-001/S-35 @unit @csharp
-  Scenario: 공용 메모리 큐가 가득 차면 종류와 상관없이 새로 들어온 이벤트를 버린다
+  Scenario: RPC 메모리 큐가 가득 차면 새로 들어온 RPC 이벤트만 버린다
     Given MaxQueueItems가 2이고 전송이 멈춘 에이전트
-    When LDAP 이벤트 하나, RPC 이벤트 하나, RPC 이벤트 하나가 차례로 메모리 큐에 들어간다
-    Then 메모리 큐에는 LDAP 이벤트와 첫 RPC 이벤트가 남는다
+    When RPC 이벤트 셋과 LDAP 이벤트 하나가 차례로 메모리 큐에 들어간다
+    Then 메모리 큐에는 LDAP 이벤트와 앞의 RPC 이벤트 둘이 남는다
     And 버려진 이벤트는 마지막 RPC 이벤트이다
 ```
 

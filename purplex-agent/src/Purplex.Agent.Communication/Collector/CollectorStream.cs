@@ -5,7 +5,12 @@ using Purplex.Agent.Core.Logging;
 namespace Purplex.Agent.Communication.Collector;
 
 /// <summary>
-/// 노드 하나에 열린 채널 하나의 스트림(COLL-001 BR-43·BR-51·BR-52). 쓴 수와 연 시각을 들고, 닫을 때 Collector 응답의 수를 로그로 남긴다.
+/// 스트림 하나의 자리. gRPC 스트림에는 동시에 쓸 수 없어, 동시에 보내는 새 이벤트와 WAL 이벤트(Stored)의 자리를 나눈다(BR-43).
+/// </summary>
+internal readonly record struct CollectorStreamSlot(CollectorChannel Channel, string Address, bool Stored);
+
+/// <summary>
+/// 자리 하나에 열린 스트림(COLL-001 BR-43·BR-51·BR-52). 쓴 수와 연 시각을 들고, 닫을 때 Collector 응답의 수를 로그로 남긴다.
 /// 끝나면 빌린 연결을 돌려준다. 끝은 닫기, 버리기, 멈출 때 포기하기 중 하나이고 연결은 한 번만 돌려준다.
 /// </summary>
 internal sealed class CollectorStream
@@ -17,17 +22,19 @@ internal sealed class CollectorStream
     private int _finished;
     private volatile bool _givenUp;
 
-    public CollectorStream(CollectorChannel channel, CollectorLinkLease lease, DateTimeOffset openedAt)
+    public CollectorStream(CollectorStreamSlot slot, CollectorLinkLease lease, DateTimeOffset openedAt)
     {
-        Channel = channel;
+        Slot = slot;
         _lease = lease;
         OpenedAt = openedAt;
-        _call = CollectorStreamCall.Open(lease.Invoker, channel);
+        _call = CollectorStreamCall.Open(lease.Invoker, slot.Channel);
     }
 
-    public CollectorChannel Channel { get; }
+    public CollectorStreamSlot Slot { get; }
 
-    public string Address => _lease.Address;
+    public CollectorChannel Channel => Slot.Channel;
+
+    public string Address => Slot.Address;
 
     public DateTimeOffset OpenedAt { get; }
 

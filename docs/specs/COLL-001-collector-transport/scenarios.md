@@ -14,11 +14,11 @@
 | --- | --- | --- | --- |
 | `@contract @native @csharp` | unit | 1 | S-01 |
 | `@unit @native` | unit | 2 | S-02, S-03 |
-| `@unit @csharp` | unit | 54 | S-04~S-22, S-24~S-26, S-28, S-30~S-44, S-46~S-52, S-54~S-60, S-75, S-76, S-78 |
+| `@unit @csharp` | unit | 57 | S-04~S-22, S-24~S-26, S-28, S-30~S-44, S-46~S-52, S-54~S-60, S-75, S-76, S-78, S-80~S-82 |
 | `@feature @csharp` | unit | 9 | S-23, S-27, S-29, S-45, S-53, S-61, S-62, S-73, S-74 |
 | `@integration @csharp` | integration | 6 | S-63~S-68 |
 | `@manual` | 등급 밖 | 4 | S-69~S-72 |
-| 합계 | | 76 | |
+| 합계 | | 79 | |
 
 ## 1. 맞은 규칙 JSON 없애기
 
@@ -461,6 +461,29 @@ Feature: 한 Collector가 죽어도 다른 Collector로 이벤트가 간다
     Given LDAP·RPC 전송 대상 [A]
     When LDAP 이벤트 하나와 RPC 이벤트 하나를 넘긴다
     Then A에 연결은 하나만 맺었고 스트림은 IngestEvents 하나와 IngestRpcEvents 하나다
+
+  # 위치: Purplex.Agent.Communication.Tests(Collector/CollectorConcurrentSendTests.cs)
+  @COLL-001/S-80 @unit @csharp
+  Scenario: 새 이벤트의 쓰기가 멈춰 있어도 WAL 이벤트는 다른 스트림으로 나간다
+    Given LDAP 전송 대상 [A], 새 이벤트 하나의 쓰기가 끝나지 않고 있다
+    When 같은 채널의 WAL 이벤트를 넘긴다
+    Then WAL 이벤트의 결과는 "보냄"이고 새 이벤트는 아직 끝나지 않았다
+    And A에 연결은 하나이고 IngestEvents 스트림은 둘이다
+
+  # 위치: Purplex.Agent.Communication.Tests(Collector/CollectorConcurrentSendTests.cs)
+  @COLL-001/S-81 @unit @csharp
+  Scenario: 두 작업이 같은 노드에 동시에 연결해도 연결은 하나만 남는다
+    Given LDAP 전송 대상 [A], 새 이벤트와 WAL 이벤트가 함께 A에 연결하는 중이다
+    When 두 연결이 모두 맺어진다
+    Then 두 이벤트의 결과는 "보냄"이고 연결 하나는 바로 닫혔다
+    And 전송 대상에서 A를 빼면 남은 연결도 닫힌다
+
+  # 위치: Purplex.Agent.Communication.Tests(Collector/CollectorConcurrentSendTests.cs)
+  @COLL-001/S-82 @unit @csharp
+  Scenario: 두 작업이 같은 노드에서 함께 실패하면 실패를 한 번만 센다
+    Given LDAP 전송 대상 [A], 새 이벤트와 WAL 이벤트의 쓰기가 함께 멈춰 있다
+    When 두 쓰기가 5000ms를 넘겨 모두 실패한다
+    Then LDAP의 연속 실패 수는 1이다
 
   # 위치: Purplex.Agent.Communication.Tests(Collector/)
   @COLL-001/S-38 @unit @csharp

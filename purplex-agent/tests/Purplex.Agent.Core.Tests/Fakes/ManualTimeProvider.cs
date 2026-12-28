@@ -47,6 +47,16 @@ public sealed class ManualTimeProvider : TimeProvider
         }
     }
 
+    /// <summary>실제 시계처럼 시스템 시각만 옮긴다. 흐른 시간과, 타이머가 깨어날 때까지 남은 시간은 그대로다.</summary>
+    public void ShiftUtcNow(TimeSpan amount)
+    {
+        lock (_gate)
+        {
+            _now += amount;
+            _timers.ForEach(timer => timer.Shift(amount));
+        }
+    }
+
     /// <summary>시간을 옮긴다. 1초씩 나눠 옮기고, 깨어난 코드가 새 타이머를 만들 틈을 매번 준다.</summary>
     public void Advance(TimeSpan amount)
     {
@@ -120,6 +130,8 @@ public sealed class ManualTimeProvider : TimeProvider
         }
 
         public DateTimeOffset? DueAt => _dueAt;
+
+        public void Shift(TimeSpan amount) => _dueAt += amount;
 
         public bool IsDue(DateTimeOffset now) => _dueAt is { } due && due <= now;
 

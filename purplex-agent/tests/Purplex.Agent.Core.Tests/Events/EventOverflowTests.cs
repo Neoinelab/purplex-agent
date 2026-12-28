@@ -58,13 +58,14 @@ public sealed class EventOverflowTests : IDisposable
         Assert.True(WalRig.WaitUntil(() => rig.Transport.Received.Count == 3 && rig.Queue.Count == 1 && rig.Clock.HasTimerDueIn(TimeSpan.FromSeconds(1))));
 
         Volatile.Write(ref down, false);
-        rig.Clock.SetUtcNow(rig.Clock.GetUtcNow() - TimeSpan.FromMinutes(10));
-        // 가짜 시계의 타이머는 시각으로 깨어나므로, 흐른 시간으로 1초가 지난 뒤 새 이벤트로 깨운다.
-        rig.Clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.True(rig.Ldap.Wal.TryEnqueue(WalSamples.Ldap("L1")));
-        rig.Ldap.PumpUntil(() => rig.Queue.Count == 0);
+        rig.Clock.ShiftUtcNow(TimeSpan.FromMinutes(-10));
+        rig.Clock.Advance(TimeSpan.FromMilliseconds(999));
+        var early = SpinWait.SpinUntil(() => rig.Transport.Names.Skip(3).Contains("R3"), TimeSpan.FromMilliseconds(300));
+        rig.Clock.Advance(TimeSpan.FromMilliseconds(1));
 
-        Assert.Contains("R3", rig.Transport.Names.Skip(3));
+        Assert.False(early, "1초가 지나기 전에 메모리 큐에서 다시 꺼냈습니다");
+
+        Assert.True(WalRig.WaitUntil(() => rig.Transport.Names.Skip(3).Contains("R3")), "1초가 지났는데 메모리 큐에서 꺼내지 않았습니다");
     }
 
     // Scenario: PIPE-001/S-82 메모리 큐가 차면 새 이벤트를 그 채널의 WAL에 보관한다
@@ -72,18 +73,18 @@ public sealed class EventOverflowTests : IDisposable
     [Trait("Scenario", "PIPE-001/S-82")]
     public async Task Enqueue_OnFullQueueWithWal_StoresNewestInItsChannel()
     {
-        // 준비: 전송이 느려 아무도 꺼내지 않는 용량 2의 큐
+        // 준비: 전송이 느려 아무도 꺼내지 않는, 채널마다 용량 2의 큐
         await using var rig = new ConsumerRig(_temp, tuneRpc: SmallQueue);
         var queue = new EventMemoryQueue(2) { Overflow = item => (item.Origin == EventOrigin.Rpc ? rig.Rpc.Wal : rig.Ldap.Wal).TryEnqueue(item) };
         // 실행
-        foreach (var item in new[] { WalSamples.Ldap("L1"), WalSamples.Rpc("R1"), WalSamples.Ldap("L2"), WalSamples.Rpc("R2"), WalSamples.Rpc("R3"), WalSamples.Rpc("R4") })
+        foreach (var item in new[] { WalSamples.Rpc("R1"), WalSamples.Rpc("R2"), WalSamples.Rpc("R3"), WalSamples.Rpc("R4"), WalSamples.Rpc("R5"), WalSamples.Ldap("L1"), WalSamples.Ldap("L2") })
         {
             queue.Enqueue(item);
         }
 
-        // 확인: RPC 쓰기 대기열도 2개로 차서 맨 나중의 R4만 잃는다.
-        Assert.Equal(["L1", "R1"], queue.Snapshot().Select(WalSamples.NameOf));
-        Assert.Equal((1, 2), (rig.Ldap.Wal.QueuedCount, rig.Rpc.Wal.QueuedCount));
+        // 확인: RPC가 몰려 RPC 쓰기 대기열까지 차서 R5를 잃어도, LDAP 큐의 자리는 그대로다.
+        Assert.Equal(["L1", "L2", "R1", "R2"], queue.Snapshot().Select(WalSamples.NameOf));
+        Assert.Equal((0, 2), (rig.Ldap.Wal.QueuedCount, rig.Rpc.Wal.QueuedCount));
         Assert.Equal((0L, 0L, 1L), (queue.DroppedCount, rig.Ldap.Wal.LostCount, rig.Rpc.Wal.LostCount));
     }
 

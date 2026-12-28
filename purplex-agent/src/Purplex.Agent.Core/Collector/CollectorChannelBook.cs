@@ -101,16 +101,34 @@ public sealed class CollectorChannelBook
         }
     }
 
-    public void Failed(string address, string cause)
+    /// <summary>노드 하나의 연속 실패 수. 시도하기 전에 읽어 두었다가 <see cref="Failed(string, string, int)"/>에 넘긴다.</summary>
+    public int FailuresOf(string address)
+    {
+        lock (_gate)
+        {
+            return FailuresLocked(address);
+        }
+    }
+
+    /// <summary>
+    /// 동시에 보내는 두 작업이 함께 실패하면 한 번만 센다(BR-54). 시도하는 동안 실패 수가 <paramref name="before"/>보다 늘었으면
+    /// 다른 작업이 같은 장애를 이미 센 것이다.
+    /// </summary>
+    public void Failed(string address, string cause, int before)
     {
         bool announce;
         lock (_gate)
         {
+            var known = _troubles.GetValueOrDefault(address);
+            if (known?.Failures > before)
+            {
+                return;
+            }
+
             _lastCause = cause;
-            var before = _troubles.GetValueOrDefault(address);
-            var failures = (before?.Failures ?? 0) + 1;
+            var failures = (known?.Failures ?? 0) + 1;
             _troubles[address] = new CollectorNodeTrouble(failures, cause, _clock.GetUtcNow() + _pause.After(failures));
-            announce = before is null || !string.Equals(before.Cause, cause, StringComparison.Ordinal);
+            announce = known is null || !string.Equals(known.Cause, cause, StringComparison.Ordinal);
         }
 
         if (announce)
@@ -118,6 +136,9 @@ public sealed class CollectorChannelBook
             _log.Warning(CollectorLogText.SendFailed(_setup.Channel, address, cause));
         }
     }
+
+    /// <summary>겹치는 시도가 없는 실패. 늘 센다.</summary>
+    public void Failed(string address, string cause) => Failed(address, cause, int.MaxValue);
 
     public void Succeeded(string address)
     {
@@ -145,5 +166,7 @@ public sealed class CollectorChannelBook
 
     private int SharedFailures() => _targets.Count == 0
         ? _noTargetFailures
-        : _targets.Min(address => _troubles.GetValueOrDefault(address)?.Failures ?? 0);
+        : _targets.Min(FailuresLocked);
+
+    private int FailuresLocked(string address) => _troubles.GetValueOrDefault(address)?.Failures ?? 0;
 }

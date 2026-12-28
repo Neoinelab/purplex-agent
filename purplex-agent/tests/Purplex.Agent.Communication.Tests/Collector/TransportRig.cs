@@ -76,6 +76,9 @@ public sealed class TransportRig : IAsyncDisposable
 
     public Task<SendResult> SendAsync(NormalizedEvent item) => Transport.SendAsync(item, CancellationToken.None);
 
+    /// <summary>WAL 이벤트로 보낸다.</summary>
+    public Task<SendResult> SendStoredAsync(NormalizedEvent item) => Transport.SendStoredAsync(item, CancellationToken.None);
+
     /// <summary>보내기를 시작하고, 전송 창구가 <paramref name="limit"/> 뒤에 깨어날 타이머를 건 다음 시계를 그만큼 옮긴다.</summary>
     public async Task<SendResult> SendWhileAdvancingAsync(NormalizedEvent item, TimeSpan limit)
     {

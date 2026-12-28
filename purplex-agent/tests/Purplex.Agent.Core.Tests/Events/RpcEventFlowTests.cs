@@ -6,7 +6,7 @@ using Purplex.Agent.Core.Tests.Support;
 
 namespace Purplex.Agent.Core.Tests.Events;
 
-/// <summary>RPC 일반·관리 이벤트가 RPC 버퍼와 처리 단계를 지나 공용 메모리 큐까지 가는 경로(RPC-001 3.7절).</summary>
+/// <summary>RPC 일반·관리 이벤트가 RPC 버퍼와 처리 단계를 지나 RPC 메모리 큐까지 가는 경로(RPC-001 3.7절).</summary>
 public sealed class RpcEventFlowTests
 {
     // Scenario: RPC-001/S-27 RPC 일반 이벤트가 정규화되어 전송 창구까지 간다
@@ -114,20 +114,24 @@ public sealed class RpcEventFlowTests
         Assert.Equal(2, ldap.Throttle.FailedCount + rpc.Throttle.FailedCount);
     }
 
-    // Scenario: RPC-001/S-35 공용 메모리 큐가 가득 차면 종류와 상관없이 새로 들어온 이벤트를 버린다
+    // Scenario: RPC-001/S-35 RPC 메모리 큐가 가득 차면 새로 들어온 RPC 이벤트만 버린다
     [Fact]
     [Trait("Scenario", "RPC-001/S-35")]
-    public void Enqueue_LdapThenTwoRpcIntoCapacityTwo_DropsTheLastRpcEvent()
+    public void Enqueue_ThreeRpcThenLdapIntoCapacityTwo_DropsOnlyTheLastRpcEvent()
     {
         var queue = new EventMemoryQueue(2);
 
-        queue.Enqueue(LdapEvents.Normalized("a", 1));
-        queue.Enqueue(EventNormalizer.Normalize(RpcEvents.Call() with { NativeEventId = 2 }, "dc01"));
-        queue.Enqueue(EventNormalizer.Normalize(RpcEvents.Call() with { NativeEventId = 3 }, "dc01"));
+        for (var id = 1; id <= 3; id++)
+        {
+            queue.Enqueue(EventNormalizer.Normalize(RpcEvents.Call() with { NativeEventId = id }, "dc01"));
+        }
 
-        Assert.Equal([EventOrigin.Ldap, EventOrigin.Rpc], queue.Snapshot().Select(item => item.Origin));
-        Assert.Equal(2, queue.Snapshot()[1].RpcSource!.NativeEventId);
-        Assert.Equal(2, queue.Count);
+        queue.Enqueue(LdapEvents.Normalized("a", 4));
+
+        var items = queue.Snapshot();
+        Assert.Single(items, item => item.Origin == EventOrigin.Ldap);
+        Assert.Equal([1, 2], items.Where(item => item.Origin == EventOrigin.Rpc).Select(item => (int)item.RpcSource!.NativeEventId));
+        Assert.Equal(3, queue.Count);
         Assert.Equal(1, queue.DroppedCount);
     }
 }
