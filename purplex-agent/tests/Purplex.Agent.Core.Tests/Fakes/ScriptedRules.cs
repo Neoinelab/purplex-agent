@@ -7,13 +7,19 @@ namespace Purplex.Agent.Core.Tests.Fakes;
 
 /// <summary>
 /// 규칙 문서 글자로 결과를 정하는 Fake. 검증, 정규화, 후킹 문서 만들기, SID 조회, 함수 위치를 한 대역이 맡는다.
-/// 문서 글자가 "SYNTAX"로 시작하면 문법 오류, "INVALID"는 검증 실패(오류 2개), "BIG"은 후킹 문서 크기 초과, 그 밖은 정상이다.
+/// 문서 글자가 "SYNTAX"로 시작하면 문법 오류, "INVALID"는 검증 실패(오류 2개), "BIG"은 후킹 문서 크기 초과,
+/// "USER"는 사용자 계정 <see cref="UserName"/>을 쓰는 문서, 그 밖은 정상이다.
 /// </summary>
 public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISidResolver, IHookOffsetsSource, IHookConfigBuilder
 {
     public const int RuleCountOfGoodDocument = 3;
+    public const string UserName = "CORP\\Ghost";
+    public const string UserFailure = "rules[0].match.users[0]: 사용자 이름을 SID로 바꾸지 못했습니다 (CORP\\Ghost)";
 
     public bool OffsetsAvailable { get; set; } = true;
+
+    /// <summary>"USER" 문서의 사용자 계정을 조회한 결과.</summary>
+    public SidLookupStatus UserLookup { get; set; } = SidLookupStatus.Resolved;
 
     /// <summary>값이 있으면 빈 규칙 문서("rules":[])를 검증할 때 라이브러리 오류로 이 문구를 던진다(LDAP-002 BR-22).</summary>
     public string? EmptyDocumentFailure { get; set; }
@@ -54,7 +60,9 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
         return new RuleValidationResult(true, [])
         {
             Summary = new RuleSummary(RuleKind.LdapRuleSet, null, RuleCountOfGoodDocument),
-            Lookups = [new RuleLookup(RuleLookupKind.AccountName, "CORP\\Group")],
+            Lookups = text.StartsWith("USER", StringComparison.Ordinal)
+                ? [new RuleLookup(RuleLookupKind.UserName, UserName)]
+                : [new RuleLookup(RuleLookupKind.AccountName, "CORP\\Group")],
         };
     }
 
@@ -62,6 +70,11 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
     {
         LastContext = context;
         var text = Encoding.UTF8.GetString(document);
+        if (text.StartsWith("USER", StringComparison.Ordinal) && !context.SidTable.ContainsKey(UserName))
+        {
+            return new RuleNormalizationResult(false, [UserFailure]);
+        }
+
         var canonical = Encoding.UTF8.GetBytes($"CANON[{text}]@{context.DefaultUpdatedAtUnixSeconds}");
         return new RuleNormalizationResult(true, [])
         {
@@ -71,7 +84,10 @@ public sealed class ScriptedRules : IRuleDocumentValidator, IRuleNormalizer, ISi
         };
     }
 
-    public SidLookupResult Resolve(RuleLookup lookup) => new(SidLookupStatus.Resolved, "S-1-5-21-1-2-3-500");
+    public SidLookupResult Resolve(RuleLookup lookup) =>
+        lookup.Kind == RuleLookupKind.UserName && UserLookup != SidLookupStatus.Resolved
+            ? new SidLookupResult(UserLookup, null)
+            : new SidLookupResult(SidLookupStatus.Resolved, "S-1-5-21-1-2-3-500");
 
     public HookOffsets? Find() => OffsetsAvailable ? Offsets() : null;
 

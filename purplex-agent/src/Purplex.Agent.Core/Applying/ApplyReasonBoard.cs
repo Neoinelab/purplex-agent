@@ -42,6 +42,12 @@ internal sealed class ApplyReasonBoard
             _writeFailedSincePending = false;
             ClearWaiting();
         }
+
+        // 규칙 파일로 만든 문서를 썼으므로 "다른 규칙으로 시작했습니다"는 더는 사실이 아니다.
+        if (origin is ApplyOrigin.PortalDeploy or ApplyOrigin.OperatorEdit)
+        {
+            _reasons.Clear(StatusReasonSlot.RulesFileInvalid);
+        }
     }
 
     /// <summary>갱신의 첫 다시 쓰기. 되돌림과 다시 보내기는 앞서 켠 no_response를 덮지 않는다.</summary>

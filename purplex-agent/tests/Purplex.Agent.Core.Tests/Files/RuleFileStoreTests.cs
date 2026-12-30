@@ -79,5 +79,35 @@ public sealed class RuleFileStoreTests : IDisposable
         Assert.Equal(original, File.GetLastWriteTimeUtc(path));
     }
 
+    [Fact]
+    public void SaveLastApplied_ThenRead_ReturnsSameBytesAndLeavesRulesAndBackupAlone()
+    {
+        var path = _folder.Write("ldap-rules.json", "rules");
+        _folder.Write("ldap-rules.json.bak", "backup");
+        var store = new RuleFileStore(path, new PhysicalRuleFileSystem());
+        Assert.Null(store.ReadLastApplied());
+
+        var saved = store.SaveLastApplied("applied"u8.ToArray());
+
+        Assert.True(saved.Succeeded);
+        Assert.Equal("applied"u8.ToArray(), store.ReadLastApplied()!.Bytes.ToArray());
+        Assert.Equal("rules", File.ReadAllText(path));
+        Assert.Equal("backup", File.ReadAllText(path + ".bak"));
+        Assert.Equal(["ldap-rules.json", "ldap-rules.json.applied", "ldap-rules.json.bak"], FileNames());
+    }
+
+    [Fact]
+    public void SaveLastApplied_RenameFails_ReportsErrorTypeAndLeavesNoTempFile()
+    {
+        var path = _folder.Write("ldap-rules.json", "rules");
+        var store = new RuleFileStore(path, new FailingReplaceFileSystem());
+
+        var saved = store.SaveLastApplied("applied"u8.ToArray());
+
+        Assert.False(saved.Succeeded);
+        Assert.Equal(nameof(IOException), saved.ExceptionType);
+        Assert.Equal(["ldap-rules.json"], FileNames());
+    }
+
     private List<string> FileNames() => Directory.GetFiles(_folder.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList()!;
 }

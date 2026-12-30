@@ -29,7 +29,7 @@ public sealed class StartupRuleSelectionTests
         var rules = new ScriptedRules { EmptyDocumentFailure = emptyFailure };
         var pipeline = new RuleNormalizationPipeline(rules, rules, rules);
         var options = new HookDocumentOptions { Offsets = offsets ?? rules, ProgramDataDirectory = @"C:\pd" };
-        return new StartupRuleSelector(files, new HookDocumentFactory(pipeline, rules, options), _reasons);
+        return new StartupRuleSelector(files, new HookDocumentFactory(pipeline, rules, options), GroupSids.Over(rules, _reasons), _reasons);
     }
 
     // Scenario: LDAP-002/S-21 빈 규칙 문서를 만들지 못하면 실제와 다른 사유를 쓰지 않는다

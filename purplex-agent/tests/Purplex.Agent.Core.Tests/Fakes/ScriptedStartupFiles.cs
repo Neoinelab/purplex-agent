@@ -4,13 +4,14 @@ using Purplex.Agent.Core.Rules;
 namespace Purplex.Agent.Core.Tests.Fakes;
 
 /// <summary>
-/// 시작 때 읽는 규칙 파일과 .bak의 대역. 상태 글자가 "없음"이면 null, "읽기 실패"이면 IOException("읽기 실패 흉내"),
+/// 시작 때 읽는 규칙 파일, .bak, 마지막 적용 규칙의 대역. 상태 글자가 "없음"이면 null, "읽기 실패"이면 IOException("읽기 실패 흉내"),
 /// 그 밖은 그 글자를 내용으로 돌려준다. 읽은 횟수를 센다.
 /// </summary>
 public sealed class ScriptedStartupFiles : IStartupRuleFiles
 {
     private string _file;
     private string _backup;
+    private string _lastApplied = "없음";
 
     public ScriptedStartupFiles(string file, string backup = "없음")
     {
@@ -29,6 +30,8 @@ public sealed class ScriptedStartupFiles : IStartupRuleFiles
 
     public void SetBackup(string state) => _backup = state;
 
+    public void SetLastApplied(string state) => _lastApplied = state;
+
     public RuleFileContent? ReadRulesFile()
     {
         RulesFileReads++;
@@ -41,6 +44,8 @@ public sealed class ScriptedStartupFiles : IStartupRuleFiles
         BackupReads++;
         return Content(_backup);
     }
+
+    public RuleFileContent? ReadLastApplied() => Content(_lastApplied);
 
     private static RuleFileContent? Content(string state) => state switch
     {

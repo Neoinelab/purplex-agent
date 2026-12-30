@@ -19,4 +19,6 @@ public sealed class FixedStartupFiles : IStartupRuleFiles
     public RuleFileContent? ReadRulesFile() => _file is null ? null : new RuleFileContent(_file, _modified);
 
     public RuleFileContent? ReadBackup() => _backup is null ? null : new RuleFileContent(_backup, _modified);
+
+    public RuleFileContent? ReadLastApplied() => null;
 }

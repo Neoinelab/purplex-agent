@@ -5,25 +5,29 @@ using Purplex.Agent.Core.Rules;
 namespace Purplex.Agent.Infrastructure.Rules;
 
 /// <summary>
-/// 규칙 파일과 그 .bak을 읽고 저장하고 되돌린다(BR-51, 52, 70). 쓰기는 모두 임시 파일에 다 쓴 뒤 이름을 바꿔서,
+/// 규칙 파일과 그 .bak을 읽고 저장하고 되돌린다(BR-51, 52, 70). 마지막 적용 규칙(.applied)도 여기에 둔다. 쓰기는 모두 임시 파일에 다 쓴 뒤 이름을 바꿔서,
 /// 중간에 실패해도 원래 파일이 그대로 남는다.
 /// </summary>
 public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
 {
     private readonly string _rulesPath;
     private readonly string _backupPath;
+    private readonly string _lastAppliedPath;
     private readonly IRuleFileSystem _files;
 
     public RuleFileStore(string rulesPath, IRuleFileSystem files)
     {
         _rulesPath = rulesPath;
         _backupPath = rulesPath + ".bak";
+        _lastAppliedPath = rulesPath + ".applied";
         _files = files;
     }
 
     public RuleFileContent? ReadRulesFile() => ReadOrNull(_rulesPath);
 
     public RuleFileContent? ReadBackup() => ReadOrNull(_backupPath);
+
+    public RuleFileContent? ReadLastApplied() => ReadOrNull(_lastAppliedPath);
 
     public RuleFileContent Read() =>
         ReadOrNull(_rulesPath) ?? throw new FileNotFoundException("규칙 파일이 없습니다", _rulesPath);
@@ -46,7 +50,21 @@ public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new RuleFileSaveResult(false, exception.Message) { ExceptionType = exception.GetType().Name };
+            return Failed(exception);
+        }
+    }
+
+    /// <summary>DLL이 적용을 확인한 규칙을 남긴다. 규칙 파일과 .bak은 건드리지 않는다.</summary>
+    public RuleFileSaveResult SaveLastApplied(byte[] bytes)
+    {
+        try
+        {
+            WriteAtomically(_lastAppliedPath, bytes);
+            return new RuleFileSaveResult(true, null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Failed(exception);
         }
     }
 
@@ -73,6 +91,9 @@ public sealed class RuleFileStore : IStartupRuleFiles, IRuleFileReader
             return new RestoreFileResult(false, ReadOnlyMemory<byte>.Empty);
         }
     }
+
+    private static RuleFileSaveResult Failed(Exception exception) =>
+        new(false, exception.Message) { ExceptionType = exception.GetType().Name };
 
     private RuleFileContent? ReadOrNull(string path)
     {

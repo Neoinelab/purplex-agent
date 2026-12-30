@@ -25,7 +25,7 @@ public sealed class StartupBaselineFlowTests
         var pipeline = new RuleNormalizationPipeline(rules, rules, rules);
         var factory = new HookDocumentFactory(pipeline, rules, new HookDocumentOptions { Offsets = rules, ProgramDataDirectory = @"C:\pd" });
         var log = new ListAgentLog();
-        _selector = new StartupRuleSelector(_files, factory, _reasons);
+        _selector = new StartupRuleSelector(_files, factory, GroupSids.Over(rules, _reasons), _reasons);
         _tracker = new ApplyTracker(_effects, log, new ApplyTrackerOptions { Reasons = _reasons, Clock = _clock, Baseline = _baseline });
         var applier = new RuleApplier(factory, _tracker);
         var options = new RuleChangeOptions { Clock = _clock, Reasons = _reasons, Log = log, Baseline = _baseline };

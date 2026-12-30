@@ -34,6 +34,8 @@ public sealed class StartupRuleSelectorTests : IDisposable
 
         public RuleFileContent? ReadBackup() => Content(_backup);
 
+        public RuleFileContent? ReadLastApplied() => null;
+
         private static RuleFileContent? Content(string state) => state switch
         {
             "없음" => null,
@@ -47,7 +49,7 @@ public sealed class StartupRuleSelectorTests : IDisposable
         var rules = new ScriptedRules { OffsetsAvailable = offsetsAvailable };
         var pipeline = new RuleNormalizationPipeline(rules, rules, rules);
         var options = new HookDocumentOptions { Offsets = rules, ProgramDataDirectory = @"C:\pd" };
-        return new StartupRuleSelector(files, new HookDocumentFactory(pipeline, rules, options), _reasons);
+        return new StartupRuleSelector(files, new HookDocumentFactory(pipeline, rules, options), GroupSids.Over(rules, _reasons), _reasons);
     }
 
     // Scenario: LDAP-001/S-38 시작 때 규칙을 고른다

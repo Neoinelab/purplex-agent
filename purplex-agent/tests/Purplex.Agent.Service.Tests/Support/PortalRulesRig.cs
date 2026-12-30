@@ -6,6 +6,7 @@ using Purplex.Agent.Communication.SharedMemory;
 using Purplex.Agent.Core.Applying;
 using Purplex.Agent.Core.Events;
 using Purplex.Agent.Core.Hook;
+using Purplex.Agent.Core.Logging;
 using Purplex.Agent.Core.PlatformFilters;
 using Purplex.Agent.Core.Portal.Rules;
 using Purplex.Agent.Core.Rules;
@@ -228,7 +229,7 @@ public sealed class PortalRulesRig : IDisposable
         {
             services.AddSingleton<ISharedRuleWriter>(Ldap);
             services.AddSingleton<IApplyEffects>(provider => new ApplyEffects(
-                Ldap, provider.GetRequiredService<RulesetHashWatch>(), provider.GetRequiredService<ApplyFileTargets>()));
+                Ldap, provider.GetRequiredService<RulesetHashWatch>(), provider.GetRequiredService<ApplyFileTargets>(), provider.GetRequiredService<IAgentLog>()));
         }
 
         services.AddSingleton<ISidResolver>(_options.SidResolver ?? new EmptySidResolver());

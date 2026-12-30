@@ -227,6 +227,8 @@ public sealed class RecordingRpcFiles : IStartupRuleFiles
     }
 
     public RuleFileContent? ReadBackup() => _inner.ReadBackup();
+
+    public RuleFileContent? ReadLastApplied() => _inner.ReadLastApplied();
 }
 
 /// <summary>시험이 정하는 규칙 파일 읽기 실패. 호스트를 시작하기 전에 정한다.</summary>
